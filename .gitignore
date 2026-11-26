@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/local.properties
+local.properties
+
+# Build output
+/*/build
+/build
+build/
+app/build/
+.cxx/
+.externalNativeBuild/
+captures/
+/captures
+
+# IDE files
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
