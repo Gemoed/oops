@@ -19,32 +19,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.navigation3.runtime.NavKey
 import com.common.lore.core.data.util.NetworkMonitor
 import com.common.lore.core.navigation.NavigationState
 import com.common.lore.core.navigation.Navigator
 import com.common.lore.core.navigation.rememberNavigationState
 import com.common.lore.core.ui.TrackDisposableJank
+import com.common.lore.feature.browser.api.BrowserNavKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.serialization.Serializable
-
-/**
- * Placeholder root Navigation 3 key inside `:app` until `:feature:*:api` modules are added.
- */
-@Serializable
-data object LoreRootNavKey : NavKey
 
 @Composable
 fun rememberLoreAppState(
     networkMonitor: NetworkMonitor,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
     navigationState: NavigationState = rememberNavigationState(
-        startKey = LoreRootNavKey,
-        topLevelKeys = setOf(LoreRootNavKey),
+        startKey = BrowserNavKey,
+        topLevelKeys = setOf(BrowserNavKey),
     ),
 ): LoreAppState {
     NavigationTrackingSideEffect(navigationState)

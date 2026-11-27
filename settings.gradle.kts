@@ -44,6 +44,12 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        maven {
+            url = uri("https://maven.mozilla.org/maven2/")
+            content {
+                includeGroup("org.mozilla.geckoview")
+            }
+        }
         // Architectural Guard: Future GeckoView dependency (org.mozilla.geckoview:geckoview)
         // MUST use maven.mozilla.org scoped via includeGroup("org.mozilla.geckoview") ONLY,
         // and MUST ONLY be declared in :core:browser (and packaged via :app).
@@ -55,6 +61,7 @@ rootProject.name = "Lore"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":app")
+include(":core:browser")
 include(":core:common")
 include(":core:data")
 include(":core:data-test")
@@ -69,6 +76,8 @@ include(":core:navigation")
 include(":core:network")
 include(":core:testing")
 include(":core:ui")
+include(":feature:browser:api")
+include(":feature:browser:impl")
 include(":sync:work")
 
 check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {

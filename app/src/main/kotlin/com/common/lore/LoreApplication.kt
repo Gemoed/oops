@@ -15,10 +15,14 @@
  */
 package com.common.lore
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.os.Build
+import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
+import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.common.lore.sync.initializers.Sync
@@ -42,12 +46,29 @@ class LoreApplication :
 
     override fun onCreate() {
         super.onCreate()
+        // GeckoView spawns child service processes (e.g. :tab*, :gpu*, :crashhelper*);
+        // app-wide initializers like WorkManager/Sync only run in the main process.
+        if (!isMainProcess()) return
+
         setStrictModePolicy()
         Sync.initialize(context = this)
         profileVerifierLogger()
     }
 
     override fun newImageLoader(): ImageLoader = imageLoader.get()
+
+    private fun isMainProcess(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return !getProcessName().contains(":")
+        }
+        return runCatching {
+            val pid = Process.myPid()
+            val activityManager = getSystemService<ActivityManager>()
+            activityManager?.runningAppProcesses.orEmpty().any { processInfo ->
+                processInfo.pid == pid && processInfo.processName == packageName
+            }
+        }.getOrDefault(false)
+    }
 
     private fun isDebuggable(): Boolean = 0 != (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)
 

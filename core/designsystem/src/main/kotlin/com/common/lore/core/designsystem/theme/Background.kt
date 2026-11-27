@@ -15,7 +15,9 @@
  */
 package com.common.lore.core.designsystem.theme
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalAbsoluteTonalElevation
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -59,5 +62,28 @@ fun LoreBackground(
         CompositionLocalProvider(LocalAbsoluteTonalElevation provides 0.dp) {
             content()
         }
+    }
+}
+
+/**
+ * Multipreview annotation that represents light and dark themes.
+ */
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_NO, name = "Light theme")
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Dark theme")
+annotation class ThemePreviews
+
+@ThemePreviews
+@Composable
+private fun LoreBackgroundDefaultPreview() {
+    LoreTheme(disableDynamicTheming = true) {
+        LoreBackground(modifier = Modifier.size(100.dp), content = {})
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun LoreBackgroundAndroidPreview() {
+    LoreTheme(androidTheme = true) {
+        LoreBackground(modifier = Modifier.size(100.dp), content = {})
     }
 }

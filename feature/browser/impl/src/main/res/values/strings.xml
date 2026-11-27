@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="feature_browser_impl_address_bar_placeholder">Search or enter address</string>
+    <string name="feature_browser_impl_empty_title">Lore</string>
+    <string name="feature_browser_impl_empty_subtitle">Enter a web address or search query below</string>
+    <string name="feature_browser_impl_clear_input">Clear input</string>
+    <string name="feature_browser_impl_back">Back</string>
+    <string name="feature_browser_impl_forward">Forward</string>
+    <string name="feature_browser_impl_reload">Reload</string>
+    <string name="feature_browser_impl_stop">Stop loading</string>
+    <string name="feature_browser_impl_error_title">Page couldn\'t be loaded</string>
+    <string name="feature_browser_impl_retry">Retry</string>
+    <string name="feature_browser_impl_no_external_app">No app installed to open this link</string>
+    <string name="feature_browser_impl_ok">OK</string>
+    <string name="feature_browser_impl_cancel">Cancel</string>
+    <string name="feature_browser_impl_allow">Allow</string>
+    <string name="feature_browser_impl_deny">Deny</string>
+    <string name="feature_browser_impl_download">Download</string>
+    <string name="feature_browser_impl_site_permission_title">Site permission request</string>
+    <string name="feature_browser_impl_site_permission_body">%1$s wants to use your %2$s</string>
+    <string name="feature_browser_impl_permission_location">location</string>
+    <string name="feature_browser_impl_permission_camera">camera</string>
+    <string name="feature_browser_impl_permission_microphone">microphone</string>
+    <string name="feature_browser_impl_download_title">Download file?</string>
+    <string name="feature_browser_impl_download_size">Size: %1$s</string>
+    <string name="feature_browser_impl_download_unknown_size">Size: Unknown</string>
+</resources>

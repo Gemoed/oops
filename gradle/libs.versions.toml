@@ -25,6 +25,7 @@ androidxTestRunner = "1.6.2"
 androidxTracing = "1.3.0"
 androidxWork = "2.10.0"
 coil = "2.7.0"
+geckoview = "153.0.20260810162159"
 hilt = "2.59.2"
 junit4 = "4.13.2"
 kotlin = "2.3.0"
@@ -88,6 +89,7 @@ androidx-work-testing = { group = "androidx.work", name = "work-testing", versio
 coil-kt = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
 coil-kt-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 coil-kt-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }
+geckoview = { group = "org.mozilla.geckoview", name = "geckoview", version.ref = "geckoview" }
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
