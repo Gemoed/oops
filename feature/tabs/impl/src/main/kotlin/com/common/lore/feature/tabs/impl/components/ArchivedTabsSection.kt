@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ internal fun ArchivedTabsSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = LoreIcons.History,
+                        painter = painterResource(LoreIcons.History),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -90,7 +91,7 @@ internal fun ArchivedTabsSection(
                     )
                     TextButton(onClick = onClearAllArchived) {
                         Icon(
-                            imageVector = LoreIcons.DeleteSweep,
+                            painter = painterResource(LoreIcons.DeleteSweep),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
@@ -98,7 +99,7 @@ internal fun ArchivedTabsSection(
                         Text(text = stringResource(R.string.feature_tabs_impl_clear_all_archived))
                     }
                     Icon(
-                        imageVector = if (isExpanded) LoreIcons.ExpandLess else LoreIcons.ExpandMore,
+                        painter = painterResource(if (isExpanded) LoreIcons.ExpandLess else LoreIcons.ExpandMore),
                         contentDescription = stringResource(
                             if (isExpanded) {
                                 R.string.feature_tabs_impl_archived_collapse
@@ -179,7 +180,7 @@ private fun ArchivedTabRow(
             }
             IconButton(onClick = onClose) {
                 Icon(
-                    imageVector = LoreIcons.Close,
+                    painter = painterResource(LoreIcons.Close),
                     contentDescription = stringResource(R.string.feature_tabs_impl_close_tab),
                 )
             }

@@ -18,6 +18,7 @@ package com.common.lore.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.common.lore.core.database.LoreDatabase
+import com.common.lore.core.database.LoreDatabaseMigrations
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,5 +37,7 @@ internal object DatabaseModule {
         context,
         LoreDatabase::class.java,
         "lore-database",
-    ).build()
+    )
+        .addMigrations(LoreDatabaseMigrations.MIGRATION_1_2)
+        .build()
 }

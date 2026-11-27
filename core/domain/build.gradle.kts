@@ -26,6 +26,13 @@ android {
 dependencies {
     api(projects.core.data)
     api(projects.core.model)
+    implementation(projects.core.browser)
 
+    testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.truth)
+    testImplementation(libs.turbine)
 }

@@ -19,7 +19,9 @@ import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
+import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.TabRepository
+import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.model.browser.PersistedTab
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,12 +42,15 @@ import javax.inject.Singleton
 
 /**
  * Coordinates cold-start Room restoration (including 30-day expired tab cleanup), debounced
- * snapshot auto-save, background lifecycle flushing, and memory-trim forwarding.
+ * snapshot auto-save, background lifecycle flushing, memory-trim forwarding, ETP policy sync,
+ * and normal-mode browsing history recording.
  */
 @Singleton
 internal class DefaultTabSessionSynchronizer internal constructor(
     private val browserController: BrowserController,
     private val tabRepository: TabRepository,
+    private val userDataRepository: UserDataRepository?,
+    private val historyRepository: HistoryRepository?,
     private val appScope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     private val autoSaveDebounceMs: Long,
@@ -55,11 +61,15 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     constructor(
         browserController: BrowserController,
         tabRepository: TabRepository,
+        userDataRepository: UserDataRepository,
+        historyRepository: HistoryRepository,
         @ApplicationScope appScope: CoroutineScope,
         @Dispatcher(LoreDispatchers.IO) ioDispatcher: CoroutineDispatcher,
     ) : this(
         browserController = browserController,
         tabRepository = tabRepository,
+        userDataRepository = userDataRepository,
+        historyRepository = historyRepository,
         appScope = appScope,
         ioDispatcher = ioDispatcher,
         autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS,
@@ -127,6 +137,29 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                 .collect { snapshot ->
                     persistSnapshot(snapshot)
                 }
+        }
+        userDataRepository?.let { repo ->
+            appScope.launch {
+                repo.userData
+                    .map { it.trackingProtectionLevel }
+                    .distinctUntilChanged()
+                    .collect { level ->
+                        browserController.setTrackingProtectionLevel(level)
+                    }
+            }
+        }
+        historyRepository?.let { repo ->
+            appScope.launch(ioDispatcher) {
+                browserController.visitedPages.collect { event ->
+                    runCatching {
+                        repo.recordVisit(
+                            url = event.url,
+                            title = event.title,
+                            visitedAtEpochMs = event.visitedAtEpochMs,
+                        )
+                    }
+                }
+            }
         }
     }
 

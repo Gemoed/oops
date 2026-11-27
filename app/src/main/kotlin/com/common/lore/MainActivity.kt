@@ -15,6 +15,7 @@
  */
 package com.common.lore
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -30,12 +31,15 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.util.NetworkMonitor
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.ui.LoreApp
 import com.common.lore.ui.rememberLoreAppState
+import com.common.lore.util.ExternalIntentHandler
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,11 +57,19 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var tabSessionSynchronizer: TabSessionSynchronizer
 
+    @Inject
+    lateinit var browserController: BrowserController
+
     private val viewModel: MainActivityViewModel by viewModels()
+    private val externalLinkOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         var themeSettings by mutableStateOf(
             ThemeSettings(
@@ -109,14 +121,38 @@ class MainActivity : ComponentActivity() {
                 androidTheme = themeSettings.androidTheme,
                 disableDynamicTheming = themeSettings.disableDynamicTheming,
             ) {
-                LoreApp(appState = appState)
+                LoreApp(
+                    appState = appState,
+                    externalLinkOpenedEvents = externalLinkOpenedEvents,
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onStop() {
         super.onStop()
         tabSessionSynchronizer.onAppBackgrounded()
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (ExternalIntentHandler.extractSanitizedWebUrl(intent) == null) return
+        lifecycleScope.launch {
+            val handled = ExternalIntentHandler.handleViewIntent(
+                intent = intent,
+                tabSessionSynchronizer = tabSessionSynchronizer,
+                browserController = browserController,
+            )
+            if (handled) {
+                intent?.data = null
+                externalLinkOpenedEvents.tryEmit(Unit)
+            }
+        }
     }
 }
 

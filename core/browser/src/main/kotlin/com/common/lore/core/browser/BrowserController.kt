@@ -20,17 +20,21 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Public engine-agnostic contract for controlling multi-tab browser sessions, memory trimming,
- * and opaque session snapshot persistence.
+ * privacy/tracking policy, find-in-page, and opaque session snapshot persistence.
  */
 interface BrowserController {
     val sessionState: StateFlow<BrowserSessionState>
     val tabsState: StateFlow<BrowserTabsSnapshot>
     val persistedSnapshot: Flow<List<PersistedTab>>
+    val visitedPages: Flow<VisitedPageEvent>
     val interactionRequest: StateFlow<BrowserInteractionRequest?>
     val externalUriEvents: Flow<BrowserExternalUriEvent>
     val userMessages: Flow<String>
@@ -42,19 +46,42 @@ interface BrowserController {
     fun goBack()
     fun goForward()
     fun exitFullscreen()
+    fun setDesktopMode(enabled: Boolean)
 
     /**
      * Asks the underlying engine session whether the webpage consumes back navigation.
      */
     suspend fun processBackPressed(): Boolean
 
-    // Multi-tab lifecycle (Phase 2)
-    fun openNewTab(url: String? = null, parentTabId: String? = null, select: Boolean = true): String
+    // Multi-tab lifecycle (Phase 2 + Phase 3 private tabs)
+    fun openNewTab(
+        url: String? = null,
+        parentTabId: String? = null,
+        select: Boolean = true,
+        isPrivate: Boolean = false,
+    ): String
+
+    /**
+     * Opens [url] in the currently active tab (preserving Private mode), or creates a new normal
+     * tab when no active tab is selected.
+     */
+    fun openUrlInActiveOrNewTab(url: String)
+
     fun selectTab(tabId: String)
     fun closeTab(tabId: String, selectParentIfExists: Boolean = true): Boolean
     fun closeTabs(tabIds: Set<String>): Int
     fun undoCloseTabs(): Boolean
     fun purgeExpiredTabs(tabIds: Set<String>)
+
+    // Tracking protection & data clearing (Phase 3)
+    fun setTrackingProtectionLevel(level: TrackingProtectionLevel)
+    suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit>
+
+    // Find in page (Phase 3)
+    fun startFindInPage()
+    fun findInPage(query: String)
+    fun findNextInPage(forward: Boolean)
+    fun clearFindInPage()
 
     // Memory & lifecycle hooks (Phase 2)
     fun trimMemory(level: Int)

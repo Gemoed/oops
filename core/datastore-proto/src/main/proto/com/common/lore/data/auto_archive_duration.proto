@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+option java_package = "com.common.lore.core.datastore";
+option java_multiple_files = true;
+
+enum AutoArchiveDurationProto {
+  AUTO_ARCHIVE_DURATION_UNSPECIFIED = 0;
+  AUTO_ARCHIVE_DURATION_HOURS_12 = 1;
+  AUTO_ARCHIVE_DURATION_HOURS_24 = 2;
+  AUTO_ARCHIVE_DURATION_DAYS_7 = 3;
+  AUTO_ARCHIVE_DURATION_DAYS_30 = 4;
+  AUTO_ARCHIVE_DURATION_NEVER = 5;
+}

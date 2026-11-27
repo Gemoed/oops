@@ -21,6 +21,7 @@ package com.common.lore.core.model.browser
 data class PartitionedTabs(
     val activeTabs: List<TabSummary> = emptyList(),
     val archivedTabs: List<TabSummary> = emptyList(),
+    val privateTabs: List<TabSummary> = emptyList(),
     val expiredTabIds: Set<String> = emptySet(),
     val selectedTabId: String? = null,
 )

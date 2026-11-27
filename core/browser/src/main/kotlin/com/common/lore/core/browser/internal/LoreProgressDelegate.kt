@@ -52,6 +52,14 @@ internal class LoreProgressDelegate(
                 progress = PROGRESS_STOP,
             )
         }
+        if (success) {
+            val currentUrl = controller.currentUrlForTab(tabId)
+            val currentTitle = controller.currentTitleForTab(tabId)
+            if (currentUrl.isNotBlank()) {
+                controller.emitVisitedPageIfNormal(tabId, currentUrl, currentTitle)
+                controller.captureThumbnailIfSelected(tabId)
+            }
+        }
     }
 
     override fun onSecurityChange(

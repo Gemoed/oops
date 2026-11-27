@@ -16,16 +16,25 @@
 package com.common.lore.feature.browser.impl
 
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.test.repository.TestBookmarkRepository
+import com.common.lore.core.data.test.repository.TestHistoryRepository
+import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,6 +54,8 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BrowserViewModelTest {
@@ -52,57 +64,36 @@ class BrowserViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     private lateinit var controller: FakeBrowserController
+    private lateinit var bookmarkRepository: TestBookmarkRepository
+    private lateinit var historyRepository: TestHistoryRepository
+    private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var viewModel: BrowserViewModel
 
     @Before
     fun setup() {
         controller = FakeBrowserController()
+        bookmarkRepository = TestBookmarkRepository()
+        historyRepository = TestHistoryRepository()
+        userDataRepository = TestUserDataRepository()
         viewModel = BrowserViewModel(
             controller = controller,
             resolveNavigationInput = ResolveNavigationInputUseCase(),
             getPartitionedTabs = GetPartitionedTabsUseCase(),
+            bookmarkRepository = bookmarkRepository,
+            historyRepository = historyRepository,
+            userDataRepository = userDataRepository,
         )
     }
 
     @Test
-    fun `initial state is empty start with zero active tabs`() = runTest {
+    fun `initial state is empty start with zero active tabs and closed sheets`() = runTest {
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertTrue(active.isEmptyStart)
+        assertFalse(active.hasActivePage)
         assertEquals(0, active.activeTabCount)
-        assertEquals("", active.addressBarInput)
-        assertFalse(active.isAddressBarEditing)
-    }
-
-    @Test
-    fun `submitting bare domain normalizes to https and implicitly creates a tab`() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect()
-        }
-
-        viewModel.onAddressFocusChanged(true)
-        viewModel.onAddressInputChanged("example.org")
-        viewModel.onSubmitAddress()
-
-        assertEquals(listOf("https://example.org"), controller.loadedUrls)
-        val updated = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
-        assertFalse(updated.isAddressBarEditing)
-        assertFalse(updated.isEmptyStart)
-        assertEquals(1, updated.activeTabCount)
-        assertEquals("https://example.org", updated.addressBarInput)
-    }
-
-    @Test
-    fun `submitting search query navigates to google search`() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect()
-        }
-
-        viewModel.onSubmitAddress("kotlin coroutines")
-
-        assertEquals(
-            listOf("https://www.google.com/search?q=kotlin%20coroutines"),
-            controller.loadedUrls,
-        )
+        assertTrue(active.tabPreviews.isEmpty())
+        assertNull(active.searchSheet)
+        assertFalse(active.isPageOptionsOpen)
     }
 
     @Test
@@ -139,57 +130,312 @@ class BrowserViewModelTest {
 
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(2, active.activeTabCount)
+        assertEquals(listOf("active-2", "active-1"), active.tabPreviews.map { it.id })
         assertFalse(active.isEmptyStart)
+        assertTrue(active.hasActivePage)
     }
 
     @Test
-    fun `editing input is preserved while focused and syncs on blur`() = runTest {
+    fun `tabPreviews orders most recent background tab behind selected tab and isolates private mode`() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
 
-        controller.state.value = BrowserSessionState(currentUrl = "https://lore.test")
-        assertEquals(
-            "https://lore.test",
-            assertIs<BrowserUiState.Active>(viewModel.uiState.value).addressBarInput,
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "n1",
+                    url = "https://one.test",
+                    createdAtEpochMs = now - 120_000L,
+                    lastAccessedAtEpochMs = now - 120_000L,
+                ),
+                TabSummary(
+                    id = "n2",
+                    url = "https://two.test",
+                    createdAtEpochMs = now - 60_000L,
+                    lastAccessedAtEpochMs = now - 60_000L,
+                ),
+                TabSummary(
+                    id = "n3",
+                    url = "https://three.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "p1",
+                    url = "https://priv.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                    isPrivate = true,
+                ),
+            ),
+            selectedTabId = "n1",
         )
+        controller.state.value = BrowserSessionState(currentUrl = "https://one.test", isPrivate = false)
 
-        viewModel.onAddressFocusChanged(true)
-        viewModel.onAddressInputChanged("draft")
-        controller.state.value = BrowserSessionState(currentUrl = "https://changed.test")
-        val whileEditing = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
-        assertEquals("draft", whileEditing.addressBarInput)
+        val normalState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertEquals(listOf("n3", "n1"), normalState.tabPreviews.map { it.id })
 
-        viewModel.onAddressFocusChanged(false)
-        val afterBlur = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
-        assertEquals("https://changed.test", afterBlur.addressBarInput)
+        controller.tabs.value = controller.tabs.value.copy(selectedTabId = "p1")
+        controller.state.value = BrowserSessionState(currentUrl = "https://priv.test", isPrivate = true)
+
+        val privateState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertEquals(listOf("p1"), privateState.tabPreviews.map { it.id })
     }
 
     @Test
-    fun `reloadOrStop dispatches stop when loading and reload when idle`() {
-        controller.state.value = BrowserSessionState(isLoading = true)
+    fun `onOpenNewTabSearch from normal tab defaults isPrivate false and shows deduplicated recent history`() = runTest {
+        historyRepository.sendHistory(
+            listOf(
+                HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L),
+                HistoryEntry("h2", "https://kotlinlang.org", "Kotlin Older", 19_999L, 1_000L),
+                HistoryEntry("h3", "https://example.org", "Example", 20_000L, 1_500L),
+            ),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+
+        val sheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals(SearchSheetTarget.NEW_TAB, sheet.target)
+        assertEquals("", sheet.query)
+        assertFalse(sheet.isPrivate)
+        assertTrue(sheet.canTogglePrivate)
+        assertEquals(listOf("https://kotlinlang.org", "https://example.org"), sheet.historyItems.map { it.url })
+    }
+
+    @Test
+    fun `onOpenNewTabSearch from private tab defaults isPrivate true and hides history while query is blank`() = runTest {
+        historyRepository.sendHistory(
+            listOf(
+                HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L),
+                HistoryEntry("h2", "https://example.org", "Example", 20_000L, 1_000L),
+            ),
+        )
+        controller.state.value = BrowserSessionState(currentUrl = "https://duckduckgo.com", isPrivate = true)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+
+        val emptyPrivateSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertTrue(emptyPrivateSheet.isPrivate)
+        assertTrue(emptyPrivateSheet.historyItems.isEmpty())
+
+        viewModel.onSearchQueryChanged("kot")
+        val typedPrivateSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals(listOf("https://kotlinlang.org"), typedPrivateSheet.historyItems.map { it.url })
+
+        viewModel.onClearSearchQuery()
+        val clearedPrivateSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertTrue(clearedPrivateSheet.historyItems.isEmpty())
+
+        viewModel.onToggleSearchPrivateMode()
+        val toggledNormalSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertFalse(toggledNormalSheet.isPrivate)
+        assertEquals(2, toggledNormalSheet.historyItems.size)
+    }
+
+    @Test
+    fun `submitting query or tapping history or bookmark in NEW_TAB opens new normal or private tab`() = runTest {
+        val historyItem = HistoryEntry("h1", "https://example.org", "Example", 20_000L, 2_000L)
+        val bookmark = BookmarkItem("b1", "https://kotlinlang.org", "Kotlin", 1_000L)
+        historyRepository.sendHistory(listOf(historyItem))
+        bookmarkRepository.sendBookmarks(listOf(bookmark))
+        userDataRepository.setSearchEngine(SearchEngineId.DUCKDUCKGO)
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        // Submit URL with Private OFF -> new normal tab
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("developer.android.com")
+        viewModel.onSubmitSearchInput()
+        assertEquals(
+            listOf(FakeNewTabCall(url = "https://developer.android.com", isPrivate = false)),
+            controller.newTabCalls,
+        )
+        assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+
+        // Tap history item with Private ON -> new private tab
+        viewModel.onOpenNewTabSearch()
+        viewModel.onToggleSearchPrivateMode()
+        viewModel.onOpenHistoryItemFromSheet(historyItem)
+        assertEquals(
+            FakeNewTabCall(url = "https://example.org", isPrivate = true),
+            controller.newTabCalls.last(),
+        )
+        assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+
+        // Submit search query with configured engine after toggling back to Normal -> DuckDuckGo search
+        viewModel.onOpenNewTabSearch()
+        viewModel.onToggleSearchPrivateMode()
+        viewModel.onSearchQueryChanged("privacy browser")
+        val searchState = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals("DuckDuckGo", searchState.searchEngineName)
+        viewModel.onSubmitSearchInput()
+        assertEquals(
+            FakeNewTabCall(url = "https://duckduckgo.com/?q=privacy%20browser", isPrivate = false),
+            controller.newTabCalls.last(),
+        )
+
+        // Tap matching bookmark from sheet with Private ON -> opens in new private tab
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("kot")
+        val bookmarkSearchState = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals(listOf("b1"), bookmarkSearchState.bookmarkMatches.map { it.id })
+        viewModel.onToggleSearchPrivateMode()
+        viewModel.onOpenBookmarkFromSheet(bookmark)
+        assertEquals(
+            FakeNewTabCall(url = "https://kotlinlang.org", isPrivate = true),
+            controller.newTabCalls.last(),
+        )
+    }
+
+    @Test
+    fun `submitting blank or whitespace query in search sheet is a no-op`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("   ")
+        viewModel.onSubmitSearchInput()
+
+        assertTrue(controller.newTabCalls.isEmpty())
+        assertTrue(controller.openedInActiveOrNew.isEmpty())
+        assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+    }
+
+    @Test
+    fun `onDeleteHistoryItemFromSheet deletes immediately without resetting query`() = runTest {
+        val h1 = HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L)
+        val h2 = HistoryEntry("h2", "https://kotlin.guide", "Kotlin Guide", 20_000L, 1_000L)
+        historyRepository.sendHistory(listOf(h1, h2))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("kotlin")
+        viewModel.onDeleteHistoryItemFromSheet(h1)
+
+        val sheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals("kotlin", sheet.query)
+        assertEquals(listOf("h2"), sheet.historyItems.map { it.id })
+        assertEquals(listOf("h2"), historyRepository.observeHistory("").first().map { it.id })
+    }
+
+    @Test
+    fun `onOpenPageOptions and onEditCurrentUrl prefill url with locked private toggle and navigate active tab`() = runTest {
+        controller.state.value = BrowserSessionState(
+            currentUrl = "https://example.org",
+            isPrivate = true,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenPageOptions()
+        assertTrue(assertIs<BrowserUiState.Active>(viewModel.uiState.value).isPageOptionsOpen)
+
+        viewModel.onEditCurrentUrl()
+        val activeAfterEdit = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertFalse(activeAfterEdit.isPageOptionsOpen)
+        val editSheet = assertNotNull(activeAfterEdit.searchSheet)
+        assertEquals(SearchSheetTarget.EDIT_CURRENT_TAB, editSheet.target)
+        assertEquals("https://example.org", editSheet.query)
+        assertTrue(editSheet.isPrivate)
+        assertFalse(editSheet.canTogglePrivate)
+
+        // Private toggle must stay locked in EDIT_CURRENT_TAB mode
+        viewModel.onToggleSearchPrivateMode()
+        assertTrue(assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet).isPrivate)
+
+        viewModel.onSearchQueryChanged("lore.app")
+        viewModel.onSubmitSearchInput()
+        assertEquals(listOf("https://lore.app"), controller.openedInActiveOrNew)
+        assertTrue(controller.newTabCalls.isEmpty())
+        assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+    }
+
+    @Test
+    fun `onToggleDesktopMode toggles desktop site on controller and closes page options`() = runTest {
+        controller.state.value = BrowserSessionState(
+            currentUrl = "https://example.org",
+            isDesktopMode = false,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenPageOptions()
+        assertTrue(assertIs<BrowserUiState.Active>(viewModel.uiState.value).isPageOptionsOpen)
+
+        viewModel.onToggleDesktopMode()
+        assertEquals(listOf(true), controller.desktopModeCalls)
+        assertFalse(assertIs<BrowserUiState.Active>(viewModel.uiState.value).isPageOptionsOpen)
+        assertTrue(assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.isDesktopMode)
+
+        viewModel.onToggleDesktopMode()
+        assertEquals(listOf(true, false), controller.desktopModeCalls)
+        assertFalse(assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.isDesktopMode)
+    }
+
+    @Test
+    fun `page actions reload, back, forward, bookmark, find in page, and new private tab delegate cleanly`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        controller.state.value = BrowserSessionState(
+            currentUrl = "https://example.org",
+            title = "Example",
+            isLoading = true,
+        )
         viewModel.onReloadOrStop()
         assertEquals(1, controller.stopCount)
-        assertEquals(0, controller.reloadCount)
 
-        controller.state.value = BrowserSessionState(isLoading = false)
-        viewModel.onReloadOrStop()
-        assertEquals(1, controller.reloadCount)
-    }
-
-    @Test
-    fun `retryLoad invokes controller reload and back forward delegate`() {
         controller.state.value = BrowserSessionState(
+            currentUrl = "https://example.org",
+            title = "Example",
+            isLoading = false,
             error = BrowserError("https://example.org", BrowserErrorType.OFFLINE),
         )
+        viewModel.onReloadOrStop()
         viewModel.onRetryLoad()
         viewModel.onGoBack()
         viewModel.onGoForward()
-
-        assertEquals(1, controller.reloadCount)
+        assertEquals(2, controller.reloadCount)
         assertEquals(1, controller.goBackCount)
         assertEquals(1, controller.goForwardCount)
+
+        viewModel.onToggleBookmark()
+        assertTrue(assertIs<BrowserUiState.Active>(viewModel.uiState.value).isCurrentPageBookmarked)
+
+        viewModel.onStartFindInPage()
+        viewModel.onFindInPageQueryChanged("compose")
+        viewModel.onFindNextInPage(true)
+        viewModel.onFindNextInPage(false)
+        viewModel.onClearFindInPage()
+        assertEquals(1, controller.findStartCount)
+        assertEquals(listOf("compose"), controller.findQueries)
+        assertEquals(listOf(true, false), controller.findNextDirections)
+        assertEquals(1, controller.findClearCount)
+
+        viewModel.onNewPrivateTab()
+        assertEquals(FakeNewTabCall(url = null, isPrivate = true), controller.newTabCalls.last())
     }
+
+    private data class FakeNewTabCall(
+        val url: String?,
+        val isPrivate: Boolean,
+    )
 
     private class FakeBrowserController : BrowserController {
         val state = MutableStateFlow(BrowserSessionState())
@@ -201,6 +447,9 @@ class BrowserViewModelTest {
         private val _persistedSnapshot = MutableSharedFlow<List<PersistedTab>>()
         override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()
 
+        private val _visitedPages = MutableSharedFlow<VisitedPageEvent>()
+        override val visitedPages: Flow<VisitedPageEvent> = _visitedPages.asSharedFlow()
+
         private val _interactionRequest = MutableStateFlow<BrowserInteractionRequest?>(null)
         override val interactionRequest: StateFlow<BrowserInteractionRequest?> = _interactionRequest.asStateFlow()
 
@@ -210,29 +459,19 @@ class BrowserViewModelTest {
         private val _userMessages = MutableSharedFlow<String>()
         override val userMessages: Flow<String> = _userMessages.asSharedFlow()
 
-        val loadedUrls = mutableListOf<String>()
+        val newTabCalls = mutableListOf<FakeNewTabCall>()
+        val openedInActiveOrNew = mutableListOf<String>()
+        val desktopModeCalls = mutableListOf<Boolean>()
         var reloadCount = 0
         var stopCount = 0
         var goBackCount = 0
         var goForwardCount = 0
+        var findStartCount = 0
+        val findQueries = mutableListOf<String>()
+        val findNextDirections = mutableListOf<Boolean>()
+        var findClearCount = 0
 
         override fun loadUrl(url: String) {
-            loadedUrls += url
-            val now = System.currentTimeMillis()
-            val selectedId = tabs.value.selectedTabId ?: "tab-1"
-            if (tabs.value.tabs.none { it.id == selectedId }) {
-                tabs.update { snapshot ->
-                    snapshot.copy(
-                        tabs = snapshot.tabs + TabSummary(
-                            id = selectedId,
-                            url = url,
-                            createdAtEpochMs = now,
-                            lastAccessedAtEpochMs = now,
-                        ),
-                        selectedTabId = selectedId,
-                    )
-                }
-            }
             state.update { it.copy(currentUrl = url, error = null) }
         }
 
@@ -253,13 +492,56 @@ class BrowserViewModelTest {
         }
 
         override fun exitFullscreen() = Unit
+
+        override fun setDesktopMode(enabled: Boolean) {
+            desktopModeCalls += enabled
+            state.update { it.copy(isDesktopMode = enabled) }
+        }
+
         override suspend fun processBackPressed(): Boolean = false
-        override fun openNewTab(url: String?, parentTabId: String?, select: Boolean): String = "tab-new"
+
+        override fun openNewTab(
+            url: String?,
+            parentTabId: String?,
+            select: Boolean,
+            isPrivate: Boolean,
+        ): String {
+            newTabCalls += FakeNewTabCall(url = url, isPrivate = isPrivate)
+            val id = "tab-${newTabCalls.size}"
+            if (select) {
+                state.value = BrowserSessionState(
+                    currentUrl = url.orEmpty(),
+                    isPrivate = isPrivate,
+                    isDesktopMode = false,
+                )
+            }
+            return id
+        }
+
+        override fun openUrlInActiveOrNewTab(url: String) {
+            openedInActiveOrNew += url
+            state.update { it.copy(currentUrl = url, error = null) }
+        }
+
         override fun selectTab(tabId: String) = Unit
         override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
         override fun closeTabs(tabIds: Set<String>): Int = 0
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
+        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
+        override fun startFindInPage() {
+            findStartCount++
+        }
+        override fun findInPage(query: String) {
+            findQueries += query
+        }
+        override fun findNextInPage(forward: Boolean) {
+            findNextDirections += forward
+        }
+        override fun clearFindInPage() {
+            findClearCount++
+        }
         override fun trimMemory(level: Int) = Unit
         override fun flushActiveSessionState() = Unit
         override fun captureActiveThumbnail() = Unit

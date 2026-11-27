@@ -16,6 +16,7 @@
 package com.common.lore.core.domain
 
 import com.common.lore.core.model.browser.NavigationInput
+import com.common.lore.core.model.data.SearchEngineId
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -75,5 +76,22 @@ class ResolveNavigationInputUseCaseTest {
         val result = assertIs<NavigationInput.Search>(useCase("weather"))
         assertEquals("weather", result.query)
         assertEquals("https://www.google.com/search?q=weather", result.searchUrl)
+    }
+
+    @Test
+    fun `configured search engine and custom template govern search urls`() {
+        val ddg = assertIs<NavigationInput.Search>(
+            useCase("privacy", searchEngineId = SearchEngineId.DUCKDUCKGO),
+        )
+        assertEquals("https://duckduckgo.com/?q=privacy", ddg.searchUrl)
+
+        val custom = assertIs<NavigationInput.Search>(
+            useCase(
+                rawInput = "android news",
+                searchEngineId = SearchEngineId.CUSTOM,
+                customSearchUrl = "https://search.example.org/?q=%s",
+            ),
+        )
+        assertEquals("https://search.example.org/?q=android%20news", custom.searchUrl)
     }
 }

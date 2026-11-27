@@ -18,23 +18,37 @@ package com.common.lore.core.domain
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PartitionedTabs
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.AutoArchiveDuration
 import javax.inject.Inject
 
 /**
- * Partitions [BrowserTabsSnapshot] into active tabs, 24h-inactive archived tabs, and 30d-expired
- * tab IDs queued for permanent deletion.
+ * Partitions [BrowserTabsSnapshot] into active normal tabs, inactive archived normal tabs,
+ * ephemeral private tabs, and 30d-expired tab IDs queued for permanent deletion.
  */
 class GetPartitionedTabsUseCase @Inject constructor() {
     operator fun invoke(
         snapshot: BrowserTabsSnapshot,
+        autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
         nowEpochMs: Long = System.currentTimeMillis(),
     ): PartitionedTabs {
         val active = mutableListOf<TabSummary>()
         val archived = mutableListOf<TabSummary>()
+        val privateTabs = mutableListOf<TabSummary>()
         val expired = mutableSetOf<String>()
 
         for (tab in snapshot.tabs) {
-            when (TabLifecyclePolicy.classify(tab, snapshot.selectedTabId, nowEpochMs)) {
+            if (tab.isPrivate) {
+                privateTabs += tab
+                continue
+            }
+            when (
+                TabLifecyclePolicy.classify(
+                    tab = tab,
+                    selectedTabId = snapshot.selectedTabId,
+                    nowEpochMs = nowEpochMs,
+                    archiveInactivityMs = autoArchiveDuration.durationMs,
+                )
+            ) {
                 TabLifecycleCategory.ACTIVE -> active += tab
                 TabLifecycleCategory.ARCHIVED -> archived += tab
                 TabLifecycleCategory.EXPIRED -> expired += tab.id
@@ -44,6 +58,7 @@ class GetPartitionedTabsUseCase @Inject constructor() {
         return PartitionedTabs(
             activeTabs = active,
             archivedTabs = archived,
+            privateTabs = privateTabs,
             expiredTabIds = expired,
             selectedTabId = snapshot.selectedTabId,
         )

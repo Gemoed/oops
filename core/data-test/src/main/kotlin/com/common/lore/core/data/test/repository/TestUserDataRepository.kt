@@ -16,8 +16,11 @@
 package com.common.lore.core.data.test.repository
 
 import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +47,10 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
 
     override val userData: Flow<UserData> = _userData.filterNotNull()
 
+    init {
+        _userData.tryEmit(emptyUserData)
+    }
+
     override suspend fun setThemeBrand(themeBrand: ThemeBrand) {
         _userData.tryEmit(currentUserData.copy(themeBrand = themeBrand))
     }
@@ -54,6 +61,28 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
 
     override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) {
         _userData.tryEmit(currentUserData.copy(useDynamicColor = useDynamicColor))
+    }
+
+    override suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel) {
+        _userData.tryEmit(currentUserData.copy(trackingProtectionLevel = level))
+    }
+
+    override suspend fun setSearchEngine(
+        searchEngineId: SearchEngineId,
+        customUrlTemplate: String?,
+        customName: String?,
+    ) {
+        _userData.tryEmit(
+            currentUserData.copy(
+                searchEngineId = searchEngineId,
+                customSearchEngineUrl = customUrlTemplate ?: currentUserData.customSearchEngineUrl,
+                customSearchEngineName = customName ?: currentUserData.customSearchEngineName,
+            ),
+        )
+    }
+
+    override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {
+        _userData.tryEmit(currentUserData.copy(autoArchiveDuration = duration))
     }
 
     /**

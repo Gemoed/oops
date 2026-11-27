@@ -43,8 +43,11 @@ internal class LoreNavigationDelegate(
 
         controller.markNonInitialLoad(tabId)
         val defaultFavicon = deriveDefaultFaviconUrl(url)
+        var urlChanged = false
         controller.updateTabRecord(tabId) { record ->
-            val currentHost = Uri.parse(record.sessionState.currentUrl).host
+            val previousUrl = record.sessionState.currentUrl
+            urlChanged = previousUrl != url
+            val currentHost = Uri.parse(previousUrl).host
             val newHost = Uri.parse(url).host
             val nextFavicon = if (currentHost != null && currentHost == newHost && !record.faviconUrl.isNullOrBlank()) {
                 record.faviconUrl
@@ -55,9 +58,15 @@ internal class LoreNavigationDelegate(
                 faviconUrl = nextFavicon,
                 sessionState = record.sessionState.copy(
                     currentUrl = url,
+                    title = if (urlChanged) "" else record.sessionState.title,
                     error = null,
+                    findInPage = if (urlChanged) FindInPageMapper.cleared() else record.sessionState.findInPage,
                 ),
             )
+        }
+        if (urlChanged) {
+            controller.clearFinderForTab(tabId)
+            controller.emitVisitedPageIfNormal(tabId, url, "")
         }
     }
 

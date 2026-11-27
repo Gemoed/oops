@@ -17,6 +17,7 @@ package com.common.lore.feature.tabs.impl
 
 import app.cash.turbine.test
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.TabLifecyclePolicy
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
@@ -25,7 +26,12 @@ import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
+import com.common.lore.feature.tabs.impl.components.TabBrowsingMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,14 +56,17 @@ class TabsViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     private lateinit var controller: FakeTabsBrowserController
+    private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var viewModel: TabsViewModel
 
     @Before
     fun setup() {
         controller = FakeTabsBrowserController()
+        userDataRepository = TestUserDataRepository()
         viewModel = TabsViewModel(
             controller = controller,
             getPartitionedTabs = GetPartitionedTabsUseCase(),
+            userDataRepository = userDataRepository,
         )
     }
 
@@ -203,6 +212,139 @@ class TabsViewModelTest {
         }
     }
 
+    @Test
+    fun `private mode toggle separates private tabs and creates private new tabs`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "n1",
+                    url = "https://normal.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "p1",
+                    url = "https://private.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                    isPrivate = true,
+                ),
+            ),
+            selectedTabId = "n1",
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        val normalState = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
+        assertEquals(TabBrowsingMode.NORMAL, normalState.selectedMode)
+        assertEquals(listOf("n1"), normalState.activeTabs.map { it.id })
+        assertEquals(listOf("p1"), normalState.privateTabs.map { it.id })
+
+        viewModel.onSelectMode(TabBrowsingMode.PRIVATE)
+        assertEquals(TabBrowsingMode.PRIVATE, assertIs<TabsUiState.Ready>(viewModel.uiState.value).selectedMode)
+
+        viewModel.events.test {
+            viewModel.onNewTabClick()
+            assertEquals(TabsEvent.DismissSheet, awaitItem())
+        }
+        assertTrue(controller.tabs.value.tabs.last().isPrivate)
+    }
+
+    @Test
+    fun `autoArchiveDuration preference updates archived partitioning`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "active",
+                    url = "https://active.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "15h",
+                    url = "https://fifteen.test",
+                    createdAtEpochMs = now - 15L * 3_600_000L,
+                    lastAccessedAtEpochMs = now - 15L * 3_600_000L,
+                ),
+            ),
+            selectedTabId = "active",
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        assertEquals(listOf("active", "15h"), assertIs<TabsUiState.Ready>(viewModel.uiState.value).activeTabs.map { it.id })
+
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.HOURS_12)
+        val updated = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
+        assertEquals(listOf("active"), updated.activeTabs.map { it.id })
+        assertEquals(listOf("15h"), updated.archivedTabs.map { it.id })
+    }
+
+    @Test
+    fun `onToggleViewMode flips between stacked card and grid modes`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        assertFalse(assertIs<TabsUiState.Ready>(viewModel.uiState.value).isGridView)
+        viewModel.onToggleViewMode()
+        assertTrue(assertIs<TabsUiState.Ready>(viewModel.uiState.value).isGridView)
+        viewModel.onToggleViewMode()
+        assertFalse(assertIs<TabsUiState.Ready>(viewModel.uiState.value).isGridView)
+    }
+
+    @Test
+    fun `onClearAllTabsInMode closes active normal tabs with undo or private tabs without undo`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "n1",
+                    url = "https://one.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "n2",
+                    url = "https://two.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "p1",
+                    url = "https://priv.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                    isPrivate = true,
+                ),
+            ),
+            selectedTabId = "n1",
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.events.test {
+            viewModel.onClearAllTabsInMode()
+            val snack = assertIs<TabsEvent.ShowUndoSnackbar>(awaitItem())
+            assertTrue(snack.message.contains("2"))
+            assertTrue(assertIs<TabsUiState.Ready>(viewModel.uiState.value).activeTabs.isEmpty())
+            assertEquals(1, assertIs<TabsUiState.Ready>(viewModel.uiState.value).privateTabs.size)
+
+            viewModel.onSelectMode(TabBrowsingMode.PRIVATE)
+            viewModel.onClearAllTabsInMode()
+            expectNoEvents()
+            assertTrue(assertIs<TabsUiState.Ready>(viewModel.uiState.value).privateTabs.isEmpty())
+        }
+    }
+
     private class FakeTabsBrowserController : BrowserController {
         val tabs = MutableStateFlow(BrowserTabsSnapshot())
         override val tabsState: StateFlow<BrowserTabsSnapshot> = tabs.asStateFlow()
@@ -212,6 +354,9 @@ class TabsViewModelTest {
 
         private val _persistedSnapshot = MutableSharedFlow<List<PersistedTab>>()
         override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()
+
+        private val _visitedPages = MutableSharedFlow<VisitedPageEvent>()
+        override val visitedPages: Flow<VisitedPageEvent> = _visitedPages.asSharedFlow()
 
         private val _interactionRequest = MutableStateFlow<BrowserInteractionRequest?>(null)
         override val interactionRequest: StateFlow<BrowserInteractionRequest?> = _interactionRequest.asStateFlow()
@@ -227,16 +372,35 @@ class TabsViewModelTest {
         val purgedBatches = mutableListOf<Set<String>>()
         var undoCallCount = 0
 
-        override fun openNewTab(url: String?, parentTabId: String?, select: Boolean): String {
+        override fun openNewTab(
+            url: String?,
+            parentTabId: String?,
+            select: Boolean,
+            isPrivate: Boolean,
+        ): String {
             newTabCallCount++
             val now = System.currentTimeMillis()
             val id = "new-$newTabCallCount"
             tabs.value = tabs.value.copy(
-                tabs = tabs.value.tabs + TabSummary(id = id, url = url.orEmpty(), createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                tabs = tabs.value.tabs + TabSummary(
+                    id = id,
+                    url = url.orEmpty(),
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                    isPrivate = isPrivate,
+                ),
                 selectedTabId = if (select) id else tabs.value.selectedTabId,
             )
             return id
         }
+
+        override fun openUrlInActiveOrNewTab(url: String) = Unit
+        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
+        override fun startFindInPage() = Unit
+        override fun findInPage(query: String) = Unit
+        override fun findNextInPage(forward: Boolean) = Unit
+        override fun clearFindInPage() = Unit
 
         override fun selectTab(tabId: String) {
             selectedTabCalls += tabId
@@ -276,6 +440,7 @@ class TabsViewModelTest {
         override fun goBack() = Unit
         override fun goForward() = Unit
         override fun exitFullscreen() = Unit
+        override fun setDesktopMode(enabled: Boolean) = Unit
         override suspend fun processBackPressed(): Boolean = false
         override fun trimMemory(level: Int) = Unit
         override fun flushActiveSessionState() = Unit

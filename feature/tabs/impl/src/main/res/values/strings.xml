@@ -27,5 +27,15 @@
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>
     <string name="feature_tabs_impl_archived_cleared_message">Cleared %1$d archived tabs</string>
     <string name="feature_tabs_impl_empty_active">No open tabs</string>
+    <string name="feature_tabs_impl_empty_private">No private tabs</string>
+    <string name="feature_tabs_impl_mode_normal">Normal</string>
+    <string name="feature_tabs_impl_mode_private">Private</string>
+    <string name="feature_tabs_impl_new_private_tab">New private tab</string>
+    <string name="feature_tabs_impl_private_hint">Private tabs are not saved to history or restored after restart</string>
     <string name="feature_tabs_impl_selected_tab_cd">Current tab</string>
+    <string name="feature_tabs_impl_empty_subtitle">Tap + to start browsing</string>
+    <string name="feature_tabs_impl_grid_view">Grid view</string>
+    <string name="feature_tabs_impl_card_view">Card view</string>
+    <string name="feature_tabs_impl_clear">Clear</string>
+    <string name="feature_tabs_impl_settings">Settings</string>
 </resources>

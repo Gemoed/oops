@@ -18,66 +18,180 @@ package com.common.lore.feature.browser.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.repository.BookmarkRepository
+import com.common.lore.core.data.repository.HistoryRepository
+import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.NavigationInput
+import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+enum class SearchSheetTarget {
+    NEW_TAB,
+    EDIT_CURRENT_TAB,
+}
+
+data class SearchSheetState(
+    val target: SearchSheetTarget = SearchSheetTarget.NEW_TAB,
+    val query: String = "",
+    val isPrivate: Boolean = false,
+    val canTogglePrivate: Boolean = true,
+    val historyItems: List<HistoryEntry> = emptyList(),
+    val bookmarkMatches: List<BookmarkItem> = emptyList(),
+    val directNavigationUrl: String? = null,
+    val searchEngineName: String = "Google",
+)
 
 sealed interface BrowserUiState {
     data class Active(
         val session: BrowserSessionState = BrowserSessionState(),
-        val addressBarInput: String = "",
-        val isAddressBarEditing: Boolean = false,
         val activeInteraction: BrowserInteractionRequest? = null,
         val isEmptyStart: Boolean = true,
         val activeTabCount: Int = 0,
+        val tabPreviews: List<TabSummary> = emptyList(),
+        val isCurrentPageBookmarked: Boolean = false,
+        val startBookmarks: List<BookmarkItem> = emptyList(),
+        val searchSheet: SearchSheetState? = null,
+        val isPageOptionsOpen: Boolean = false,
+        val hasActivePage: Boolean = false,
     ) : BrowserUiState
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
     val controller: BrowserController,
     private val resolveNavigationInput: ResolveNavigationInputUseCase,
     private val getPartitionedTabs: GetPartitionedTabsUseCase,
+    private val bookmarkRepository: BookmarkRepository,
+    private val historyRepository: HistoryRepository,
+    userDataRepository: UserDataRepository,
 ) : ViewModel() {
 
-    private data class AddressEditState(
-        val input: String = "",
-        val isEditing: Boolean = false,
+    private data class SearchDraft(
+        val target: SearchSheetTarget,
+        val query: String,
+        val isPrivate: Boolean,
     )
 
-    private val addressEditState = MutableStateFlow(AddressEditState())
+    private data class BrowserCoreInputs(
+        val session: BrowserSessionState,
+        val tabsSnapshot: BrowserTabsSnapshot,
+        val interaction: BrowserInteractionRequest?,
+        val userData: UserData,
+    )
+
+    private data class BrowserOverlayInputs(
+        val searchDraft: SearchDraft?,
+        val isPageOptionsOpen: Boolean,
+        val isBookmarked: Boolean,
+        val sheetHistory: List<HistoryEntry>,
+        val bookmarks: List<BookmarkItem>,
+    )
+
+    private val searchDraft = MutableStateFlow<SearchDraft?>(null)
+    private val isPageOptionsOpen = MutableStateFlow(false)
+    private var latestUserData = UserData()
 
     val externalUriEvents: Flow<BrowserExternalUriEvent> = controller.externalUriEvents
     val userMessages: Flow<String> = controller.userMessages
 
-    val uiState: StateFlow<BrowserUiState> = combine(
+    private val isCurrentPageBookmarkedFlow = controller.sessionState
+        .map { it.currentUrl }
+        .distinctUntilChanged()
+        .flatMapLatest { url -> bookmarkRepository.isBookmarked(url) }
+
+    private val sheetHistoryFlow = searchDraft
+        .flatMapLatest { draft ->
+            when {
+                draft == null -> flowOf(emptyList())
+                draft.query.isBlank() && draft.isPrivate -> flowOf(emptyList())
+                else -> historyRepository.observeHistory(draft.query.trim())
+            }
+        }
+
+    private val coreInputsFlow = combine(
         controller.sessionState,
         controller.tabsState,
         controller.interactionRequest,
-        addressEditState,
-    ) { session, tabsSnapshot, interaction, edit ->
-        val partitioned = getPartitionedTabs(tabsSnapshot)
-        val isEmptyStart = tabsSnapshot.selectedTabId == null ||
-            (session.currentUrl.isBlank() && !session.isLoading && session.error == null)
-        val displayInput = if (edit.isEditing) edit.input else session.currentUrl
+        userDataRepository.userData,
+    ) { session, tabsSnapshot, interaction, userData ->
+        latestUserData = userData
+        BrowserCoreInputs(session, tabsSnapshot, interaction, userData)
+    }
+
+    private val overlayInputsFlow = combine(
+        searchDraft,
+        isPageOptionsOpen,
+        isCurrentPageBookmarkedFlow,
+        sheetHistoryFlow,
+        bookmarkRepository.observeBookmarks(),
+    ) { draft, pageOptionsOpen, isBookmarked, sheetHistory, bookmarks ->
+        BrowserOverlayInputs(draft, pageOptionsOpen, isBookmarked, sheetHistory, bookmarks)
+    }
+
+    val uiState: StateFlow<BrowserUiState> = combine(
+        coreInputsFlow,
+        overlayInputsFlow,
+    ) { core, overlay ->
+        val partitioned = getPartitionedTabs(
+            snapshot = core.tabsSnapshot,
+            autoArchiveDuration = core.userData.autoArchiveDuration,
+        )
+        val isEmptyStart = core.tabsSnapshot.selectedTabId == null ||
+            (core.session.currentUrl.isBlank() && !core.session.isLoading && core.session.error == null)
+        val currentModeTabs = if (core.session.isPrivate) {
+            partitioned.privateTabs
+        } else {
+            partitioned.activeTabs
+        }
+        val tabCount = currentModeTabs.size
+        val tabPreviews = selectBottomBarPreviews(
+            tabs = currentModeTabs,
+            selectedTabId = partitioned.selectedTabId,
+        )
+        val searchSheetState = overlay.searchDraft?.let { draft ->
+            buildSearchSheetState(
+                draft = draft,
+                sheetHistory = overlay.sheetHistory,
+                bookmarks = overlay.bookmarks,
+                userData = core.userData,
+            )
+        }
         BrowserUiState.Active(
-            session = session,
-            addressBarInput = displayInput,
-            isAddressBarEditing = edit.isEditing,
-            activeInteraction = interaction,
+            session = core.session,
+            activeInteraction = core.interaction,
             isEmptyStart = isEmptyStart,
-            activeTabCount = partitioned.activeTabs.size,
+            activeTabCount = tabCount,
+            tabPreviews = tabPreviews,
+            isCurrentPageBookmarked = overlay.isBookmarked,
+            startBookmarks = overlay.bookmarks,
+            searchSheet = searchSheetState,
+            isPageOptionsOpen = overlay.isPageOptionsOpen,
+            hasActivePage = !isEmptyStart && core.session.currentUrl.isNotBlank(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -85,68 +199,155 @@ class BrowserViewModel @Inject constructor(
         initialValue = BrowserUiState.Active(),
     )
 
-    fun onAddressFocusChanged(focused: Boolean) {
-        val currentUrl = controller.sessionState.value.currentUrl
-        addressEditState.value = if (focused) {
-            AddressEditState(
-                input = if (addressEditState.value.isEditing) {
-                    addressEditState.value.input
-                } else {
-                    currentUrl
-                },
-                isEditing = true,
+    fun onOpenNewTabSearch() {
+        isPageOptionsOpen.value = false
+        searchDraft.value = SearchDraft(
+            target = SearchSheetTarget.NEW_TAB,
+            query = "",
+            isPrivate = controller.sessionState.value.isPrivate,
+        )
+    }
+
+    fun onEditCurrentUrl() {
+        val session = controller.sessionState.value
+        isPageOptionsOpen.value = false
+        searchDraft.value = SearchDraft(
+            target = SearchSheetTarget.EDIT_CURRENT_TAB,
+            query = session.currentUrl,
+            isPrivate = session.isPrivate,
+        )
+    }
+
+    fun onDismissSearchSheet() {
+        searchDraft.value = null
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        searchDraft.update { current ->
+            current?.copy(query = query)
+        }
+    }
+
+    fun onClearSearchQuery() {
+        searchDraft.update { current ->
+            current?.copy(query = "")
+        }
+    }
+
+    fun onToggleSearchPrivateMode() {
+        searchDraft.update { current ->
+            if (current == null || current.target != SearchSheetTarget.NEW_TAB) {
+                current
+            } else {
+                current.copy(isPrivate = !current.isPrivate)
+            }
+        }
+    }
+
+    fun onSubmitSearchInput(rawInput: String = searchDraft.value?.query.orEmpty()) {
+        val draft = searchDraft.value ?: return
+        val resolvedUrl = when (
+            val resolved = resolveNavigationInput(
+                rawInput = rawInput,
+                searchEngineId = latestUserData.searchEngineId,
+                customSearchUrl = latestUserData.customSearchEngineUrl,
             )
-        } else {
-            AddressEditState(
-                input = currentUrl,
-                isEditing = false,
+        ) {
+            is NavigationInput.Url -> resolved.normalizedUrl
+            is NavigationInput.Search -> resolved.searchUrl
+            NavigationInput.Empty -> return
+        }
+        navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
+    }
+
+    fun onOpenHistoryItemFromSheet(entry: HistoryEntry) {
+        val draft = searchDraft.value ?: return
+        navigateFromSheet(draft = draft, resolvedUrl = entry.url)
+    }
+
+    fun onOpenBookmarkFromSheet(bookmark: BookmarkItem) {
+        val draft = searchDraft.value ?: return
+        navigateFromSheet(draft = draft, resolvedUrl = bookmark.url)
+    }
+
+    fun onDeleteHistoryItemFromSheet(entry: HistoryEntry) {
+        viewModelScope.launch {
+            historyRepository.deleteEntry(entry.id)
+        }
+    }
+
+    fun onOpenPageOptions() {
+        searchDraft.value = null
+        isPageOptionsOpen.value = true
+    }
+
+    fun onDismissPageOptions() {
+        isPageOptionsOpen.value = false
+    }
+
+    fun onToggleDesktopMode() {
+        val currentDesktop = controller.sessionState.value.isDesktopMode
+        isPageOptionsOpen.value = false
+        controller.setDesktopMode(!currentDesktop)
+    }
+
+    fun onBookmarkClick(bookmark: BookmarkItem) {
+        controller.openUrlInActiveOrNewTab(bookmark.url)
+    }
+
+    fun onToggleBookmark() {
+        isPageOptionsOpen.value = false
+        val session = controller.sessionState.value
+        val url = session.currentUrl.trim()
+        if (url.isEmpty()) return
+        viewModelScope.launch {
+            bookmarkRepository.toggleBookmark(
+                url = url,
+                title = session.title.ifBlank { url },
             )
         }
     }
 
-    fun onAddressInputChanged(input: String) {
-        addressEditState.value = AddressEditState(input = input, isEditing = true)
+    fun onNewPrivateTab() {
+        isPageOptionsOpen.value = false
+        controller.openNewTab(url = null, parentTabId = null, select = true, isPrivate = true)
     }
 
-    fun onClearAddressInput() {
-        addressEditState.value = AddressEditState(input = "", isEditing = true)
+    fun onStartFindInPage() {
+        isPageOptionsOpen.value = false
+        controller.startFindInPage()
     }
 
-    fun onSubmitAddress(rawInput: String = addressEditState.value.input) {
-        when (val resolved = resolveNavigationInput(rawInput)) {
-            is NavigationInput.Url -> {
-                addressEditState.value = AddressEditState(
-                    input = resolved.normalizedUrl,
-                    isEditing = false,
-                )
-                controller.loadUrl(resolved.normalizedUrl)
-            }
+    fun onFindInPageQueryChanged(query: String) {
+        controller.findInPage(query)
+    }
 
-            is NavigationInput.Search -> {
-                addressEditState.value = AddressEditState(
-                    input = resolved.searchUrl,
-                    isEditing = false,
-                )
-                controller.loadUrl(resolved.searchUrl)
-            }
+    fun onFindNextInPage(forward: Boolean) {
+        controller.findNextInPage(forward)
+    }
 
-            NavigationInput.Empty -> Unit
-        }
+    fun onClearFindInPage() {
+        controller.clearFindInPage()
     }
 
     fun onOpenTabsRequested() {
+        searchDraft.value = null
+        isPageOptionsOpen.value = false
         controller.captureActiveThumbnail()
     }
 
     fun onGoBack() {
+        isPageOptionsOpen.value = false
         controller.goBack()
     }
 
     fun onGoForward() {
+        isPageOptionsOpen.value = false
         controller.goForward()
     }
 
     fun onReloadOrStop() {
+        isPageOptionsOpen.value = false
         if (controller.sessionState.value.isLoading) {
             controller.stopLoading()
         } else {
@@ -210,5 +411,97 @@ class BrowserViewModel @Inject constructor(
             is BrowserInteractionRequest.DownloadConfirmation ->
                 controller.resolveDownload(request.requestId, confirmed = false)
         }
+    }
+
+    private fun navigateFromSheet(draft: SearchDraft, resolvedUrl: String) {
+        searchDraft.value = null
+        when (draft.target) {
+            SearchSheetTarget.NEW_TAB -> {
+                controller.openNewTab(
+                    url = resolvedUrl,
+                    parentTabId = null,
+                    select = true,
+                    isPrivate = draft.isPrivate,
+                )
+            }
+            SearchSheetTarget.EDIT_CURRENT_TAB -> {
+                controller.openUrlInActiveOrNewTab(resolvedUrl)
+            }
+        }
+    }
+
+    private fun buildSearchSheetState(
+        draft: SearchDraft,
+        sheetHistory: List<HistoryEntry>,
+        bookmarks: List<BookmarkItem>,
+        userData: UserData,
+    ): SearchSheetState {
+        val trimmed = draft.query.trim()
+        val dedupedHistory = if (trimmed.isEmpty() && draft.isPrivate) {
+            emptyList()
+        } else {
+            deduplicateHistoryByUrl(sheetHistory)
+        }
+        val bookmarkMatches = if (trimmed.isEmpty()) {
+            emptyList()
+        } else {
+            val lowered = trimmed.lowercase()
+            bookmarks.filter {
+                it.title.lowercase().contains(lowered) ||
+                    it.url.lowercase().contains(lowered)
+            }
+        }
+        val directUrl = if (trimmed.isEmpty()) {
+            null
+        } else {
+            (
+                resolveNavigationInput(
+                    rawInput = draft.query,
+                    searchEngineId = userData.searchEngineId,
+                    customSearchUrl = userData.customSearchEngineUrl,
+                ) as? NavigationInput.Url
+                )?.normalizedUrl
+        }
+        return SearchSheetState(
+            target = draft.target,
+            query = draft.query,
+            isPrivate = draft.isPrivate,
+            canTogglePrivate = draft.target == SearchSheetTarget.NEW_TAB,
+            historyItems = dedupedHistory,
+            bookmarkMatches = bookmarkMatches,
+            directNavigationUrl = directUrl,
+            searchEngineName = userData.searchEngineId.displayName(),
+        )
+    }
+
+    private fun deduplicateHistoryByUrl(entries: List<HistoryEntry>): List<HistoryEntry> {
+        val seenUrls = HashSet<String>()
+        return entries
+            .asSequence()
+            .sortedByDescending { it.lastVisitedEpochMs }
+            .filter { seenUrls.add(it.url) }
+            .toList()
+    }
+
+    private fun selectBottomBarPreviews(
+        tabs: List<TabSummary>,
+        selectedTabId: String?,
+    ): List<TabSummary> {
+        if (tabs.isEmpty()) return emptyList()
+        if (tabs.size == 1) return listOf(tabs.first())
+        val front = tabs.firstOrNull { it.id == selectedTabId } ?: tabs.last()
+        val back = tabs
+            .asSequence()
+            .filterNot { it.id == front.id }
+            .maxByOrNull { it.lastAccessedAtEpochMs }
+        return listOfNotNull(back, front)
+    }
+
+    private fun SearchEngineId.displayName(): String = when (this) {
+        SearchEngineId.GOOGLE -> "Google"
+        SearchEngineId.DUCKDUCKGO -> "DuckDuckGo"
+        SearchEngineId.KAGI -> "Kagi"
+        SearchEngineId.BRAVE -> "Brave"
+        SearchEngineId.CUSTOM -> "Custom"
     }
 }

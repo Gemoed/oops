@@ -18,8 +18,11 @@ package com.common.lore.core.data.repository
 import com.common.lore.core.datastore.LorePreferencesDataSource
 import com.common.lore.core.datastore.UserPreferences
 import com.common.lore.core.datastore.test.InMemoryDataStore
+import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -85,5 +88,18 @@ class OfflineFirstUserDataRepositoryTest {
             true,
             subject.userData.first().useDynamicColor,
         )
+    }
+
+    @Test
+    fun offlineFirstUserDataRepository_privacy_search_and_archive_delegate_to_preferences() = runTest {
+        subject.setTrackingProtectionLevel(TrackingProtectionLevel.STRICT)
+        subject.setSearchEngine(SearchEngineId.BRAVE, "https://custom.example/?q=%s")
+        subject.setAutoArchiveDuration(AutoArchiveDuration.DAYS_30)
+
+        val userData = subject.userData.first()
+        assertEquals(TrackingProtectionLevel.STRICT, userData.trackingProtectionLevel)
+        assertEquals(SearchEngineId.BRAVE, userData.searchEngineId)
+        assertEquals("https://custom.example/?q=%s", userData.customSearchEngineUrl)
+        assertEquals(AutoArchiveDuration.DAYS_30, userData.autoArchiveDuration)
     }
 }

@@ -17,16 +17,68 @@ package com.common.lore.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.common.lore.core.database.dao.BookmarkDao
+import com.common.lore.core.database.dao.HistoryDao
 import com.common.lore.core.database.dao.TabDao
+import com.common.lore.core.database.model.BookmarkEntity
+import com.common.lore.core.database.model.HistoryEntity
 import com.common.lore.core.database.model.TabEntity
 
 @Database(
     entities = [
         TabEntity::class,
+        HistoryEntity::class,
+        BookmarkEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 internal abstract class LoreDatabase : RoomDatabase() {
     abstract fun tabDao(): TabDao
+    abstract fun historyDao(): HistoryDao
+    abstract fun bookmarkDao(): BookmarkDao
+}
+
+internal object LoreDatabaseMigrations {
+    val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `history` (
+                    `id` TEXT NOT NULL,
+                    `url` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `visit_day` INTEGER NOT NULL,
+                    `last_visited_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_history_url_visit_day` ON `history` (`url`, `visit_day`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_history_last_visited_epoch_ms` ON `history` (`last_visited_epoch_ms`)",
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `bookmarks` (
+                    `id` TEXT NOT NULL,
+                    `url` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `created_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_bookmarks_url` ON `bookmarks` (`url`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_bookmarks_created_at_epoch_ms` ON `bookmarks` (`created_at_epoch_ms`)",
+            )
+        }
+    }
 }

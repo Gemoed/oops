@@ -17,6 +17,10 @@ package com.common.lore.core.data.di
 
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.browser.TabSessionSynchronizer
+import com.common.lore.core.data.repository.BookmarkRepository
+import com.common.lore.core.data.repository.HistoryRepository
+import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
+import com.common.lore.core.data.repository.OfflineFirstHistoryRepository
 import com.common.lore.core.data.repository.OfflineFirstTabRepository
 import com.common.lore.core.data.repository.OfflineFirstUserDataRepository
 import com.common.lore.core.data.repository.TabRepository
@@ -45,6 +49,16 @@ abstract class DataModule {
     internal abstract fun bindsTabRepository(
         tabRepository: OfflineFirstTabRepository,
     ): TabRepository
+
+    @Binds
+    internal abstract fun bindsHistoryRepository(
+        historyRepository: OfflineFirstHistoryRepository,
+    ): HistoryRepository
+
+    @Binds
+    internal abstract fun bindsBookmarkRepository(
+        bookmarkRepository: OfflineFirstBookmarkRepository,
+    ): BookmarkRepository
 
     @Binds
     internal abstract fun bindsTabSessionSynchronizer(

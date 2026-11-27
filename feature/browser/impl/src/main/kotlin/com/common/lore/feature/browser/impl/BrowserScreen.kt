@@ -17,6 +17,8 @@ package com.common.lore.feature.browser.impl
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -44,7 +46,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
@@ -76,11 +80,19 @@ import com.common.lore.core.browser.BrowserSurface
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserInteractionRequest
+import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.feature.browser.impl.components.BrowserBottomBar
 import com.common.lore.feature.browser.impl.components.BrowserErrorOverlay
 import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
+import com.common.lore.feature.browser.impl.components.BrowserLoadingBar
+import com.common.lore.feature.browser.impl.components.FindInPageBar
+import com.common.lore.feature.browser.impl.components.NewTabSearchBottomSheet
+import com.common.lore.feature.browser.impl.components.PageOptionsBottomSheet
+import com.common.lore.feature.browser.impl.components.PrivateModeBanner
+import com.common.lore.feature.browser.impl.components.StartBookmarksSection
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,11 +100,16 @@ internal fun BrowserRoute(
     onOpenTabs: () -> Unit,
     onShowSnackbar: suspend (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenHistory: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val noExternalAppMessage = stringResource(R.string.feature_browser_impl_no_external_app)
+    val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
 
     LaunchedEffect(viewModel) {
         viewModel.externalUriEvents.collect { event ->
@@ -112,19 +129,62 @@ internal fun BrowserRoute(
     BrowserScreen(
         controller = viewModel.controller,
         uiState = uiState,
-        onAddressFocusChanged = viewModel::onAddressFocusChanged,
-        onAddressInputChanged = viewModel::onAddressInputChanged,
-        onClearAddressInput = viewModel::onClearAddressInput,
-        onSubmitAddress = viewModel::onSubmitAddress,
+        onOpenTabs = {
+            viewModel.onOpenTabsRequested()
+            onOpenTabs()
+        },
+        onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
+        onDismissSearchSheet = viewModel::onDismissSearchSheet,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onClearSearchQuery = viewModel::onClearSearchQuery,
+        onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
+        onSubmitSearchInput = viewModel::onSubmitSearchInput,
+        onOpenHistoryItemFromSheet = viewModel::onOpenHistoryItemFromSheet,
+        onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
+        onOpenBookmarkFromSheet = viewModel::onOpenBookmarkFromSheet,
+        onOpenPageOptions = viewModel::onOpenPageOptions,
+        onDismissPageOptions = viewModel::onDismissPageOptions,
+        onEditCurrentUrl = viewModel::onEditCurrentUrl,
+        onToggleDesktopMode = viewModel::onToggleDesktopMode,
+        onBookmarkClick = viewModel::onBookmarkClick,
+        onToggleBookmark = viewModel::onToggleBookmark,
+        onStartFindInPage = viewModel::onStartFindInPage,
+        onFindInPageQueryChanged = viewModel::onFindInPageQueryChanged,
+        onFindNextInPage = viewModel::onFindNextInPage,
+        onClearFindInPage = viewModel::onClearFindInPage,
+        onShareLink = {
+            viewModel.onDismissPageOptions()
+            val session = (uiState as? BrowserUiState.Active)?.session
+            if (session != null && session.currentUrl.isNotBlank()) {
+                sharePageLink(context, session.title, session.currentUrl)
+            }
+        },
+        onCopyLink = {
+            viewModel.onDismissPageOptions()
+            val url = (uiState as? BrowserUiState.Active)?.session?.currentUrl.orEmpty()
+            if (url.isNotBlank()) {
+                copyTextToClipboard(context, url)
+                scope.launch { onShowSnackbar(copiedUrlMessage) }
+            }
+        },
+        onNewPrivateTab = viewModel::onNewPrivateTab,
+        onOpenHistory = {
+            viewModel.onDismissPageOptions()
+            onOpenHistory()
+        },
+        onOpenBookmarks = {
+            viewModel.onDismissPageOptions()
+            onOpenBookmarks()
+        },
+        onOpenSettings = {
+            viewModel.onDismissPageOptions()
+            onOpenSettings()
+        },
         onGoBack = viewModel::onGoBack,
         onGoForward = viewModel::onGoForward,
         onReloadOrStop = viewModel::onReloadOrStop,
         onRetryLoad = viewModel::onRetryLoad,
         onExitFullscreen = viewModel::onExitFullscreen,
-        onOpenTabs = {
-            viewModel.onOpenTabsRequested()
-            onOpenTabs()
-        },
         onProcessBackPressed = viewModel::processBackPressed,
         onDismissActiveInteraction = viewModel::dismissActiveInteraction,
         onDismissScriptAlert = viewModel::onDismissScriptAlert,
@@ -138,20 +198,42 @@ internal fun BrowserRoute(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserScreen(
     controller: BrowserController,
     uiState: BrowserUiState,
-    onAddressFocusChanged: (Boolean) -> Unit,
-    onAddressInputChanged: (String) -> Unit,
-    onClearAddressInput: () -> Unit,
-    onSubmitAddress: (String) -> Unit,
+    onOpenTabs: () -> Unit,
+    onOpenNewTabSearch: () -> Unit,
+    onDismissSearchSheet: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onClearSearchQuery: () -> Unit,
+    onToggleSearchPrivateMode: () -> Unit,
+    onSubmitSearchInput: (String) -> Unit,
+    onOpenHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onDeleteHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
+    onOpenPageOptions: () -> Unit,
+    onDismissPageOptions: () -> Unit,
+    onEditCurrentUrl: () -> Unit,
+    onToggleDesktopMode: () -> Unit,
+    onBookmarkClick: (BookmarkItem) -> Unit,
+    onToggleBookmark: () -> Unit,
+    onStartFindInPage: () -> Unit,
+    onFindInPageQueryChanged: (String) -> Unit,
+    onFindNextInPage: (Boolean) -> Unit,
+    onClearFindInPage: () -> Unit,
+    onShareLink: () -> Unit,
+    onCopyLink: () -> Unit,
+    onNewPrivateTab: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
     onReloadOrStop: () -> Unit,
     onRetryLoad: () -> Unit,
     onExitFullscreen: () -> Unit,
-    onOpenTabs: () -> Unit,
     onProcessBackPressed: suspend () -> Boolean,
     onDismissActiveInteraction: () -> Unit,
     onDismissScriptAlert: (String) -> Unit,
@@ -168,14 +250,21 @@ internal fun BrowserScreen(
     val activeInteraction = activeState.activeInteraction
     val context = LocalContext.current
     val isInspectionMode = LocalInspectionMode.current
+    val bottomBarScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
 
     var requestDownloadConfirm by remember { mutableStateOf<(String) -> Unit>({ id -> onResolveDownload(id, true) }) }
 
     if (!isInspectionMode) {
         BrowserPlatformEffects(
             isFullscreen = session.isFullscreen,
+            isSearchSheetOpen = activeState.searchSheet != null,
+            isPageOptionsOpen = activeState.isPageOptionsOpen,
+            isFindInPageActive = session.findInPage.isActive,
             canGoBack = session.canGoBack,
             activeInteraction = activeInteraction,
+            onDismissSearchSheet = onDismissSearchSheet,
+            onDismissPageOptions = onDismissPageOptions,
+            onClearFindInPage = onClearFindInPage,
             onExitFullscreen = onExitFullscreen,
             onGoBack = onGoBack,
             onProcessBackPressed = onProcessBackPressed,
@@ -187,63 +276,121 @@ internal fun BrowserScreen(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .then(if (session.isFullscreen) Modifier else Modifier.statusBarsPadding()),
-        ) {
-            BrowserSurface(
-                controller = controller,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            if (activeState.isEmptyStart) {
-                EmptyStartView(modifier = Modifier.fillMaxSize())
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (session.isPrivate && !session.isFullscreen) {
+                PrivateModeBanner(modifier = Modifier.statusBarsPadding())
             }
-
-            session.error?.let { error ->
-                BrowserErrorOverlay(
-                    error = error,
-                    onRetry = onRetryLoad,
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+                    .then(
+                        if (session.isFullscreen || session.isPrivate) {
+                            Modifier
+                        } else {
+                            Modifier.statusBarsPadding()
+                        },
+                    ),
+            ) {
+                BrowserSurface(
+                    controller = controller,
                     modifier = Modifier.fillMaxSize(),
                 )
+
+                if (activeState.isEmptyStart) {
+                    EmptyStartView(
+                        bookmarks = activeState.startBookmarks,
+                        onBookmarkClick = onBookmarkClick,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                session.error?.let { error ->
+                    BrowserErrorOverlay(
+                        error = error,
+                        onRetry = onRetryLoad,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                if (!session.isFullscreen) {
+                    BrowserLoadingBar(
+                        isLoading = session.isLoading,
+                        progress = session.progress,
+                        isPrivate = session.isPrivate,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth(),
+                    )
+                }
             }
 
-            if (session.isLoading && session.progress in 1..99) {
-                LinearProgressIndicator(
-                    progress = { session.progress / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter),
+            if (!session.isFullscreen) {
+                val navBottomInsets = WindowInsets.navigationBars
+                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                val findBarInsets = WindowInsets.ime
+                    .union(WindowInsets.navigationBars)
+                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+
+                if (session.findInPage.isActive) {
+                    FindInPageBar(
+                        state = session.findInPage,
+                        onQueryChanged = onFindInPageQueryChanged,
+                        onFindPrevious = { onFindNextInPage(false) },
+                        onFindNext = { onFindNextInPage(true) },
+                        onClose = onClearFindInPage,
+                        modifier = Modifier.windowInsetsPadding(findBarInsets),
+                    )
+                }
+
+                BrowserBottomBar(
+                    activeTabCount = activeState.activeTabCount,
+                    tabPreviews = activeState.tabPreviews,
+                    isPrivate = session.isPrivate,
+                    onOpenTabs = onOpenTabs,
+                    onOpenNewTabSearch = onOpenNewTabSearch,
+                    onOpenPageOptions = onOpenPageOptions,
+                    scrollBehavior = bottomBarScrollBehavior,
+                    modifier = Modifier.windowInsetsPadding(navBottomInsets),
                 )
             }
         }
 
-        if (!session.isFullscreen) {
-            val bottomInsets = WindowInsets.ime
-                .union(WindowInsets.navigationBars)
-                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+        activeState.searchSheet?.let { sheetState ->
+            NewTabSearchBottomSheet(
+                state = sheetState,
+                onDismiss = onDismissSearchSheet,
+                onQueryChanged = onSearchQueryChanged,
+                onClearQuery = onClearSearchQuery,
+                onTogglePrivateMode = onToggleSearchPrivateMode,
+                onSubmit = onSubmitSearchInput,
+                onHistoryItemClick = onOpenHistoryItemFromSheet,
+                onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+                onBookmarkClick = onOpenBookmarkFromSheet,
+            )
+        }
 
-            BrowserBottomBar(
-                addressBarInput = activeState.addressBarInput,
-                isEditing = activeState.isAddressBarEditing,
-                isEmptyStart = activeState.isEmptyStart,
-                isLoading = session.isLoading,
-                isSecure = session.isSecure,
-                canGoBack = session.canGoBack,
-                canGoForward = session.canGoForward,
-                activeTabCount = activeState.activeTabCount,
-                onAddressFocusChanged = onAddressFocusChanged,
-                onAddressInputChanged = onAddressInputChanged,
-                onClearInput = onClearAddressInput,
-                onSubmitAddress = onSubmitAddress,
+        if (activeState.isPageOptionsOpen) {
+            PageOptionsBottomSheet(
+                session = session,
+                hasActivePage = activeState.hasActivePage,
+                isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
+                onDismiss = onDismissPageOptions,
                 onGoBack = onGoBack,
                 onGoForward = onGoForward,
+                onEditCurrentUrl = onEditCurrentUrl,
+                onCopyLink = onCopyLink,
                 onReloadOrStop = onReloadOrStop,
-                onOpenTabs = onOpenTabs,
-                modifier = Modifier.windowInsetsPadding(bottomInsets),
+                onToggleBookmark = onToggleBookmark,
+                onFindInPage = onStartFindInPage,
+                onShareLink = onShareLink,
+                onToggleDesktopMode = onToggleDesktopMode,
+                onNewPrivateTab = onNewPrivateTab,
+                onOpenHistory = onOpenHistory,
+                onOpenBookmarks = onOpenBookmarks,
+                onOpenSettings = onOpenSettings,
             )
         }
     }
@@ -276,8 +423,14 @@ internal fun BrowserScreen(
 @Composable
 private fun BrowserPlatformEffects(
     isFullscreen: Boolean,
+    isSearchSheetOpen: Boolean,
+    isPageOptionsOpen: Boolean,
+    isFindInPageActive: Boolean,
     canGoBack: Boolean,
     activeInteraction: BrowserInteractionRequest?,
+    onDismissSearchSheet: () -> Unit,
+    onDismissPageOptions: () -> Unit,
+    onClearFindInPage: () -> Unit,
     onExitFullscreen: () -> Unit,
     onGoBack: () -> Unit,
     onProcessBackPressed: suspend () -> Boolean,
@@ -359,10 +512,18 @@ private fun BrowserPlatformEffects(
         }
     }
 
-    val handleBack = activeInteraction != null || isFullscreen || canGoBack
+    val handleBack = activeInteraction != null ||
+        isSearchSheetOpen ||
+        isPageOptionsOpen ||
+        isFindInPageActive ||
+        isFullscreen ||
+        canGoBack
     BackHandler(enabled = handleBack) {
         when {
             activeInteraction != null -> onDismissActiveInteraction()
+            isSearchSheetOpen -> onDismissSearchSheet()
+            isPageOptionsOpen -> onDismissPageOptions()
+            isFindInPageActive -> onClearFindInPage()
             isFullscreen -> onExitFullscreen()
             else -> {
                 scope.launch {
@@ -377,7 +538,11 @@ private fun BrowserPlatformEffects(
 }
 
 @Composable
-private fun EmptyStartView(modifier: Modifier = Modifier) {
+private fun EmptyStartView(
+    bookmarks: List<BookmarkItem>,
+    onBookmarkClick: (BookmarkItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.background,
@@ -400,6 +565,13 @@ private fun EmptyStartView(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (bookmarks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(24.dp))
+                StartBookmarksSection(
+                    bookmarks = bookmarks,
+                    onBookmarkClick = onBookmarkClick,
+                )
+            }
         }
     }
 }
@@ -461,6 +633,27 @@ private fun launchExternalUri(context: Context, rawUri: String): Boolean = runCa
     true
 }.getOrDefault(false)
 
+private fun sharePageLink(context: Context, title: String, url: String) {
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        if (title.isNotBlank()) {
+            putExtra(Intent.EXTRA_SUBJECT, title)
+        }
+        putExtra(Intent.EXTRA_TEXT, url)
+    }
+    val chooser = Intent.createChooser(shareIntent, null).apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    runCatching { context.startActivity(chooser) }
+}
+
+private fun copyTextToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("URL", text))
+}
+
 private fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {
     if (rawTypes.isEmpty()) return arrayOf("*/*")
     val resolved = rawTypes.mapNotNull { entry ->
@@ -504,16 +697,37 @@ private fun BrowserScreenPreviewContent(uiState: BrowserUiState) {
     BrowserScreen(
         controller = PreviewBrowserController,
         uiState = uiState,
-        onAddressFocusChanged = {},
-        onAddressInputChanged = {},
-        onClearAddressInput = {},
-        onSubmitAddress = {},
+        onOpenTabs = {},
+        onOpenNewTabSearch = {},
+        onDismissSearchSheet = {},
+        onSearchQueryChanged = {},
+        onClearSearchQuery = {},
+        onToggleSearchPrivateMode = {},
+        onSubmitSearchInput = {},
+        onOpenHistoryItemFromSheet = {},
+        onDeleteHistoryItemFromSheet = {},
+        onOpenBookmarkFromSheet = {},
+        onOpenPageOptions = {},
+        onDismissPageOptions = {},
+        onEditCurrentUrl = {},
+        onToggleDesktopMode = {},
+        onBookmarkClick = {},
+        onToggleBookmark = {},
+        onStartFindInPage = {},
+        onFindInPageQueryChanged = {},
+        onFindNextInPage = {},
+        onClearFindInPage = {},
+        onShareLink = {},
+        onCopyLink = {},
+        onNewPrivateTab = {},
+        onOpenHistory = {},
+        onOpenBookmarks = {},
+        onOpenSettings = {},
         onGoBack = {},
         onGoForward = {},
         onReloadOrStop = {},
         onRetryLoad = {},
         onExitFullscreen = {},
-        onOpenTabs = {},
         onProcessBackPressed = { false },
         onDismissActiveInteraction = {},
         onDismissScriptAlert = {},

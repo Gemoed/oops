@@ -18,7 +18,7 @@ package com.common.lore.core.domain
 import com.common.lore.core.model.browser.TabSummary
 
 /**
- * Classification of an open tab under Arc-style inactivity archiving and 30-day expiration.
+ * Classification of an open normal tab under configurable inactivity archiving and 30-day expiration.
  */
 enum class TabLifecycleCategory {
     ACTIVE,
@@ -27,7 +27,7 @@ enum class TabLifecycleCategory {
 }
 
 /**
- * Deterministic 24-hour auto-archiving and 30-day expiration rules adapted from Firefox Android's
+ * Deterministic auto-archiving and 30-day expiration rules adapted from Firefox Android's
  * `TabSessionState.isActive` and `BrowserState.partitionNormalTabsByActiveTime`.
  */
 object TabLifecyclePolicy {
@@ -40,12 +40,14 @@ object TabLifecyclePolicy {
         tab: TabSummary,
         selectedTabId: String?,
         nowEpochMs: Long,
+        archiveInactivityMs: Long? = ARCHIVE_INACTIVITY_MS,
     ): TabLifecycleCategory = classify(
         tabId = tab.id,
         createdAtEpochMs = tab.createdAtEpochMs,
         lastAccessedAtEpochMs = tab.lastAccessedAtEpochMs,
         selectedTabId = selectedTabId,
         nowEpochMs = nowEpochMs,
+        archiveInactivityMs = archiveInactivityMs,
     )
 
     fun classify(
@@ -54,12 +56,13 @@ object TabLifecyclePolicy {
         lastAccessedAtEpochMs: Long,
         selectedTabId: String?,
         nowEpochMs: Long,
+        archiveInactivityMs: Long? = ARCHIVE_INACTIVITY_MS,
     ): TabLifecycleCategory {
         if (tabId == selectedTabId) return TabLifecycleCategory.ACTIVE
         val elapsedMs = nowEpochMs - lastActiveTime(createdAtEpochMs, lastAccessedAtEpochMs)
         return when {
             elapsedMs > ARCHIVED_EXPIRATION_MS -> TabLifecycleCategory.EXPIRED
-            elapsedMs > ARCHIVE_INACTIVITY_MS -> TabLifecycleCategory.ARCHIVED
+            archiveInactivityMs != null && elapsedMs > archiveInactivityMs -> TabLifecycleCategory.ARCHIVED
             else -> TabLifecycleCategory.ACTIVE
         }
     }

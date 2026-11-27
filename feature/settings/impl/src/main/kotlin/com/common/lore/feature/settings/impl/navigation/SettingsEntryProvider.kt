@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.settings.impl.navigation
+
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
+import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
+import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
+import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
+import com.common.lore.feature.settings.api.SettingsNavKey
+import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
+import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
+import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
+import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
+import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
+import com.common.lore.feature.settings.impl.SettingsRoute
+import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
+
+/**
+ * Registers the Settings root and sub-page destinations in Navigation 3's [EntryProviderScope].
+ */
+fun EntryProviderScope<NavKey>.settingsEntries(
+    onNavigateTo: (NavKey) -> Unit,
+    onNavigateBack: () -> Unit,
+    onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
+) {
+    entry<SettingsNavKey> {
+        SettingsRoute(
+            onNavigateTo = onNavigateTo,
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<SearchEngineSettingsNavKey> {
+        SearchEngineSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<AppearanceSettingsNavKey> {
+        AppearanceSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<TrackingProtectionSettingsNavKey> {
+        TrackingProtectionSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<AutoArchiveSettingsNavKey> {
+        AutoArchiveSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<ClearBrowsingDataSettingsNavKey> {
+        ClearBrowsingDataSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onShowSnackbar = onShowSnackbar,
+        )
+    }
+}
