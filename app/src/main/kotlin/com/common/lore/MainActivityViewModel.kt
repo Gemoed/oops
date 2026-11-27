@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.MainActivityUiState.Loading
 import com.common.lore.MainActivityUiState.Success
+import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.ThemeBrand
@@ -26,16 +27,21 @@ import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
 class MainActivityViewModel @Inject constructor(
     userDataRepository: UserDataRepository,
+    tabSessionSynchronizer: TabSessionSynchronizer,
 ) : ViewModel() {
-    val uiState: StateFlow<MainActivityUiState> = userDataRepository.userData
-        .map<UserData, MainActivityUiState>(::Success)
+    val uiState: StateFlow<MainActivityUiState> = combine(
+        userDataRepository.userData,
+        tabSessionSynchronizer.isRestored,
+    ) { userData, isRestored ->
+        if (isRestored) Success(userData) else Loading
+    }
         .stateIn(
             scope = viewModelScope,
             initialValue = Loading,

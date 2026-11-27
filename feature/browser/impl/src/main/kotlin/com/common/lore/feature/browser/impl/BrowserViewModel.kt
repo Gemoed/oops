@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
@@ -39,6 +40,7 @@ sealed interface BrowserUiState {
         val isAddressBarEditing: Boolean = false,
         val activeInteraction: BrowserInteractionRequest? = null,
         val isEmptyStart: Boolean = true,
+        val activeTabCount: Int = 0,
     ) : BrowserUiState
 }
 
@@ -46,6 +48,7 @@ sealed interface BrowserUiState {
 class BrowserViewModel @Inject constructor(
     val controller: BrowserController,
     private val resolveNavigationInput: ResolveNavigationInputUseCase,
+    private val getPartitionedTabs: GetPartitionedTabsUseCase,
 ) : ViewModel() {
 
     private data class AddressEditState(
@@ -60,10 +63,13 @@ class BrowserViewModel @Inject constructor(
 
     val uiState: StateFlow<BrowserUiState> = combine(
         controller.sessionState,
+        controller.tabsState,
         controller.interactionRequest,
         addressEditState,
-    ) { session, interaction, edit ->
-        val isEmptyStart = session.currentUrl.isBlank() && !session.isLoading && session.error == null
+    ) { session, tabsSnapshot, interaction, edit ->
+        val partitioned = getPartitionedTabs(tabsSnapshot)
+        val isEmptyStart = tabsSnapshot.selectedTabId == null ||
+            (session.currentUrl.isBlank() && !session.isLoading && session.error == null)
         val displayInput = if (edit.isEditing) edit.input else session.currentUrl
         BrowserUiState.Active(
             session = session,
@@ -71,6 +77,7 @@ class BrowserViewModel @Inject constructor(
             isAddressBarEditing = edit.isEditing,
             activeInteraction = interaction,
             isEmptyStart = isEmptyStart,
+            activeTabCount = partitioned.activeTabs.size,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -125,6 +132,10 @@ class BrowserViewModel @Inject constructor(
 
             NavigationInput.Empty -> Unit
         }
+    }
+
+    fun onOpenTabsRequested() {
+        controller.captureActiveThumbnail()
     }
 
     fun onGoBack() {

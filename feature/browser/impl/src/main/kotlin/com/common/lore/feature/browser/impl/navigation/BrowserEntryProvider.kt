@@ -24,9 +24,13 @@ import com.common.lore.feature.browser.impl.BrowserRoute
  * Registers the single-session browser screen in Navigation 3's [EntryProviderScope].
  */
 fun EntryProviderScope<NavKey>.browserEntry(
-    onShowSnackbar: suspend (String) -> Unit = {},
+    onOpenTabs: () -> Unit = {},
+    onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
 ) {
     entry<BrowserNavKey> {
-        BrowserRoute(onShowSnackbar = onShowSnackbar)
+        BrowserRoute(
+            onOpenTabs = onOpenTabs,
+            onShowSnackbar = { message -> onShowSnackbar(message, null) },
+        )
     }
 }

@@ -16,44 +16,52 @@
 package com.common.lore.core.browser.internal
 
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebResponse
+import java.net.URI
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class LoreContentDelegate(
-    private val sessionState: MutableStateFlow<BrowserSessionState>,
+    private val tabId: String,
+    private val controller: GeckoBrowserController,
     private val appScope: CoroutineScope,
     private val interactionQueue: InteractionQueue,
     private val downloadHandoffHandler: DownloadHandoffHandler,
     private val userMessages: MutableSharedFlow<String>,
-    private val onReopenSession: (GeckoSession, lastUrl: String) -> Unit,
+    private val onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
 ) : GeckoSession.ContentDelegate {
 
     override fun onTitleChange(session: GeckoSession, title: String?) {
-        sessionState.update { it.copy(title = title.orEmpty()) }
+        controller.updateTabSessionState(tabId) { it.copy(title = title.orEmpty()) }
     }
 
     override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
-        sessionState.update { it.copy(isFullscreen = fullScreen) }
+        controller.updateTabSessionState(tabId) { it.copy(isFullscreen = fullScreen) }
+    }
+
+    override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
+        val iconSrc = extractManifestIconUrl(
+            manifest = manifest,
+            baseUrl = controller.currentUrlForTab(tabId),
+        ) ?: return
+        controller.updateTabRecord(tabId) { it.copy(faviconUrl = iconSrc) }
     }
 
     override fun onCrash(session: GeckoSession) {
-        val lastUrl = sessionState.value.currentUrl
-        sessionState.update { it.copy(isLoading = false, isFullscreen = false) }
-        onReopenSession(session, lastUrl)
+        val lastUrl = controller.currentUrlForTab(tabId)
+        controller.updateTabSessionState(tabId) { it.copy(isLoading = false, isFullscreen = false) }
+        onReopenSession(tabId, session, lastUrl)
     }
 
     override fun onKill(session: GeckoSession) {
-        val lastUrl = sessionState.value.currentUrl
-        sessionState.update { it.copy(isLoading = false, isFullscreen = false) }
-        onReopenSession(session, lastUrl)
+        val lastUrl = controller.currentUrlForTab(tabId)
+        controller.updateTabSessionState(tabId) { it.copy(isLoading = false, isFullscreen = false) }
+        onReopenSession(tabId, session, lastUrl)
     }
 
     override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
@@ -93,6 +101,19 @@ internal class LoreContentDelegate(
                 },
             ),
         )
+    }
+
+    private fun extractManifestIconUrl(manifest: JSONObject, baseUrl: String): String? {
+        val icons = manifest.optJSONArray("icons") ?: return null
+        for (i in 0 until icons.length()) {
+            val src = icons.optJSONObject(i)?.optString("src").orEmpty().trim()
+            if (src.isEmpty()) continue
+            val resolved = runCatching {
+                if (baseUrl.isNotBlank()) URI(baseUrl).resolve(src).toString() else src
+            }.getOrNull()
+            if (!resolved.isNullOrBlank()) return resolved
+        }
+        return null
     }
 
     private fun WebResponse.headerIgnoreCase(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value

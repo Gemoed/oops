@@ -19,10 +19,7 @@ import android.net.Uri
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
-import com.common.lore.core.model.browser.BrowserSessionState
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
@@ -30,8 +27,8 @@ import org.mozilla.geckoview.WebRequestError
 import java.util.Locale
 
 internal class LoreNavigationDelegate(
+    private val tabId: String,
     private val controller: GeckoBrowserController,
-    private val sessionState: MutableStateFlow<BrowserSessionState>,
     private val externalUriEvents: MutableSharedFlow<BrowserExternalUriEvent>,
 ) : GeckoSession.NavigationDelegate {
 
@@ -42,13 +39,24 @@ internal class LoreNavigationDelegate(
         hasUserGesture: Boolean,
     ) {
         if (url == null) return
-        if (controller.isInitialLoad && url == ABOUT_BLANK) return
+        if (controller.isInitialLoad(tabId) && url == ABOUT_BLANK) return
 
-        controller.isInitialLoad = false
-        sessionState.update { state ->
-            state.copy(
-                currentUrl = url,
-                error = null,
+        controller.markNonInitialLoad(tabId)
+        val defaultFavicon = deriveDefaultFaviconUrl(url)
+        controller.updateTabRecord(tabId) { record ->
+            val currentHost = Uri.parse(record.sessionState.currentUrl).host
+            val newHost = Uri.parse(url).host
+            val nextFavicon = if (currentHost != null && currentHost == newHost && !record.faviconUrl.isNullOrBlank()) {
+                record.faviconUrl
+            } else {
+                defaultFavicon
+            }
+            record.copy(
+                faviconUrl = nextFavicon,
+                sessionState = record.sessionState.copy(
+                    currentUrl = url,
+                    error = null,
+                ),
             )
         }
     }
@@ -63,17 +71,17 @@ internal class LoreNavigationDelegate(
             return GeckoResult.deny()
         }
         if (request.uri != ABOUT_BLANK) {
-            controller.isInitialLoad = false
+            controller.markNonInitialLoad(tabId)
         }
         return GeckoResult.allow()
     }
 
     override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-        sessionState.update { it.copy(canGoBack = canGoBack) }
+        controller.updateTabSessionState(tabId) { it.copy(canGoBack = canGoBack) }
     }
 
     override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
-        sessionState.update { it.copy(canGoForward = canGoForward) }
+        controller.updateTabSessionState(tabId) { it.copy(canGoForward = canGoForward) }
     }
 
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> {
@@ -81,11 +89,14 @@ internal class LoreNavigationDelegate(
             val scheme = Uri.parse(uri).scheme?.lowercase(Locale.ROOT)
             if (scheme != null && scheme !in BROWSER_SCHEMES) {
                 externalUriEvents.tryEmit(BrowserExternalUriEvent(uri = uri))
-            } else {
-                session.loadUri(uri)
+                return GeckoResult.fromValue(null)
             }
         }
-        return GeckoResult.fromValue(null)
+        val childSession = controller.openChildTabFromNewSession(
+            parentTabId = tabId,
+            initialUrl = uri,
+        )
+        return GeckoResult.fromValue(childSession)
     }
 
     override fun onLoadError(
@@ -93,9 +104,9 @@ internal class LoreNavigationDelegate(
         uri: String?,
         error: WebRequestError,
     ): GeckoResult<String> {
-        val failingUrl = uri ?: sessionState.value.currentUrl
         val errorType = mapErrorType(error.code)
-        sessionState.update { state ->
+        controller.updateTabSessionState(tabId) { state ->
+            val failingUrl = uri ?: state.currentUrl
             state.copy(
                 isLoading = false,
                 error = BrowserError(
@@ -106,6 +117,14 @@ internal class LoreNavigationDelegate(
             )
         }
         return GeckoResult.fromValue(null)
+    }
+
+    private fun deriveDefaultFaviconUrl(url: String): String? {
+        val parsed = Uri.parse(url)
+        val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        val authority = parsed.encodedAuthority ?: return null
+        return "$scheme://$authority/favicon.ico"
     }
 
     private fun mapErrorType(code: Int): BrowserErrorType = when (code) {

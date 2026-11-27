@@ -15,21 +15,18 @@
  */
 package com.common.lore.core.browser.internal
 
-import com.common.lore.core.model.browser.BrowserSessionState
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import org.mozilla.geckoview.GeckoSession
 
 internal class LoreProgressDelegate(
+    private val tabId: String,
     private val controller: GeckoBrowserController,
-    private val sessionState: MutableStateFlow<BrowserSessionState>,
 ) : GeckoSession.ProgressDelegate {
 
     override fun onPageStart(session: GeckoSession, url: String) {
-        controller.pageLoadingUrl = url
-        if (controller.isInitialLoad && url == ABOUT_BLANK) return
+        controller.setPageLoadingUrl(tabId, url)
+        if (controller.isInitialLoad(tabId) && url == ABOUT_BLANK) return
 
-        sessionState.update { state ->
+        controller.updateTabSessionState(tabId) { state ->
             state.copy(
                 isLoading = true,
                 progress = PROGRESS_START,
@@ -39,17 +36,17 @@ internal class LoreProgressDelegate(
     }
 
     override fun onProgressChange(session: GeckoSession, progress: Int) {
-        if (controller.isInitialLoad && controller.pageLoadingUrl == ABOUT_BLANK) return
+        if (controller.isInitialLoad(tabId) && controller.pageLoadingUrl(tabId) == ABOUT_BLANK) return
 
-        sessionState.update { state ->
+        controller.updateTabSessionState(tabId) { state ->
             state.copy(progress = progress.coerceIn(0, PROGRESS_STOP))
         }
     }
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
-        if (controller.isInitialLoad && controller.pageLoadingUrl == ABOUT_BLANK) return
+        if (controller.isInitialLoad(tabId) && controller.pageLoadingUrl(tabId) == ABOUT_BLANK) return
 
-        sessionState.update { state ->
+        controller.updateTabSessionState(tabId) { state ->
             state.copy(
                 isLoading = false,
                 progress = PROGRESS_STOP,
@@ -61,13 +58,21 @@ internal class LoreProgressDelegate(
         session: GeckoSession,
         securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
     ) {
-        if (controller.isInitialLoad && securityInfo.origin?.startsWith(MOZ_NULL_PRINCIPAL) == true) {
+        if (controller.isInitialLoad(tabId) && securityInfo.origin?.startsWith(MOZ_NULL_PRINCIPAL) == true) {
             return
         }
 
-        sessionState.update { state ->
+        controller.updateTabSessionState(tabId) { state ->
             state.copy(isSecure = securityInfo.isSecure)
         }
+    }
+
+    override fun onSessionStateChange(
+        session: GeckoSession,
+        sessionState: GeckoSession.SessionState,
+    ) {
+        val serialized = sessionState.toString()
+        controller.updateSerializedSessionState(tabId, serialized)
     }
 
     private companion object {

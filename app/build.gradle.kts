@@ -64,6 +64,8 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.feature.browser.api)
     implementation(projects.feature.browser.impl)
+    implementation(projects.feature.tabs.api)
+    implementation(projects.feature.tabs.impl)
     implementation(projects.sync.work)
 
     implementation(libs.androidx.activity.compose)

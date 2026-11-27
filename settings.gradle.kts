@@ -78,6 +78,8 @@ include(":core:testing")
 include(":core:ui")
 include(":feature:browser:api")
 include(":feature:browser:impl")
+include(":feature:tabs:api")
+include(":feature:tabs:impl")
 include(":sync:work")
 
 check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {

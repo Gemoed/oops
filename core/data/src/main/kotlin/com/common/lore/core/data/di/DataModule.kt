@@ -15,7 +15,11 @@
  */
 package com.common.lore.core.data.di
 
+import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
+import com.common.lore.core.data.browser.TabSessionSynchronizer
+import com.common.lore.core.data.repository.OfflineFirstTabRepository
 import com.common.lore.core.data.repository.OfflineFirstUserDataRepository
+import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.util.ConnectivityManagerNetworkMonitor
 import com.common.lore.core.data.util.NetworkMonitor
@@ -36,4 +40,14 @@ abstract class DataModule {
     internal abstract fun bindsNetworkMonitor(
         networkMonitor: ConnectivityManagerNetworkMonitor,
     ): NetworkMonitor
+
+    @Binds
+    internal abstract fun bindsTabRepository(
+        tabRepository: OfflineFirstTabRepository,
+    ): TabRepository
+
+    @Binds
+    internal abstract fun bindsTabSessionSynchronizer(
+        tabSessionSynchronizer: DefaultTabSessionSynchronizer,
+    ): TabSessionSynchronizer
 }

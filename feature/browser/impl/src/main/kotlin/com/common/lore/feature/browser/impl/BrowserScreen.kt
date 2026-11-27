@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun BrowserRoute(
+    onOpenTabs: () -> Unit,
     onShowSnackbar: suspend (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BrowserViewModel = hiltViewModel(),
@@ -120,6 +121,10 @@ internal fun BrowserRoute(
         onReloadOrStop = viewModel::onReloadOrStop,
         onRetryLoad = viewModel::onRetryLoad,
         onExitFullscreen = viewModel::onExitFullscreen,
+        onOpenTabs = {
+            viewModel.onOpenTabsRequested()
+            onOpenTabs()
+        },
         onProcessBackPressed = viewModel::processBackPressed,
         onDismissActiveInteraction = viewModel::dismissActiveInteraction,
         onDismissScriptAlert = viewModel::onDismissScriptAlert,
@@ -146,6 +151,7 @@ internal fun BrowserScreen(
     onReloadOrStop: () -> Unit,
     onRetryLoad: () -> Unit,
     onExitFullscreen: () -> Unit,
+    onOpenTabs: () -> Unit,
     onProcessBackPressed: suspend () -> Boolean,
     onDismissActiveInteraction: () -> Unit,
     onDismissScriptAlert: (String) -> Unit,
@@ -228,6 +234,7 @@ internal fun BrowserScreen(
                 isSecure = session.isSecure,
                 canGoBack = session.canGoBack,
                 canGoForward = session.canGoForward,
+                activeTabCount = activeState.activeTabCount,
                 onAddressFocusChanged = onAddressFocusChanged,
                 onAddressInputChanged = onAddressInputChanged,
                 onClearInput = onClearAddressInput,
@@ -235,6 +242,7 @@ internal fun BrowserScreen(
                 onGoBack = onGoBack,
                 onGoForward = onGoForward,
                 onReloadOrStop = onReloadOrStop,
+                onOpenTabs = onOpenTabs,
                 modifier = Modifier.windowInsetsPadding(bottomInsets),
             )
         }
@@ -505,6 +513,7 @@ private fun BrowserScreenPreviewContent(uiState: BrowserUiState) {
         onReloadOrStop = {},
         onRetryLoad = {},
         onExitFullscreen = {},
+        onOpenTabs = {},
         onProcessBackPressed = { false },
         onDismissActiveInteraction = {},
         onDismissScriptAlert = {},
