@@ -30,6 +30,8 @@ data class UserData(
     val showSearchSuggestions: Boolean = true,
     val showRecentSearches: Boolean = true,
     val searchBrowsingHistory: Boolean = true,
+    val searchBookmarks: Boolean = true,
+    val showClipboardSuggestions: Boolean = true,
     val autocompleteUrls: Boolean = true,
     val appIcon: AppIconVariant = AppIconVariant.DEFAULT,
     val pullToRefreshEnabled: Boolean = true,

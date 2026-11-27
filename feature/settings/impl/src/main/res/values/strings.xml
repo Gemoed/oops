@@ -92,12 +92,18 @@
     <string name="feature_settings_impl_clear_recent_searches_subtitle">Remove saved search queries from this device</string>
     <string name="feature_settings_impl_search_browsing_history">Search browsing history</string>
     <string name="feature_settings_impl_search_browsing_history_subtitle">Include previously visited pages in address bar suggestions</string>
+    <string name="feature_settings_impl_search_bookmarks">Search bookmarks</string>
+    <string name="feature_settings_impl_search_bookmarks_subtitle">Include saved bookmarks in address bar suggestions</string>
+    <string name="feature_settings_impl_show_clipboard_suggestions">Show clipboard suggestions</string>
+    <string name="feature_settings_impl_show_clipboard_suggestions_subtitle">Suggest copied links when you open the address bar</string>
     <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
     <string name="feature_settings_impl_autocomplete_urls_subtitle">Automatically complete matching domains as you type</string>
 
     <!-- Customize -->
     <string name="feature_settings_impl_section_customize">Customize</string>
     <string name="feature_settings_impl_app_icon">App icon</string>
+    <string name="feature_settings_impl_gestures">Gestures</string>
+    <string name="feature_settings_impl_gestures_subtitle">Pull to refresh, toolbar scrolling, and tab switching</string>
     <string name="feature_settings_impl_app_icon_default">Default</string>
     <string name="feature_settings_impl_app_icon_light">Light</string>
     <string name="feature_settings_impl_app_icon_dark">Dark</string>

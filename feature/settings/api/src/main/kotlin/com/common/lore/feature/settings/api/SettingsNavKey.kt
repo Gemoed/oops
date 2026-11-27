@@ -67,6 +67,12 @@ data object SearchSettingsNavKey : NavKey
 data object AppIconSettingsNavKey : NavKey
 
 /**
+ * Navigation 3 destination key for the gestures settings sub-page.
+ */
+@Serializable
+data object GesturesSettingsNavKey : NavKey
+
+/**
  * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
  */
 @Serializable

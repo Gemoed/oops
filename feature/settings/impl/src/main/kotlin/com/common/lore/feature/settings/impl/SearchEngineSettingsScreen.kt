@@ -46,6 +46,7 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.AddSearchEngineDialog
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
@@ -140,6 +141,8 @@ internal fun SearchEngineSettingsScreen(
                                         count = displayedEngines.size,
                                     ),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         SettingsIconBadge(
                                             iconRes = engine.iconRes(),
@@ -176,6 +179,8 @@ internal fun SearchEngineSettingsScreen(
                             onClick = onOpenAddSearchEngineDialog,
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                             colors = itemColors,
+
+                            contentPadding = SettingsSegmentedContentPadding,
                             leadingContent = {
                                 SettingsIconBadge(iconRes = LoreIcons.Add)
                             },

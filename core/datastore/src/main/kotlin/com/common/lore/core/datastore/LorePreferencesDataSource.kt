@@ -94,6 +94,12 @@ class LorePreferencesDataSource @Inject constructor(
             showSearchSuggestions = if (it.hasShowSearchSuggestions()) it.showSearchSuggestions else true,
             showRecentSearches = if (it.hasShowRecentSearches()) it.showRecentSearches else true,
             searchBrowsingHistory = if (it.hasSearchBrowsingHistory()) it.searchBrowsingHistory else true,
+            searchBookmarks = if (it.hasSearchBookmarks()) it.searchBookmarks else true,
+            showClipboardSuggestions = if (it.hasShowClipboardSuggestions()) {
+                it.showClipboardSuggestions
+            } else {
+                true
+            },
             autocompleteUrls = if (it.hasAutocompleteUrls()) it.autocompleteUrls else true,
             appIcon = when (it.appIcon) {
                 null,
@@ -277,6 +283,18 @@ class LorePreferencesDataSource @Inject constructor(
     suspend fun setSearchBrowsingHistory(enabled: Boolean) {
         userPreferences.updateData {
             it.copy { searchBrowsingHistory = enabled }
+        }
+    }
+
+    suspend fun setSearchBookmarks(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { searchBookmarks = enabled }
+        }
+    }
+
+    suspend fun setShowClipboardSuggestions(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { showClipboardSuggestions = enabled }
         }
     }
 

@@ -41,6 +41,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
@@ -103,6 +104,8 @@ internal fun AppIconSettingsScreen(
                                     onClick = { onSelectAppIcon(variant) },
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = variants.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
                                     },

@@ -39,6 +39,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
@@ -59,7 +60,9 @@ internal fun SearchSettingsRoute(
         onToggleShowSearchSuggestions = viewModel::onToggleShowSearchSuggestions,
         onToggleShowRecentSearches = viewModel::onToggleShowRecentSearches,
         onToggleSearchBrowsingHistory = viewModel::onToggleSearchBrowsingHistory,
+        onToggleSearchBookmarks = viewModel::onToggleSearchBookmarks,
         onToggleAutocompleteUrls = viewModel::onToggleAutocompleteUrls,
+        onToggleShowClipboardSuggestions = viewModel::onToggleShowClipboardSuggestions,
         modifier = modifier,
     )
 }
@@ -73,7 +76,9 @@ internal fun SearchSettingsScreen(
     onToggleShowSearchSuggestions: (Boolean) -> Unit,
     onToggleShowRecentSearches: (Boolean) -> Unit,
     onToggleSearchBrowsingHistory: (Boolean) -> Unit,
+    onToggleSearchBookmarks: (Boolean) -> Unit = {},
     onToggleAutocompleteUrls: (Boolean) -> Unit,
+    onToggleShowClipboardSuggestions: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -110,6 +115,8 @@ internal fun SearchSettingsScreen(
                                 onClick = onNavigateToSearchEngine,
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(text = uiState.userData.activeSearchEngineLabel())
                                 },
@@ -131,6 +138,8 @@ internal fun SearchSettingsScreen(
                                 },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
                                         text = stringResource(
@@ -154,6 +163,8 @@ internal fun SearchSettingsScreen(
                                 },
                                 shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
                                         text = stringResource(
@@ -181,8 +192,10 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBrowsingHistory(!uiState.userData.searchBrowsingHistory)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
                                         text = stringResource(
@@ -202,10 +215,37 @@ internal fun SearchSettingsScreen(
 
                             SegmentedListItem(
                                 onClick = {
+                                    onToggleSearchBookmarks(!uiState.userData.searchBookmarks)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
+                                colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_search_bookmarks_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.searchBookmarks,
+                                        onCheckedChange = onToggleSearchBookmarks,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_search_bookmarks))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
                                     onToggleAutocompleteUrls(!uiState.userData.autocompleteUrls)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
                                         text = stringResource(
@@ -221,6 +261,31 @@ internal fun SearchSettingsScreen(
                                 },
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_autocomplete_urls))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleShowClipboardSuggestions(!uiState.userData.showClipboardSuggestions)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
+                                colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.showClipboardSuggestions,
+                                        onCheckedChange = onToggleShowClipboardSuggestions,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_show_clipboard_suggestions))
                             }
                         }
                     }

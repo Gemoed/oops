@@ -153,3 +153,5 @@ internal fun SettingsSubPageScaffold(
 internal fun settingsSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
     containerColor = MaterialTheme.colorScheme.surfaceVariant,
 )
+
+internal val SettingsSegmentedContentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)

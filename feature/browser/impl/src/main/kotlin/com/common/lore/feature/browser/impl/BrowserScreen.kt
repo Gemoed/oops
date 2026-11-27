@@ -193,6 +193,7 @@ internal fun BrowserRoute(
         onOpenBookmarkFromSheet = viewModel::onOpenBookmarkFromSheet,
         onSelectSearchSuggestion = viewModel::onSelectSearchSuggestion,
         onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
+        onOpenClipboardLink = viewModel::onOpenClipboardLink,
         onOpenPageOptions = viewModel::onOpenPageOptions,
         onDismissPageOptions = viewModel::onDismissPageOptions,
         onEditCurrentUrl = viewModel::onEditCurrentUrl,
@@ -268,6 +269,7 @@ internal fun BrowserScreen(
     onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
     onSelectSearchSuggestion: (String) -> Unit = onSubmitSearchInput,
     onDeleteRecentSearch: (String) -> Unit = {},
+    onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     onOpenPageOptions: () -> Unit,
     onDismissPageOptions: () -> Unit,
     onEditCurrentUrl: () -> Unit,
@@ -457,6 +459,7 @@ internal fun BrowserScreen(
                 onBookmarkClick = onOpenBookmarkFromSheet,
                 onSelectSearchSuggestion = onSelectSearchSuggestion,
                 onDeleteRecentSearch = onDeleteRecentSearch,
+                onOpenClipboardLink = onOpenClipboardLink,
             )
         }
 

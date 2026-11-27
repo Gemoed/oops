@@ -77,6 +77,10 @@ interface UserDataRepository {
 
     suspend fun setSearchBrowsingHistory(enabled: Boolean)
 
+    suspend fun setSearchBookmarks(enabled: Boolean)
+
+    suspend fun setShowClipboardSuggestions(enabled: Boolean)
+
     suspend fun setAutocompleteUrls(enabled: Boolean)
 
     suspend fun setAppIcon(variant: AppIconVariant)

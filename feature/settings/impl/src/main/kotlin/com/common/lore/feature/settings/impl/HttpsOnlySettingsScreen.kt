@@ -41,7 +41,9 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -87,34 +89,69 @@ internal fun HttpsOnlySettingsScreen(
 
             is SettingsUiState.Success -> {
                 val itemColors = settingsSegmentedColors()
-                val modes = listOf(
+                val isEnabled = uiState.userData.httpsOnlyMode != HttpsOnlyMode.OFF
+                val enabledModes = listOf(
                     HttpsOnlyMode.ALL_TABS,
                     HttpsOnlyMode.PRIVATE_TABS,
-                    HttpsOnlyMode.OFF,
                 )
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    item(key = "segment-https-only") {
-                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                            modes.forEachIndexed { index, mode ->
-                                val selected = uiState.userData.httpsOnlyMode == mode
-                                SegmentedListItem(
-                                    selected = selected,
-                                    onClick = { onSelectHttpsOnlyMode(mode) },
-                                    shapes = ListItemDefaults.segmentedShapes(index = index, count = modes.size),
-                                    colors = itemColors,
-                                    leadingContent = {
-                                        RadioButton(selected = selected, onClick = null)
+                    item(key = "segment-https-only-toggle") {
+                        SegmentedListItem(
+                            onClick = {
+                                onSelectHttpsOnlyMode(
+                                    if (isEnabled) HttpsOnlyMode.OFF else HttpsOnlyMode.ALL_TABS,
+                                )
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = itemColors,
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(HttpsOnlyMode.ALL_TABS.descRes()))
+                            },
+                            trailingContent = {
+                                SettingsSwitch(
+                                    checked = isEnabled,
+                                    onCheckedChange = { checked ->
+                                        onSelectHttpsOnlyMode(
+                                            if (checked) HttpsOnlyMode.ALL_TABS else HttpsOnlyMode.OFF,
+                                        )
                                     },
-                                    supportingContent = {
-                                        Text(text = stringResource(mode.descRes()))
-                                    },
-                                ) {
-                                    Text(text = stringResource(mode.labelRes()))
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
+                        }
+                    }
+
+                    if (isEnabled) {
+                        item(key = "segment-https-only-options") {
+                            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                                enabledModes.forEachIndexed { index, mode ->
+                                    val selected = uiState.userData.httpsOnlyMode == mode
+                                    SegmentedListItem(
+                                        selected = selected,
+                                        onClick = { onSelectHttpsOnlyMode(mode) },
+                                        shapes = ListItemDefaults.segmentedShapes(
+                                            index = index,
+                                            count = enabledModes.size,
+                                        ),
+                                        colors = itemColors,
+                                        contentPadding = SettingsSegmentedContentPadding,
+                                        leadingContent = {
+                                            RadioButton(selected = selected, onClick = null)
+                                        },
+                                        supportingContent = {
+                                            Text(text = stringResource(mode.descRes()))
+                                        },
+                                    ) {
+                                        Text(text = stringResource(mode.labelRes()))
+                                    }
                                 }
                             }
                         }

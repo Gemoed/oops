@@ -46,6 +46,8 @@ message UserPreferences {
   GlobalPermissionPolicyProto site_notifications_policy = 27;
   GlobalPermissionPolicyProto site_persistent_storage_policy = 28;
   GlobalPermissionPolicyProto site_drm_policy = 29;
+  optional bool show_clipboard_suggestions = 30;
+  optional bool search_bookmarks = 31;
 
-  // NEXT AVAILABLE ID: 30
+  // NEXT AVAILABLE ID: 32
 }

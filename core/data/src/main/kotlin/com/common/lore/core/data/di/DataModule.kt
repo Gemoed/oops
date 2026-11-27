@@ -17,7 +17,9 @@ package com.common.lore.core.data.di
 
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.browser.TabSessionSynchronizer
+import com.common.lore.core.data.repository.AndroidClipboardRepository
 import com.common.lore.core.data.repository.BookmarkRepository
+import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
 import com.common.lore.core.data.repository.OfflineFirstHistoryRepository
@@ -66,6 +68,11 @@ abstract class DataModule {
     internal abstract fun bindsBookmarkRepository(
         bookmarkRepository: OfflineFirstBookmarkRepository,
     ): BookmarkRepository
+
+    @Binds
+    internal abstract fun bindsClipboardRepository(
+        clipboardRepository: AndroidClipboardRepository,
+    ): ClipboardRepository
 
     @Binds
     internal abstract fun bindsTabSessionSynchronizer(

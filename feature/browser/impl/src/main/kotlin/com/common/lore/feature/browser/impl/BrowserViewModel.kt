@@ -68,6 +68,7 @@ data class SearchSheetState(
     val recentSearches: List<AddressBarSuggestion.RecentSearch> = emptyList(),
     val historyItems: List<HistoryEntry> = emptyList(),
     val bookmarkMatches: List<BookmarkItem> = emptyList(),
+    val clipboardLink: AddressBarSuggestion.ClipboardLink? = null,
     val searchSuggestions: List<AddressBarSuggestion.SearchSuggestion> = emptyList(),
     val urlAutocomplete: UrlAutocompleteResult? = null,
     val directNavigationUrl: String? = null,
@@ -315,6 +316,11 @@ class BrowserViewModel @Inject constructor(
         navigateFromSheet(draft = draft, resolvedUrl = bookmark.url)
     }
 
+    fun onOpenClipboardLink(url: String) {
+        val draft = searchDraft.value ?: return
+        navigateFromSheet(draft = draft, resolvedUrl = url)
+    }
+
     fun onDeleteHistoryItemFromSheet(entry: HistoryEntry) {
         viewModelScope.launch {
             historyRepository.deleteEntry(entry.id)
@@ -506,13 +512,15 @@ class BrowserViewModel @Inject constructor(
     ): SearchSheetState {
         val trimmed = draft.query.trim()
         val dedupedHistory = suggestions.historyMatches.map { it.entry }
-        val bookmarkMatches = if (trimmed.isEmpty()) {
+        val bookmarkMatches = if (trimmed.isEmpty() || !userData.searchBookmarks) {
             emptyList()
         } else {
-            val lowered = trimmed.lowercase()
-            bookmarks.filter {
-                it.title.lowercase().contains(lowered) ||
-                    it.url.lowercase().contains(lowered)
+            suggestions.bookmarkMatches.ifEmpty {
+                val lowered = trimmed.lowercase()
+                bookmarks.filter {
+                    it.title.lowercase().contains(lowered) ||
+                        it.url.lowercase().contains(lowered)
+                }
             }
         }
         val directUrl = if (trimmed.isEmpty()) {
@@ -534,6 +542,7 @@ class BrowserViewModel @Inject constructor(
             recentSearches = suggestions.recentSearches,
             historyItems = dedupedHistory,
             bookmarkMatches = bookmarkMatches,
+            clipboardLink = suggestions.clipboardLink,
             searchSuggestions = suggestions.searchSuggestions,
             urlAutocomplete = suggestions.urlAutocomplete,
             directNavigationUrl = directUrl,

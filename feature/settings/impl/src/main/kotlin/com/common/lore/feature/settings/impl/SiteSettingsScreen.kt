@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -54,6 +55,8 @@ import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.GlobalPermissionPolicy
 import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsIconBadge
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
@@ -121,6 +124,10 @@ internal fun SiteSettingsScreen(
                                 onClick = { editingAutoplay = true },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = totalCount),
                                 colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.PlayCircleFilled)
+                                },
                                 supportingContent = {
                                     Text(text = stringResource(permissions.autoplay.labelRes()))
                                 },
@@ -137,6 +144,10 @@ internal fun SiteSettingsScreen(
                                         count = totalCount,
                                     ),
                                     colors = itemColors,
+                                    contentPadding = SettingsSegmentedContentPadding,
+                                    leadingContent = {
+                                        SettingsIconBadge(iconRes = permission.iconRes())
+                                    },
                                     supportingContent = {
                                         Text(text = stringResource(policy.labelRes()))
                                     },
@@ -227,6 +238,15 @@ private fun SitePermissionSettings.policyFor(permission: ConfigurableSitePermiss
     ConfigurableSitePermission.NOTIFICATIONS -> notifications
     ConfigurableSitePermission.PERSISTENT_STORAGE -> persistentStorage
     ConfigurableSitePermission.DRM_CONTENT -> drmContent
+}
+
+private fun ConfigurableSitePermission.iconRes(): Int = when (this) {
+    ConfigurableSitePermission.CAMERA -> LoreIcons.VideocamFilled
+    ConfigurableSitePermission.LOCATION -> LoreIcons.LocationOnFilled
+    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicFilled
+    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.NotificationsFilled
+    ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.DatabaseFilled
+    ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VerifiedUserFilled
 }
 
 @ThemePreviews

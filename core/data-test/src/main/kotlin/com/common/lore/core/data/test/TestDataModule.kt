@@ -18,12 +18,14 @@ package com.common.lore.core.data.test
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.di.DataModule
 import com.common.lore.core.data.repository.BookmarkRepository
+import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.test.browser.TestTabSessionSynchronizer
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
+import com.common.lore.core.data.test.repository.TestClipboardRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestTabRepository
@@ -70,6 +72,11 @@ internal interface TestDataModule {
     fun bindsBookmarkRepository(
         bookmarkRepository: TestBookmarkRepository,
     ): BookmarkRepository
+
+    @Binds
+    fun bindsClipboardRepository(
+        clipboardRepository: TestClipboardRepository,
+    ): ClipboardRepository
 
     @Binds
     fun bindsTabSessionSynchronizer(

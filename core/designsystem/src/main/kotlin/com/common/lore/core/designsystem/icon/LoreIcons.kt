@@ -54,6 +54,9 @@ object LoreIcons {
     val Close = R.drawable.ic_close
 
     @DrawableRes
+    val DatabaseFilled = R.drawable.ic_database_filled
+
+    @DrawableRes
     val Delete = R.drawable.ic_delete
 
     @DrawableRes
@@ -66,7 +69,13 @@ object LoreIcons {
     val Dns = R.drawable.ic_dns
 
     @DrawableRes
+    val DnsFilled = R.drawable.ic_dns_filled
+
+    @DrawableRes
     val EnhancedEncryption = R.drawable.ic_enhanced_encryption
+
+    @DrawableRes
+    val EnhancedEncryptionFilled = R.drawable.ic_enhanced_encryption_filled
 
     @DrawableRes
     val ExpandLess = R.drawable.ic_keyboard_arrow_up
@@ -76,6 +85,9 @@ object LoreIcons {
 
     @DrawableRes
     val FindInPage = R.drawable.ic_find_in_page
+
+    @DrawableRes
+    val GestureFilled = R.drawable.ic_gesture_filled
 
     @DrawableRes
     val GridView = R.drawable.ic_grid_view
@@ -94,6 +106,9 @@ object LoreIcons {
 
     @DrawableRes
     val Link = R.drawable.ic_link
+
+    @DrawableRes
+    val LocationOnFilled = R.drawable.ic_location_on_filled
 
     @DrawableRes
     val Lock = R.drawable.ic_lock
@@ -117,13 +132,25 @@ object LoreIcons {
     val ManageSearch = R.drawable.ic_manage_search
 
     @DrawableRes
+    val MicFilled = R.drawable.ic_mic_filled
+
+    @DrawableRes
     val MopFilled = R.drawable.ic_mop_filled
+
+    @DrawableRes
+    val NotificationsFilled = R.drawable.ic_notifications_filled
 
     @DrawableRes
     val OpenInNew = R.drawable.ic_open_in_new
 
     @DrawableRes
     val Palette = R.drawable.ic_palette
+
+    @DrawableRes
+    val PaletteFilled = R.drawable.ic_palette_filled
+
+    @DrawableRes
+    val PlayCircleFilled = R.drawable.ic_play_circle_filled
 
     @DrawableRes
     val PrivacyTip = R.drawable.ic_privacy_tip
@@ -147,6 +174,9 @@ object LoreIcons {
     val Shield = R.drawable.ic_shield
 
     @DrawableRes
+    val ShieldFilled = R.drawable.ic_shield_filled
+
+    @DrawableRes
     val SwapHoriz = R.drawable.ic_swap_horiz
 
     @DrawableRes
@@ -156,7 +186,19 @@ object LoreIcons {
     val Tab = R.drawable.ic_tab
 
     @DrawableRes
+    val TokenFilled = R.drawable.ic_token_filled
+
+    @DrawableRes
     val Tune = R.drawable.ic_tune
+
+    @DrawableRes
+    val TuneFilled = R.drawable.ic_tune_filled
+
+    @DrawableRes
+    val VerifiedUserFilled = R.drawable.ic_verified_user_filled
+
+    @DrawableRes
+    val VideocamFilled = R.drawable.ic_videocam_filled
 
     @DrawableRes
     val ViewCarousel = R.drawable.ic_view_carousel
