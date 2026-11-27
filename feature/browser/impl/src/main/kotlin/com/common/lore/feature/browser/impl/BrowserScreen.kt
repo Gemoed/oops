@@ -46,11 +46,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +86,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.feature.browser.impl.components.BrowserBottomBar
 import com.common.lore.feature.browser.impl.components.BrowserErrorOverlay
@@ -109,15 +113,60 @@ internal fun BrowserRoute(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val noExternalAppMessage = stringResource(R.string.feature_browser_impl_no_external_app)
+    val openLinksDisabledMessage = stringResource(R.string.feature_browser_impl_open_links_disabled)
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
+    var pendingExternalUri by remember { mutableStateOf<Pair<String, String?>?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.externalUriEvents.collect { event ->
-            val launched = launchExternalUri(context, event.uri)
-            if (!launched) {
-                onShowSnackbar(noExternalAppMessage)
+            val mode = (uiState as? BrowserUiState.Active)?.openLinksInAppsMode
+                ?: OpenLinksInAppsMode.ASK_BEFORE_OPENING
+            when (mode) {
+                OpenLinksInAppsMode.NEVER -> onShowSnackbar(openLinksDisabledMessage)
+                OpenLinksInAppsMode.ALWAYS -> {
+                    if (!ExternalAppLinkHandler.launchExternalApp(context, event.uri)) {
+                        onShowSnackbar(noExternalAppMessage)
+                    }
+                }
+                OpenLinksInAppsMode.ASK_BEFORE_OPENING -> {
+                    val appLabel = ExternalAppLinkHandler.resolveTargetAppLabel(context, event.uri)
+                    pendingExternalUri = event.uri to appLabel
+                }
             }
         }
+    }
+
+    pendingExternalUri?.let { (uri, appLabel) ->
+        AlertDialog(
+            onDismissRequest = { pendingExternalUri = null },
+            title = { Text(text = stringResource(R.string.feature_browser_impl_open_in_app_title)) },
+            text = {
+                Text(
+                    text = if (appLabel != null) {
+                        stringResource(R.string.feature_browser_impl_open_in_app_body, uri, appLabel)
+                    } else {
+                        stringResource(R.string.feature_browser_impl_open_in_app_body_generic)
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingExternalUri = null
+                        if (!ExternalAppLinkHandler.launchExternalApp(context, uri)) {
+                            scope.launch { onShowSnackbar(noExternalAppMessage) }
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_browser_impl_open_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingExternalUri = null }) {
+                    Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                }
+            },
+        )
     }
 
     LaunchedEffect(viewModel) {
@@ -142,6 +191,8 @@ internal fun BrowserRoute(
         onOpenHistoryItemFromSheet = viewModel::onOpenHistoryItemFromSheet,
         onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
         onOpenBookmarkFromSheet = viewModel::onOpenBookmarkFromSheet,
+        onSelectSearchSuggestion = viewModel::onSelectSearchSuggestion,
+        onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
         onOpenPageOptions = viewModel::onOpenPageOptions,
         onDismissPageOptions = viewModel::onDismissPageOptions,
         onEditCurrentUrl = viewModel::onEditCurrentUrl,
@@ -184,6 +235,8 @@ internal fun BrowserRoute(
         onGoForward = viewModel::onGoForward,
         onReloadOrStop = viewModel::onReloadOrStop,
         onRetryLoad = viewModel::onRetryLoad,
+        onContinueToHttpSite = viewModel::onContinueToHttpSite,
+        onSwitchToAdjacentTab = viewModel::onSwitchToAdjacentTab,
         onExitFullscreen = viewModel::onExitFullscreen,
         onProcessBackPressed = viewModel::processBackPressed,
         onDismissActiveInteraction = viewModel::dismissActiveInteraction,
@@ -213,6 +266,8 @@ internal fun BrowserScreen(
     onOpenHistoryItemFromSheet: (HistoryEntry) -> Unit,
     onDeleteHistoryItemFromSheet: (HistoryEntry) -> Unit,
     onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit = onSubmitSearchInput,
+    onDeleteRecentSearch: (String) -> Unit = {},
     onOpenPageOptions: () -> Unit,
     onDismissPageOptions: () -> Unit,
     onEditCurrentUrl: () -> Unit,
@@ -233,6 +288,8 @@ internal fun BrowserScreen(
     onGoForward: () -> Unit,
     onReloadOrStop: () -> Unit,
     onRetryLoad: () -> Unit,
+    onContinueToHttpSite: () -> Unit = {},
+    onSwitchToAdjacentTab: (Boolean) -> Unit = {},
     onExitFullscreen: () -> Unit,
     onProcessBackPressed: suspend () -> Boolean,
     onDismissActiveInteraction: () -> Unit,
@@ -250,7 +307,11 @@ internal fun BrowserScreen(
     val activeInteraction = activeState.activeInteraction
     val context = LocalContext.current
     val isInspectionMode = LocalInspectionMode.current
-    val bottomBarScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+    val bottomBarScrollBehavior = if (activeState.scrollToHideToolbarEnabled) {
+        BottomAppBarDefaults.exitAlwaysScrollBehavior()
+    } else {
+        null
+    }
 
     var requestDownloadConfirm by remember { mutableStateOf<(String) -> Unit>({ id -> onResolveDownload(id, true) }) }
 
@@ -285,7 +346,13 @@ internal fun BrowserScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+                    .then(
+                        if (bottomBarScrollBehavior != null) {
+                            Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(
                         if (session.isFullscreen || session.isPrivate) {
                             Modifier
@@ -294,10 +361,23 @@ internal fun BrowserScreen(
                         },
                     ),
             ) {
-                BrowserSurface(
-                    controller = controller,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (activeState.pullToRefreshEnabled && !activeState.isEmptyStart && session.error == null) {
+                    PullToRefreshBox(
+                        isRefreshing = session.isLoading,
+                        onRefresh = onRetryLoad,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        BrowserSurface(
+                            controller = controller,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                } else {
+                    BrowserSurface(
+                        controller = controller,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 if (activeState.isEmptyStart) {
                     EmptyStartView(
@@ -311,6 +391,7 @@ internal fun BrowserScreen(
                     BrowserErrorOverlay(
                         error = error,
                         onRetry = onRetryLoad,
+                        onContinueToHttpSite = onContinueToHttpSite,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -352,6 +433,11 @@ internal fun BrowserScreen(
                     onOpenTabs = onOpenTabs,
                     onOpenNewTabSearch = onOpenNewTabSearch,
                     onOpenPageOptions = onOpenPageOptions,
+                    onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                        onSwitchToAdjacentTab
+                    } else {
+                        null
+                    },
                     scrollBehavior = bottomBarScrollBehavior,
                     modifier = Modifier.windowInsetsPadding(navBottomInsets),
                 )
@@ -369,6 +455,8 @@ internal fun BrowserScreen(
                 onHistoryItemClick = onOpenHistoryItemFromSheet,
                 onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
                 onBookmarkClick = onOpenBookmarkFromSheet,
+                onSelectSearchSuggestion = onSelectSearchSuggestion,
+                onDeleteRecentSearch = onDeleteRecentSearch,
             )
         }
 

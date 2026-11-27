@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+option java_package = "com.common.lore.core.datastore";
+option java_multiple_files = true;
+
+enum OpenLinksInAppsModeProto {
+  OPEN_LINKS_UNSPECIFIED = 0;
+  OPEN_LINKS_ASK = 1;
+  OPEN_LINKS_ALWAYS = 2;
+  OPEN_LINKS_NEVER = 3;
+}

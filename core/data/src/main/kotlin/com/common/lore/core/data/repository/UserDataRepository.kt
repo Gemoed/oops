@@ -15,8 +15,16 @@
  */
 package com.common.lore.core.data.repository
 
+import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
+import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.TrackingProtectionLevel
@@ -62,4 +70,37 @@ interface UserDataRepository {
      * Sets the inactivity threshold for tab auto-archiving.
      */
     suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration)
+
+    suspend fun setShowSearchSuggestions(enabled: Boolean)
+
+    suspend fun setShowRecentSearches(enabled: Boolean)
+
+    suspend fun setSearchBrowsingHistory(enabled: Boolean)
+
+    suspend fun setAutocompleteUrls(enabled: Boolean)
+
+    suspend fun setAppIcon(variant: AppIconVariant)
+
+    suspend fun setPullToRefreshEnabled(enabled: Boolean)
+
+    suspend fun setScrollToHideToolbarEnabled(enabled: Boolean)
+
+    suspend fun setSwipeAddressBarToSwitchTabsEnabled(enabled: Boolean)
+
+    suspend fun setHttpsOnlyMode(mode: HttpsOnlyMode)
+
+    suspend fun setDohProtectionLevel(level: DohProtectionLevel)
+
+    suspend fun setDohProvider(providerId: DohProviderId, customUrl: String = "")
+
+    suspend fun setGlobalPrivacyControlEnabled(enabled: Boolean)
+
+    suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode)
+
+    suspend fun setAutoplayPolicy(policy: AutoplayPolicy)
+
+    suspend fun setSitePermissionPolicy(
+        permission: ConfigurableSitePermission,
+        policy: GlobalPermissionPolicy,
+    )
 }

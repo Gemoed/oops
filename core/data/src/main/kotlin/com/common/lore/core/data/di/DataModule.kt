@@ -21,8 +21,10 @@ import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
 import com.common.lore.core.data.repository.OfflineFirstHistoryRepository
+import com.common.lore.core.data.repository.OfflineFirstRecentSearchRepository
 import com.common.lore.core.data.repository.OfflineFirstTabRepository
 import com.common.lore.core.data.repository.OfflineFirstUserDataRepository
+import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.util.ConnectivityManagerNetworkMonitor
@@ -54,6 +56,11 @@ abstract class DataModule {
     internal abstract fun bindsHistoryRepository(
         historyRepository: OfflineFirstHistoryRepository,
     ): HistoryRepository
+
+    @Binds
+    internal abstract fun bindsRecentSearchRepository(
+        recentSearchRepository: OfflineFirstRecentSearchRepository,
+    ): RecentSearchRepository
 
     @Binds
     internal abstract fun bindsBookmarkRepository(

@@ -73,4 +73,93 @@
     <string name="feature_settings_impl_default_browser">Default browser</string>
     <string name="feature_settings_impl_default_browser_is_default">Lore is your default browser</string>
     <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
+
+    <!-- Search Settings -->
+    <string name="feature_settings_impl_search_settings">Search settings</string>
+    <string name="feature_settings_impl_search_settings_subtitle">Suggestions, recent searches, history, and URL autocomplete</string>
+    <string name="feature_settings_impl_show_search_suggestions">Show search suggestions</string>
+    <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your active search engine</string>
+    <string name="feature_settings_impl_show_recent_searches">Show recent searches</string>
+    <string name="feature_settings_impl_show_recent_searches_subtitle">Display your recent searches in the address bar</string>
+    <string name="feature_settings_impl_clear_recent_searches">Clear recent searches</string>
+    <string name="feature_settings_impl_clear_recent_searches_subtitle">Remove saved search queries from this device</string>
+    <string name="feature_settings_impl_search_browsing_history">Search browsing history</string>
+    <string name="feature_settings_impl_search_browsing_history_subtitle">Include previously visited pages in address bar suggestions</string>
+    <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
+    <string name="feature_settings_impl_autocomplete_urls_subtitle">Automatically complete matching domains as you type</string>
+
+    <!-- Customize -->
+    <string name="feature_settings_impl_section_customize">Customize</string>
+    <string name="feature_settings_impl_app_icon">App icon</string>
+    <string name="feature_settings_impl_app_icon_default">Default</string>
+    <string name="feature_settings_impl_app_icon_light">Light</string>
+    <string name="feature_settings_impl_app_icon_dark">Dark</string>
+    <string name="feature_settings_impl_app_icon_monochrome">Monochrome</string>
+    <string name="feature_settings_impl_pull_to_refresh">Pull to refresh</string>
+    <string name="feature_settings_impl_pull_to_refresh_subtitle">Pull down from the top of a page to reload</string>
+    <string name="feature_settings_impl_scroll_to_hide_toolbar">Scroll to hide toolbar</string>
+    <string name="feature_settings_impl_scroll_to_hide_toolbar_subtitle">Hide the bottom bar while scrolling down</string>
+    <string name="feature_settings_impl_swipe_address_bar">Swipe address bar sideways to switch tabs</string>
+    <string name="feature_settings_impl_swipe_address_bar_subtitle">Swipe left or right on the bottom bar to switch tabs</string>
+
+    <!-- Privacy & Security -->
+    <string name="feature_settings_impl_section_privacy_security">Privacy &amp; Security</string>
+    <string name="feature_settings_impl_https_only_mode">HTTPS-Only Mode</string>
+    <string name="feature_settings_impl_https_only_off">Off</string>
+    <string name="feature_settings_impl_https_only_off_desc">Allow unencrypted HTTP connections without upgrading</string>
+    <string name="feature_settings_impl_https_only_all_tabs">Enable in all tabs</string>
+    <string name="feature_settings_impl_https_only_all_tabs_desc">Automatically upgrade connections to HTTPS in all tabs</string>
+    <string name="feature_settings_impl_https_only_private_tabs">Enable only in private tabs</string>
+    <string name="feature_settings_impl_https_only_private_tabs_desc">Upgrade connections to HTTPS only in private tabs</string>
+
+    <string name="feature_settings_impl_doh">DNS over HTTPS</string>
+    <string name="feature_settings_impl_doh_protection_section">Protection level</string>
+    <string name="feature_settings_impl_doh_provider_section">Choose provider</string>
+    <string name="feature_settings_impl_doh_default">Default Protection</string>
+    <string name="feature_settings_impl_doh_default_desc">Let the browser decide when to use secure DNS</string>
+    <string name="feature_settings_impl_doh_increased">Increased Protection</string>
+    <string name="feature_settings_impl_doh_increased_desc">Use secure DNS when available, falling back to system DNS</string>
+    <string name="feature_settings_impl_doh_max">Max Protection</string>
+    <string name="feature_settings_impl_doh_max_desc">Always use secure DNS without falling back to system DNS</string>
+    <string name="feature_settings_impl_doh_off">Off</string>
+    <string name="feature_settings_impl_doh_off_desc">Use your default system DNS resolver</string>
+    <string name="feature_settings_impl_doh_provider_cloudflare">Cloudflare</string>
+    <string name="feature_settings_impl_doh_provider_nextdns">NextDNS</string>
+    <string name="feature_settings_impl_doh_provider_custom">Custom</string>
+    <string name="feature_settings_impl_doh_custom_dialog_title">Custom DNS over HTTPS provider</string>
+    <string name="feature_settings_impl_doh_custom_url_label">Provider URL</string>
+    <string name="feature_settings_impl_doh_custom_url_placeholder">https://dns.example.com/dns-query</string>
+    <string name="feature_settings_impl_doh_custom_url_error">Enter a valid https:// URL</string>
+    <string name="feature_settings_impl_doh_custom_url_save">Save</string>
+
+    <string name="feature_settings_impl_gpc_title">Tell websites not to share &amp; sell data</string>
+    <string name="feature_settings_impl_gpc_subtitle">Send Global Privacy Control signal to websites</string>
+
+    <string name="feature_settings_impl_site_settings">Site settings</string>
+    <string name="feature_settings_impl_site_settings_subtitle">Autoplay, camera, location, microphone, notifications, storage, DRM</string>
+    <string name="feature_settings_impl_site_autoplay">Autoplay</string>
+    <string name="feature_settings_impl_site_camera">Camera</string>
+    <string name="feature_settings_impl_site_location">Location</string>
+    <string name="feature_settings_impl_site_microphone">Microphone</string>
+    <string name="feature_settings_impl_site_notifications">Notifications</string>
+    <string name="feature_settings_impl_site_persistent_storage">Persistent storage</string>
+    <string name="feature_settings_impl_site_drm">DRM-controlled content</string>
+    <string name="feature_settings_impl_permission_ask">Ask to allow</string>
+    <string name="feature_settings_impl_permission_blocked">Blocked</string>
+    <string name="feature_settings_impl_autoplay_allow_all">Allow audio and video</string>
+    <string name="feature_settings_impl_autoplay_allow_audio_only">Allow audio only</string>
+    <string name="feature_settings_impl_autoplay_block_cellular">Block audio and video on cellular data only</string>
+    <string name="feature_settings_impl_autoplay_block_all">Block audio and video</string>
+
+    <!-- Tabs -->
+    <string name="feature_settings_impl_section_tabs">Tabs</string>
+
+    <!-- System -->
+    <string name="feature_settings_impl_open_links_in_apps">Open links in apps</string>
+    <string name="feature_settings_impl_open_links_ask">Ask before opening</string>
+    <string name="feature_settings_impl_open_links_ask_desc">Prompt before opening links in external apps</string>
+    <string name="feature_settings_impl_open_links_always">Always</string>
+    <string name="feature_settings_impl_open_links_always_desc">Open supported links directly in external apps</string>
+    <string name="feature_settings_impl_open_links_never">Never</string>
+    <string name="feature_settings_impl_open_links_never_desc">Keep links inside Lore without launching external apps</string>
 </resources>

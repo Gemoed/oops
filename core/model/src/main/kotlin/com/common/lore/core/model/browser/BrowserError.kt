@@ -21,6 +21,7 @@ enum class BrowserErrorType {
     TIMEOUT,
     CONNECTION_REFUSED,
     SECURITY,
+    HTTPS_ONLY,
     MALFORMED_URI,
     UNSUPPORTED_PROTOCOL,
     UNKNOWN,

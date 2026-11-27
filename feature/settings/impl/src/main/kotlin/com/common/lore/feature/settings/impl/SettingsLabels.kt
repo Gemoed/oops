@@ -18,9 +18,17 @@ package com.common.lore.feature.settings.impl
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
@@ -85,4 +93,87 @@ internal fun CustomSearchUrlError.errorRes(): Int = when (this) {
     CustomSearchUrlError.BLANK_OR_MALFORMED -> R.string.feature_settings_impl_custom_url_error_blank
     CustomSearchUrlError.INVALID_SCHEME -> R.string.feature_settings_impl_custom_url_error_scheme
     CustomSearchUrlError.MISSING_PLACEHOLDER -> R.string.feature_settings_impl_custom_url_error_placeholder
+}
+
+@StringRes
+internal fun AppIconVariant.labelRes(): Int = when (this) {
+    AppIconVariant.DEFAULT -> R.string.feature_settings_impl_app_icon_default
+    AppIconVariant.LIGHT -> R.string.feature_settings_impl_app_icon_light
+    AppIconVariant.DARK -> R.string.feature_settings_impl_app_icon_dark
+    AppIconVariant.MONOCHROME -> R.string.feature_settings_impl_app_icon_monochrome
+}
+
+@StringRes
+internal fun HttpsOnlyMode.labelRes(): Int = when (this) {
+    HttpsOnlyMode.OFF -> R.string.feature_settings_impl_https_only_off
+    HttpsOnlyMode.ALL_TABS -> R.string.feature_settings_impl_https_only_all_tabs
+    HttpsOnlyMode.PRIVATE_TABS -> R.string.feature_settings_impl_https_only_private_tabs
+}
+
+@StringRes
+internal fun HttpsOnlyMode.descRes(): Int = when (this) {
+    HttpsOnlyMode.OFF -> R.string.feature_settings_impl_https_only_off_desc
+    HttpsOnlyMode.ALL_TABS -> R.string.feature_settings_impl_https_only_all_tabs_desc
+    HttpsOnlyMode.PRIVATE_TABS -> R.string.feature_settings_impl_https_only_private_tabs_desc
+}
+
+@StringRes
+internal fun DohProtectionLevel.labelRes(): Int = when (this) {
+    DohProtectionLevel.DEFAULT -> R.string.feature_settings_impl_doh_default
+    DohProtectionLevel.INCREASED -> R.string.feature_settings_impl_doh_increased
+    DohProtectionLevel.MAX -> R.string.feature_settings_impl_doh_max
+    DohProtectionLevel.OFF -> R.string.feature_settings_impl_doh_off
+}
+
+@StringRes
+internal fun DohProtectionLevel.descRes(): Int = when (this) {
+    DohProtectionLevel.DEFAULT -> R.string.feature_settings_impl_doh_default_desc
+    DohProtectionLevel.INCREASED -> R.string.feature_settings_impl_doh_increased_desc
+    DohProtectionLevel.MAX -> R.string.feature_settings_impl_doh_max_desc
+    DohProtectionLevel.OFF -> R.string.feature_settings_impl_doh_off_desc
+}
+
+@StringRes
+internal fun DohProviderId.labelRes(): Int = when (this) {
+    DohProviderId.CLOUDFLARE -> R.string.feature_settings_impl_doh_provider_cloudflare
+    DohProviderId.NEXTDNS -> R.string.feature_settings_impl_doh_provider_nextdns
+    DohProviderId.CUSTOM -> R.string.feature_settings_impl_doh_provider_custom
+}
+
+@StringRes
+internal fun OpenLinksInAppsMode.labelRes(): Int = when (this) {
+    OpenLinksInAppsMode.ASK_BEFORE_OPENING -> R.string.feature_settings_impl_open_links_ask
+    OpenLinksInAppsMode.ALWAYS -> R.string.feature_settings_impl_open_links_always
+    OpenLinksInAppsMode.NEVER -> R.string.feature_settings_impl_open_links_never
+}
+
+@StringRes
+internal fun OpenLinksInAppsMode.descRes(): Int = when (this) {
+    OpenLinksInAppsMode.ASK_BEFORE_OPENING -> R.string.feature_settings_impl_open_links_ask_desc
+    OpenLinksInAppsMode.ALWAYS -> R.string.feature_settings_impl_open_links_always_desc
+    OpenLinksInAppsMode.NEVER -> R.string.feature_settings_impl_open_links_never_desc
+}
+
+@StringRes
+internal fun AutoplayPolicy.labelRes(): Int = when (this) {
+    AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> R.string.feature_settings_impl_autoplay_allow_all
+    AutoplayPolicy.ALLOW_AUDIO_ONLY -> R.string.feature_settings_impl_autoplay_allow_audio_only
+    AutoplayPolicy.BLOCK_ON_CELLULAR -> R.string.feature_settings_impl_autoplay_block_cellular
+    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> R.string.feature_settings_impl_autoplay_block_all
+}
+
+@StringRes
+internal fun GlobalPermissionPolicy.labelRes(): Int = when (this) {
+    GlobalPermissionPolicy.ASK_TO_ALLOW -> R.string.feature_settings_impl_permission_ask
+    GlobalPermissionPolicy.BLOCKED -> R.string.feature_settings_impl_permission_blocked
+}
+
+@StringRes
+internal fun ConfigurableSitePermission.labelRes(): Int = when (this) {
+    ConfigurableSitePermission.CAMERA -> R.string.feature_settings_impl_site_camera
+    ConfigurableSitePermission.LOCATION -> R.string.feature_settings_impl_site_location
+    ConfigurableSitePermission.MICROPHONE -> R.string.feature_settings_impl_site_microphone
+    ConfigurableSitePermission.NOTIFICATIONS -> R.string.feature_settings_impl_site_notifications
+    ConfigurableSitePermission.PERSISTENT_STORAGE -> R.string.feature_settings_impl_site_persistent_storage
+    ConfigurableSitePermission.DRM_CONTENT -> R.string.feature_settings_impl_site_drm
 }

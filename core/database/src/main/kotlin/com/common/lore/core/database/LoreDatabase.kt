@@ -21,9 +21,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.common.lore.core.database.dao.BookmarkDao
 import com.common.lore.core.database.dao.HistoryDao
+import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.dao.TabDao
 import com.common.lore.core.database.model.BookmarkEntity
 import com.common.lore.core.database.model.HistoryEntity
+import com.common.lore.core.database.model.RecentSearchEntity
 import com.common.lore.core.database.model.TabEntity
 
 @Database(
@@ -31,14 +33,16 @@ import com.common.lore.core.database.model.TabEntity
         TabEntity::class,
         HistoryEntity::class,
         BookmarkEntity::class,
+        RecentSearchEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 internal abstract class LoreDatabase : RoomDatabase() {
     abstract fun tabDao(): TabDao
     abstract fun historyDao(): HistoryDao
     abstract fun bookmarkDao(): BookmarkDao
+    abstract fun recentSearchDao(): RecentSearchDao
 }
 
 internal object LoreDatabaseMigrations {
@@ -78,6 +82,20 @@ internal object LoreDatabaseMigrations {
             )
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_bookmarks_created_at_epoch_ms` ON `bookmarks` (`created_at_epoch_ms`)",
+            )
+        }
+    }
+
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `recent_searches` (
+                    `query` TEXT NOT NULL,
+                    `last_searched_at_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`query`)
+                )
+                """.trimIndent(),
             )
         }
     }

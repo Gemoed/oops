@@ -19,6 +19,7 @@ import android.content.Intent
 import app.cash.turbine.test
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.test.repository.TestHistoryRepository
+import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.ClearBrowsingDataUseCase
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
@@ -30,7 +31,10 @@ import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.Flow
@@ -69,6 +73,7 @@ class SettingsViewModelTest {
         defaultBrowserChecker = FakeDefaultBrowserChecker()
         viewModel = SettingsViewModel(
             userDataRepository = userDataRepository,
+            recentSearchRepository = TestRecentSearchRepository(),
             clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, controller),
             defaultBrowserChecker = defaultBrowserChecker,
         )
@@ -161,6 +166,59 @@ class SettingsViewModelTest {
         viewModel.onRefreshDefaultBrowserStatus()
         assertTrue(assertIs<SettingsUiState.Success>(viewModel.uiState.value).isDefaultBrowser)
     }
+
+    @Test
+    fun `firefox parity settings persist across search, customize, privacy, site, and system`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onToggleShowSearchSuggestions(false)
+        viewModel.onToggleShowRecentSearches(false)
+        viewModel.onToggleSearchBrowsingHistory(false)
+        viewModel.onToggleAutocompleteUrls(false)
+        viewModel.onSelectAppIcon(com.common.lore.core.model.data.AppIconVariant.DARK)
+        viewModel.onTogglePullToRefresh(false)
+        viewModel.onToggleScrollToHideToolbar(false)
+        viewModel.onToggleSwipeAddressBarToSwitchTabs(false)
+        viewModel.onSelectHttpsOnlyMode(HttpsOnlyMode.PRIVATE_TABS)
+        viewModel.onSelectDohProtectionLevel(DohProtectionLevel.MAX)
+        viewModel.onSelectDohProvider(
+            com.common.lore.core.model.data.DohProviderId.CUSTOM,
+            "https://dns.example.com/dns-query",
+        )
+        viewModel.onToggleGlobalPrivacyControl(false)
+        viewModel.onSelectOpenLinksInAppsMode(com.common.lore.core.model.data.OpenLinksInAppsMode.ALWAYS)
+        viewModel.onSelectAutoplayPolicy(com.common.lore.core.model.data.AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO)
+        viewModel.onSelectSitePermissionPolicy(
+            com.common.lore.core.model.data.ConfigurableSitePermission.LOCATION,
+            com.common.lore.core.model.data.GlobalPermissionPolicy.BLOCKED,
+        )
+
+        val updated = userDataRepository.userData.first()
+        assertFalse(updated.showSearchSuggestions)
+        assertFalse(updated.showRecentSearches)
+        assertFalse(updated.searchBrowsingHistory)
+        assertFalse(updated.autocompleteUrls)
+        assertEquals(com.common.lore.core.model.data.AppIconVariant.DARK, updated.appIcon)
+        assertFalse(updated.pullToRefreshEnabled)
+        assertFalse(updated.scrollToHideToolbarEnabled)
+        assertFalse(updated.swipeAddressBarToSwitchTabsEnabled)
+        assertEquals(HttpsOnlyMode.PRIVATE_TABS, updated.httpsOnlyMode)
+        assertEquals(DohProtectionLevel.MAX, updated.dohProtectionLevel)
+        assertEquals(com.common.lore.core.model.data.DohProviderId.CUSTOM, updated.dohProviderId)
+        assertEquals("https://dns.example.com/dns-query", updated.dohCustomProviderUrl)
+        assertFalse(updated.globalPrivacyControlEnabled)
+        assertEquals(com.common.lore.core.model.data.OpenLinksInAppsMode.ALWAYS, updated.openLinksInAppsMode)
+        assertEquals(
+            com.common.lore.core.model.data.AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO,
+            updated.sitePermissions.autoplay,
+        )
+        assertEquals(
+            com.common.lore.core.model.data.GlobalPermissionPolicy.BLOCKED,
+            updated.sitePermissions.location,
+        )
+    }
 }
 
 private class FakeDefaultBrowserChecker : DefaultBrowserStatusChecker {
@@ -202,6 +260,11 @@ private class FakeSettingsBrowserController : BrowserController {
     override fun undoCloseTabs(): Boolean = false
     override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
     override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+    override fun setHttpsOnlyMode(mode: HttpsOnlyMode) = Unit
+    override fun setDohSettings(level: DohProtectionLevel, providerUri: String) = Unit
+    override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
+    override fun setSitePermissionSettings(settings: SitePermissionSettings) = Unit
+    override fun allowHttpsOnlyBypassAndReload() = Unit
     override fun startFindInPage() = Unit
     override fun findInPage(query: String) = Unit
     override fun findNextInPage(forward: Boolean) = Unit

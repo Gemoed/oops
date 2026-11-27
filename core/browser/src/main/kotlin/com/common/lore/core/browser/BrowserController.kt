@@ -22,6 +22,9 @@ import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +78,11 @@ interface BrowserController {
 
     // Tracking protection & data clearing (Phase 3)
     fun setTrackingProtectionLevel(level: TrackingProtectionLevel)
+    fun setHttpsOnlyMode(mode: HttpsOnlyMode)
+    fun setDohSettings(level: DohProtectionLevel, providerUri: String)
+    fun setGlobalPrivacyControlEnabled(enabled: Boolean)
+    fun setSitePermissionSettings(settings: SitePermissionSettings)
+    fun allowHttpsOnlyBypassAndReload()
     suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit>
 
     // Find in page (Phase 3)

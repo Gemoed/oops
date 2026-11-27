@@ -83,10 +83,18 @@ class LorePreferencesDataSourceTest {
     fun shouldUseDynamicColorFalseByDefault() = runTest {
         val defaults = subject.userData.first()
         assertFalse(defaults.useDynamicColor)
-        assertEquals(TrackingProtectionLevel.STANDARD, defaults.trackingProtectionLevel)
+        assertEquals(TrackingProtectionLevel.STRICT, defaults.trackingProtectionLevel)
         assertEquals(SearchEngineId.GOOGLE, defaults.searchEngineId)
         assertEquals("", defaults.customSearchEngineUrl)
         assertEquals(AutoArchiveDuration.HOURS_24, defaults.autoArchiveDuration)
+        assertTrue(defaults.showSearchSuggestions)
+        assertTrue(defaults.showRecentSearches)
+        assertTrue(defaults.searchBrowsingHistory)
+        assertTrue(defaults.autocompleteUrls)
+        assertTrue(defaults.pullToRefreshEnabled)
+        assertTrue(defaults.scrollToHideToolbarEnabled)
+        assertTrue(defaults.swipeAddressBarToSwitchTabsEnabled)
+        assertTrue(defaults.globalPrivacyControlEnabled)
     }
 
     @Test

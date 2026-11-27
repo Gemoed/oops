@@ -152,9 +152,10 @@ internal class LoreNavigationDelegate(
         WebRequestError.ERROR_PORT_BLOCKED,
         -> BrowserErrorType.CONNECTION_REFUSED
 
+        WebRequestError.ERROR_HTTPS_ONLY -> BrowserErrorType.HTTPS_ONLY
+
         WebRequestError.ERROR_SECURITY_SSL,
         WebRequestError.ERROR_SECURITY_BAD_CERT,
-        WebRequestError.ERROR_HTTPS_ONLY,
         WebRequestError.ERROR_BAD_HSTS_CERT,
         WebRequestError.ERROR_SAFEBROWSING_MALWARE_URI,
         WebRequestError.ERROR_SAFEBROWSING_UNWANTED_URI,

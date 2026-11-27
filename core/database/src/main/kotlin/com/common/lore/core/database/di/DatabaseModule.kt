@@ -38,6 +38,9 @@ internal object DatabaseModule {
         LoreDatabase::class.java,
         "lore-database",
     )
-        .addMigrations(LoreDatabaseMigrations.MIGRATION_1_2)
+        .addMigrations(
+            LoreDatabaseMigrations.MIGRATION_1_2,
+            LoreDatabaseMigrations.MIGRATION_2_3,
+        )
         .build()
 }

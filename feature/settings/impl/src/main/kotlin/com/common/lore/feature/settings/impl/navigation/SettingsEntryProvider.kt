@@ -17,17 +17,29 @@ package com.common.lore.feature.settings.impl.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
+import com.common.lore.feature.settings.api.DohSettingsNavKey
+import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
+import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
+import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SettingsNavKey
+import com.common.lore.feature.settings.api.SiteSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
+import com.common.lore.feature.settings.impl.AppIconSettingsRoute
 import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
 import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
+import com.common.lore.feature.settings.impl.DohSettingsRoute
+import com.common.lore.feature.settings.impl.HttpsOnlySettingsRoute
+import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
 import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
+import com.common.lore.feature.settings.impl.SearchSettingsRoute
 import com.common.lore.feature.settings.impl.SettingsRoute
+import com.common.lore.feature.settings.impl.SiteSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
 
 /**
@@ -51,14 +63,44 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 
+    entry<SearchSettingsNavKey> {
+        SearchSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
     entry<AppearanceSettingsNavKey> {
         AppearanceSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }
 
+    entry<AppIconSettingsNavKey> {
+        AppIconSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
     entry<TrackingProtectionSettingsNavKey> {
         TrackingProtectionSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<HttpsOnlySettingsNavKey> {
+        HttpsOnlySettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<DohSettingsNavKey> {
+        DohSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<SiteSettingsNavKey> {
+        SiteSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }
@@ -73,6 +115,12 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         ClearBrowsingDataSettingsRoute(
             onNavigateBack = onNavigateBack,
             onShowSnackbar = onShowSnackbar,
+        )
+    }
+
+    entry<OpenLinksInAppsSettingsNavKey> {
+        OpenLinksInAppsSettingsRoute(
+            onNavigateBack = onNavigateBack,
         )
     }
 }

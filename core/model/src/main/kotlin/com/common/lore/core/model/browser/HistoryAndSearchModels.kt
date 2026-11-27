@@ -72,3 +72,26 @@ data class VisitedPageEvent(
     val title: String,
     val visitedAtEpochMs: Long,
 )
+
+/**
+ * Unified suggestion item displayed in the address bar / new-tab search sheet.
+ */
+sealed interface AddressBarSuggestion {
+    data class HistoryMatch(val entry: HistoryEntry) : AddressBarSuggestion
+
+    data class RecentSearch(
+        val query: String,
+        val timestampMs: Long,
+    ) : AddressBarSuggestion
+
+    data class SearchSuggestion(val query: String) : AddressBarSuggestion
+}
+
+/**
+ * Inline domain autocompletion result for the address bar input.
+ */
+data class UrlAutocompleteResult(
+    val input: String,
+    val completedUrl: String,
+    val completionSuffix: String,
+)

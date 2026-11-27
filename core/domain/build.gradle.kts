@@ -27,6 +27,7 @@ dependencies {
     api(projects.core.data)
     api(projects.core.model)
     implementation(projects.core.browser)
+    implementation(projects.core.network)
 
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)

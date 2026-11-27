@@ -55,3 +55,93 @@ enum class BrowsingDataCategory {
     CACHE,
     SITE_STORAGE,
 }
+
+/**
+ * Selectable launcher app icon variants.
+ */
+enum class AppIconVariant {
+    DEFAULT,
+    LIGHT,
+    DARK,
+    MONOCHROME,
+}
+
+/**
+ * HTTPS-Only mode enforced by the browser engine.
+ */
+enum class HttpsOnlyMode {
+    OFF,
+    ALL_TABS,
+    PRIVATE_TABS,
+}
+
+/**
+ * DNS over HTTPS protection level.
+ */
+enum class DohProtectionLevel {
+    DEFAULT,
+    INCREASED,
+    MAX,
+    OFF,
+}
+
+/**
+ * Preset and custom DNS over HTTPS provider identifiers.
+ */
+enum class DohProviderId(val defaultUri: String) {
+    CLOUDFLARE("https://mozilla.cloudflare-dns.com/dns-query"),
+    NEXTDNS("https://firefox.dns.nextdns.io/"),
+    CUSTOM(""),
+}
+
+/**
+ * Policy for opening external-app-supported links from the browser.
+ */
+enum class OpenLinksInAppsMode {
+    ASK_BEFORE_OPENING,
+    ALWAYS,
+    NEVER,
+}
+
+/**
+ * Global permission policy for non-autoplay site permissions.
+ */
+enum class GlobalPermissionPolicy {
+    ASK_TO_ALLOW,
+    BLOCKED,
+}
+
+/**
+ * Global media autoplay policy.
+ */
+enum class AutoplayPolicy {
+    ALLOW_AUDIO_AND_VIDEO,
+    ALLOW_AUDIO_ONLY,
+    BLOCK_ON_CELLULAR,
+    BLOCK_AUDIO_AND_VIDEO,
+}
+
+/**
+ * Site permission categories configurable with a global Ask/Blocked policy.
+ */
+enum class ConfigurableSitePermission {
+    CAMERA,
+    LOCATION,
+    MICROPHONE,
+    NOTIFICATIONS,
+    PERSISTENT_STORAGE,
+    DRM_CONTENT,
+}
+
+/**
+ * Aggregated global site permission policies without per-site exceptions.
+ */
+data class SitePermissionSettings(
+    val autoplay: AutoplayPolicy = AutoplayPolicy.BLOCK_ON_CELLULAR,
+    val camera: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val location: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val microphone: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val notifications: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val persistentStorage: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val drmContent: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+)

@@ -16,8 +16,16 @@
 package com.common.lore.core.data.repository
 
 import com.common.lore.core.datastore.LorePreferencesDataSource
+import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
+import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.TrackingProtectionLevel
@@ -56,5 +64,68 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
 
     override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {
         lorePreferencesDataSource.setAutoArchiveDuration(duration)
+    }
+
+    override suspend fun setShowSearchSuggestions(enabled: Boolean) {
+        lorePreferencesDataSource.setShowSearchSuggestions(enabled)
+    }
+
+    override suspend fun setShowRecentSearches(enabled: Boolean) {
+        lorePreferencesDataSource.setShowRecentSearches(enabled)
+    }
+
+    override suspend fun setSearchBrowsingHistory(enabled: Boolean) {
+        lorePreferencesDataSource.setSearchBrowsingHistory(enabled)
+    }
+
+    override suspend fun setAutocompleteUrls(enabled: Boolean) {
+        lorePreferencesDataSource.setAutocompleteUrls(enabled)
+    }
+
+    override suspend fun setAppIcon(variant: AppIconVariant) {
+        lorePreferencesDataSource.setAppIcon(variant)
+    }
+
+    override suspend fun setPullToRefreshEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setPullToRefreshEnabled(enabled)
+    }
+
+    override suspend fun setScrollToHideToolbarEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setScrollToHideToolbarEnabled(enabled)
+    }
+
+    override suspend fun setSwipeAddressBarToSwitchTabsEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setSwipeAddressBarToSwitchTabsEnabled(enabled)
+    }
+
+    override suspend fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
+        lorePreferencesDataSource.setHttpsOnlyMode(mode)
+    }
+
+    override suspend fun setDohProtectionLevel(level: DohProtectionLevel) {
+        lorePreferencesDataSource.setDohProtectionLevel(level)
+    }
+
+    override suspend fun setDohProvider(providerId: DohProviderId, customUrl: String) {
+        lorePreferencesDataSource.setDohProvider(providerId, customUrl)
+    }
+
+    override suspend fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setGlobalPrivacyControlEnabled(enabled)
+    }
+
+    override suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode) {
+        lorePreferencesDataSource.setOpenLinksInAppsMode(mode)
+    }
+
+    override suspend fun setAutoplayPolicy(policy: AutoplayPolicy) {
+        lorePreferencesDataSource.setAutoplayPolicy(policy)
+    }
+
+    override suspend fun setSitePermissionPolicy(
+        permission: ConfigurableSitePermission,
+        policy: GlobalPermissionPolicy,
+    ) {
+        lorePreferencesDataSource.setSitePermissionPolicy(permission, policy)
     }
 }

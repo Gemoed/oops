@@ -16,9 +16,12 @@
 package com.common.lore.feature.browser.impl
 
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.repository.DomainAutocompleteRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
+import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
+import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
 import com.common.lore.core.model.browser.BookmarkItem
@@ -66,6 +69,7 @@ class BrowserViewModelTest {
     private lateinit var controller: FakeBrowserController
     private lateinit var bookmarkRepository: TestBookmarkRepository
     private lateinit var historyRepository: TestHistoryRepository
+    private lateinit var recentSearchRepository: TestRecentSearchRepository
     private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var viewModel: BrowserViewModel
 
@@ -74,13 +78,20 @@ class BrowserViewModelTest {
         controller = FakeBrowserController()
         bookmarkRepository = TestBookmarkRepository()
         historyRepository = TestHistoryRepository()
+        recentSearchRepository = TestRecentSearchRepository()
         userDataRepository = TestUserDataRepository()
         viewModel = BrowserViewModel(
             controller = controller,
             resolveNavigationInput = ResolveNavigationInputUseCase(),
             getPartitionedTabs = GetPartitionedTabsUseCase(),
+            getAddressBarSuggestions = GetAddressBarSuggestionsUseCase(
+                recentSearchRepository = recentSearchRepository,
+                historyRepository = historyRepository,
+                domainAutocompleteRepository = DomainAutocompleteRepository(),
+            ),
             bookmarkRepository = bookmarkRepository,
             historyRepository = historyRepository,
+            recentSearchRepository = recentSearchRepository,
             userDataRepository = userDataRepository,
         )
     }
@@ -529,6 +540,16 @@ class BrowserViewModelTest {
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
         override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) = Unit
+        override fun setDohSettings(
+            level: com.common.lore.core.model.data.DohProtectionLevel,
+            providerUri: String,
+        ) = Unit
+        override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
+        override fun setSitePermissionSettings(
+            settings: com.common.lore.core.model.data.SitePermissionSettings,
+        ) = Unit
+        override fun allowHttpsOnlyBypassAndReload() = Unit
         override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
         override fun startFindInPage() {
             findStartCount++

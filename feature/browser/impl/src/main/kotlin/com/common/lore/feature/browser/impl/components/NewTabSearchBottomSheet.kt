@@ -98,6 +98,8 @@ internal fun NewTabSearchBottomSheet(
     onHistoryItemClick: (HistoryEntry) -> Unit,
     onDeleteHistoryItem: (HistoryEntry) -> Unit,
     onBookmarkClick: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit = onSubmit,
+    onDeleteRecentSearch: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -112,9 +114,22 @@ internal fun NewTabSearchBottomSheet(
         }
         mutableStateOf(TextFieldValue(text = state.query, selection = initialSelection))
     }
+    var lastUserTypedLength by remember(state.target) { mutableStateOf(state.query.length) }
+    var isDeleting by remember(state.target) { mutableStateOf(false) }
 
-    LaunchedEffect(state.query) {
-        if (fieldValue.text != state.query) {
+    LaunchedEffect(state.query, state.urlAutocomplete) {
+        val autocomplete = state.urlAutocomplete
+        if (!isDeleting &&
+            autocomplete != null &&
+            autocomplete.input == state.query &&
+            state.query.isNotEmpty()
+        ) {
+            val fullText = autocomplete.input + autocomplete.completionSuffix
+            fieldValue = TextFieldValue(
+                text = fullText,
+                selection = TextRange(autocomplete.input.length, fullText.length),
+            )
+        } else if (fieldValue.text != state.query && !fieldValue.text.startsWith(state.query)) {
             fieldValue = TextFieldValue(
                 text = state.query,
                 selection = TextRange(state.query.length),
@@ -143,6 +158,10 @@ internal fun NewTabSearchBottomSheet(
         SearchSheetInputPill(
             fieldValue = fieldValue,
             onValueChange = { updated ->
+                val deleted = updated.text.length < lastUserTypedLength ||
+                    (updated.text == state.query && fieldValue.selection.length > 0 && updated.selection.length == 0)
+                isDeleting = deleted
+                lastUserTypedLength = updated.text.length
                 fieldValue = updated
                 onQueryChanged(updated.text)
             },
@@ -150,6 +169,8 @@ internal fun NewTabSearchBottomSheet(
             canTogglePrivate = state.canTogglePrivate,
             focusRequester = focusRequester,
             onClearQuery = {
+                isDeleting = false
+                lastUserTypedLength = 0
                 fieldValue = TextFieldValue("")
                 onClearQuery()
             },
@@ -170,6 +191,26 @@ internal fun NewTabSearchBottomSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.query.isBlank()) {
+                if (state.recentSearches.isNotEmpty() && !state.isPrivate) {
+                    item(key = "recent-searches-header") {
+                        Text(
+                            text = stringResource(R.string.feature_browser_impl_recent_searches_header),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                    items(
+                        items = state.recentSearches,
+                        key = { "recent:${it.query}" },
+                    ) { recent ->
+                        RecentSearchRow(
+                            query = recent.query,
+                            onClick = { onSelectSearchSuggestion(recent.query) },
+                            onDelete = { onDeleteRecentSearch(recent.query) },
+                        )
+                    }
+                }
                 if (state.isPrivate) {
                     item(key = "private-empty-hint") {
                         SheetEmptyState(
@@ -177,14 +218,14 @@ internal fun NewTabSearchBottomSheet(
                             message = stringResource(R.string.feature_browser_impl_private_sheet_hint),
                         )
                     }
-                } else if (state.historyItems.isEmpty()) {
+                } else if (state.historyItems.isEmpty() && state.recentSearches.isEmpty()) {
                     item(key = "empty-history") {
                         SheetEmptyState(
                             icon = LoreIcons.History,
                             message = stringResource(R.string.feature_browser_impl_empty_history),
                         )
                     }
-                } else {
+                } else if (state.historyItems.isNotEmpty()) {
                     item(key = "recent-history-header") {
                         Text(
                             text = stringResource(R.string.feature_browser_impl_recent_history_header),
@@ -212,7 +253,35 @@ internal fun NewTabSearchBottomSheet(
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.feature_browser_impl_go_to_url, directUrl),
                             subtitle = directUrl,
-                            onClick = { onSubmit(state.query) },
+                            onClick = { onSubmit(fieldValue.text) },
+                        )
+                    }
+                }
+
+                if (state.recentSearches.isNotEmpty()) {
+                    items(
+                        items = state.recentSearches,
+                        key = { "recent-match:${it.query}" },
+                    ) { recent ->
+                        RecentSearchRow(
+                            query = recent.query,
+                            onClick = { onSelectSearchSuggestion(recent.query) },
+                            onDelete = { onDeleteRecentSearch(recent.query) },
+                        )
+                    }
+                }
+
+                if (state.searchSuggestions.isNotEmpty()) {
+                    items(
+                        items = state.searchSuggestions,
+                        key = { "suggest:${it.query}" },
+                    ) { suggestion ->
+                        SheetActionRow(
+                            icon = LoreIcons.Search,
+                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title = suggestion.query,
+                            subtitle = state.searchEngineName,
+                            onClick = { onSelectSearchSuggestion(suggestion.query) },
                         )
                     }
                 }
@@ -409,6 +478,50 @@ private fun SearchSheetInputPill(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSearchRow(
+    query: String,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(LoreIcons.History),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = query,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    painter = painterResource(LoreIcons.Close),
+                    contentDescription = stringResource(R.string.feature_browser_impl_delete_recent_search),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
