@@ -18,16 +18,26 @@ package com.common.lore.core.browser.internal
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.PermissionDecision
 import com.common.lore.core.model.browser.SitePermissionType
+import com.common.lore.core.model.data.AutoplayPolicy
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.SitePermissionSettings
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaCallback
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -35,7 +45,13 @@ internal class LorePermissionDelegate(
     private val appContext: Context,
     private val permissionStore: SessionPermissionStore,
     private val interactionQueue: InteractionQueue,
+    private val isMeteredConnection: () -> Boolean = {
+        appContext.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
+    },
 ) : GeckoSession.PermissionDelegate {
+
+    @Volatile
+    var sitePermissionSettings: SitePermissionSettings = SitePermissionSettings()
 
     override fun onAndroidPermissionsRequest(
         session: GeckoSession,
@@ -79,12 +95,72 @@ internal class LorePermissionDelegate(
         session: GeckoSession,
         perm: ContentPermission,
     ): GeckoResult<Int> {
-        if (perm.permission != PERMISSION_GEOLOCATION) {
-            return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
-        }
+        val settings = sitePermissionSettings
+        when (perm.permission) {
+            PERMISSION_AUTOPLAY_AUDIBLE -> {
+                val allow = when (settings.autoplay) {
+                    AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> true
+                    AutoplayPolicy.ALLOW_AUDIO_ONLY -> false
+                    AutoplayPolicy.BLOCK_ON_CELLULAR -> !isMeteredConnection()
+                    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> false
+                }
+                return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+            }
 
+            PERMISSION_AUTOPLAY_INAUDIBLE -> {
+                val allow = when (settings.autoplay) {
+                    AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO,
+                    AutoplayPolicy.ALLOW_AUDIO_ONLY,
+                    -> true
+                    AutoplayPolicy.BLOCK_ON_CELLULAR -> !isMeteredConnection()
+                    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> false
+                }
+                return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+            }
+
+            PERMISSION_GEOLOCATION -> {
+                if (settings.location == GlobalPermissionPolicy.BLOCKED) {
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+                }
+                return handlePromptedContentPermission(perm, setOf(SitePermissionType.LOCATION))
+            }
+
+            PERMISSION_DESKTOP_NOTIFICATION -> {
+                val value = if (settings.notifications == GlobalPermissionPolicy.BLOCKED) {
+                    ContentPermission.VALUE_DENY
+                } else {
+                    ContentPermission.VALUE_PROMPT
+                }
+                return GeckoResult.fromValue(value)
+            }
+
+            PERMISSION_PERSISTENT_STORAGE -> {
+                val value = if (settings.persistentStorage == GlobalPermissionPolicy.BLOCKED) {
+                    ContentPermission.VALUE_DENY
+                } else {
+                    ContentPermission.VALUE_PROMPT
+                }
+                return GeckoResult.fromValue(value)
+            }
+
+            PERMISSION_MEDIA_KEY_SYSTEM_ACCESS -> {
+                val value = if (settings.drmContent == GlobalPermissionPolicy.BLOCKED) {
+                    ContentPermission.VALUE_DENY
+                } else {
+                    ContentPermission.VALUE_PROMPT
+                }
+                return GeckoResult.fromValue(value)
+            }
+
+            else -> return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+        }
+    }
+
+    private fun handlePromptedContentPermission(
+        perm: ContentPermission,
+        types: Set<SitePermissionType>,
+    ): GeckoResult<Int> {
         val origin = SessionPermissionStore.extractOrigin(perm.uri)
-        val types = setOf(SitePermissionType.LOCATION)
         when (permissionStore.getGroupDecision(origin, types)) {
             PermissionDecision.ALLOW -> return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW)
             PermissionDecision.DENY -> return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
@@ -128,6 +204,14 @@ internal class LorePermissionDelegate(
     ) {
         val hasVideo = !video.isNullOrEmpty()
         val hasAudio = !audio.isNullOrEmpty()
+        val settings = sitePermissionSettings
+
+        if ((hasVideo && settings.camera == GlobalPermissionPolicy.BLOCKED) ||
+            (hasAudio && settings.microphone == GlobalPermissionPolicy.BLOCKED)
+        ) {
+            callback.reject()
+            return
+        }
 
         if ((hasVideo && !isOsPermissionGranted(Manifest.permission.CAMERA)) ||
             (hasAudio && !isOsPermissionGranted(Manifest.permission.RECORD_AUDIO))

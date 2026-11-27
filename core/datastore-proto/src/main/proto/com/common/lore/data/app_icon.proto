@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+option java_package = "com.common.lore.core.datastore";
+option java_multiple_files = true;
+
+enum AppIconProto {
+  APP_ICON_UNSPECIFIED = 0;
+  APP_ICON_DEFAULT = 1;
+  APP_ICON_LIGHT = 2;
+  APP_ICON_DARK = 3;
+  APP_ICON_MONOCHROME = 4;
+}

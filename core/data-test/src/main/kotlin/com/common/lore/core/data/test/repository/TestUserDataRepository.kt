@@ -16,8 +16,16 @@
 package com.common.lore.core.data.test.repository
 
 import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
+import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.TrackingProtectionLevel
@@ -83,6 +91,91 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
 
     override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {
         _userData.tryEmit(currentUserData.copy(autoArchiveDuration = duration))
+    }
+
+    override suspend fun setShowSearchSuggestions(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(showSearchSuggestions = enabled))
+    }
+
+    override suspend fun setShowRecentSearches(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(showRecentSearches = enabled))
+    }
+
+    override suspend fun setSearchBrowsingHistory(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(searchBrowsingHistory = enabled))
+    }
+
+    override suspend fun setAutocompleteUrls(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(autocompleteUrls = enabled))
+    }
+
+    override suspend fun setAppIcon(variant: AppIconVariant) {
+        _userData.tryEmit(currentUserData.copy(appIcon = variant))
+    }
+
+    override suspend fun setPullToRefreshEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(pullToRefreshEnabled = enabled))
+    }
+
+    override suspend fun setScrollToHideToolbarEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(scrollToHideToolbarEnabled = enabled))
+    }
+
+    override suspend fun setSwipeAddressBarToSwitchTabsEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(swipeAddressBarToSwitchTabsEnabled = enabled))
+    }
+
+    override suspend fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
+        _userData.tryEmit(currentUserData.copy(httpsOnlyMode = mode))
+    }
+
+    override suspend fun setDohProtectionLevel(level: DohProtectionLevel) {
+        _userData.tryEmit(currentUserData.copy(dohProtectionLevel = level))
+    }
+
+    override suspend fun setDohProvider(providerId: DohProviderId, customUrl: String) {
+        _userData.tryEmit(
+            currentUserData.copy(
+                dohProviderId = providerId,
+                dohCustomProviderUrl = if (providerId == DohProviderId.CUSTOM) {
+                    customUrl
+                } else {
+                    currentUserData.dohCustomProviderUrl
+                },
+            ),
+        )
+    }
+
+    override suspend fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(globalPrivacyControlEnabled = enabled))
+    }
+
+    override suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode) {
+        _userData.tryEmit(currentUserData.copy(openLinksInAppsMode = mode))
+    }
+
+    override suspend fun setAutoplayPolicy(policy: AutoplayPolicy) {
+        _userData.tryEmit(
+            currentUserData.copy(
+                sitePermissions = currentUserData.sitePermissions.copy(autoplay = policy),
+            ),
+        )
+    }
+
+    override suspend fun setSitePermissionPolicy(
+        permission: ConfigurableSitePermission,
+        policy: GlobalPermissionPolicy,
+    ) {
+        val updatedPermissions = when (permission) {
+            ConfigurableSitePermission.CAMERA -> currentUserData.sitePermissions.copy(camera = policy)
+            ConfigurableSitePermission.LOCATION -> currentUserData.sitePermissions.copy(location = policy)
+            ConfigurableSitePermission.MICROPHONE -> currentUserData.sitePermissions.copy(microphone = policy)
+            ConfigurableSitePermission.NOTIFICATIONS -> currentUserData.sitePermissions.copy(notifications = policy)
+            ConfigurableSitePermission.PERSISTENT_STORAGE ->
+                currentUserData.sitePermissions.copy(persistentStorage = policy)
+            ConfigurableSitePermission.DRM_CONTENT -> currentUserData.sitePermissions.copy(drmContent = policy)
+        }
+        _userData.tryEmit(currentUserData.copy(sitePermissions = updatedPermissions))
     }
 
     /**

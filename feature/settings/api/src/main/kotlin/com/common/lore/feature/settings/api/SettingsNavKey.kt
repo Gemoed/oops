@@ -53,3 +53,39 @@ data object AutoArchiveSettingsNavKey : NavKey
  */
 @Serializable
 data object ClearBrowsingDataSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the search & address bar settings sub-page.
+ */
+@Serializable
+data object SearchSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the custom app icon settings sub-page.
+ */
+@Serializable
+data object AppIconSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
+ */
+@Serializable
+data object HttpsOnlySettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the DNS over HTTPS settings sub-page.
+ */
+@Serializable
+data object DohSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the global site permissions settings sub-page.
+ */
+@Serializable
+data object SiteSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the open links in apps settings sub-page.
+ */
+@Serializable
+data object OpenLinksInAppsSettingsNavKey : NavKey

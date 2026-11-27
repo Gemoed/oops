@@ -30,6 +30,9 @@ import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -103,7 +106,13 @@ internal class GeckoBrowserController @Inject constructor(
     private var attachedViewRef: WeakReference<LoreGeckoView>? = null
 
     @Volatile
-    private var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STANDARD
+    private var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
+
+    @Volatile
+    private var currentHttpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS
+
+    @Volatile
+    private var currentSitePermissionSettings: SitePermissionSettings = SitePermissionSettings()
 
     internal fun attachView(view: LoreGeckoView, selectedTabId: String? = stateStore.selectedTabId) {
         attachedViewRef = WeakReference(view)
@@ -281,6 +290,58 @@ internal class GeckoBrowserController @Inject constructor(
             for (session in sessions) {
                 TrackingProtectionMapper.applyToSession(level, session)
             }
+        }
+    }
+
+    override fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
+        currentHttpsOnlyMode = mode
+        runOnMainThread {
+            RuntimeSettingsMapper.applyHttpsOnlyMode(mode, runtime.get().settings)
+        }
+    }
+
+    override fun setDohSettings(level: DohProtectionLevel, providerUri: String) {
+        runOnMainThread {
+            RuntimeSettingsMapper.applyDohSettings(level, providerUri, runtime.get().settings)
+        }
+    }
+
+    override fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
+        runOnMainThread {
+            RuntimeSettingsMapper.applyGlobalPrivacyControl(enabled, runtime.get().settings)
+        }
+    }
+
+    override fun setSitePermissionSettings(settings: SitePermissionSettings) {
+        currentSitePermissionSettings = settings
+        val sessions = synchronized(stateLock) {
+            sessionHolders.values.mapNotNull { it.session }
+        }
+        runOnMainThread {
+            for (session in sessions) {
+                (session.permissionDelegate as? LorePermissionDelegate)?.sitePermissionSettings = settings
+            }
+        }
+    }
+
+    override fun allowHttpsOnlyBypassAndReload() {
+        val targetId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
+        val failingUrl = synchronized(stateLock) { stateStore.getTab(targetId)?.sessionState?.error?.failingUrl }
+            ?.takeIf { it.isNotBlank() } ?: return
+        val httpUrl = if (failingUrl.startsWith("https://", ignoreCase = true)) {
+            "http://" + failingUrl.removePrefix("https://")
+        } else {
+            failingUrl
+        }
+        val session = synchronized(stateLock) {
+            stateStore.updateTab(targetId) { it.copy(sessionState = it.sessionState.copy(error = null)) }
+            val active = ensureSessionLocked(targetId)
+            emitSnapshotsLocked()
+            active
+        }
+        runOnMainThread {
+            RuntimeSettingsMapper.applyHttpsOnlyMode(HttpsOnlyMode.OFF, runtime.get().settings)
+            session.loadUri(httpUrl)
         }
     }
 
@@ -741,7 +802,9 @@ internal class GeckoBrowserController @Inject constructor(
             appContext = appContext,
             permissionStore = sessionPermissionStore,
             interactionQueue = interactionQueue,
-        )
+        ).apply {
+            sitePermissionSettings = currentSitePermissionSettings
+        }
     }
 
     private fun applyDesktopModeSettings(session: GeckoSession, enabled: Boolean) {

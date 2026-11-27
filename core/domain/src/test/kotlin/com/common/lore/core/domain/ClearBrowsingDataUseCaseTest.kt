@@ -126,6 +126,16 @@ class ClearBrowsingDataUseCaseTest {
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
         override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) = Unit
+        override fun setDohSettings(
+            level: com.common.lore.core.model.data.DohProtectionLevel,
+            providerUri: String,
+        ) = Unit
+        override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
+        override fun setSitePermissionSettings(
+            settings: com.common.lore.core.model.data.SitePermissionSettings,
+        ) = Unit
+        override fun allowHttpsOnlyBypassAndReload() = Unit
         override fun startFindInPage() = Unit
         override fun findInPage(query: String) = Unit
         override fun findNextInPage(forward: Boolean) = Unit

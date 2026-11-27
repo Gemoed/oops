@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BrowserError
+import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.feature.browser.impl.BrowserPreviewData
 import com.common.lore.feature.browser.impl.R
 
@@ -44,8 +46,10 @@ import com.common.lore.feature.browser.impl.R
 internal fun BrowserErrorOverlay(
     error: BrowserError,
     onRetry: () -> Unit,
+    onContinueToHttpSite: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val isHttpsOnly = error.type == BrowserErrorType.HTTPS_ONLY
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -58,7 +62,13 @@ internal fun BrowserErrorOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = stringResource(R.string.feature_browser_impl_error_title),
+                text = stringResource(
+                    if (isHttpsOnly) {
+                        R.string.feature_browser_impl_https_only_error_title
+                    } else {
+                        R.string.feature_browser_impl_error_title
+                    },
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
             )
@@ -71,10 +81,15 @@ internal fun BrowserErrorOverlay(
                     textAlign = TextAlign.Center,
                 )
             }
-            if (error.detail.isNotBlank()) {
+            val detailText = if (isHttpsOnly) {
+                stringResource(R.string.feature_browser_impl_https_only_error_detail)
+            } else {
+                error.detail
+            }
+            if (detailText.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = error.detail,
+                    text = detailText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -83,6 +98,12 @@ internal fun BrowserErrorOverlay(
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onRetry) {
                 Text(text = stringResource(R.string.feature_browser_impl_retry))
+            }
+            if (isHttpsOnly) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(onClick = onContinueToHttpSite) {
+                    Text(text = stringResource(R.string.feature_browser_impl_continue_to_http))
+                }
             }
         }
     }

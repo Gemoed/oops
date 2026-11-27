@@ -76,7 +76,10 @@ class LoreDatabaseMigrationTest {
         helper.close()
 
         val migratedDb = Room.databaseBuilder(context, LoreDatabase::class.java, dbName)
-            .addMigrations(LoreDatabaseMigrations.MIGRATION_1_2)
+            .addMigrations(
+                LoreDatabaseMigrations.MIGRATION_1_2,
+                LoreDatabaseMigrations.MIGRATION_2_3,
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -105,6 +108,9 @@ class LoreDatabaseMigrationTest {
                 ),
             )
             assertEquals(1, migratedDb.bookmarkDao().observeBookmarks().first().size)
+
+            migratedDb.recentSearchDao().upsertAndTrim("kotlin", 5_000L)
+            assertEquals(1, migratedDb.recentSearchDao().observeRecentSearches(10).first().size)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
@@ -93,6 +92,7 @@ internal fun BrowserBottomBar(
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
+    onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
@@ -109,7 +109,7 @@ internal fun BrowserBottomBar(
 
     BottomAppBar(
         modifier = modifier
-            .pointerInput(onOpenPageOptions) {
+            .pointerInput(onOpenPageOptions, onSwipeToAdjacentTab) {
                 var totalDx = 0f
                 var totalDy = 0f
                 var triggered = false
@@ -126,6 +126,13 @@ internal fun BrowserBottomBar(
                         if (!triggered && totalDy < -60f && abs(totalDy) > abs(totalDx)) {
                             triggered = true
                             onOpenPageOptions()
+                        } else if (!triggered &&
+                            onSwipeToAdjacentTab != null &&
+                            abs(totalDx) > 96f &&
+                            abs(totalDx) > abs(totalDy)
+                        ) {
+                            triggered = true
+                            onSwipeToAdjacentTab(totalDx < 0f)
                         }
                     },
                 )
@@ -357,7 +364,7 @@ private fun NewTabSearchPillButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = pillContainerColor,
             contentColor = pillContentColor,
-        )
+        ),
     ) {
         Icon(
             painter = painterResource(LoreIcons.Add),

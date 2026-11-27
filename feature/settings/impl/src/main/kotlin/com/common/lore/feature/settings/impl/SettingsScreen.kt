@@ -47,14 +47,21 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.UserData
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
+import com.common.lore.feature.settings.api.DohSettingsNavKey
+import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
+import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
+import com.common.lore.feature.settings.api.SearchSettingsNavKey
+import com.common.lore.feature.settings.api.SiteSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -79,6 +86,10 @@ internal fun SettingsRoute(
         onRequestDefaultBrowser = {
             defaultBrowserLauncher.launch(viewModel.createDefaultBrowserIntent())
         },
+        onTogglePullToRefresh = viewModel::onTogglePullToRefresh,
+        onToggleScrollToHideToolbar = viewModel::onToggleScrollToHideToolbar,
+        onToggleSwipeAddressBarToSwitchTabs = viewModel::onToggleSwipeAddressBarToSwitchTabs,
+        onToggleGlobalPrivacyControl = viewModel::onToggleGlobalPrivacyControl,
         modifier = modifier,
     )
 }
@@ -90,6 +101,10 @@ internal fun SettingsScreen(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
     onRequestDefaultBrowser: () -> Unit,
+    onTogglePullToRefresh: (Boolean) -> Unit = {},
+    onToggleScrollToHideToolbar: (Boolean) -> Unit = {},
+    onToggleSwipeAddressBarToSwitchTabs: (Boolean) -> Unit = {},
+    onToggleGlobalPrivacyControl: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -124,7 +139,7 @@ internal fun SettingsScreen(
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(SearchEngineSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.IconSearchIntelligence)
@@ -135,16 +150,30 @@ internal fun SettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_search_engine))
                             }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(SearchSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconPageSearch)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_search_settings_subtitle))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_search_settings))
+                            }
                         }
                     }
 
-                    item(key = "group-appearance") {
+                    item(key = "group-customize") {
                         SettingsSectionGroup(
-                            title = stringResource(R.string.feature_settings_impl_section_appearance),
+                            title = stringResource(R.string.feature_settings_impl_section_customize),
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(AppearanceSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
                                 colors = itemColors,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.IconColorPalette3)
@@ -160,16 +189,102 @@ internal fun SettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_section_appearance))
                             }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(AppIconSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconSettingsGear2)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(uiState.userData.appIcon.labelRes()))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_app_icon))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onTogglePullToRefresh(!uiState.userData.pullToRefreshEnabled) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.Refresh)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.pullToRefreshEnabled,
+                                        onCheckedChange = onTogglePullToRefresh,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleScrollToHideToolbar(!uiState.userData.scrollToHideToolbarEnabled)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconChevronTop)
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.scrollToHideToolbarEnabled,
+                                        onCheckedChange = onToggleScrollToHideToolbar,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleSwipeAddressBarToSwitchTabs(
+                                        !uiState.userData.swipeAddressBarToSwitchTabsEnabled,
+                                    )
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconArrowLeft)
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.swipeAddressBarToSwitchTabsEnabled,
+                                        onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
+                            }
                         }
                     }
 
-                    item(key = "group-privacy-tabs") {
+                    item(key = "group-privacy-security") {
                         SettingsSectionGroup(
-                            title = stringResource(R.string.feature_settings_impl_section_privacy),
+                            title = stringResource(R.string.feature_settings_impl_section_privacy_security),
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(TrackingProtectionSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 6),
                                 colors = itemColors,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.IconShieldCheck3)
@@ -182,22 +297,72 @@ internal fun SettingsScreen(
                             }
 
                             SegmentedListItem(
-                                onClick = { onNavigateTo(AutoArchiveSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                                onClick = { onNavigateTo(HttpsOnlySettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 6),
                                 colors = itemColors,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.IconArchive1Filled)
+                                    SettingsIconBadge(iconRes = LoreIcons.IconShieldCheck3)
                                 },
                                 supportingContent = {
-                                    Text(text = stringResource(uiState.userData.autoArchiveDuration.labelRes()))
+                                    Text(text = stringResource(uiState.userData.httpsOnlyMode.labelRes()))
                                 },
                             ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_auto_archive))
+                                Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(DohSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 6),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconCircleInfo)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(uiState.userData.dohProtectionLevel.labelRes()))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_doh))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleGlobalPrivacyControl(!uiState.userData.globalPrivacyControlEnabled)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 6),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconHandshake)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_gpc_subtitle))
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.globalPrivacyControlEnabled,
+                                        onCheckedChange = onToggleGlobalPrivacyControl,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_gpc_title))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(SiteSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 6),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconSettingsGear2)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_site_settings_subtitle))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_site_settings))
                             }
 
                             SegmentedListItem(
                                 onClick = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                                shapes = ListItemDefaults.segmentedShapes(index = 5, count = 6),
                                 colors = itemColors,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.IconBroomFilled)
@@ -211,13 +376,47 @@ internal fun SettingsScreen(
                         }
                     }
 
+                    item(key = "group-tabs") {
+                        SettingsSectionGroup(
+                            title = stringResource(R.string.feature_settings_impl_section_tabs),
+                        ) {
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(AutoArchiveSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconArchive1Filled)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(uiState.userData.autoArchiveDuration.labelRes()))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_auto_archive))
+                            }
+                        }
+                    }
+
                     item(key = "group-system") {
                         SettingsSectionGroup(
                             title = stringResource(R.string.feature_settings_impl_section_system),
                         ) {
                             SegmentedListItem(
+                                onClick = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                                colors = itemColors,
+                                leadingContent = {
+                                    SettingsIconBadge(iconRes = LoreIcons.IconShareAndroid)
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(uiState.userData.openLinksInAppsMode.labelRes()))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_open_links_in_apps))
+                            }
+
+                            SegmentedListItem(
                                 onClick = onRequestDefaultBrowser,
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                                 colors = itemColors,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.IconStudioDisplay)

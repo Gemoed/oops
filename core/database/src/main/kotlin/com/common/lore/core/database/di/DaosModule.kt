@@ -18,6 +18,7 @@ package com.common.lore.core.database.di
 import com.common.lore.core.database.LoreDatabase
 import com.common.lore.core.database.dao.BookmarkDao
 import com.common.lore.core.database.dao.HistoryDao
+import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.dao.TabDao
 import dagger.Module
 import dagger.Provides
@@ -41,4 +42,9 @@ internal object DaosModule {
     fun providesBookmarkDao(
         database: LoreDatabase,
     ): BookmarkDao = database.bookmarkDao()
+
+    @Provides
+    fun providesRecentSearchDao(
+        database: LoreDatabase,
+    ): RecentSearchDao = database.recentSearchDao()
 }

@@ -23,6 +23,7 @@ import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.data.DohProviderId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -145,6 +146,45 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     .distinctUntilChanged()
                     .collect { level ->
                         browserController.setTrackingProtectionLevel(level)
+                    }
+            }
+            appScope.launch {
+                repo.userData
+                    .map { it.httpsOnlyMode }
+                    .distinctUntilChanged()
+                    .collect { mode ->
+                        browserController.setHttpsOnlyMode(mode)
+                    }
+            }
+            appScope.launch {
+                repo.userData
+                    .map { userData ->
+                        val uri = if (userData.dohProviderId == DohProviderId.CUSTOM) {
+                            userData.dohCustomProviderUrl
+                        } else {
+                            userData.dohProviderId.defaultUri
+                        }
+                        userData.dohProtectionLevel to uri
+                    }
+                    .distinctUntilChanged()
+                    .collect { (level, uri) ->
+                        browserController.setDohSettings(level, uri)
+                    }
+            }
+            appScope.launch {
+                repo.userData
+                    .map { it.globalPrivacyControlEnabled }
+                    .distinctUntilChanged()
+                    .collect { enabled ->
+                        browserController.setGlobalPrivacyControlEnabled(enabled)
+                    }
+            }
+            appScope.launch {
+                repo.userData
+                    .map { it.sitePermissions }
+                    .distinctUntilChanged()
+                    .collect { settings ->
+                        browserController.setSitePermissionSettings(settings)
                     }
             }
         }

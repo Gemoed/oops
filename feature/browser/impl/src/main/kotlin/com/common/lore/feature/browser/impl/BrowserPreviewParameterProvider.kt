@@ -29,6 +29,9 @@ import com.common.lore.core.model.browser.SitePermissionType
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.ui.LorePreviewParameterData
 import kotlinx.coroutines.flow.Flow
@@ -69,6 +72,11 @@ internal object PreviewBrowserController : BrowserController {
     override fun undoCloseTabs(): Boolean = false
     override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
     override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+    override fun setHttpsOnlyMode(mode: HttpsOnlyMode) = Unit
+    override fun setDohSettings(level: DohProtectionLevel, providerUri: String) = Unit
+    override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
+    override fun setSitePermissionSettings(settings: SitePermissionSettings) = Unit
+    override fun allowHttpsOnlyBypassAndReload() = Unit
     override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
     override fun startFindInPage() = Unit
     override fun findInPage(query: String) = Unit

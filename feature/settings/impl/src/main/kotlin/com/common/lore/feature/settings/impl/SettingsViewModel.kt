@@ -17,13 +17,22 @@ package com.common.lore.feature.settings.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.ClearBrowsingDataUseCase
 import com.common.lore.core.domain.CustomSearchValidationResult
 import com.common.lore.core.domain.SearchEngineValidator
+import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
@@ -68,8 +77,10 @@ sealed interface SettingsEvent {
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
+    private val recentSearchRepository: RecentSearchRepository,
     private val clearBrowsingData: ClearBrowsingDataUseCase,
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
+    private val appIconManager: AppIconManager? = null,
 ) : ViewModel() {
 
     private data class LocalSettingsState(
@@ -187,6 +198,106 @@ class SettingsViewModel @Inject constructor(
     fun onSelectAutoArchiveDuration(duration: AutoArchiveDuration) {
         viewModelScope.launch {
             userDataRepository.setAutoArchiveDuration(duration)
+        }
+    }
+
+    fun onToggleShowSearchSuggestions(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setShowSearchSuggestions(enabled)
+        }
+    }
+
+    fun onToggleShowRecentSearches(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setShowRecentSearches(enabled)
+        }
+    }
+
+    fun onClearRecentSearches() {
+        viewModelScope.launch {
+            recentSearchRepository.clearRecentSearches()
+        }
+    }
+
+    fun onToggleSearchBrowsingHistory(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setSearchBrowsingHistory(enabled)
+        }
+    }
+
+    fun onToggleAutocompleteUrls(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setAutocompleteUrls(enabled)
+        }
+    }
+
+    fun onSelectAppIcon(variant: AppIconVariant) {
+        viewModelScope.launch {
+            userDataRepository.setAppIcon(variant)
+            appIconManager?.applyIcon(variant)
+        }
+    }
+
+    fun onTogglePullToRefresh(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setPullToRefreshEnabled(enabled)
+        }
+    }
+
+    fun onToggleScrollToHideToolbar(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setScrollToHideToolbarEnabled(enabled)
+        }
+    }
+
+    fun onToggleSwipeAddressBarToSwitchTabs(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setSwipeAddressBarToSwitchTabsEnabled(enabled)
+        }
+    }
+
+    fun onSelectHttpsOnlyMode(mode: HttpsOnlyMode) {
+        viewModelScope.launch {
+            userDataRepository.setHttpsOnlyMode(mode)
+        }
+    }
+
+    fun onSelectDohProtectionLevel(level: DohProtectionLevel) {
+        viewModelScope.launch {
+            userDataRepository.setDohProtectionLevel(level)
+        }
+    }
+
+    fun onSelectDohProvider(providerId: DohProviderId, customUrl: String = "") {
+        viewModelScope.launch {
+            userDataRepository.setDohProvider(providerId, customUrl)
+        }
+    }
+
+    fun onToggleGlobalPrivacyControl(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setGlobalPrivacyControlEnabled(enabled)
+        }
+    }
+
+    fun onSelectOpenLinksInAppsMode(mode: OpenLinksInAppsMode) {
+        viewModelScope.launch {
+            userDataRepository.setOpenLinksInAppsMode(mode)
+        }
+    }
+
+    fun onSelectAutoplayPolicy(policy: AutoplayPolicy) {
+        viewModelScope.launch {
+            userDataRepository.setAutoplayPolicy(policy)
+        }
+    }
+
+    fun onSelectSitePermissionPolicy(
+        permission: ConfigurableSitePermission,
+        policy: GlobalPermissionPolicy,
+    ) {
+        viewModelScope.launch {
+            userDataRepository.setSitePermissionPolicy(permission, policy)
         }
     }
 
