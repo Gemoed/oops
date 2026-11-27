@@ -27,4 +27,11 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.truth)
 }

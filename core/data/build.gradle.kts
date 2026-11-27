@@ -30,8 +30,10 @@ dependencies {
     api(projects.core.datastore)
     api(projects.core.network)
 
+    implementation(projects.core.browser)
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(projects.core.datastoreTest)

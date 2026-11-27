@@ -30,6 +30,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.util.NetworkMonitor
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.ui.LoreApp
@@ -48,6 +49,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var networkMonitor: NetworkMonitor
+
+    @Inject
+    lateinit var tabSessionSynchronizer: TabSessionSynchronizer
 
     private val viewModel: MainActivityViewModel by viewModels()
 
@@ -108,6 +112,11 @@ class MainActivity : ComponentActivity() {
                 LoreApp(appState = appState)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        tabSessionSynchronizer.onAppBackgrounded()
     }
 }
 

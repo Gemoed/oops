@@ -16,8 +16,10 @@
 package com.common.lore.core.browser
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.browser.internal.GeckoBrowserController
 import com.common.lore.core.browser.internal.LoreGeckoView
 
@@ -31,16 +33,18 @@ fun BrowserSurface(
     modifier: Modifier = Modifier,
 ) {
     val geckoController = controller as? GeckoBrowserController ?: return
+    val tabsSnapshot by controller.tabsState.collectAsStateWithLifecycle()
+    val selectedTabId = tabsSnapshot.selectedTabId
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             LoreGeckoView(context).apply {
-                geckoController.attachView(this)
+                geckoController.attachView(this, selectedTabId)
             }
         },
         update = { view ->
-            geckoController.attachView(view)
+            geckoController.attachView(view, selectedTabId)
         },
         onRelease = { view ->
             view.releaseSession()

@@ -23,6 +23,7 @@
     <string name="feature_browser_impl_forward">Forward</string>
     <string name="feature_browser_impl_reload">Reload</string>
     <string name="feature_browser_impl_stop">Stop loading</string>
+    <string name="feature_browser_impl_tabs_button">Open tabs (%1$d)</string>
     <string name="feature_browser_impl_error_title">Page couldn\'t be loaded</string>
     <string name="feature_browser_impl_retry">Retry</string>
     <string name="feature_browser_impl_no_external_app">No app installed to open this link</string>

@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarDuration.Indefinite
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,8 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.navigation.toEntries
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.impl.navigation.browserEntry
+import com.common.lore.feature.tabs.api.TabsNavKey
+import com.common.lore.feature.tabs.impl.navigation.tabsEntry
 
 /**
  * Root Compose shell hosting a clean Navigation 3 [NavDisplay] without persistent nav chrome.
@@ -80,10 +84,28 @@ fun LoreApp(
                     .fillMaxSize()
                     .padding(padding),
             ) {
+                val showSnackbar: suspend (String, String?) -> Boolean = { message, actionLabel ->
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = message,
+                        actionLabel = actionLabel,
+                        withDismissAction = actionLabel != null,
+                        duration = SnackbarDuration.Short,
+                    ) == SnackbarResult.ActionPerformed
+                }
                 val entryProvider = entryProvider<NavKey> {
                     browserEntry(
-                        onShowSnackbar = { message ->
-                            snackbarHostState.showSnackbar(message)
+                        onOpenTabs = { appState.navigator.navigate(TabsNavKey) },
+                        onShowSnackbar = showSnackbar,
+                    )
+                    tabsEntry(
+                        onDismiss = {
+                            if (appState.navigationState.currentKey == TabsNavKey) {
+                                appState.navigator.goBack()
+                            }
+                        },
+                        onShowUndoSnackbar = { message, actionLabel ->
+                            showSnackbar(message, actionLabel)
                         },
                     )
                 }

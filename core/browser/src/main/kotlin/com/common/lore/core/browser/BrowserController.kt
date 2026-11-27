@@ -18,18 +18,24 @@ package com.common.lore.core.browser
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.PersistedTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Public engine-agnostic contract for controlling the active single-session browser.
+ * Public engine-agnostic contract for controlling multi-tab browser sessions, memory trimming,
+ * and opaque session snapshot persistence.
  */
 interface BrowserController {
     val sessionState: StateFlow<BrowserSessionState>
+    val tabsState: StateFlow<BrowserTabsSnapshot>
+    val persistedSnapshot: Flow<List<PersistedTab>>
     val interactionRequest: StateFlow<BrowserInteractionRequest?>
     val externalUriEvents: Flow<BrowserExternalUriEvent>
     val userMessages: Flow<String>
 
+    // Navigation & active-tab controls (Phase 1 preserved)
     fun loadUrl(url: String)
     fun reload()
     fun stopLoading()
@@ -42,6 +48,24 @@ interface BrowserController {
      */
     suspend fun processBackPressed(): Boolean
 
+    // Multi-tab lifecycle (Phase 2)
+    fun openNewTab(url: String? = null, parentTabId: String? = null, select: Boolean = true): String
+    fun selectTab(tabId: String)
+    fun closeTab(tabId: String, selectParentIfExists: Boolean = true): Boolean
+    fun closeTabs(tabIds: Set<String>): Int
+    fun undoCloseTabs(): Boolean
+    fun purgeExpiredTabs(tabIds: Set<String>)
+
+    // Memory & lifecycle hooks (Phase 2)
+    fun trimMemory(level: Int)
+    fun flushActiveSessionState()
+    fun captureActiveThumbnail()
+
+    // Persistence hydration (Phase 2)
+    fun restorePersistedSnapshot(tabs: List<PersistedTab>)
+    fun currentPersistedSnapshot(): List<PersistedTab>
+
+    // Interaction resolution methods (Phase 1 preserved)
     fun dismissScriptPrompt(requestId: String)
     fun confirmScriptDialog(requestId: String, accepted: Boolean)
     fun submitScriptPrompt(requestId: String, value: String?)

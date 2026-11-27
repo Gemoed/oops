@@ -18,9 +18,13 @@ package com.common.lore.core.designsystem.icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
@@ -28,16 +32,21 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tab
 
 /**
  * Lore Material icons referenced throughout the design system and feature modules.
  */
 object LoreIcons {
+    val Add = Icons.Rounded.Add
     val ArrowBack = Icons.AutoMirrored.Rounded.ArrowBack
     val ArrowForward = Icons.AutoMirrored.Rounded.ArrowForward
     val Bookmark = Icons.Rounded.Bookmark
     val BookmarkBorder = Icons.Rounded.BookmarkBorder
     val Close = Icons.Rounded.Close
+    val DeleteSweep = Icons.Rounded.DeleteSweep
+    val ExpandLess = Icons.Rounded.ExpandLess
+    val ExpandMore = Icons.Rounded.ExpandMore
     val History = Icons.Rounded.History
     val Language = Icons.Rounded.Language
     val Lock = Icons.Rounded.Lock
@@ -45,4 +54,5 @@ object LoreIcons {
     val Refresh = Icons.Rounded.Refresh
     val Search = Icons.Rounded.Search
     val Settings = Icons.Rounded.Settings
+    val Tab = Icons.Rounded.Tab
 }

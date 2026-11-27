@@ -15,7 +15,9 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,7 +46,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -67,6 +72,7 @@ internal fun BrowserBottomBar(
     isSecure: Boolean,
     canGoBack: Boolean,
     canGoForward: Boolean,
+    activeTabCount: Int,
     onAddressFocusChanged: (Boolean) -> Unit,
     onAddressInputChanged: (String) -> Unit,
     onClearInput: () -> Unit,
@@ -74,6 +80,7 @@ internal fun BrowserBottomBar(
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
     onReloadOrStop: () -> Unit,
+    onOpenTabs: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -219,6 +226,41 @@ internal fun BrowserBottomBar(
                     )
                 }
             }
+
+            TabSwitcherCountButton(
+                count = activeTabCount,
+                onClick = onOpenTabs,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabSwitcherCountButton(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(R.string.feature_browser_impl_tabs_button, count)
+    val label = if (count > 99) "99+" else count.toString()
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = description },
+    ) {
+        Surface(
+            modifier = Modifier.size(24.dp),
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(1.75.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -235,6 +277,7 @@ private fun BrowserBottomBarEmptyPreview() {
             isSecure = false,
             canGoBack = false,
             canGoForward = false,
+            activeTabCount = 0,
             onAddressFocusChanged = {},
             onAddressInputChanged = {},
             onClearInput = {},
@@ -242,6 +285,7 @@ private fun BrowserBottomBarEmptyPreview() {
             onGoBack = {},
             onGoForward = {},
             onReloadOrStop = {},
+            onOpenTabs = {},
         )
     }
 }
@@ -258,6 +302,7 @@ private fun BrowserBottomBarLoadedPreview() {
             isSecure = true,
             canGoBack = true,
             canGoForward = false,
+            activeTabCount = 3,
             onAddressFocusChanged = {},
             onAddressInputChanged = {},
             onClearInput = {},
@@ -265,6 +310,7 @@ private fun BrowserBottomBarLoadedPreview() {
             onGoBack = {},
             onGoForward = {},
             onReloadOrStop = {},
+            onOpenTabs = {},
         )
     }
 }
@@ -281,6 +327,7 @@ private fun BrowserBottomBarLoadingEditingPreview() {
             isSecure = false,
             canGoBack = true,
             canGoForward = true,
+            activeTabCount = 12,
             onAddressFocusChanged = {},
             onAddressInputChanged = {},
             onClearInput = {},
@@ -288,6 +335,7 @@ private fun BrowserBottomBarLoadingEditingPreview() {
             onGoBack = {},
             onGoForward = {},
             onReloadOrStop = {},
+            onOpenTabs = {},
         )
     }
 }

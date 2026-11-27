@@ -15,8 +15,12 @@
  */
 package com.common.lore.core.data.test
 
+import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.di.DataModule
+import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.data.test.browser.TestTabSessionSynchronizer
+import com.common.lore.core.data.test.repository.TestTabRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.data.test.util.TestNetworkMonitor
 import com.common.lore.core.data.util.NetworkMonitor
@@ -40,4 +44,14 @@ internal interface TestDataModule {
     fun bindsNetworkMonitor(
         networkMonitor: TestNetworkMonitor,
     ): NetworkMonitor
+
+    @Binds
+    fun bindsTabRepository(
+        tabRepository: TestTabRepository,
+    ): TabRepository
+
+    @Binds
+    fun bindsTabSessionSynchronizer(
+        tabSessionSynchronizer: TestTabSessionSynchronizer,
+    ): TabSessionSynchronizer
 }

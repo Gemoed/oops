@@ -25,6 +25,7 @@ import android.os.StrictMode.ThreadPolicy.Builder
 import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.sync.initializers.Sync
 import com.common.lore.util.ProfileVerifierLogger
 import dagger.hilt.android.HiltAndroidApp
@@ -44,6 +45,9 @@ class LoreApplication :
     @Inject
     lateinit var profileVerifierLogger: ProfileVerifierLogger
 
+    @Inject
+    lateinit var tabSessionSynchronizer: TabSessionSynchronizer
+
     override fun onCreate() {
         super.onCreate()
         // GeckoView spawns child service processes (e.g. :tab*, :gpu*, :crashhelper*);
@@ -51,8 +55,16 @@ class LoreApplication :
         if (!isMainProcess()) return
 
         setStrictModePolicy()
+        tabSessionSynchronizer.startObserving()
         Sync.initialize(context = this)
         profileVerifierLogger()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (isMainProcess()) {
+            tabSessionSynchronizer.onTrimMemory(level)
+        }
     }
 
     override fun newImageLoader(): ImageLoader = imageLoader.get()

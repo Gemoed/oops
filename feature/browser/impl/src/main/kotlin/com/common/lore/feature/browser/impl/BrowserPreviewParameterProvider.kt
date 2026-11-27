@@ -22,6 +22,8 @@ import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.SitePermissionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.emptyFlow
 internal object PreviewBrowserController : BrowserController {
     override val sessionState: StateFlow<BrowserSessionState> =
         MutableStateFlow(BrowserSessionState())
+    override val tabsState: StateFlow<BrowserTabsSnapshot> =
+        MutableStateFlow(BrowserTabsSnapshot())
+    override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
     override val interactionRequest: StateFlow<BrowserInteractionRequest?> =
         MutableStateFlow(null)
     override val externalUriEvents: Flow<BrowserExternalUriEvent> = emptyFlow()
@@ -43,6 +48,17 @@ internal object PreviewBrowserController : BrowserController {
     override fun goForward() = Unit
     override fun exitFullscreen() = Unit
     override suspend fun processBackPressed(): Boolean = false
+    override fun openNewTab(url: String?, parentTabId: String?, select: Boolean): String = "preview-tab"
+    override fun selectTab(tabId: String) = Unit
+    override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
+    override fun closeTabs(tabIds: Set<String>): Int = 0
+    override fun undoCloseTabs(): Boolean = false
+    override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
+    override fun trimMemory(level: Int) = Unit
+    override fun flushActiveSessionState() = Unit
+    override fun captureActiveThumbnail() = Unit
+    override fun restorePersistedSnapshot(tabs: List<PersistedTab>) = Unit
+    override fun currentPersistedSnapshot(): List<PersistedTab> = emptyList()
     override fun dismissScriptPrompt(requestId: String) = Unit
     override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit
     override fun submitScriptPrompt(requestId: String, value: String?) = Unit
