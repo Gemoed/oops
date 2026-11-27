@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -80,17 +81,19 @@ internal fun SettingsIconBadge(
     @DrawableRes iconRes: Int,
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.Color = LocalContentColor.current,
 ) {
     Surface(
         modifier = modifier.size(40.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = contentDescription,
+                tint = tint,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -148,5 +151,5 @@ internal fun SettingsSubPageScaffold(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun settingsSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor = MaterialTheme.colorScheme.surfaceVariant,
 )

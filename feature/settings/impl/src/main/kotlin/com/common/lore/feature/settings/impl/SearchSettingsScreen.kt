@@ -205,7 +205,7 @@ internal fun SearchSettingsScreen(
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                             colors = itemColors,
                             leadingContent = {
-                                SettingsIconBadge(iconRes = LoreIcons.IconBroom)
+                                SettingsIconBadge(iconRes = LoreIcons.DeleteSweep)
                             },
                             supportingContent = {
                                 Text(

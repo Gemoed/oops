@@ -560,6 +560,7 @@ class BrowserViewModel @Inject constructor(
         SearchEngineId.DUCKDUCKGO -> "DuckDuckGo"
         SearchEngineId.KAGI -> "Kagi"
         SearchEngineId.BRAVE -> "Brave"
+        SearchEngineId.PERPLEXITY -> "Perplexity"
         SearchEngineId.CUSTOM -> "Custom"
     }
 }

@@ -24,6 +24,7 @@
     <string name="feature_settings_impl_search_duckduckgo">DuckDuckGo</string>
     <string name="feature_settings_impl_search_kagi">Kagi</string>
     <string name="feature_settings_impl_search_brave">Brave</string>
+    <string name="feature_settings_impl_search_perplexity">Perplexity</string>
     <string name="feature_settings_impl_search_custom">Custom</string>
     <string name="feature_settings_impl_add_search_engine">Add search engine</string>
     <string name="feature_settings_impl_add_search_engine_name_label">Name</string>

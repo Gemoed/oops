@@ -32,6 +32,7 @@ enum class SearchEngineId {
     DUCKDUCKGO,
     KAGI,
     BRAVE,
+    PERPLEXITY,
     CUSTOM,
 }
 

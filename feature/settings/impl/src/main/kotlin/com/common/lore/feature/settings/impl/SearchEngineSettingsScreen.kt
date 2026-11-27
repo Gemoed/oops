@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ private val PRESET_ENGINES = listOf(
     SearchEngineId.DUCKDUCKGO,
     SearchEngineId.KAGI,
     SearchEngineId.BRAVE,
+    SearchEngineId.PERPLEXITY,
 )
 
 @Composable
@@ -139,7 +141,14 @@ internal fun SearchEngineSettingsScreen(
                                     ),
                                     colors = itemColors,
                                     leadingContent = {
-                                        SettingsIconBadge(iconRes = engine.iconRes())
+                                        SettingsIconBadge(
+                                            iconRes = engine.iconRes(),
+                                            tint = if (engine.isMultiColorLogo()) {
+                                                Color.Unspecified
+                                            } else {
+                                                androidx.compose.material3.LocalContentColor.current
+                                            },
+                                        )
                                     },
                                     trailingContent = {
                                         RadioButton(selected = selected, onClick = null)
@@ -187,11 +196,23 @@ internal fun SearchEngineSettingsScreen(
 }
 
 private fun SearchEngineId.iconRes(): Int = when (this) {
-    SearchEngineId.GOOGLE -> LoreIcons.IconSearchGoogle
-    SearchEngineId.DUCKDUCKGO -> LoreIcons.IconSearchDuckDuckGo
-    SearchEngineId.KAGI -> LoreIcons.IconSearchKagi
-    SearchEngineId.BRAVE -> LoreIcons.IconSearchBrave
-    SearchEngineId.CUSTOM -> LoreIcons.IconSearchIntelligence
+    SearchEngineId.GOOGLE -> LoreIcons.LogoGoogle
+    SearchEngineId.DUCKDUCKGO -> LoreIcons.LogoDuckDuckGo
+    SearchEngineId.KAGI -> LoreIcons.LogoKagi
+    SearchEngineId.BRAVE -> LoreIcons.LogoBrave
+    SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
+    SearchEngineId.CUSTOM -> LoreIcons.Search
+}
+
+private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {
+    SearchEngineId.GOOGLE,
+    SearchEngineId.DUCKDUCKGO,
+    SearchEngineId.BRAVE,
+    SearchEngineId.PERPLEXITY,
+    -> true
+    SearchEngineId.KAGI,
+    SearchEngineId.CUSTOM,
+    -> false
 }
 
 @ThemePreviews

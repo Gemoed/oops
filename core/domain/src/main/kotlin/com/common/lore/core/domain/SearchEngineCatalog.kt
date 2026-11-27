@@ -71,6 +71,7 @@ object SearchEngineCatalog {
         SearchEngineId.DUCKDUCKGO to "https://duckduckgo.com/?q=%s",
         SearchEngineId.KAGI to "https://kagi.com/search?q=%s",
         SearchEngineId.BRAVE to "https://search.brave.com/search?q=%s",
+        SearchEngineId.PERPLEXITY to "https://www.perplexity.ai/search?q=%s",
     )
 
     fun templateFor(

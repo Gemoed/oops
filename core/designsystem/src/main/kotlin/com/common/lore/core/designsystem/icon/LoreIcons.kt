@@ -20,185 +20,138 @@ import com.common.lore.core.designsystem.R
 
 /**
  * Lore icons referenced throughout the design system and feature modules.
- * All icons are backed by local vector drawable resource IDs.
+ * All icons are backed by local vector drawable resource IDs (`ic_*`).
  */
 object LoreIcons {
-    // Imported local vector drawables
     @DrawableRes
-    val IconAnonymous = R.drawable.core_designsystem_icon_anonymous
+    val Add = R.drawable.ic_add
 
     @DrawableRes
-    val IconAnonymousFilled = R.drawable.core_designsystem_icon_anonymous_filled
+    val Apps = R.drawable.ic_apps
 
     @DrawableRes
-    val IconArchive1 = R.drawable.core_designsystem_icon_archive1
+    val Archive = R.drawable.ic_archive
 
     @DrawableRes
-    val IconArchive1Filled = R.drawable.core_designsystem_icon_archive1_filled
+    val ArrowBack = R.drawable.ic_arrow_back
 
     @DrawableRes
-    val IconArrowLeft = R.drawable.core_designsystem_icon_arrow_left
+    val ArrowForward = R.drawable.ic_arrow_forward
 
     @DrawableRes
-    val IconBroom = R.drawable.core_designsystem_icon_broom
+    val Bookmark = R.drawable.ic_bookmark
 
     @DrawableRes
-    val IconBroomFilled = R.drawable.core_designsystem_icon_broom_filled
+    val BookmarkBorder = R.drawable.ic_bookmark_add
 
     @DrawableRes
-    val IconCheckmark1 = R.drawable.core_designsystem_icon_checkmark1
+    val Check = R.drawable.ic_check
 
     @DrawableRes
-    val IconChevronTop = R.drawable.core_designsystem_icon_chevron_top
+    val Close = R.drawable.ic_close
 
     @DrawableRes
-    val IconCircleInfo = R.drawable.core_designsystem_icon_circle_info
+    val Delete = R.drawable.ic_delete
 
     @DrawableRes
-    val IconColorPalette3 = R.drawable.core_designsystem_icon_color_palette3
+    val DeleteSweep = R.drawable.ic_delete_sweep
 
     @DrawableRes
-    val IconControllerButtonX = R.drawable.core_designsystem_icon_controller_button_x
+    val DesktopWindows = R.drawable.ic_desktop_windows
 
     @DrawableRes
-    val IconCross = R.drawable.core_designsystem_icon_cross
+    val Dns = R.drawable.ic_dns
 
     @DrawableRes
-    val IconGift1 = R.drawable.core_designsystem_icon_gift1
+    val EnhancedEncryption = R.drawable.ic_enhanced_encryption
 
     @DrawableRes
-    val IconGift1Filled = R.drawable.core_designsystem_icon_gift1_filled
+    val ExpandLess = R.drawable.ic_keyboard_arrow_up
 
     @DrawableRes
-    val IconHandshake = R.drawable.core_designsystem_icon_handshake
+    val ExpandMore = R.drawable.ic_keyboard_arrow_down
 
     @DrawableRes
-    val IconPageSearch = R.drawable.core_designsystem_icon_page_search
+    val FindInPage = R.drawable.ic_find_in_page
 
     @DrawableRes
-    val IconPin = R.drawable.core_designsystem_icon_pin
+    val GridView = R.drawable.ic_grid_view
 
     @DrawableRes
-    val IconPlus = R.drawable.core_designsystem_icon_plus
+    val History = R.drawable.ic_history
 
     @DrawableRes
-    val IconQuestionmarkCircle2 = R.drawable.core_designsystem_icon_questionmark_circle2
+    val KeyboardArrowUp = R.drawable.ic_keyboard_arrow_up
 
     @DrawableRes
-    val IconSearchIntelligence = R.drawable.core_designsystem_icon_search_intelligence
+    val Language = R.drawable.ic_language
 
     @DrawableRes
-    val IconSearchGoogle = R.drawable.core_designsystem_icon_search_google
+    val Link = R.drawable.ic_link
 
     @DrawableRes
-    val IconSearchDuckDuckGo = R.drawable.core_designsystem_icon_search_duckduckgo
+    val Lock = R.drawable.ic_lock
 
     @DrawableRes
-    val IconSearchKagi = R.drawable.core_designsystem_icon_search_kagi
+    val LogoBrave = R.drawable.logo_brave
 
     @DrawableRes
-    val IconSearchBrave = R.drawable.core_designsystem_icon_search_brave
+    val LogoDuckDuckGo = R.drawable.logo_duckduckgo
 
     @DrawableRes
-    val IconSettingsGear2 = R.drawable.core_designsystem_icon_settings_gear2
+    val LogoGoogle = R.drawable.logo_google
 
     @DrawableRes
-    val IconShareAndroid = R.drawable.core_designsystem_icon_share_android
+    val LogoKagi = R.drawable.logo_kagi
 
     @DrawableRes
-    val IconShieldCheck3 = R.drawable.core_designsystem_icon_shield_check3
+    val LogoPerplexity = R.drawable.logo_perplexity
 
     @DrawableRes
-    val IconStudioDisplay = R.drawable.core_designsystem_icon_studio_display
-
-    // Semantic aliases mapped to imported icons (or IconPlus placeholder when absent)
-    @DrawableRes
-    val Add = IconPlus
+    val ManageSearch = R.drawable.ic_manage_search
 
     @DrawableRes
-    val ArrowBack = IconArrowLeft
+    val OpenInNew = R.drawable.ic_open_in_new
 
     @DrawableRes
-    val ArrowForward = IconPlus
+    val Palette = R.drawable.ic_palette
 
     @DrawableRes
-    val Bookmark = IconPlus
+    val PrivacyTip = R.drawable.ic_privacy_tip
 
     @DrawableRes
-    val BookmarkBorder = IconPlus
+    val Public = R.drawable.ic_public
 
     @DrawableRes
-    val Close = IconControllerButtonX
+    val Refresh = R.drawable.ic_refresh
 
     @DrawableRes
-    val ContentCopy = IconPlus
+    val Search = R.drawable.ic_search
 
     @DrawableRes
-    val Delete = IconBroom
+    val Settings = R.drawable.ic_settings
 
     @DrawableRes
-    val DeleteSweep = IconBroom
+    val Share = R.drawable.ic_share
 
     @DrawableRes
-    val DesktopWindows = IconStudioDisplay
+    val Shield = R.drawable.ic_shield
 
     @DrawableRes
-    val ExpandLess = IconChevronTop
+    val SwapHoriz = R.drawable.ic_swap_horiz
 
     @DrawableRes
-    val ExpandMore = IconPlus
+    val SwipeVertical = R.drawable.ic_swipe_vertical
 
     @DrawableRes
-    val FindInPage = IconPageSearch
+    val Tab = R.drawable.ic_tab
 
     @DrawableRes
-    val GridView = IconPlus
+    val Tune = R.drawable.ic_tune
 
     @DrawableRes
-    val History = IconArchive1
+    val ViewCarousel = R.drawable.ic_view_carousel
 
     @DrawableRes
-    val KeyboardArrowUp = IconChevronTop
-
-    @DrawableRes
-    val Language = IconPlus
-
-    @DrawableRes
-    val Link = IconPlus
-
-    @DrawableRes
-    val Lock = IconPlus
-
-    @DrawableRes
-    val MoreVert = IconPlus
-
-    @DrawableRes
-    val Public = IconPlus
-
-    @DrawableRes
-    val Refresh = IconPlus
-
-    @DrawableRes
-    val Search = IconPageSearch
-
-    @DrawableRes
-    val Security = IconShieldCheck3
-
-    @DrawableRes
-    val Settings = IconSettingsGear2
-
-    @DrawableRes
-    val Share = IconShareAndroid
-
-    @DrawableRes
-    val Shield = IconShieldCheck3
-
-    @DrawableRes
-    val Tab = IconPlus
-
-    @DrawableRes
-    val ViewCarousel = IconPlus
-
-    @DrawableRes
-    val VisibilityOff = IconAnonymous
+    val VisibilityOff = R.drawable.ic_visibility_off
 }
