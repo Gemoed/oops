@@ -176,6 +176,9 @@ internal fun SearchEngineSettingsScreen(
                             onClick = onOpenAddSearchEngineDialog,
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                             colors = itemColors,
+                            leadingContent = {
+                                SettingsIconBadge(iconRes = LoreIcons.Add)
+                            },
                         ) {
                             Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))
                         }

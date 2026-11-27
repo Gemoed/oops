@@ -41,10 +41,7 @@ internal object RuntimeSettingsMapper {
         mode: HttpsOnlyMode,
         settings: GeckoRuntimeSettings,
     ) {
-        val mapped = mapHttpsOnlyMode(mode)
-        if (settings.allowInsecureConnections != mapped) {
-            settings.setAllowInsecureConnections(mapped)
-        }
+        settings.setAllowInsecureConnections(mapHttpsOnlyMode(mode))
     }
 
     fun applyDohSettings(
@@ -52,11 +49,10 @@ internal object RuntimeSettingsMapper {
         providerUri: String,
         settings: GeckoRuntimeSettings,
     ) {
-        val mappedMode = mapDohMode(level)
-        if (settings.trustedRecusiveResolverMode != mappedMode) {
-            settings.setTrustedRecursiveResolverMode(mappedMode)
-        }
-        if (providerUri.isNotBlank() && settings.trustedRecursiveResolverUri != providerUri) {
+        // mTrustedRecursiveResolverMode is a PrefWithoutDefault<Integer>; reading its getter before
+        // it has been set throws a NullPointerException when unboxing null.
+        settings.setTrustedRecursiveResolverMode(mapDohMode(level))
+        if (providerUri.isNotBlank()) {
             settings.setTrustedRecursiveResolverUri(providerUri)
         }
     }
@@ -65,8 +61,6 @@ internal object RuntimeSettingsMapper {
         enabled: Boolean,
         settings: GeckoRuntimeSettings,
     ) {
-        if (settings.globalPrivacyControl != enabled) {
-            settings.setGlobalPrivacyControl(enabled)
-        }
+        settings.setGlobalPrivacyControl(enabled)
     }
 }

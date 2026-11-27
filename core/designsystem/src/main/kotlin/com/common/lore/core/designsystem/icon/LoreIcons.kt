@@ -33,6 +33,9 @@ object LoreIcons {
     val Archive = R.drawable.ic_archive
 
     @DrawableRes
+    val ArchiveFilled = R.drawable.ic_archive_filled
+
+    @DrawableRes
     val ArrowBack = R.drawable.ic_arrow_back
 
     @DrawableRes
@@ -81,6 +84,9 @@ object LoreIcons {
     val History = R.drawable.ic_history
 
     @DrawableRes
+    val Inventory2Filled = R.drawable.ic_inventory_2_filled
+
+    @DrawableRes
     val KeyboardArrowUp = R.drawable.ic_keyboard_arrow_up
 
     @DrawableRes
@@ -109,6 +115,9 @@ object LoreIcons {
 
     @DrawableRes
     val ManageSearch = R.drawable.ic_manage_search
+
+    @DrawableRes
+    val MopFilled = R.drawable.ic_mop_filled
 
     @DrawableRes
     val OpenInNew = R.drawable.ic_open_in_new

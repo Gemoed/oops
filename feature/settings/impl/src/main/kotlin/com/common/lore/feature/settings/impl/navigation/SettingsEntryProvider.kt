@@ -65,6 +65,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
 
     entry<SearchSettingsNavKey> {
         SearchSettingsRoute(
+            onNavigateToSearchEngine = { onNavigateTo(SearchEngineSettingsNavKey) },
             onNavigateBack = onNavigateBack,
         )
     }
