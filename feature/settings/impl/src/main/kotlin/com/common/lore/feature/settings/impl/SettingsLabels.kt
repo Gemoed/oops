@@ -47,6 +47,7 @@ internal fun SearchEngineId.presetLabelRes(): Int = when (this) {
     SearchEngineId.DUCKDUCKGO -> R.string.feature_settings_impl_search_duckduckgo
     SearchEngineId.KAGI -> R.string.feature_settings_impl_search_kagi
     SearchEngineId.BRAVE -> R.string.feature_settings_impl_search_brave
+    SearchEngineId.PERPLEXITY -> R.string.feature_settings_impl_search_perplexity
     SearchEngineId.CUSTOM -> R.string.feature_settings_impl_search_custom
 }
 

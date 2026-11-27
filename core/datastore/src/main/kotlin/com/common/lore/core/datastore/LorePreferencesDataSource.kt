@@ -75,6 +75,7 @@ class LorePreferencesDataSource @Inject constructor(
                 SearchEngineIdProto.SEARCH_ENGINE_ID_DUCKDUCKGO -> SearchEngineId.DUCKDUCKGO
                 SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI -> SearchEngineId.KAGI
                 SearchEngineIdProto.SEARCH_ENGINE_ID_BRAVE -> SearchEngineId.BRAVE
+                SearchEngineIdProto.SEARCH_ENGINE_ID_PERPLEXITY -> SearchEngineId.PERPLEXITY
                 SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM -> SearchEngineId.CUSTOM
             },
             customSearchEngineUrl = it.customSearchEngineUrl.orEmpty(),
@@ -234,6 +235,7 @@ class LorePreferencesDataSource @Inject constructor(
                     SearchEngineId.DUCKDUCKGO -> SearchEngineIdProto.SEARCH_ENGINE_ID_DUCKDUCKGO
                     SearchEngineId.KAGI -> SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI
                     SearchEngineId.BRAVE -> SearchEngineIdProto.SEARCH_ENGINE_ID_BRAVE
+                    SearchEngineId.PERPLEXITY -> SearchEngineIdProto.SEARCH_ENGINE_ID_PERPLEXITY
                     SearchEngineId.CUSTOM -> SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM
                 }
                 if (customUrlTemplate != null) {

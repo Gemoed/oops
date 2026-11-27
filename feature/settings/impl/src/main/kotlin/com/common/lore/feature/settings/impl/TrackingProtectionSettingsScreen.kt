@@ -36,12 +36,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -56,6 +59,7 @@ internal fun TrackingProtectionSettingsRoute(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
         onSelectTrackingProtectionLevel = viewModel::onSelectTrackingProtectionLevel,
+        onToggleGlobalPrivacyControl = viewModel::onToggleGlobalPrivacyControl,
         modifier = modifier,
     )
 }
@@ -66,6 +70,7 @@ internal fun TrackingProtectionSettingsScreen(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
     onSelectTrackingProtectionLevel: (TrackingProtectionLevel) -> Unit,
+    onToggleGlobalPrivacyControl: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -93,6 +98,7 @@ internal fun TrackingProtectionSettingsScreen(
                         .fillMaxSize()
                         .padding(padding),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item(key = "segment-etp") {
                         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -113,6 +119,30 @@ internal fun TrackingProtectionSettingsScreen(
                                     Text(text = stringResource(level.labelRes()))
                                 }
                             }
+                        }
+                    }
+
+                    item(key = "segment-gpc") {
+                        SegmentedListItem(
+                            onClick = {
+                                onToggleGlobalPrivacyControl(!uiState.userData.globalPrivacyControlEnabled)
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = itemColors,
+                            leadingContent = {
+                                SettingsIconBadge(iconRes = LoreIcons.PrivacyTip)
+                            },
+                            supportingContent = {
+                                Text(text = stringResource(R.string.feature_settings_impl_gpc_subtitle))
+                            },
+                            trailingContent = {
+                                SettingsSwitch(
+                                    checked = uiState.userData.globalPrivacyControlEnabled,
+                                    onCheckedChange = onToggleGlobalPrivacyControl,
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_gpc_title))
                         }
                     }
                 }
