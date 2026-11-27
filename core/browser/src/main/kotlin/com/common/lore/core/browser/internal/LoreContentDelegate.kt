@@ -37,7 +37,12 @@ internal class LoreContentDelegate(
 ) : GeckoSession.ContentDelegate {
 
     override fun onTitleChange(session: GeckoSession, title: String?) {
-        controller.updateTabSessionState(tabId) { it.copy(title = title.orEmpty()) }
+        val cleanTitle = title.orEmpty()
+        controller.updateTabSessionState(tabId) { it.copy(title = cleanTitle) }
+        val currentUrl = controller.currentUrlForTab(tabId)
+        if (cleanTitle.isNotBlank() && currentUrl.isNotBlank()) {
+            controller.emitVisitedPageIfNormal(tabId, currentUrl, cleanTitle)
+        }
     }
 
     override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {

@@ -16,8 +16,11 @@
 package com.common.lore.core.data.repository
 
 import com.common.lore.core.datastore.LorePreferencesDataSource
+import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -37,5 +40,21 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
 
     override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) {
         lorePreferencesDataSource.setDynamicColorPreference(useDynamicColor)
+    }
+
+    override suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel) {
+        lorePreferencesDataSource.setTrackingProtectionLevel(level)
+    }
+
+    override suspend fun setSearchEngine(
+        searchEngineId: SearchEngineId,
+        customUrlTemplate: String?,
+        customName: String?,
+    ) {
+        lorePreferencesDataSource.setSearchEngine(searchEngineId, customUrlTemplate, customName)
+    }
+
+    override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {
+        lorePreferencesDataSource.setAutoArchiveDuration(duration)
     }
 }

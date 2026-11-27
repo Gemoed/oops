@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M11.438 8.89619C10.4725 8.36154 9.25629 8.71016 8.72051 9.67511C8.47774 10.1124 8.23496 10.5496 7.99219 10.9868L17.9567 16.501C18.199 16.0647 18.4413 15.6284 18.6835 15.192C19.2192 14.2269 18.8694 13.011 17.9038 12.4763L11.438 8.89619Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12.9492 9.10176L15.7714 4.14333C16.3841 3.06675 17.7508 2.6833 18.8356 3.28361C19.9286 3.88843 20.3235 5.26328 19.7177 6.35441L16.9348 11.3664"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.00214 11.8467C7.35656 13.7878 5.49042 14.3738 3 13.844C4 20.5002 15.5045 24.8294 16.5048 16.3407"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+</vector>

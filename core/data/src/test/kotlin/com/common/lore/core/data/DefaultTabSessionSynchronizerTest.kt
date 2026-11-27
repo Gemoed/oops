@@ -23,6 +23,9 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -73,6 +76,8 @@ class DefaultTabSessionSynchronizerTest {
         val synchronizer = DefaultTabSessionSynchronizer(
             browserController = controller,
             tabRepository = repository,
+            userDataRepository = null,
+            historyRepository = null,
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             autoSaveDebounceMs = 500L,
@@ -96,6 +101,8 @@ class DefaultTabSessionSynchronizerTest {
             val synchronizer = DefaultTabSessionSynchronizer(
                 browserController = controller,
                 tabRepository = repository,
+                userDataRepository = null,
+                historyRepository = null,
                 appScope = scope,
                 ioDispatcher = dispatcher,
                 autoSaveDebounceMs = 500L,
@@ -178,6 +185,9 @@ class DefaultTabSessionSynchronizerTest {
         )
         override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()
 
+        private val _visitedPages = MutableSharedFlow<VisitedPageEvent>()
+        override val visitedPages: Flow<VisitedPageEvent> = _visitedPages.asSharedFlow()
+
         private val _interactionRequest = MutableStateFlow<BrowserInteractionRequest?>(null)
         override val interactionRequest: StateFlow<BrowserInteractionRequest?> = _interactionRequest.asStateFlow()
 
@@ -218,13 +228,26 @@ class DefaultTabSessionSynchronizerTest {
         override fun goBack() = Unit
         override fun goForward() = Unit
         override fun exitFullscreen() = Unit
+        override fun setDesktopMode(enabled: Boolean) = Unit
         override suspend fun processBackPressed(): Boolean = false
-        override fun openNewTab(url: String?, parentTabId: String?, select: Boolean): String = "tab"
+        override fun openNewTab(
+            url: String?,
+            parentTabId: String?,
+            select: Boolean,
+            isPrivate: Boolean,
+        ): String = "tab"
+        override fun openUrlInActiveOrNewTab(url: String) = Unit
         override fun selectTab(tabId: String) = Unit
         override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
         override fun closeTabs(tabIds: Set<String>): Int = 0
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
+        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
+        override fun startFindInPage() = Unit
+        override fun findInPage(query: String) = Unit
+        override fun findNextInPage(forward: Boolean) = Unit
+        override fun clearFindInPage() = Unit
         override fun trimMemory(level: Int) = Unit
         override fun dismissScriptPrompt(requestId: String) = Unit
         override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit

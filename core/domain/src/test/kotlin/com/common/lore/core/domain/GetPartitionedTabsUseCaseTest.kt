@@ -17,6 +17,7 @@ package com.common.lore.core.domain
 
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.AutoArchiveDuration
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -133,15 +134,75 @@ class GetPartitionedTabsUseCaseTest {
         assertEquals(emptySet(), result.expiredTabIds)
     }
 
+    @Test
+    fun `private tabs are isolated into privateTabs and never archived or expired`() {
+        val oldPrivate = tab(
+            id = "private-old",
+            createdAtEpochMs = now - TabLifecyclePolicy.ARCHIVED_EXPIRATION_MS * 3,
+            lastAccessedAtEpochMs = now - TabLifecyclePolicy.ARCHIVED_EXPIRATION_MS * 3,
+            isPrivate = true,
+        )
+        val normalActive = tab(
+            id = "normal-active",
+            createdAtEpochMs = now - 5_000L,
+            lastAccessedAtEpochMs = now - 5_000L,
+        )
+
+        val result = useCase(
+            snapshot = BrowserTabsSnapshot(
+                tabs = listOf(oldPrivate, normalActive),
+                selectedTabId = "normal-active",
+            ),
+            nowEpochMs = now,
+        )
+
+        assertEquals(listOf(normalActive), result.activeTabs)
+        assertEquals(listOf(oldPrivate), result.privateTabs)
+        assertEquals(emptyList(), result.archivedTabs)
+        assertEquals(emptySet(), result.expiredTabIds)
+    }
+
+    @Test
+    fun `custom autoArchiveDuration controls archive threshold and NEVER disables archiving`() {
+        val thirteenHoursOld = tab(
+            id = "t13h",
+            createdAtEpochMs = now - 13L * 3_600_000L,
+            lastAccessedAtEpochMs = now - 13L * 3_600_000L,
+        )
+
+        val archivedAt12h = useCase(
+            snapshot = BrowserTabsSnapshot(tabs = listOf(thirteenHoursOld)),
+            autoArchiveDuration = AutoArchiveDuration.HOURS_12,
+            nowEpochMs = now,
+        )
+        assertEquals(emptyList(), archivedAt12h.activeTabs)
+        assertEquals(listOf(thirteenHoursOld), archivedAt12h.archivedTabs)
+
+        val tenDaysOld = tab(
+            id = "t10d",
+            createdAtEpochMs = now - 10L * 86_400_000L,
+            lastAccessedAtEpochMs = now - 10L * 86_400_000L,
+        )
+        val neverArchived = useCase(
+            snapshot = BrowserTabsSnapshot(tabs = listOf(tenDaysOld)),
+            autoArchiveDuration = AutoArchiveDuration.NEVER,
+            nowEpochMs = now,
+        )
+        assertEquals(listOf(tenDaysOld), neverArchived.activeTabs)
+        assertEquals(emptyList(), neverArchived.archivedTabs)
+    }
+
     private fun tab(
         id: String,
         createdAtEpochMs: Long,
         lastAccessedAtEpochMs: Long,
+        isPrivate: Boolean = false,
     ): TabSummary = TabSummary(
         id = id,
         url = "https://example.org/$id",
         title = id,
         createdAtEpochMs = createdAtEpochMs,
         lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+        isPrivate = isPrivate,
     )
 }

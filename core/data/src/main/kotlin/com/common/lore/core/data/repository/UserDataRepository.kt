@@ -15,8 +15,11 @@
  */
 package com.common.lore.core.data.repository
 
+import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.flow.Flow
 
@@ -40,4 +43,23 @@ interface UserDataRepository {
      * Sets the preferred dynamic color config.
      */
     suspend fun setDynamicColorPreference(useDynamicColor: Boolean)
+
+    /**
+     * Sets the preferred Enhanced Tracking Protection level.
+     */
+    suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel)
+
+    /**
+     * Sets the active search engine and optionally updates the custom URL template and name.
+     */
+    suspend fun setSearchEngine(
+        searchEngineId: SearchEngineId,
+        customUrlTemplate: String? = null,
+        customName: String? = null,
+    )
+
+    /**
+     * Sets the inactivity threshold for tab auto-archiving.
+     */
+    suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration)
 }

@@ -22,4 +22,9 @@ data class UserData(
     val themeBrand: ThemeBrand = ThemeBrand.DEFAULT,
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val useDynamicColor: Boolean = false,
+    val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STANDARD,
+    val searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
+    val customSearchEngineUrl: String = "",
+    val customSearchEngineName: String = "",
+    val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
 )

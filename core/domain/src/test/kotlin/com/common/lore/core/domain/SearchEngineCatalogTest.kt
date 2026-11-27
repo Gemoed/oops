@@ -1,0 +1,84 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.core.domain
+
+import com.common.lore.core.model.data.SearchEngineId
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class SearchEngineCatalogTest {
+
+    @Test
+    fun `preset search engines format encoded queries accurately`() {
+        assertEquals(
+            "https://www.google.com/search?q=jetpack%20compose",
+            SearchEngineCatalog.buildSearchUrl("jetpack compose", SearchEngineId.GOOGLE),
+        )
+        assertEquals(
+            "https://duckduckgo.com/?q=jetpack%20compose",
+            SearchEngineCatalog.buildSearchUrl("jetpack compose", SearchEngineId.DUCKDUCKGO),
+        )
+        assertEquals(
+            "https://kagi.com/search?q=jetpack%20compose",
+            SearchEngineCatalog.buildSearchUrl("jetpack compose", SearchEngineId.KAGI),
+        )
+        assertEquals(
+            "https://search.brave.com/search?q=jetpack%20compose",
+            SearchEngineCatalog.buildSearchUrl("jetpack compose", SearchEngineId.BRAVE),
+        )
+    }
+
+    @Test
+    fun `custom search validator rejects blank, bad scheme, missing placeholder, and malformed hosts`() {
+        assertEquals(
+            CustomSearchValidationResult.BlankOrMalformed,
+            SearchEngineValidator.validateCustomTemplate("   "),
+        )
+        assertEquals(
+            CustomSearchValidationResult.InvalidScheme,
+            SearchEngineValidator.validateCustomTemplate("ftp://example.com/?q=%s"),
+        )
+        assertEquals(
+            CustomSearchValidationResult.InvalidScheme,
+            SearchEngineValidator.validateCustomTemplate("example.com/?q=%s"),
+        )
+        assertEquals(
+            CustomSearchValidationResult.MissingPlaceholder,
+            SearchEngineValidator.validateCustomTemplate("https://example.com/search?q=hello"),
+        )
+        assertEquals(
+            CustomSearchValidationResult.BlankOrMalformed,
+            SearchEngineValidator.validateCustomTemplate("https:///search?q=%s"),
+        )
+    }
+
+    @Test
+    fun `valid custom template normalizes scheme and formats queries`() {
+        val result = assertIs<CustomSearchValidationResult.Valid>(
+            SearchEngineValidator.validateCustomTemplate("  HTTPS://search.example.org/q?term=%s  "),
+        )
+        assertEquals("https://search.example.org/q?term=%s", result.normalizedTemplate)
+        assertEquals(
+            "https://search.example.org/q?term=lore%20browser",
+            SearchEngineCatalog.buildSearchUrl(
+                query = "lore browser",
+                searchEngineId = SearchEngineId.CUSTOM,
+                customSearchUrl = result.normalizedTemplate,
+            ),
+        )
+    }
+}

@@ -31,6 +31,7 @@ internal data class TabRecord(
     val thumbnailPath: String? = null,
     val serializedSessionState: String? = null,
     val isEngineSessionLive: Boolean = false,
+    val isPrivate: Boolean = false,
     val sessionState: BrowserSessionState = BrowserSessionState(),
 ) {
     fun toTabSummary(): TabSummary = TabSummary(
@@ -44,6 +45,7 @@ internal data class TabRecord(
         thumbnailPath = thumbnailPath,
         isLoading = sessionState.isLoading,
         isEngineSessionLive = isEngineSessionLive,
+        isPrivate = isPrivate,
     )
 
     fun toPersistedTab(orderIndex: Int, selectedTabId: String?): PersistedTab = PersistedTab(
@@ -96,6 +98,7 @@ internal class MultiTabStateStore(
         url: String? = null,
         parentTabId: String? = null,
         select: Boolean = true,
+        isPrivate: Boolean = false,
         tabId: String = UUID.randomUUID().toString(),
     ): TabRecord {
         val now = clock()
@@ -105,7 +108,11 @@ internal class MultiTabStateStore(
             createdAtEpochMs = now,
             lastAccessedAtEpochMs = now,
             parentTabId = parentTabId?.takeIf { pid -> _tabs.any { it.id == pid } },
-            sessionState = BrowserSessionState(currentUrl = normalizedUrl),
+            isPrivate = isPrivate,
+            sessionState = BrowserSessionState(
+                currentUrl = normalizedUrl,
+                isPrivate = isPrivate,
+            ),
         )
         val insertIndex = if (record.parentTabId != null) {
             val parentIndex = _tabs.indexOfFirst { it.id == record.parentTabId }
@@ -142,10 +149,14 @@ internal class MultiTabStateStore(
 
         val previousSelected = selectedTabId
         val removed = _tabs.removeAt(index)
-        undoSnapshot = UndoCloseSnapshot(
-            removedTabs = listOf(IndexedRemovedTab(index = index, record = removed.copy(isEngineSessionLive = false))),
-            previousSelectedTabId = previousSelected,
-        )
+        undoSnapshot = if (removed.isPrivate) {
+            null
+        } else {
+            UndoCloseSnapshot(
+                removedTabs = listOf(IndexedRemovedTab(index = index, record = removed.copy(isEngineSessionLive = false))),
+                previousSelectedTabId = previousSelected,
+            )
+        }
 
         relinkChildren(closedId = removed.id, fallbackParentId = removed.parentTabId)
 
@@ -183,10 +194,15 @@ internal class MultiTabStateStore(
             relinkChildren(closedId = removed.id, fallbackParentId = removed.parentTabId)
         }
 
-        undoSnapshot = UndoCloseSnapshot(
-            removedTabs = removedIndexed,
-            previousSelectedTabId = previousSelected,
-        )
+        val undoableRemoved = removedIndexed.filterNot { it.record.isPrivate }
+        undoSnapshot = if (undoableRemoved.isEmpty()) {
+            null
+        } else {
+            UndoCloseSnapshot(
+                removedTabs = undoableRemoved,
+                previousSelectedTabId = previousSelected,
+            )
+        }
 
         if (previousSelected != null && previousSelected in tabIds) {
             selectedTabId = findNewSelectedTabId(
@@ -263,11 +279,15 @@ internal class MultiTabStateStore(
         selectedTabId = selectedTabId,
     )
 
-    fun toPersistedSnapshot(): List<PersistedTab> = _tabs.mapIndexed { index, record ->
-        record.toPersistedTab(orderIndex = index, selectedTabId = selectedTabId)
-    }
+    fun toPersistedSnapshot(): List<PersistedTab> = _tabs
+        .asSequence()
+        .filterNot { it.isPrivate }
+        .mapIndexed { index, record ->
+            record.toPersistedTab(orderIndex = index, selectedTabId = selectedTabId)
+        }
+        .toList()
 
-    fun toActiveSessionState(): BrowserSessionState = selectedTab()?.sessionState ?: BrowserSessionState()
+    fun toActiveSessionState(): BrowserSessionState = selectedTab()?.let { it.sessionState.copy(isPrivate = it.isPrivate) } ?: BrowserSessionState()
 
     private fun relinkChildren(closedId: String, fallbackParentId: String?) {
         val validFallback = fallbackParentId?.takeIf { it != closedId }

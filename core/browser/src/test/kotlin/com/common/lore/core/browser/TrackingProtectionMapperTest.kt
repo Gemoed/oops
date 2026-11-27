@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.core.browser
+
+import com.common.lore.core.browser.internal.GeckoStorageCleaner
+import com.common.lore.core.browser.internal.TrackingProtectionMapper
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.TrackingProtectionLevel
+import org.junit.Test
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.StorageController
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class TrackingProtectionMapperTest {
+
+    @Test
+    fun `standard level configures default ETP with dFPI and no strict script blocking`() {
+        val spec = TrackingProtectionMapper.specFor(TrackingProtectionLevel.STANDARD)
+
+        assertEquals(ContentBlocking.EtpLevel.DEFAULT, spec.etpLevel)
+        assertEquals(ContentBlocking.EtpCategory.STANDARD, spec.etpCategory)
+        assertEquals(
+            ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS,
+            spec.cookieBehavior,
+        )
+        assertTrue(spec.cookiePurging)
+        assertFalse(spec.strictSocialTrackingProtection)
+        assertFalse(spec.useTrackingProtection)
+        assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.AD != 0)
+        assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.FINGERPRINTING != 0)
+        assertEquals(0, spec.antiTracking and ContentBlocking.AntiTracking.EMAIL)
+    }
+
+    @Test
+    fun `strict level enables strict ETP, email tracker blocking, and session tracking protection`() {
+        val spec = TrackingProtectionMapper.specFor(TrackingProtectionLevel.STRICT)
+
+        assertEquals(ContentBlocking.EtpLevel.STRICT, spec.etpLevel)
+        assertEquals(ContentBlocking.EtpCategory.STRICT, spec.etpCategory)
+        assertTrue(spec.cookiePurging)
+        assertTrue(spec.strictSocialTrackingProtection)
+        assertTrue(spec.useTrackingProtection)
+        assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.EMAIL != 0)
+    }
+
+    @Test
+    fun `off level disables ETP and accepts all cookies`() {
+        val spec = TrackingProtectionMapper.specFor(TrackingProtectionLevel.OFF)
+
+        assertEquals(ContentBlocking.EtpLevel.NONE, spec.etpLevel)
+        assertEquals(ContentBlocking.EtpCategory.CUSTOM, spec.etpCategory)
+        assertEquals(ContentBlocking.AntiTracking.NONE, spec.antiTracking)
+        assertEquals(ContentBlocking.CookieBehavior.ACCEPT_ALL, spec.cookieBehavior)
+        assertFalse(spec.cookiePurging)
+        assertFalse(spec.strictSocialTrackingProtection)
+        assertFalse(spec.useTrackingProtection)
+    }
+
+    @Test
+    fun `storage cleaner maps each browsing data category to expected gecko flags`() {
+        assertEquals(0L, GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.HISTORY)))
+        assertEquals(
+            StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.AUTH_SESSIONS,
+            GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.COOKIES_AND_SITE_DATA)),
+        )
+        assertEquals(
+            StorageController.ClearFlags.ALL_CACHES,
+            GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.CACHE)),
+        )
+        assertEquals(
+            StorageController.ClearFlags.DOM_STORAGES or StorageController.ClearFlags.SITE_SETTINGS,
+            GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.SITE_STORAGE)),
+        )
+    }
+}

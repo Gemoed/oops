@@ -43,8 +43,15 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.navigation.toEntries
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.impl.navigation.browserEntry
+import com.common.lore.feature.history.api.BookmarksNavKey
+import com.common.lore.feature.history.api.HistoryNavKey
+import com.common.lore.feature.history.impl.navigation.historyEntries
+import com.common.lore.feature.settings.api.SettingsNavKey
+import com.common.lore.feature.settings.impl.navigation.settingsEntries
 import com.common.lore.feature.tabs.api.TabsNavKey
 import com.common.lore.feature.tabs.impl.navigation.tabsEntry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Root Compose shell hosting a clean Navigation 3 [NavDisplay] without persistent nav chrome.
@@ -53,11 +60,20 @@ import com.common.lore.feature.tabs.impl.navigation.tabsEntry
 fun LoreApp(
     appState: LoreAppState,
     modifier: Modifier = Modifier,
+    externalLinkOpenedEvents: Flow<Unit> = emptyFlow(),
 ) {
     LoreBackground(modifier = modifier) {
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val notConnectedMessage = stringResource(R.string.not_connected)
+
+        LaunchedEffect(externalLinkOpenedEvents, appState) {
+            externalLinkOpenedEvents.collect {
+                if (appState.navigationState.currentKey != BrowserNavKey) {
+                    appState.navigator.navigate(BrowserNavKey)
+                }
+            }
+        }
 
         LaunchedEffect(isOffline) {
             if (isOffline) {
@@ -96,6 +112,9 @@ fun LoreApp(
                 val entryProvider = entryProvider<NavKey> {
                     browserEntry(
                         onOpenTabs = { appState.navigator.navigate(TabsNavKey) },
+                        onOpenHistory = { appState.navigator.navigate(HistoryNavKey) },
+                        onOpenBookmarks = { appState.navigator.navigate(BookmarksNavKey) },
+                        onOpenSettings = { appState.navigator.navigate(SettingsNavKey) },
                         onShowSnackbar = showSnackbar,
                     )
                     tabsEntry(
@@ -104,9 +123,39 @@ fun LoreApp(
                                 appState.navigator.goBack()
                             }
                         },
+                        onOpenSettings = {
+                            if (appState.navigationState.currentKey == TabsNavKey) {
+                                appState.navigator.goBack()
+                            }
+                            appState.navigator.navigate(SettingsNavKey)
+                        },
                         onShowUndoSnackbar = { message, actionLabel ->
                             showSnackbar(message, actionLabel)
                         },
+                    )
+                    historyEntries(
+                        onNavigateBack = {
+                            if (appState.navigationState.currentKey == HistoryNavKey ||
+                                appState.navigationState.currentKey == BookmarksNavKey
+                            ) {
+                                appState.navigator.goBack()
+                            }
+                        },
+                        onOpenUrl = {
+                            if (appState.navigationState.currentKey != BrowserNavKey) {
+                                appState.navigator.goBack()
+                            }
+                        },
+                        onShowSnackbar = showSnackbar,
+                    )
+                    settingsEntries(
+                        onNavigateTo = appState.navigator::navigate,
+                        onNavigateBack = {
+                            if (appState.navigationState.currentKey != BrowserNavKey) {
+                                appState.navigator.goBack()
+                            }
+                        },
+                        onShowSnackbar = showSnackbar,
                     )
                 }
                 NavDisplay(

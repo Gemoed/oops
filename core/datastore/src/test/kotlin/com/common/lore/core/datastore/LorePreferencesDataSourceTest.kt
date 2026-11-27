@@ -17,8 +17,11 @@ package com.common.lore.core.datastore
 
 import androidx.datastore.core.CorruptionException
 import com.common.lore.core.datastore.test.InMemoryDataStore
+import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -46,6 +49,10 @@ class UserPreferencesSerializerTest {
             themeBrand = ThemeBrandProto.THEME_BRAND_ANDROID
             darkThemeConfig = DarkThemeConfigProto.DARK_THEME_CONFIG_DARK
             useDynamicColor = true
+            trackingProtectionLevel = TrackingProtectionLevelProto.TRACKING_PROTECTION_LEVEL_STRICT
+            searchEngineId = SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI
+            customSearchEngineUrl = "https://search.example.com/?q=%s"
+            autoArchiveDuration = AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_DAYS_7
         }
 
         val outputStream = ByteArrayOutputStream()
@@ -74,7 +81,12 @@ class LorePreferencesDataSourceTest {
 
     @Test
     fun shouldUseDynamicColorFalseByDefault() = runTest {
-        assertFalse(subject.userData.first().useDynamicColor)
+        val defaults = subject.userData.first()
+        assertFalse(defaults.useDynamicColor)
+        assertEquals(TrackingProtectionLevel.STANDARD, defaults.trackingProtectionLevel)
+        assertEquals(SearchEngineId.GOOGLE, defaults.searchEngineId)
+        assertEquals("", defaults.customSearchEngineUrl)
+        assertEquals(AutoArchiveDuration.HOURS_24, defaults.autoArchiveDuration)
     }
 
     @Test
@@ -91,5 +103,25 @@ class LorePreferencesDataSourceTest {
         val userData = subject.userData.first()
         assertEquals(ThemeBrand.ANDROID, userData.themeBrand)
         assertEquals(DarkThemeConfig.DARK, userData.darkThemeConfig)
+    }
+
+    @Test
+    fun privacySearchAndArchivePreferencesPersist() = runTest {
+        subject.setTrackingProtectionLevel(TrackingProtectionLevel.STRICT)
+        subject.setSearchEngine(
+            searchEngineId = SearchEngineId.CUSTOM,
+            customUrlTemplate = "https://custom.test/search?q=%s",
+        )
+        subject.setAutoArchiveDuration(AutoArchiveDuration.NEVER)
+
+        val userData = subject.userData.first()
+        assertEquals(TrackingProtectionLevel.STRICT, userData.trackingProtectionLevel)
+        assertEquals(SearchEngineId.CUSTOM, userData.searchEngineId)
+        assertEquals("https://custom.test/search?q=%s", userData.customSearchEngineUrl)
+        assertEquals(AutoArchiveDuration.NEVER, userData.autoArchiveDuration)
+
+        subject.setSearchEngine(SearchEngineId.DUCKDUCKGO)
+        assertEquals(SearchEngineId.DUCKDUCKGO, subject.userData.first().searchEngineId)
+        assertEquals("https://custom.test/search?q=%s", subject.userData.first().customSearchEngineUrl)
     }
 }

@@ -25,11 +25,17 @@ import com.common.lore.feature.browser.impl.BrowserRoute
  */
 fun EntryProviderScope<NavKey>.browserEntry(
     onOpenTabs: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
 ) {
     entry<BrowserNavKey> {
         BrowserRoute(
             onOpenTabs = onOpenTabs,
+            onOpenHistory = onOpenHistory,
+            onOpenBookmarks = onOpenBookmarks,
+            onOpenSettings = onOpenSettings,
             onShowSnackbar = { message -> onShowSnackbar(message, null) },
         )
     }

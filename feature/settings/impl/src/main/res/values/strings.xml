@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="feature_settings_impl_title">Settings</string>
+    <string name="feature_settings_impl_navigate_back">Back</string>
+    <string name="feature_settings_impl_loading">Loading settings…</string>
+    <string name="feature_settings_impl_section_search">Search</string>
+    <string name="feature_settings_impl_search_engine">Search engine</string>
+    <string name="feature_settings_impl_search_google">Google</string>
+    <string name="feature_settings_impl_search_duckduckgo">DuckDuckGo</string>
+    <string name="feature_settings_impl_search_kagi">Kagi</string>
+    <string name="feature_settings_impl_search_brave">Brave</string>
+    <string name="feature_settings_impl_search_custom">Custom</string>
+    <string name="feature_settings_impl_add_search_engine">Add search engine</string>
+    <string name="feature_settings_impl_add_search_engine_name_label">Name</string>
+    <string name="feature_settings_impl_add_search_engine_url_label">URL</string>
+    <string name="feature_settings_impl_add_search_engine_confirm">Add</string>
+    <string name="feature_settings_impl_add_search_engine_name_error_blank">Name cannot be empty</string>
+    <string name="feature_settings_impl_clear_text_field">Clear</string>
+    <string name="feature_settings_impl_custom_url_label">Custom search URL template</string>
+    <string name="feature_settings_impl_custom_url_placeholder">https://example.com/search?q=%s</string>
+    <string name="feature_settings_impl_custom_url_save">Save custom URL</string>
+    <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid http:// or https:// URL template</string>
+    <string name="feature_settings_impl_custom_url_error_placeholder">Include %s where the search query should go</string>
+    <string name="feature_settings_impl_custom_url_error_blank">Enter a search URL template</string>
+    <string name="feature_settings_impl_section_appearance">Appearance</string>
+    <string name="feature_settings_impl_theme_mode">Theme</string>
+    <string name="feature_settings_impl_theme_system">Follow system</string>
+    <string name="feature_settings_impl_theme_light">Light</string>
+    <string name="feature_settings_impl_theme_dark">Dark</string>
+    <string name="feature_settings_impl_dynamic_color">Dynamic colors</string>
+    <string name="feature_settings_impl_dynamic_color_subtitle">Use wallpaper-based Material You colors</string>
+    <string name="feature_settings_impl_section_privacy">Privacy &amp; Tabs</string>
+    <string name="feature_settings_impl_tracking_protection">Tracking protection</string>
+    <string name="feature_settings_impl_etp_standard">Standard</string>
+    <string name="feature_settings_impl_etp_standard_desc">Blocks known trackers while keeping sites working</string>
+    <string name="feature_settings_impl_etp_strict">Strict</string>
+    <string name="feature_settings_impl_etp_strict_desc">Stronger tracker and script blocking</string>
+    <string name="feature_settings_impl_etp_off">Off</string>
+    <string name="feature_settings_impl_etp_off_desc">Disable tracking protection</string>
+    <string name="feature_settings_impl_auto_archive">Auto-archive inactive tabs</string>
+    <string name="feature_settings_impl_archive_12h">12 hours</string>
+    <string name="feature_settings_impl_archive_24h">24 hours</string>
+    <string name="feature_settings_impl_archive_7d">7 days</string>
+    <string name="feature_settings_impl_archive_30d">30 days</string>
+    <string name="feature_settings_impl_archive_never">Never</string>
+    <string name="feature_settings_impl_clear_browsing_data">Clear browsing data</string>
+    <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, or site storage</string>
+    <string name="feature_settings_impl_clear_dialog_title">Clear browsing data</string>
+    <string name="feature_settings_impl_clear_history">Browsing history</string>
+    <string name="feature_settings_impl_clear_cookies">Cookies and site data</string>
+    <string name="feature_settings_impl_clear_cache">Cached images and files</string>
+    <string name="feature_settings_impl_clear_site_storage">Site storage and permissions</string>
+    <string name="feature_settings_impl_clear_action">Clear</string>
+    <string name="feature_settings_impl_cancel_action">Cancel</string>
+    <string name="feature_settings_impl_clear_success">Selected browsing data cleared</string>
+    <string name="feature_settings_impl_clear_error">Unable to clear some browsing data</string>
+    <string name="feature_settings_impl_section_system">System</string>
+    <string name="feature_settings_impl_default_browser">Default browser</string>
+    <string name="feature_settings_impl_default_browser_is_default">Lore is your default browser</string>
+    <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
+</resources>

@@ -16,14 +16,19 @@
 package com.common.lore.core.domain
 
 import com.common.lore.core.model.browser.NavigationInput
+import com.common.lore.core.model.data.SearchEngineId
 import javax.inject.Inject
 
 /**
  * Classifies raw address-bar text into [NavigationInput.Empty], [NavigationInput.Url],
- * or a Google [NavigationInput.Search].
+ * or a configured [NavigationInput.Search].
  */
 class ResolveNavigationInputUseCase @Inject constructor() {
-    operator fun invoke(rawInput: String): NavigationInput {
+    operator fun invoke(
+        rawInput: String,
+        searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
+        customSearchUrl: String = "",
+    ): NavigationInput {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
             return NavigationInput.Empty
@@ -37,7 +42,11 @@ class ResolveNavigationInputUseCase @Inject constructor() {
             NavigationInput.Search(
                 rawInput = rawInput,
                 query = trimmed,
-                searchUrl = UrlInputClassifier.buildGoogleSearchUrl(trimmed),
+                searchUrl = SearchEngineCatalog.buildSearchUrl(
+                    query = trimmed,
+                    searchEngineId = searchEngineId,
+                    customSearchUrl = customSearchUrl,
+                ),
             )
         }
     }

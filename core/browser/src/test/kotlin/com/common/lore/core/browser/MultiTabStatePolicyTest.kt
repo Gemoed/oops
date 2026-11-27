@@ -18,6 +18,7 @@ package com.common.lore.core.browser
 import com.common.lore.core.browser.internal.MultiTabStateStore
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -122,5 +123,27 @@ class MultiTabStatePolicyTest {
         assertEquals(setOf("t3", "t2"), toSuspend.toSet())
         assertEquals("state-2", store.getTab("t2")?.serializedSessionState)
         assertEquals("state-3", store.getTab("t3")?.serializedSessionState)
+    }
+
+    @Test
+    fun `isDesktopMode defaults false on new tabs and stays isolated per tab across switches`() {
+        val t1 = store.openNewTab(url = "https://one.test", tabId = "t1")
+        assertFalse(t1.sessionState.isDesktopMode)
+        assertFalse(store.toActiveSessionState().isDesktopMode)
+
+        store.updateTab("t1") { record ->
+            record.copy(sessionState = record.sessionState.copy(isDesktopMode = true))
+        }
+        assertTrue(store.toActiveSessionState().isDesktopMode)
+
+        val t2 = store.openNewTab(url = "https://two.test", tabId = "t2")
+        assertFalse(t2.sessionState.isDesktopMode)
+        assertFalse(store.toActiveSessionState().isDesktopMode)
+
+        store.selectTab("t1")
+        assertTrue(store.toActiveSessionState().isDesktopMode)
+
+        store.selectTab("t2")
+        assertFalse(store.toActiveSessionState().isDesktopMode)
     }
 }

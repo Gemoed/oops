@@ -23,8 +23,14 @@ import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.FindInPageState
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.SitePermissionType
+import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.TrackingProtectionLevel
+import com.common.lore.core.ui.LorePreviewParameterData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +42,7 @@ internal object PreviewBrowserController : BrowserController {
     override val tabsState: StateFlow<BrowserTabsSnapshot> =
         MutableStateFlow(BrowserTabsSnapshot())
     override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
+    override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()
     override val interactionRequest: StateFlow<BrowserInteractionRequest?> =
         MutableStateFlow(null)
     override val externalUriEvents: Flow<BrowserExternalUriEvent> = emptyFlow()
@@ -47,13 +54,26 @@ internal object PreviewBrowserController : BrowserController {
     override fun goBack() = Unit
     override fun goForward() = Unit
     override fun exitFullscreen() = Unit
+    override fun setDesktopMode(enabled: Boolean) = Unit
     override suspend fun processBackPressed(): Boolean = false
-    override fun openNewTab(url: String?, parentTabId: String?, select: Boolean): String = "preview-tab"
+    override fun openNewTab(
+        url: String?,
+        parentTabId: String?,
+        select: Boolean,
+        isPrivate: Boolean,
+    ): String = "preview-tab"
+    override fun openUrlInActiveOrNewTab(url: String) = Unit
     override fun selectTab(tabId: String) = Unit
     override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
     override fun closeTabs(tabIds: Set<String>): Int = 0
     override fun undoCloseTabs(): Boolean = false
     override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
+    override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+    override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
+    override fun startFindInPage() = Unit
+    override fun findInPage(query: String) = Unit
+    override fun findNextInPage(forward: Boolean) = Unit
+    override fun clearFindInPage() = Unit
     override fun trimMemory(level: Int) = Unit
     override fun flushActiveSessionState() = Unit
     override fun captureActiveThumbnail() = Unit
@@ -69,12 +89,29 @@ internal object PreviewBrowserController : BrowserController {
 }
 
 internal object BrowserPreviewData {
+    private val sampleNormalTabs = listOf(
+        TabSummary(
+            id = "t1",
+            url = "https://kotlinlang.org",
+            title = "Kotlin",
+            createdAtEpochMs = 1_700_000_000_000L,
+            lastAccessedAtEpochMs = 1_700_000_000_000L,
+        ),
+        TabSummary(
+            id = "t2",
+            url = "https://developer.android.com/compose",
+            title = "Jetpack Compose",
+            createdAtEpochMs = 1_700_000_001_000L,
+            lastAccessedAtEpochMs = 1_700_000_001_000L,
+        ),
+    )
+
     val emptyStartState = BrowserUiState.Active(
         session = BrowserSessionState(),
-        addressBarInput = "",
-        isAddressBarEditing = false,
         activeInteraction = null,
         isEmptyStart = true,
+        hasActivePage = false,
+        startBookmarks = LorePreviewParameterData.sampleBookmarks,
     )
 
     val loadingState = BrowserUiState.Active(
@@ -87,10 +124,11 @@ internal object BrowserPreviewData {
             canGoForward = false,
             isSecure = true,
         ),
-        addressBarInput = "https://developer.android.com/compose",
-        isAddressBarEditing = false,
         activeInteraction = null,
         isEmptyStart = false,
+        hasActivePage = true,
+        activeTabCount = 2,
+        tabPreviews = sampleNormalTabs,
     )
 
     val loadedState = BrowserUiState.Active(
@@ -103,10 +141,82 @@ internal object BrowserPreviewData {
             canGoForward = true,
             isSecure = true,
         ),
-        addressBarInput = "https://example.org",
-        isAddressBarEditing = false,
         activeInteraction = null,
         isEmptyStart = false,
+        hasActivePage = true,
+        activeTabCount = 2,
+        tabPreviews = sampleNormalTabs,
+    )
+
+    val privateLoadedState = BrowserUiState.Active(
+        session = BrowserSessionState(
+            currentUrl = "https://duckduckgo.com",
+            title = "DuckDuckGo",
+            isLoading = false,
+            progress = 100,
+            canGoBack = false,
+            canGoForward = false,
+            isSecure = true,
+            isPrivate = true,
+            findInPage = FindInPageState(
+                isActive = true,
+                query = "privacy",
+                currentMatch = 1,
+                totalMatches = 4,
+            ),
+        ),
+        activeInteraction = null,
+        isEmptyStart = false,
+        hasActivePage = true,
+        activeTabCount = 1,
+        tabPreviews = listOf(
+            TabSummary(
+                id = "p1",
+                url = "https://duckduckgo.com",
+                title = "DuckDuckGo",
+                createdAtEpochMs = 1_700_000_000_000L,
+                lastAccessedAtEpochMs = 1_700_000_000_000L,
+                isPrivate = true,
+            ),
+        ),
+    )
+
+    val searchSheetOpenState = BrowserUiState.Active(
+        session = BrowserSessionState(
+            currentUrl = "https://example.org",
+            title = "Example Domain",
+            isSecure = true,
+        ),
+        isEmptyStart = false,
+        hasActivePage = true,
+        activeTabCount = 2,
+        tabPreviews = sampleNormalTabs,
+        searchSheet = SearchSheetState(
+            target = SearchSheetTarget.NEW_TAB,
+            query = "",
+            isPrivate = false,
+            canTogglePrivate = true,
+            historyItems = LorePreviewParameterData.sampleHistoryEntries,
+            searchEngineName = "Google",
+        ),
+    )
+
+    val pageOptionsOpenState = BrowserUiState.Active(
+        session = BrowserSessionState(
+            currentUrl = "https://developer.android.com/compose",
+            title = "Jetpack Compose",
+            isLoading = false,
+            canGoBack = true,
+            canGoForward = false,
+            isSecure = true,
+            isDesktopMode = true,
+        ),
+        isEmptyStart = false,
+        hasActivePage = true,
+        isCurrentPageBookmarked = true,
+        activeTabCount = 2,
+        tabPreviews = sampleNormalTabs,
+        isPageOptionsOpen = true,
     )
 
     val sampleError = BrowserError(
@@ -122,10 +232,10 @@ internal object BrowserPreviewData {
             canGoBack = true,
             error = sampleError,
         ),
-        addressBarInput = "https://example.org",
-        isAddressBarEditing = false,
         activeInteraction = null,
         isEmptyStart = false,
+        hasActivePage = true,
+        activeTabCount = 1,
     )
 
     val interactionRequests: List<BrowserInteractionRequest> = listOf(
@@ -165,6 +275,9 @@ internal class BrowserUiStatePreviewParameterProvider : PreviewParameterProvider
         BrowserPreviewData.emptyStartState,
         BrowserPreviewData.loadingState,
         BrowserPreviewData.loadedState,
+        BrowserPreviewData.privateLoadedState,
+        BrowserPreviewData.searchSheetOpenState,
+        BrowserPreviewData.pageOptionsOpenState,
         BrowserPreviewData.errorState,
     )
 }

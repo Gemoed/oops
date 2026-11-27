@@ -25,12 +25,14 @@ android {
 
 dependencies {
     implementation(projects.core.browser)
+    implementation(projects.core.data)
     implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.feature.tabs.api)
 
     implementation(libs.coil.kt.compose)
 
+    testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)
     testImplementation(libs.kotlin.test)

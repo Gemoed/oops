@@ -26,10 +26,12 @@ import com.common.lore.feature.tabs.impl.TabsRoute
 fun EntryProviderScope<NavKey>.tabsEntry(
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
+    onOpenSettings: () -> Unit = {},
 ) {
     entry<TabsNavKey> {
         TabsRoute(
             onDismiss = onDismiss,
+            onOpenSettings = onOpenSettings,
             onShowUndoSnackbar = onShowUndoSnackbar,
         )
     }

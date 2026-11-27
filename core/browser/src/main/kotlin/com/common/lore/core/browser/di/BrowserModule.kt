@@ -19,6 +19,8 @@ import android.content.Context
 import android.os.StrictMode
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.internal.GeckoBrowserController
+import com.common.lore.core.browser.internal.TrackingProtectionMapper
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -50,7 +52,12 @@ internal abstract class BrowserModule {
                 .build()
             val previousPolicy = StrictMode.allowThreadDiskReads()
             return try {
-                GeckoRuntime.create(context, settings)
+                GeckoRuntime.create(context, settings).also { runtime ->
+                    TrackingProtectionMapper.applyToRuntime(
+                        level = TrackingProtectionLevel.STANDARD,
+                        contentBlocking = runtime.settings.contentBlocking,
+                    )
+                }
             } finally {
                 StrictMode.setThreadPolicy(previousPolicy)
             }

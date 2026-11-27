@@ -1,0 +1,113 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.core.database
+
+import android.content.Context
+import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+class LoreDatabaseMigrationTest {
+
+    @Test
+    fun `migrate 1 to 2 preserves existing tabs and validates history and bookmarks schema`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration-1-to-2-test.db"
+        context.deleteDatabase(dbName)
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            db.execSQL(
+                                "CREATE TABLE IF NOT EXISTS `tabs` (`id` TEXT NOT NULL, `order_index` INTEGER NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `last_accessed_epoch_ms` INTEGER NOT NULL, `parent_tab_id` TEXT, `favicon_url` TEXT, `thumbnail_path` TEXT, `serialized_session_state` TEXT, `is_selected` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                            )
+                        }
+
+                        override fun onUpgrade(
+                            db: SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                )
+                .build(),
+        )
+        helper.writableDatabase.use { db ->
+            db.execSQL(
+                """
+                INSERT INTO `tabs` (
+                    `id`, `order_index`, `url`, `title`,
+                    `created_at_epoch_ms`, `last_accessed_epoch_ms`,
+                    `parent_tab_id`, `favicon_url`, `thumbnail_path`,
+                    `serialized_session_state`, `is_selected`
+                ) VALUES (
+                    'tab-1', 0, 'https://example.org', 'Example',
+                    1000, 2000, NULL, NULL, NULL, NULL, 1
+                )
+                """.trimIndent(),
+            )
+        }
+        helper.close()
+
+        val migratedDb = Room.databaseBuilder(context, LoreDatabase::class.java, dbName)
+            .addMigrations(LoreDatabaseMigrations.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val preservedTabs = migratedDb.tabDao().getAllTabsOnce()
+            assertEquals(1, preservedTabs.size)
+            assertEquals("tab-1", preservedTabs.single().id)
+            assertEquals("https://example.org", preservedTabs.single().url)
+            assertTrue(preservedTabs.single().isSelected)
+
+            migratedDb.historyDao().upsertDailyVisit(
+                id = "hist-1",
+                url = "https://example.org",
+                title = "Example",
+                visitDayEpochDay = 20_000L,
+                visitedAtEpochMs = 3_000L,
+            )
+            assertEquals(1, migratedDb.historyDao().observeHistory("").first().size)
+
+            assertTrue(
+                migratedDb.bookmarkDao().toggleBookmark(
+                    id = "bm-1",
+                    url = "https://example.org",
+                    title = "Example",
+                    createdAtEpochMs = 4_000L,
+                ),
+            )
+            assertEquals(1, migratedDb.bookmarkDao().observeBookmarks().first().size)
+        } finally {
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+}

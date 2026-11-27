@@ -25,4 +25,7 @@ data class BrowserSessionState(
     val isSecure: Boolean = false,
     val isFullscreen: Boolean = false,
     val error: BrowserError? = null,
+    val isPrivate: Boolean = false,
+    val isDesktopMode: Boolean = false,
+    val findInPage: FindInPageState = FindInPageState(),
 )
