@@ -225,6 +225,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onToggleSearchBookmarks(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setSearchBookmarks(enabled)
+        }
+    }
+
+    fun onToggleShowClipboardSuggestions(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setShowClipboardSuggestions(enabled)
+        }
+    }
+
     fun onToggleAutocompleteUrls(enabled: Boolean) {
         viewModelScope.launch {
             userDataRepository.setAutocompleteUrls(enabled)

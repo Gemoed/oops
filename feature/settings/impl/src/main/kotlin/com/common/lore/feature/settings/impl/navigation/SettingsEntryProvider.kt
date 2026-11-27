@@ -22,6 +22,7 @@ import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
+import com.common.lore.feature.settings.api.GesturesSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
@@ -34,6 +35,7 @@ import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
 import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
 import com.common.lore.feature.settings.impl.DohSettingsRoute
+import com.common.lore.feature.settings.impl.GesturesSettingsRoute
 import com.common.lore.feature.settings.impl.HttpsOnlySettingsRoute
 import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
 import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
@@ -78,6 +80,12 @@ fun EntryProviderScope<NavKey>.settingsEntries(
 
     entry<AppIconSettingsNavKey> {
         AppIconSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<GesturesSettingsNavKey> {
+        GesturesSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }

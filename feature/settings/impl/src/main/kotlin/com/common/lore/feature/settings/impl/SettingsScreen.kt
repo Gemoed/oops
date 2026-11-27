@@ -52,6 +52,7 @@ import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
+import com.common.lore.feature.settings.api.GesturesSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
@@ -59,8 +60,8 @@ import com.common.lore.feature.settings.api.SiteSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -85,9 +86,6 @@ internal fun SettingsRoute(
         onRequestDefaultBrowser = {
             defaultBrowserLauncher.launch(viewModel.createDefaultBrowserIntent())
         },
-        onTogglePullToRefresh = viewModel::onTogglePullToRefresh,
-        onToggleScrollToHideToolbar = viewModel::onToggleScrollToHideToolbar,
-        onToggleSwipeAddressBarToSwitchTabs = viewModel::onToggleSwipeAddressBarToSwitchTabs,
         modifier = modifier,
     )
 }
@@ -99,9 +97,6 @@ internal fun SettingsScreen(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
     onRequestDefaultBrowser: () -> Unit,
-    onTogglePullToRefresh: (Boolean) -> Unit = {},
-    onToggleScrollToHideToolbar: (Boolean) -> Unit = {},
-    onToggleSwipeAddressBarToSwitchTabs: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -138,6 +133,8 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(SearchSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.Search)
                                 },
@@ -156,10 +153,12 @@ internal fun SettingsScreen(
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(AppearanceSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Palette)
+                                    SettingsIconBadge(iconRes = LoreIcons.PaletteFilled)
                                 },
                                 supportingContent = {
                                     Text(
@@ -175,10 +174,12 @@ internal fun SettingsScreen(
 
                             SegmentedListItem(
                                 onClick = { onNavigateTo(AppIconSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Apps)
+                                    SettingsIconBadge(iconRes = LoreIcons.TokenFilled)
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.appIcon.labelRes()))
@@ -188,75 +189,19 @@ internal fun SettingsScreen(
                             }
 
                             SegmentedListItem(
-                                onClick = { onTogglePullToRefresh(!uiState.userData.pullToRefreshEnabled) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
+                                onClick = { onNavigateTo(GesturesSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                                 colors = itemColors,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Refresh)
-                                },
-                                supportingContent = {
-                                    Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
-                                },
-                                trailingContent = {
-                                    SettingsSwitch(
-                                        checked = uiState.userData.pullToRefreshEnabled,
-                                        onCheckedChange = onTogglePullToRefresh,
-                                    )
-                                },
-                            ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
-                            }
 
-                            SegmentedListItem(
-                                onClick = {
-                                    onToggleScrollToHideToolbar(!uiState.userData.scrollToHideToolbarEnabled)
-                                },
-                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
-                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.SwipeVertical)
+                                    SettingsIconBadge(iconRes = LoreIcons.GestureFilled)
                                 },
                                 supportingContent = {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
-                                        ),
-                                    )
-                                },
-                                trailingContent = {
-                                    SettingsSwitch(
-                                        checked = uiState.userData.scrollToHideToolbarEnabled,
-                                        onCheckedChange = onToggleScrollToHideToolbar,
-                                    )
+                                    Text(text = stringResource(R.string.feature_settings_impl_gestures_subtitle))
                                 },
                             ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
-                            }
-
-                            SegmentedListItem(
-                                onClick = {
-                                    onToggleSwipeAddressBarToSwitchTabs(
-                                        !uiState.userData.swipeAddressBarToSwitchTabsEnabled,
-                                    )
-                                },
-                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
-                                colors = itemColors,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.SwapHoriz)
-                                },
-                                supportingContent = {
-                                    Text(
-                                        text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
-                                    )
-                                },
-                                trailingContent = {
-                                    SettingsSwitch(
-                                        checked = uiState.userData.swipeAddressBarToSwitchTabsEnabled,
-                                        onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
-                                    )
-                                },
-                            ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
+                                Text(text = stringResource(R.string.feature_settings_impl_gestures))
                             }
                         }
                     }
@@ -269,8 +214,10 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(TrackingProtectionSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Shield)
+                                    SettingsIconBadge(iconRes = LoreIcons.ShieldFilled)
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.trackingProtectionLevel.labelRes()))
@@ -283,8 +230,10 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(HttpsOnlySettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.EnhancedEncryption)
+                                    SettingsIconBadge(iconRes = LoreIcons.EnhancedEncryptionFilled)
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.httpsOnlyMode.labelRes()))
@@ -297,8 +246,10 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(DohSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Dns)
+                                    SettingsIconBadge(iconRes = LoreIcons.DnsFilled)
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.dohProtectionLevel.labelRes()))
@@ -311,8 +262,10 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(SiteSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Tune)
+                                    SettingsIconBadge(iconRes = LoreIcons.TuneFilled)
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_site_settings_subtitle))
@@ -331,6 +284,8 @@ internal fun SettingsScreen(
                                 onClick = {},
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.Inventory2Filled)
                                 },
@@ -345,6 +300,8 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(AutoArchiveSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.ArchiveFilled)
                                 },
@@ -359,6 +316,8 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.MopFilled)
                                 },
@@ -379,6 +338,8 @@ internal fun SettingsScreen(
                                 onClick = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.OpenInNew)
                                 },
@@ -393,6 +354,8 @@ internal fun SettingsScreen(
                                 onClick = onRequestDefaultBrowser,
                                 shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                                 colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(iconRes = LoreIcons.DesktopWindows)
                                 },

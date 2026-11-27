@@ -36,13 +36,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.ui.LorePreviewParameterData
-import com.common.lore.feature.settings.impl.components.SettingsIconBadge
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
@@ -109,6 +108,8 @@ internal fun TrackingProtectionSettingsScreen(
                                     onClick = { onSelectTrackingProtectionLevel(level) },
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = levels.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
                                     },
@@ -129,9 +130,8 @@ internal fun TrackingProtectionSettingsScreen(
                             },
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                             colors = itemColors,
-                            leadingContent = {
-                                SettingsIconBadge(iconRes = LoreIcons.PrivacyTip)
-                            },
+
+                            contentPadding = SettingsSegmentedContentPadding,
                             supportingContent = {
                                 Text(text = stringResource(R.string.feature_settings_impl_gpc_subtitle))
                             },

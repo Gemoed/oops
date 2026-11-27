@@ -51,6 +51,7 @@ import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import java.net.URI
@@ -123,6 +124,8 @@ internal fun DohSettingsScreen(
                                     onClick = { onSelectProtectionLevel(level) },
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = levels.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
                                     },
@@ -163,6 +166,8 @@ internal fun DohSettingsScreen(
                                             count = providers.size,
                                         ),
                                         colors = itemColors,
+
+                                        contentPadding = SettingsSegmentedContentPadding,
                                         leadingContent = {
                                             RadioButton(selected = selected, onClick = null)
                                         },

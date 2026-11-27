@@ -105,6 +105,14 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(searchBrowsingHistory = enabled))
     }
 
+    override suspend fun setSearchBookmarks(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(searchBookmarks = enabled))
+    }
+
+    override suspend fun setShowClipboardSuggestions(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(showClipboardSuggestions = enabled))
+    }
+
     override suspend fun setAutocompleteUrls(enabled: Boolean) {
         _userData.tryEmit(currentUserData.copy(autocompleteUrls = enabled))
     }

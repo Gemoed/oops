@@ -100,6 +100,7 @@ internal fun NewTabSearchBottomSheet(
     onBookmarkClick: (BookmarkItem) -> Unit,
     onSelectSearchSuggestion: (String) -> Unit = onSubmit,
     onDeleteRecentSearch: (String) -> Unit = {},
+    onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -191,6 +192,17 @@ internal fun NewTabSearchBottomSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.query.isBlank()) {
+                state.clipboardLink?.let { copied ->
+                    item(key = "clipboard-link") {
+                        SheetActionRow(
+                            icon = LoreIcons.Link,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
+                            subtitle = copied.url,
+                            onClick = { onOpenClipboardLink(copied.url) },
+                        )
+                    }
+                }
                 if (state.recentSearches.isNotEmpty() && !state.isPrivate) {
                     item(key = "recent-searches-header") {
                         Text(

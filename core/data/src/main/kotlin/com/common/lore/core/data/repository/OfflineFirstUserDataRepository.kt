@@ -78,6 +78,14 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         lorePreferencesDataSource.setSearchBrowsingHistory(enabled)
     }
 
+    override suspend fun setSearchBookmarks(enabled: Boolean) {
+        lorePreferencesDataSource.setSearchBookmarks(enabled)
+    }
+
+    override suspend fun setShowClipboardSuggestions(enabled: Boolean) {
+        lorePreferencesDataSource.setShowClipboardSuggestions(enabled)
+    }
+
     override suspend fun setAutocompleteUrls(enabled: Boolean) {
         lorePreferencesDataSource.setAutocompleteUrls(enabled)
     }

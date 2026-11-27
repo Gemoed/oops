@@ -48,6 +48,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.ClearBrowsingDataDialog
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.CoroutineStart
@@ -145,6 +146,8 @@ internal fun ClearBrowsingDataSettingsScreen(
                                     enabled = !uiState.isClearingData,
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = categories.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         Checkbox(
                                             checked = checked,

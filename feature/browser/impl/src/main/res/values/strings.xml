@@ -85,4 +85,5 @@
     <string name="feature_browser_impl_open_in_app_body_generic">Open this link in an external app?</string>
     <string name="feature_browser_impl_open_action">Open</string>
     <string name="feature_browser_impl_open_links_disabled">Opening links in external apps is disabled</string>
+    <string name="feature_browser_impl_clipboard_link_title">Link you copied</string>
 </resources>

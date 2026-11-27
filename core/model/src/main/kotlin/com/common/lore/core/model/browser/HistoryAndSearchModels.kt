@@ -85,6 +85,8 @@ sealed interface AddressBarSuggestion {
     ) : AddressBarSuggestion
 
     data class SearchSuggestion(val query: String) : AddressBarSuggestion
+
+    data class ClipboardLink(val url: String) : AddressBarSuggestion
 }
 
 /**

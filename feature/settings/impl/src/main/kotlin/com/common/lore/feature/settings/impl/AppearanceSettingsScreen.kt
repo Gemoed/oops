@@ -41,6 +41,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
@@ -109,6 +110,8 @@ internal fun AppearanceSettingsScreen(
                                     onClick = { onSelectDarkThemeConfig(config) },
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = themes.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
                                     },
@@ -128,6 +131,8 @@ internal fun AppearanceSettingsScreen(
                                     onClick = { onToggleDynamicColor(!uiState.userData.useDynamicColor) },
                                     shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     trailingContent = {
                                         SettingsSwitch(
                                             checked = uiState.userData.useDynamicColor,

@@ -16,6 +16,8 @@
 package com.common.lore.core.domain
 
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
+import com.common.lore.core.data.test.repository.TestBookmarkRepository
+import com.common.lore.core.data.test.repository.TestClipboardRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.model.data.UserData
@@ -96,5 +98,45 @@ class GetAddressBarSuggestionsUseCaseTest {
         assertTrue(disabled.recentSearches.isEmpty())
         assertTrue(disabled.historyMatches.isEmpty())
         assertTrue(disabled.searchSuggestions.isEmpty())
+    }
+
+    @Test
+    fun `searchBookmarks and showClipboardSuggestions gate bookmark and clipboard suggestions`() = runTest {
+        val recentRepo = TestRecentSearchRepository()
+        val historyRepo = TestHistoryRepository()
+        val bookmarkRepo = TestBookmarkRepository().apply {
+            toggleBookmark("https://kotlinlang.org/", "Kotlin")
+        }
+        val clipboardRepo = TestClipboardRepository().apply {
+            currentCopiedUrl = "https://mozilla.org/"
+        }
+
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = recentRepo,
+            historyRepository = historyRepo,
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = bookmarkRepo,
+            clipboardRepository = clipboardRepo,
+        )
+
+        val blankWithClipboard = useCase("", isPrivate = false, userData = UserData()).first()
+        assertEquals("https://mozilla.org/", blankWithClipboard.clipboardLink?.url)
+
+        val blankNoClipboard = useCase(
+            "",
+            isPrivate = false,
+            userData = UserData(showClipboardSuggestions = false),
+        ).first()
+        assertNull(blankNoClipboard.clipboardLink)
+
+        val queryWithBookmark = useCase("kot", isPrivate = false, userData = UserData()).first()
+        assertEquals(listOf("https://kotlinlang.org/"), queryWithBookmark.bookmarkMatches.map { it.url })
+
+        val queryNoBookmark = useCase(
+            "kot",
+            isPrivate = false,
+            userData = UserData(searchBookmarks = false),
+        ).first()
+        assertTrue(queryNoBookmark.bookmarkMatches.isEmpty())
     }
 }

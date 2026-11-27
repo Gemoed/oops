@@ -41,6 +41,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
@@ -103,6 +104,8 @@ internal fun OpenLinksInAppsSettingsScreen(
                                     onClick = { onSelectMode(mode) },
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = modes.size),
                                     colors = itemColors,
+
+                                    contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
                                     },
