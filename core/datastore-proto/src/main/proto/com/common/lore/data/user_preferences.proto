@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+import "com/common/lore/data/dark_theme_config.proto";
+import "com/common/lore/data/theme_brand.proto";
+
+option java_package = "com.common.lore.core.datastore";
+option java_multiple_files = true;
+
+message UserPreferences {
+  ThemeBrandProto theme_brand = 1;
+  DarkThemeConfigProto dark_theme_config = 2;
+  bool use_dynamic_color = 3;
+
+  // NEXT AVAILABLE ID: 4
+}
