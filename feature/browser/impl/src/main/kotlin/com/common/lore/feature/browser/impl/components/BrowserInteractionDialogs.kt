@@ -1,0 +1,229 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.browser.impl.components
+
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
+import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.BrowserInteractionRequest
+import com.common.lore.core.model.browser.SitePermissionType
+import com.common.lore.feature.browser.impl.BrowserInteractionPreviewParameterProvider
+import com.common.lore.feature.browser.impl.R
+
+/**
+ * Renders modal Compose dialogs for active script, site-permission, and download requests.
+ */
+@Composable
+internal fun BrowserInteractionDialogs(
+    request: BrowserInteractionRequest?,
+    onDismissAlert: (String) -> Unit,
+    onConfirmDialog: (String, Boolean) -> Unit,
+    onSubmitPrompt: (String, String?) -> Unit,
+    onResolveSitePermission: (String, Boolean) -> Unit,
+    onConfirmDownload: (String) -> Unit,
+    onCancelDownload: (String) -> Unit,
+) {
+    when (request) {
+        is BrowserInteractionRequest.ScriptAlert -> {
+            AlertDialog(
+                onDismissRequest = { onDismissAlert(request.requestId) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = { Text(text = request.message) },
+                confirmButton = {
+                    TextButton(onClick = { onDismissAlert(request.requestId) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.ScriptConfirm -> {
+            AlertDialog(
+                onDismissRequest = { onConfirmDialog(request.requestId, false) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = { Text(text = request.message) },
+                confirmButton = {
+                    TextButton(onClick = { onConfirmDialog(request.requestId, true) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onConfirmDialog(request.requestId, false) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.ScriptPrompt -> {
+            var value by remember(request.requestId) { mutableStateOf(request.defaultValue) }
+            AlertDialog(
+                onDismissRequest = { onSubmitPrompt(request.requestId, null) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = {
+                    Column {
+                        if (request.message.isNotBlank()) {
+                            Text(text = request.message)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { value = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { onSubmitPrompt(request.requestId, value) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onSubmitPrompt(request.requestId, null) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.SitePermission -> {
+            val permissionLabels = request.permissions.map { type ->
+                when (type) {
+                    SitePermissionType.LOCATION ->
+                        stringResource(R.string.feature_browser_impl_permission_location)
+                    SitePermissionType.CAMERA ->
+                        stringResource(R.string.feature_browser_impl_permission_camera)
+                    SitePermissionType.MICROPHONE ->
+                        stringResource(R.string.feature_browser_impl_permission_microphone)
+                }
+            }.joinToString(", ")
+            AlertDialog(
+                onDismissRequest = { onResolveSitePermission(request.requestId, false) },
+                title = { Text(text = stringResource(R.string.feature_browser_impl_site_permission_title)) },
+                text = {
+                    Text(
+                        text = stringResource(
+                            R.string.feature_browser_impl_site_permission_body,
+                            request.origin,
+                            permissionLabels,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { onResolveSitePermission(request.requestId, true) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_allow))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveSitePermission(request.requestId, false) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_deny))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.DownloadConfirmation -> {
+            DownloadConfirmationDialog(
+                request = request,
+                onConfirm = { onConfirmDownload(request.requestId) },
+                onCancel = { onCancelDownload(request.requestId) },
+            )
+        }
+
+        is BrowserInteractionRequest.FileUpload,
+        is BrowserInteractionRequest.OsPermission,
+        null,
+        -> Unit
+    }
+}
+
+@Composable
+private fun DownloadConfirmationDialog(
+    request: BrowserInteractionRequest.DownloadConfirmation,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sizeText = request.contentLengthBytes
+        ?.takeIf { it >= 0L }
+        ?.let { bytes ->
+            stringResource(
+                R.string.feature_browser_impl_download_size,
+                Formatter.formatShortFileSize(context, bytes),
+            )
+        }
+        ?: stringResource(R.string.feature_browser_impl_download_unknown_size)
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(text = stringResource(R.string.feature_browser_impl_download_title)) },
+        text = {
+            Column {
+                Text(text = request.fileName)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = sizeText)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = stringResource(R.string.feature_browser_impl_download))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(text = stringResource(R.string.feature_browser_impl_cancel))
+            }
+        },
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun BrowserInteractionDialogsPreview(
+    @PreviewParameter(BrowserInteractionPreviewParameterProvider::class)
+    request: BrowserInteractionRequest,
+) {
+    LoreTheme {
+        BrowserInteractionDialogs(
+            request = request,
+            onDismissAlert = {},
+            onConfirmDialog = { _, _ -> },
+            onSubmitPrompt = { _, _ -> },
+            onResolveSitePermission = { _, _ -> },
+            onConfirmDownload = {},
+            onCancelDownload = {},
+        )
+    }
+}

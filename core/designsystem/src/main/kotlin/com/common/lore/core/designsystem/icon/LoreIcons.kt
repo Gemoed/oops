@@ -17,11 +17,13 @@ package com.common.lore.core.designsystem.icon
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -32,11 +34,13 @@ import androidx.compose.material.icons.rounded.Settings
  */
 object LoreIcons {
     val ArrowBack = Icons.AutoMirrored.Rounded.ArrowBack
+    val ArrowForward = Icons.AutoMirrored.Rounded.ArrowForward
     val Bookmark = Icons.Rounded.Bookmark
     val BookmarkBorder = Icons.Rounded.BookmarkBorder
     val Close = Icons.Rounded.Close
     val History = Icons.Rounded.History
     val Language = Icons.Rounded.Language
+    val Lock = Icons.Rounded.Lock
     val MoreVert = Icons.Rounded.MoreVert
     val Refresh = Icons.Rounded.Refresh
     val Search = Icons.Rounded.Search

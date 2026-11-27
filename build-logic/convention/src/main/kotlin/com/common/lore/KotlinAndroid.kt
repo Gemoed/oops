@@ -34,7 +34,7 @@ internal fun Project.configureKotlinAndroid(
     commonExtension.apply {
         compileSdk = 37
 
-        defaultConfig.minSdk = 24
+        defaultConfig.minSdk = 26
 
         compileOptions.apply {
             sourceCompatibility = JavaVersion.VERSION_11

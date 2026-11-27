@@ -55,12 +55,15 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.browser)
     implementation(projects.core.common)
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
+    implementation(projects.feature.browser.api)
+    implementation(projects.feature.browser.impl)
     implementation(projects.sync.work)
 
     implementation(libs.androidx.activity.compose)

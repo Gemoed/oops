@@ -1,0 +1,518 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.browser.impl
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
+import android.webkit.MimeTypeMap
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurface
+import com.common.lore.core.designsystem.theme.LoreBackground
+import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.BrowserInteractionRequest
+import com.common.lore.core.ui.DevicePreviews
+import com.common.lore.feature.browser.impl.components.BrowserBottomBar
+import com.common.lore.feature.browser.impl.components.BrowserErrorOverlay
+import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun BrowserRoute(
+    onShowSnackbar: suspend (String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: BrowserViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val noExternalAppMessage = stringResource(R.string.feature_browser_impl_no_external_app)
+
+    LaunchedEffect(viewModel) {
+        viewModel.externalUriEvents.collect { event ->
+            val launched = launchExternalUri(context, event.uri)
+            if (!launched) {
+                onShowSnackbar(noExternalAppMessage)
+            }
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.userMessages.collect { message ->
+            onShowSnackbar(message)
+        }
+    }
+
+    BrowserScreen(
+        controller = viewModel.controller,
+        uiState = uiState,
+        onAddressFocusChanged = viewModel::onAddressFocusChanged,
+        onAddressInputChanged = viewModel::onAddressInputChanged,
+        onClearAddressInput = viewModel::onClearAddressInput,
+        onSubmitAddress = viewModel::onSubmitAddress,
+        onGoBack = viewModel::onGoBack,
+        onGoForward = viewModel::onGoForward,
+        onReloadOrStop = viewModel::onReloadOrStop,
+        onRetryLoad = viewModel::onRetryLoad,
+        onExitFullscreen = viewModel::onExitFullscreen,
+        onProcessBackPressed = viewModel::processBackPressed,
+        onDismissActiveInteraction = viewModel::dismissActiveInteraction,
+        onDismissScriptAlert = viewModel::onDismissScriptAlert,
+        onConfirmScriptDialog = viewModel::onConfirmScriptDialog,
+        onSubmitScriptPrompt = viewModel::onSubmitScriptPrompt,
+        onResolveFileUpload = viewModel::onResolveFileUpload,
+        onResolveOsPermission = viewModel::onResolveOsPermission,
+        onResolveSitePermission = viewModel::onResolveSitePermission,
+        onResolveDownload = viewModel::onResolveDownload,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun BrowserScreen(
+    controller: BrowserController,
+    uiState: BrowserUiState,
+    onAddressFocusChanged: (Boolean) -> Unit,
+    onAddressInputChanged: (String) -> Unit,
+    onClearAddressInput: () -> Unit,
+    onSubmitAddress: (String) -> Unit,
+    onGoBack: () -> Unit,
+    onGoForward: () -> Unit,
+    onReloadOrStop: () -> Unit,
+    onRetryLoad: () -> Unit,
+    onExitFullscreen: () -> Unit,
+    onProcessBackPressed: suspend () -> Boolean,
+    onDismissActiveInteraction: () -> Unit,
+    onDismissScriptAlert: (String) -> Unit,
+    onConfirmScriptDialog: (String, Boolean) -> Unit,
+    onSubmitScriptPrompt: (String, String?) -> Unit,
+    onResolveFileUpload: (String, List<String>) -> Unit,
+    onResolveOsPermission: (String, Map<String, Boolean>) -> Unit,
+    onResolveSitePermission: (String, Boolean) -> Unit,
+    onResolveDownload: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeState = uiState as BrowserUiState.Active
+    val session = activeState.session
+    val activeInteraction = activeState.activeInteraction
+    val context = LocalContext.current
+    val isInspectionMode = LocalInspectionMode.current
+
+    var requestDownloadConfirm by remember { mutableStateOf<(String) -> Unit>({ id -> onResolveDownload(id, true) }) }
+
+    if (!isInspectionMode) {
+        BrowserPlatformEffects(
+            isFullscreen = session.isFullscreen,
+            canGoBack = session.canGoBack,
+            activeInteraction = activeInteraction,
+            onExitFullscreen = onExitFullscreen,
+            onGoBack = onGoBack,
+            onProcessBackPressed = onProcessBackPressed,
+            onDismissActiveInteraction = onDismissActiveInteraction,
+            onResolveFileUpload = onResolveFileUpload,
+            onResolveOsPermission = onResolveOsPermission,
+            onResolveDownload = onResolveDownload,
+            onRegisterDownloadHandler = { handler -> requestDownloadConfirm = handler },
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(if (session.isFullscreen) Modifier else Modifier.statusBarsPadding()),
+        ) {
+            BrowserSurface(
+                controller = controller,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            if (activeState.isEmptyStart) {
+                EmptyStartView(modifier = Modifier.fillMaxSize())
+            }
+
+            session.error?.let { error ->
+                BrowserErrorOverlay(
+                    error = error,
+                    onRetry = onRetryLoad,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            if (session.isLoading && session.progress in 1..99) {
+                LinearProgressIndicator(
+                    progress = { session.progress / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter),
+                )
+            }
+        }
+
+        if (!session.isFullscreen) {
+            val bottomInsets = WindowInsets.ime
+                .union(WindowInsets.navigationBars)
+                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+
+            BrowserBottomBar(
+                addressBarInput = activeState.addressBarInput,
+                isEditing = activeState.isAddressBarEditing,
+                isEmptyStart = activeState.isEmptyStart,
+                isLoading = session.isLoading,
+                isSecure = session.isSecure,
+                canGoBack = session.canGoBack,
+                canGoForward = session.canGoForward,
+                onAddressFocusChanged = onAddressFocusChanged,
+                onAddressInputChanged = onAddressInputChanged,
+                onClearInput = onClearAddressInput,
+                onSubmitAddress = onSubmitAddress,
+                onGoBack = onGoBack,
+                onGoForward = onGoForward,
+                onReloadOrStop = onReloadOrStop,
+                modifier = Modifier.windowInsetsPadding(bottomInsets),
+            )
+        }
+    }
+
+    BrowserInteractionDialogs(
+        request = activeInteraction,
+        onDismissAlert = onDismissScriptAlert,
+        onConfirmDialog = onConfirmScriptDialog,
+        onSubmitPrompt = onSubmitScriptPrompt,
+        onResolveSitePermission = onResolveSitePermission,
+        onConfirmDownload = { requestId ->
+            if (!isInspectionMode &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestDownloadConfirm(requestId)
+            } else {
+                onResolveDownload(requestId, true)
+            }
+        },
+        onCancelDownload = { requestId ->
+            onResolveDownload(requestId, false)
+        },
+    )
+}
+
+@Composable
+private fun BrowserPlatformEffects(
+    isFullscreen: Boolean,
+    canGoBack: Boolean,
+    activeInteraction: BrowserInteractionRequest?,
+    onExitFullscreen: () -> Unit,
+    onGoBack: () -> Unit,
+    onProcessBackPressed: suspend () -> Boolean,
+    onDismissActiveInteraction: () -> Unit,
+    onResolveFileUpload: (String, List<String>) -> Unit,
+    onResolveOsPermission: (String, Map<String, Boolean>) -> Unit,
+    onResolveDownload: (String, Boolean) -> Unit,
+    onRegisterDownloadHandler: ((String) -> Unit) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+
+    FullscreenSystemBarsEffect(isFullscreen = isFullscreen)
+
+    var pendingFileRequestId by remember { mutableStateOf<String?>(null) }
+    var pendingOsPermissionRequestId by remember { mutableStateOf<String?>(null) }
+    var pendingStorageDownloadRequestId by remember { mutableStateOf<String?>(null) }
+
+    val singleFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val requestId = pendingFileRequestId ?: return@rememberLauncherForActivityResult
+        pendingFileRequestId = null
+        onResolveFileUpload(requestId, listOfNotNull(uri?.toString()))
+    }
+
+    val multiFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        val requestId = pendingFileRequestId ?: return@rememberLauncherForActivityResult
+        pendingFileRequestId = null
+        onResolveFileUpload(requestId, uris.map { it.toString() })
+    }
+
+    val osPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val requestId = pendingOsPermissionRequestId ?: return@rememberLauncherForActivityResult
+        pendingOsPermissionRequestId = null
+        onResolveOsPermission(requestId, grants)
+    }
+
+    val legacyDownloadStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val requestId = pendingStorageDownloadRequestId ?: return@rememberLauncherForActivityResult
+        pendingStorageDownloadRequestId = null
+        onResolveDownload(requestId, granted)
+    }
+
+    LaunchedEffect(Unit) {
+        onRegisterDownloadHandler { requestId ->
+            pendingStorageDownloadRequestId = requestId
+            legacyDownloadStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    LaunchedEffect(activeInteraction) {
+        when (activeInteraction) {
+            is BrowserInteractionRequest.FileUpload -> {
+                if (pendingFileRequestId != activeInteraction.requestId) {
+                    pendingFileRequestId = activeInteraction.requestId
+                    val mimeTypes = normalizeAcceptMimeTypes(activeInteraction.mimeTypes)
+                    if (activeInteraction.allowMultiple) {
+                        multiFileLauncher.launch(mimeTypes)
+                    } else {
+                        singleFileLauncher.launch(mimeTypes)
+                    }
+                }
+            }
+
+            is BrowserInteractionRequest.OsPermission -> {
+                if (pendingOsPermissionRequestId != activeInteraction.requestId) {
+                    pendingOsPermissionRequestId = activeInteraction.requestId
+                    osPermissionLauncher.launch(activeInteraction.androidPermissions.toTypedArray())
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    val handleBack = activeInteraction != null || isFullscreen || canGoBack
+    BackHandler(enabled = handleBack) {
+        when {
+            activeInteraction != null -> onDismissActiveInteraction()
+            isFullscreen -> onExitFullscreen()
+            else -> {
+                scope.launch {
+                    val consumed = onProcessBackPressed()
+                    if (!consumed && canGoBack) {
+                        onGoBack()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStartView(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.feature_browser_impl_empty_title),
+                style = MaterialTheme.typography.headlineLarge,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.feature_browser_impl_empty_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FullscreenSystemBarsEffect(isFullscreen: Boolean) {
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    DisposableEffect(isFullscreen, view) {
+        val window = context.findActivity()?.window
+        if (window == null || !isFullscreen) {
+            onDispose {}
+        } else {
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            val originalCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes.layoutInDisplayCutoutMode.also {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            } else {
+                0
+            }
+
+            insetsController.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+
+            onDispose {
+                insetsController.show(WindowInsetsCompat.Type.systemBars())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode = originalCutoutMode
+                    }
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun launchExternalUri(context: Context, rawUri: String): Boolean = runCatching {
+    val intent = if (rawUri.startsWith("intent:", ignoreCase = true)) {
+        Intent.parseUri(rawUri, Intent.URI_INTENT_SCHEME)
+    } else {
+        Intent(Intent.ACTION_VIEW, Uri.parse(rawUri))
+    }
+    if (context !is Activity) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+    true
+}.getOrDefault(false)
+
+private fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {
+    if (rawTypes.isEmpty()) return arrayOf("*/*")
+    val resolved = rawTypes.mapNotNull { entry ->
+        val trimmed = entry.trim()
+        when {
+            trimmed.isEmpty() -> null
+            '/' in trimmed -> trimmed
+            trimmed.startsWith(".") ->
+                MimeTypeMap.getSingleton().getMimeTypeFromExtension(trimmed.removePrefix("."))
+            else -> null
+        }
+    }
+    return if (resolved.isEmpty()) arrayOf("*/*") else resolved.toTypedArray()
+}
+
+@DevicePreviews
+@Composable
+private fun BrowserScreenPreview(
+    @PreviewParameter(BrowserUiStatePreviewParameterProvider::class)
+    uiState: BrowserUiState,
+) {
+    LoreTheme {
+        LoreBackground {
+            BrowserScreenPreviewContent(uiState = uiState)
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowserScreenThemePreview() {
+    LoreTheme {
+        LoreBackground {
+            BrowserScreenPreviewContent(uiState = BrowserPreviewData.emptyStartState)
+        }
+    }
+}
+
+@Composable
+private fun BrowserScreenPreviewContent(uiState: BrowserUiState) {
+    BrowserScreen(
+        controller = PreviewBrowserController,
+        uiState = uiState,
+        onAddressFocusChanged = {},
+        onAddressInputChanged = {},
+        onClearAddressInput = {},
+        onSubmitAddress = {},
+        onGoBack = {},
+        onGoForward = {},
+        onReloadOrStop = {},
+        onRetryLoad = {},
+        onExitFullscreen = {},
+        onProcessBackPressed = { false },
+        onDismissActiveInteraction = {},
+        onDismissScriptAlert = {},
+        onConfirmScriptDialog = { _, _ -> },
+        onSubmitScriptPrompt = { _, _ -> },
+        onResolveFileUpload = { _, _ -> },
+        onResolveOsPermission = { _, _ -> },
+        onResolveSitePermission = { _, _ -> },
+        onResolveDownload = { _, _ -> },
+    )
+}

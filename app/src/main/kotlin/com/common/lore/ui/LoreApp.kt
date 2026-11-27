@@ -15,9 +15,7 @@
  */
 package com.common.lore.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -27,16 +25,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration.Indefinite
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -44,6 +39,8 @@ import androidx.navigation3.ui.NavDisplay
 import com.common.lore.R
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.navigation.toEntries
+import com.common.lore.feature.browser.api.BrowserNavKey
+import com.common.lore.feature.browser.impl.navigation.browserEntry
 
 /**
  * Root Compose shell hosting a clean Navigation 3 [NavDisplay] without persistent nav chrome.
@@ -84,36 +81,21 @@ fun LoreApp(
                     .padding(padding),
             ) {
                 val entryProvider = entryProvider<NavKey> {
-                    entry<LoreRootNavKey> {
-                        LoreRootPlaceholder()
-                    }
+                    browserEntry(
+                        onShowSnackbar = { message ->
+                            snackbarHostState.showSnackbar(message)
+                        },
+                    )
                 }
                 NavDisplay(
                     entries = appState.navigationState.toEntries(entryProvider),
                     onBack = {
-                        if (appState.navigationState.currentKey != LoreRootNavKey) {
+                        if (appState.navigationState.currentKey != BrowserNavKey) {
                             appState.navigator.goBack()
                         }
                     },
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun LoreRootPlaceholder(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-        )
     }
 }
