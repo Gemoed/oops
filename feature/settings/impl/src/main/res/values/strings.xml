@@ -53,7 +53,9 @@
     <string name="feature_settings_impl_etp_strict_desc">Stronger tracker and script blocking</string>
     <string name="feature_settings_impl_etp_off">Off</string>
     <string name="feature_settings_impl_etp_off_desc">Disable tracking protection</string>
-    <string name="feature_settings_impl_auto_archive">Auto-archive inactive tabs</string>
+    <string name="feature_settings_impl_auto_archive">Archive inactive tabs</string>
+    <string name="feature_settings_impl_archive">Archive</string>
+    <string name="feature_settings_impl_archive_subtitle">View archived stories and tabs</string>
     <string name="feature_settings_impl_archive_12h">12 hours</string>
     <string name="feature_settings_impl_archive_24h">24 hours</string>
     <string name="feature_settings_impl_archive_7d">7 days</string>
@@ -76,6 +78,10 @@
     <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
 
     <!-- Search Settings -->
+    <string name="feature_settings_impl_section_search_engines">Search engines</string>
+    <string name="feature_settings_impl_default_search_engine">Default search engine</string>
+    <string name="feature_settings_impl_section_search_engine_suggestions">Suggestions from the search engines</string>
+    <string name="feature_settings_impl_section_address_bar">Address bar</string>
     <string name="feature_settings_impl_search_settings">Search settings</string>
     <string name="feature_settings_impl_search_settings_subtitle">Suggestions, recent searches, history, and URL autocomplete</string>
     <string name="feature_settings_impl_show_search_suggestions">Show search suggestions</string>
@@ -152,8 +158,8 @@
     <string name="feature_settings_impl_autoplay_block_cellular">Block audio and video on cellular data only</string>
     <string name="feature_settings_impl_autoplay_block_all">Block audio and video</string>
 
-    <!-- Tabs -->
-    <string name="feature_settings_impl_section_tabs">Tabs</string>
+    <!-- Stories & Tabs -->
+    <string name="feature_settings_impl_section_tabs">Stories &amp; Tabs</string>
 
     <!-- System -->
     <string name="feature_settings_impl_open_links_in_apps">Open links in apps</string>

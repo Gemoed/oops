@@ -17,7 +17,6 @@ package com.common.lore.feature.settings.impl
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,18 +34,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
-import com.common.lore.feature.settings.impl.components.SettingsIconBadge
+import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
 internal fun SearchSettingsRoute(
+    onNavigateToSearchEngine: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -55,10 +54,10 @@ internal fun SearchSettingsRoute(
 
     SearchSettingsScreen(
         uiState = uiState,
+        onNavigateToSearchEngine = onNavigateToSearchEngine,
         onNavigateBack = onNavigateBack,
         onToggleShowSearchSuggestions = viewModel::onToggleShowSearchSuggestions,
         onToggleShowRecentSearches = viewModel::onToggleShowRecentSearches,
-        onClearRecentSearches = viewModel::onClearRecentSearches,
         onToggleSearchBrowsingHistory = viewModel::onToggleSearchBrowsingHistory,
         onToggleAutocompleteUrls = viewModel::onToggleAutocompleteUrls,
         modifier = modifier,
@@ -69,16 +68,16 @@ internal fun SearchSettingsRoute(
 @Composable
 internal fun SearchSettingsScreen(
     uiState: SettingsUiState,
+    onNavigateToSearchEngine: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onToggleShowSearchSuggestions: (Boolean) -> Unit,
     onToggleShowRecentSearches: (Boolean) -> Unit,
-    onClearRecentSearches: () -> Unit,
     onToggleSearchBrowsingHistory: (Boolean) -> Unit,
     onToggleAutocompleteUrls: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
-        title = stringResource(R.string.feature_settings_impl_search_settings),
+        title = stringResource(R.string.feature_settings_impl_section_search),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -103,13 +102,34 @@ internal fun SearchSettingsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    item(key = "segment-search-toggles") {
-                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    item(key = "segment-search-engines") {
+                        SettingsSectionGroup(
+                            title = stringResource(R.string.feature_settings_impl_section_search_engines),
+                        ) {
+                            SegmentedListItem(
+                                onClick = onNavigateToSearchEngine,
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                colors = itemColors,
+                                supportingContent = {
+                                    Text(text = uiState.userData.activeSearchEngineLabel())
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_default_search_engine))
+                            }
+                        }
+                    }
+
+                    item(key = "segment-search-engine-suggestions") {
+                        SettingsSectionGroup(
+                            title = stringResource(
+                                R.string.feature_settings_impl_section_search_engine_suggestions,
+                            ),
+                        ) {
                             SegmentedListItem(
                                 onClick = {
                                     onToggleShowSearchSuggestions(!uiState.userData.showSearchSuggestions)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
                                 supportingContent = {
                                     Text(
@@ -132,7 +152,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleShowRecentSearches(!uiState.userData.showRecentSearches)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                                 colors = itemColors,
                                 supportingContent = {
                                     Text(
@@ -150,12 +170,18 @@ internal fun SearchSettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_show_recent_searches))
                             }
+                        }
+                    }
 
+                    item(key = "segment-address-bar") {
+                        SettingsSectionGroup(
+                            title = stringResource(R.string.feature_settings_impl_section_address_bar),
+                        ) {
                             SegmentedListItem(
                                 onClick = {
                                     onToggleSearchBrowsingHistory(!uiState.userData.searchBrowsingHistory)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
                                 supportingContent = {
                                     Text(
@@ -178,7 +204,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleAutocompleteUrls(!uiState.userData.autocompleteUrls)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                                 colors = itemColors,
                                 supportingContent = {
                                     Text(
@@ -196,26 +222,6 @@ internal fun SearchSettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_autocomplete_urls))
                             }
-                        }
-                    }
-
-                    item(key = "segment-clear-recent-searches") {
-                        SegmentedListItem(
-                            onClick = onClearRecentSearches,
-                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                            colors = itemColors,
-                            leadingContent = {
-                                SettingsIconBadge(iconRes = LoreIcons.DeleteSweep)
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(
-                                        R.string.feature_settings_impl_clear_recent_searches_subtitle,
-                                    ),
-                                )
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.feature_settings_impl_clear_recent_searches))
                         }
                     }
                 }
@@ -238,7 +244,6 @@ private fun SearchSettingsScreenPreview() {
                 onNavigateBack = {},
                 onToggleShowSearchSuggestions = {},
                 onToggleShowRecentSearches = {},
-                onClearRecentSearches = {},
                 onToggleSearchBrowsingHistory = {},
                 onToggleAutocompleteUrls = {},
             )
