@@ -21,28 +21,21 @@ import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.model.browser.TabSummary
-import com.common.lore.feature.tabs.impl.components.TabBrowsingMode
+import com.common.lore.core.model.data.AutoArchiveDuration
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 sealed interface TabsUiState {
     data class Ready(
-        val activeTabs: List<TabSummary> = emptyList(),
-        val archivedTabs: List<TabSummary> = emptyList(),
-        val privateTabs: List<TabSummary> = emptyList(),
+        val tabs: List<TabSummary> = emptyList(),
         val selectedTabId: String? = null,
-        val selectedMode: TabBrowsingMode = TabBrowsingMode.NORMAL,
-        val isArchivedExpanded: Boolean = false,
-        val isGridView: Boolean = false,
     ) : TabsUiState
 }
 
@@ -58,19 +51,15 @@ class TabsViewModel @Inject constructor(
     userDataRepository: UserDataRepository,
 ) : ViewModel() {
 
-    private val isArchivedExpanded = MutableStateFlow(false)
-    private val isGridView = MutableStateFlow(false)
-    private val userSelectedMode = MutableStateFlow<TabBrowsingMode?>(null)
+    private var latestAutoArchiveDuration = AutoArchiveDuration.DAYS_7
     private val _events = MutableSharedFlow<TabsEvent>(extraBufferCapacity = 16)
     val events: Flow<TabsEvent> = _events.asSharedFlow()
 
     val uiState: StateFlow<TabsUiState> = combine(
         controller.tabsState,
         userDataRepository.userData,
-        isArchivedExpanded,
-        userSelectedMode,
-        isGridView,
-    ) { snapshot, userData, expanded, modeOverride, gridView ->
+    ) { snapshot, userData ->
+        latestAutoArchiveDuration = userData.autoArchiveDuration
         val partitioned = getPartitionedTabs(
             snapshot = snapshot,
             autoArchiveDuration = userData.autoArchiveDuration,
@@ -78,22 +67,20 @@ class TabsViewModel @Inject constructor(
         if (partitioned.expiredTabIds.isNotEmpty()) {
             controller.purgeExpiredTabs(partitioned.expiredTabIds)
         }
-        val activeTabIsPrivate = snapshot.tabs
-            .firstOrNull { it.id == snapshot.selectedTabId }
-            ?.isPrivate == true
-        val effectiveMode = modeOverride ?: if (activeTabIsPrivate) {
-            TabBrowsingMode.PRIVATE
+        val archivedIds = partitioned.archivedTabs.mapTo(hashSetOf()) { it.id }
+        val openTabs = snapshot.tabs.filterNot {
+            it.id in archivedIds || it.id in partitioned.expiredTabIds
+        }
+        val selectedId = partitioned.selectedTabId
+        val selectedTab = openTabs.firstOrNull { it.id == selectedId }
+        val orderedTabs = if (selectedTab != null) {
+            openTabs.filterNot { it.id == selectedTab.id } + selectedTab
         } else {
-            TabBrowsingMode.NORMAL
+            openTabs
         }
         TabsUiState.Ready(
-            activeTabs = partitioned.activeTabs,
-            archivedTabs = partitioned.archivedTabs,
-            privateTabs = partitioned.privateTabs,
-            selectedTabId = partitioned.selectedTabId,
-            selectedMode = effectiveMode,
-            isArchivedExpanded = expanded,
-            isGridView = gridView,
+            tabs = orderedTabs,
+            selectedTabId = selectedId,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -101,91 +88,41 @@ class TabsViewModel @Inject constructor(
         initialValue = TabsUiState.Ready(),
     )
 
-    fun onSelectMode(mode: TabBrowsingMode) {
-        userSelectedMode.value = mode
-    }
-
-    fun onToggleViewMode() {
-        isGridView.update { !it }
-    }
-
-    fun onNewTabClick() {
-        val currentMode = (uiState.value as? TabsUiState.Ready)?.selectedMode ?: TabBrowsingMode.NORMAL
-        val isPrivate = currentMode == TabBrowsingMode.PRIVATE
-        controller.openNewTab(
-            url = null,
-            parentTabId = null,
-            select = true,
-            isPrivate = isPrivate,
-        )
-        _events.tryEmit(TabsEvent.DismissSheet)
-    }
-
     fun onTabClick(tabId: String) {
         controller.selectTab(tabId)
         _events.tryEmit(TabsEvent.DismissSheet)
     }
 
     fun onCloseTab(tabId: String) {
-        val wasPrivate = controller.tabsState.value.tabs.firstOrNull { it.id == tabId }?.isPrivate == true
+        val snapshotBefore = controller.tabsState.value
+        val wasPrivate = snapshotBefore.tabs.firstOrNull { it.id == tabId }?.isPrivate == true
         if (!controller.closeTab(tabId)) return
         if (!wasPrivate) {
             _events.tryEmit(TabsEvent.ShowUndoSnackbar("Tab closed"))
-            val remainingActive = getPartitionedTabs(controller.tabsState.value).activeTabs
-            if (remainingActive.isEmpty()) {
-                _events.tryEmit(TabsEvent.DismissSheet)
+        }
+        val remaining = getPartitionedTabs(
+            snapshot = controller.tabsState.value,
+            autoArchiveDuration = latestAutoArchiveDuration,
+        )
+        if (remaining.activeTabs.isEmpty() && remaining.privateTabs.isEmpty()) {
+            _events.tryEmit(TabsEvent.DismissSheet)
+        }
+    }
+
+    fun onClearAllTabs() {
+        val currentTabs = (uiState.value as? TabsUiState.Ready)?.tabs
+            ?: run {
+                val partitioned = getPartitionedTabs(
+                    snapshot = controller.tabsState.value,
+                    autoArchiveDuration = latestAutoArchiveDuration,
+                )
+                partitioned.activeTabs + partitioned.privateTabs
             }
+        val ids = currentTabs.mapTo(mutableSetOf()) { it.id }
+        if (ids.isNotEmpty()) {
+            controller.closeTabs(ids)
         }
-    }
-
-    fun onClearAllTabsInMode() {
-        val currentReady = uiState.value as? TabsUiState.Ready ?: return
-        val targetTabs = if (currentReady.selectedMode == TabBrowsingMode.PRIVATE) {
-            currentReady.privateTabs
-        } else {
-            currentReady.activeTabs
-        }
-        if (targetTabs.isEmpty()) return
-        val closedCount = controller.closeTabs(targetTabs.mapTo(mutableSetOf()) { it.id })
-        if (closedCount > 0 && currentReady.selectedMode == TabBrowsingMode.NORMAL) {
-            val message = if (closedCount == 1) {
-                "Tab closed"
-            } else {
-                "Closed $closedCount tabs"
-            }
-            _events.tryEmit(TabsEvent.ShowUndoSnackbar(message))
-        }
-    }
-
-    fun onToggleArchivedExpanded() {
-        isArchivedExpanded.update { !it }
-    }
-
-    fun onRestoreArchivedTab(tabId: String) {
-        controller.selectTab(tabId)
         _events.tryEmit(TabsEvent.DismissSheet)
-    }
-
-    fun onCloseArchivedTab(tabId: String) {
-        if (controller.closeTab(tabId)) {
-            _events.tryEmit(TabsEvent.ShowUndoSnackbar("Tab closed"))
-        }
-    }
-
-    fun onClearAllArchivedTabs() {
-        val archivedIds = getPartitionedTabs(controller.tabsState.value)
-            .archivedTabs
-            .mapTo(mutableSetOf()) { it.id }
-        val closedCount = controller.closeTabs(archivedIds)
-        if (closedCount > 0) {
-            isArchivedExpanded.value = false
-            val message = if (closedCount == 1) {
-                "Cleared 1 archived tab"
-            } else {
-                "Cleared $closedCount archived tabs"
-            }
-            _events.tryEmit(TabsEvent.ShowUndoSnackbar(message))
-        }
     }
 
     fun onUndoClose() {

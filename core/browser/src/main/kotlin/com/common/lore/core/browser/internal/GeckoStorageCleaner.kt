@@ -31,15 +31,14 @@ internal object GeckoStorageCleaner {
         if (BrowsingDataCategory.COOKIES_AND_SITE_DATA in categories) {
             flags = flags or
                 StorageController.ClearFlags.COOKIES or
-                StorageController.ClearFlags.AUTH_SESSIONS
+                StorageController.ClearFlags.AUTH_SESSIONS or
+                StorageController.ClearFlags.DOM_STORAGES
         }
         if (BrowsingDataCategory.CACHE in categories) {
             flags = flags or StorageController.ClearFlags.ALL_CACHES
         }
-        if (BrowsingDataCategory.SITE_STORAGE in categories) {
-            flags = flags or
-                StorageController.ClearFlags.DOM_STORAGES or
-                StorageController.ClearFlags.SITE_SETTINGS
+        if (BrowsingDataCategory.SITE_PERMISSIONS in categories) {
+            flags = flags or StorageController.ClearFlags.SITE_SETTINGS
         }
         return flags
     }

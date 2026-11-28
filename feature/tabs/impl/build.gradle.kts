@@ -30,6 +30,7 @@ dependencies {
     implementation(projects.core.model)
     implementation(projects.feature.tabs.api)
 
+    implementation(libs.androidx.navigation3.ui)
     implementation(libs.coil.kt.compose)
 
     testImplementation(projects.core.dataTest)

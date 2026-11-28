@@ -177,6 +177,12 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         val updatedPermissions = when (permission) {
             ConfigurableSitePermission.CAMERA -> currentUserData.sitePermissions.copy(camera = policy)
 
+            ConfigurableSitePermission.CROSS_SITE_COOKIES ->
+                currentUserData.sitePermissions.copy(crossSiteCookies = policy)
+
+            ConfigurableSitePermission.LOCAL_NETWORK_DEVICES ->
+                currentUserData.sitePermissions.copy(localNetworkDevices = policy)
+
             ConfigurableSitePermission.LOCATION -> currentUserData.sitePermissions.copy(location = policy)
 
             ConfigurableSitePermission.MICROPHONE -> currentUserData.sitePermissions.copy(microphone = policy)

@@ -30,6 +30,7 @@ dependencies {
     implementation(projects.feature.settings.api)
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.coil.kt.compose)
 
     testImplementation(projects.core.browser)
     testImplementation(projects.core.dataTest)

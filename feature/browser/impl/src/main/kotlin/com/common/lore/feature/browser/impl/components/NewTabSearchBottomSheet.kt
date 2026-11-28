@@ -261,7 +261,7 @@ internal fun NewTabSearchBottomSheet(
                 state.directNavigationUrl?.let { directUrl ->
                     item(key = "direct-url") {
                         SheetActionRow(
-                            icon = LoreIcons.Public,
+                            icon = LoreIcons.GlobeFilled,
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.feature_browser_impl_go_to_url, directUrl),
                             subtitle = directUrl,

@@ -84,10 +84,11 @@ internal fun AutoArchiveDuration.labelRes(): Int = when (this) {
 
 @StringRes
 internal fun BrowsingDataCategory.labelRes(): Int = when (this) {
+    BrowsingDataCategory.OPEN_TABS -> R.string.feature_settings_impl_clear_open_tabs
     BrowsingDataCategory.HISTORY -> R.string.feature_settings_impl_clear_history
     BrowsingDataCategory.COOKIES_AND_SITE_DATA -> R.string.feature_settings_impl_clear_cookies
     BrowsingDataCategory.CACHE -> R.string.feature_settings_impl_clear_cache
-    BrowsingDataCategory.SITE_STORAGE -> R.string.feature_settings_impl_clear_site_storage
+    BrowsingDataCategory.SITE_PERMISSIONS -> R.string.feature_settings_impl_clear_site_permissions
 }
 
 @StringRes
@@ -168,11 +169,14 @@ internal fun AutoplayPolicy.labelRes(): Int = when (this) {
 internal fun GlobalPermissionPolicy.labelRes(): Int = when (this) {
     GlobalPermissionPolicy.ASK_TO_ALLOW -> R.string.feature_settings_impl_permission_ask
     GlobalPermissionPolicy.BLOCKED -> R.string.feature_settings_impl_permission_blocked
+    GlobalPermissionPolicy.ALLOWED -> R.string.feature_settings_impl_permission_allowed
 }
 
 @StringRes
 internal fun ConfigurableSitePermission.labelRes(): Int = when (this) {
     ConfigurableSitePermission.CAMERA -> R.string.feature_settings_impl_site_camera
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> R.string.feature_settings_impl_site_cross_site_cookies
+    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> R.string.feature_settings_impl_site_local_network_devices
     ConfigurableSitePermission.LOCATION -> R.string.feature_settings_impl_site_location
     ConfigurableSitePermission.MICROPHONE -> R.string.feature_settings_impl_site_microphone
     ConfigurableSitePermission.NOTIFICATIONS -> R.string.feature_settings_impl_site_notifications

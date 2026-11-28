@@ -31,6 +31,7 @@ dependencies {
     implementation(projects.feature.browser.api)
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation3.ui)
     implementation(libs.coil.kt.compose)
 
     testImplementation(projects.core.dataTest)

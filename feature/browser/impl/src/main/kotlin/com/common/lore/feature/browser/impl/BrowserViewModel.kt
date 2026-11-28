@@ -78,6 +78,7 @@ data class SearchSheetState(
 sealed interface BrowserUiState {
     data class Active(
         val session: BrowserSessionState = BrowserSessionState(),
+        val selectedTabId: String? = null,
         val activeInteraction: BrowserInteractionRequest? = null,
         val isEmptyStart: Boolean = true,
         val activeTabCount: Int = 0,
@@ -207,6 +208,7 @@ class BrowserViewModel @Inject constructor(
         }
         BrowserUiState.Active(
             session = core.session,
+            selectedTabId = core.tabsSnapshot.selectedTabId,
             activeInteraction = core.interaction,
             isEmptyStart = isEmptyStart,
             activeTabCount = tabCount,

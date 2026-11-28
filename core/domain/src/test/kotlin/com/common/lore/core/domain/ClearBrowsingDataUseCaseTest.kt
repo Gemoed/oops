@@ -58,10 +58,11 @@ class ClearBrowsingDataUseCaseTest {
 
         val result = useCase(
             setOf(
+                BrowsingDataCategory.OPEN_TABS,
                 BrowsingDataCategory.HISTORY,
                 BrowsingDataCategory.COOKIES_AND_SITE_DATA,
                 BrowsingDataCategory.CACHE,
-                BrowsingDataCategory.SITE_STORAGE,
+                BrowsingDataCategory.SITE_PERMISSIONS,
             ),
         )
 
@@ -72,7 +73,7 @@ class ClearBrowsingDataUseCaseTest {
                 setOf(
                     BrowsingDataCategory.COOKIES_AND_SITE_DATA,
                     BrowsingDataCategory.CACHE,
-                    BrowsingDataCategory.SITE_STORAGE,
+                    BrowsingDataCategory.SITE_PERMISSIONS,
                 ),
             ),
             controller.clearedBatches,
@@ -92,13 +93,47 @@ class ClearBrowsingDataUseCaseTest {
         assertTrue(result.isFailure)
     }
 
+    @Test
+    fun `clearing open tabs closes all current tabs without engine storage clear`() = runTest {
+        val historyRepository = TestHistoryRepository()
+        val controller = FakeClearBrowserController(
+            initialTabs = listOf(
+                com.common.lore.core.model.browser.TabSummary(
+                    id = "t1",
+                    url = "https://example.org",
+                    title = "Example",
+                    createdAtEpochMs = 1L,
+                    lastAccessedAtEpochMs = 1L,
+                ),
+                com.common.lore.core.model.browser.TabSummary(
+                    id = "t2",
+                    url = "https://example.com",
+                    title = "Example 2",
+                    createdAtEpochMs = 2L,
+                    lastAccessedAtEpochMs = 2L,
+                ),
+            ),
+        )
+        val useCase = ClearBrowsingDataUseCase(historyRepository, controller)
+
+        val result = useCase(setOf(BrowsingDataCategory.OPEN_TABS))
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(setOf("t1", "t2")), controller.closedTabBatches)
+        assertTrue(controller.clearedBatches.isEmpty())
+    }
+
     private class FakeClearBrowserController(
         private val engineResult: Result<Unit> = Result.success(Unit),
+        initialTabs: List<com.common.lore.core.model.browser.TabSummary> = emptyList(),
     ) : BrowserController {
         val clearedBatches = mutableListOf<Set<BrowsingDataCategory>>()
+        val closedTabBatches = mutableListOf<Set<String>>()
 
         override val sessionState: StateFlow<BrowserSessionState> = MutableStateFlow(BrowserSessionState())
-        override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(BrowserTabsSnapshot())
+        override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(
+            BrowserTabsSnapshot(tabs = initialTabs),
+        )
         override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
         override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()
         override val interactionRequest: StateFlow<BrowserInteractionRequest?> = MutableStateFlow(null)
@@ -122,7 +157,10 @@ class ClearBrowsingDataUseCaseTest {
         override fun openUrlInActiveOrNewTab(url: String) = Unit
         override fun selectTab(tabId: String) = Unit
         override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
-        override fun closeTabs(tabIds: Set<String>): Int = 0
+        override fun closeTabs(tabIds: Set<String>): Int {
+            closedTabBatches += tabIds
+            return tabIds.size
+        }
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
         override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit

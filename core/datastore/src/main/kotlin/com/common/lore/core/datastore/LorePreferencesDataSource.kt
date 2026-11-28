@@ -206,6 +206,8 @@ class LorePreferencesDataSource @Inject constructor(
                     AutoplayPolicyProto.AUTOPLAY_BLOCK_AUDIO_AND_VIDEO -> AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO
                 },
                 camera = it.siteCameraPolicy.toDomain(),
+                crossSiteCookies = it.siteCrossSiteCookiesPolicy.toDomain(),
+                localNetworkDevices = it.siteLocalNetworkDevicesPolicy.toDomain(),
                 location = it.siteLocationPolicy.toDomain(),
                 microphone = it.siteMicrophonePolicy.toDomain(),
                 notifications = it.siteNotificationsPolicy.toDomain(),
@@ -444,6 +446,8 @@ class LorePreferencesDataSource @Inject constructor(
             it.copy {
                 when (permission) {
                     ConfigurableSitePermission.CAMERA -> siteCameraPolicy = protoPolicy
+                    ConfigurableSitePermission.CROSS_SITE_COOKIES -> siteCrossSiteCookiesPolicy = protoPolicy
+                    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> siteLocalNetworkDevicesPolicy = protoPolicy
                     ConfigurableSitePermission.LOCATION -> siteLocationPolicy = protoPolicy
                     ConfigurableSitePermission.MICROPHONE -> siteMicrophonePolicy = protoPolicy
                     ConfigurableSitePermission.NOTIFICATIONS -> siteNotificationsPolicy = protoPolicy
@@ -463,9 +467,12 @@ private fun GlobalPermissionPolicyProto?.toDomain(): GlobalPermissionPolicy = wh
     -> GlobalPermissionPolicy.ASK_TO_ALLOW
 
     GlobalPermissionPolicyProto.GLOBAL_PERMISSION_BLOCKED -> GlobalPermissionPolicy.BLOCKED
+
+    GlobalPermissionPolicyProto.GLOBAL_PERMISSION_ALLOWED -> GlobalPermissionPolicy.ALLOWED
 }
 
 private fun GlobalPermissionPolicy.toProto(): GlobalPermissionPolicyProto = when (this) {
     GlobalPermissionPolicy.ASK_TO_ALLOW -> GlobalPermissionPolicyProto.GLOBAL_PERMISSION_ASK
     GlobalPermissionPolicy.BLOCKED -> GlobalPermissionPolicyProto.GLOBAL_PERMISSION_BLOCKED
+    GlobalPermissionPolicy.ALLOWED -> GlobalPermissionPolicyProto.GLOBAL_PERMISSION_ALLOWED
 }

@@ -48,6 +48,8 @@ message UserPreferences {
   GlobalPermissionPolicyProto site_drm_policy = 29;
   optional bool show_clipboard_suggestions = 30;
   optional bool search_bookmarks = 31;
+  GlobalPermissionPolicyProto site_cross_site_cookies_policy = 32;
+  GlobalPermissionPolicyProto site_local_network_devices_policy = 33;
 
-  // NEXT AVAILABLE ID: 32
+  // NEXT AVAILABLE ID: 34
 }

@@ -17,8 +17,11 @@ package com.common.lore.feature.settings.impl.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
+import com.common.lore.feature.settings.api.ArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
@@ -28,10 +31,14 @@ import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SettingsNavKey
+import com.common.lore.feature.settings.api.SiteAutoplaySettingsNavKey
+import com.common.lore.feature.settings.api.SitePermissionDetailNavKey
 import com.common.lore.feature.settings.api.SiteSettingsNavKey
+import com.common.lore.feature.settings.api.TrackingProtectionInfoSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.lore.feature.settings.impl.AppIconSettingsRoute
 import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
+import com.common.lore.feature.settings.impl.ArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
 import com.common.lore.feature.settings.impl.DohSettingsRoute
@@ -41,7 +48,10 @@ import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
 import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
 import com.common.lore.feature.settings.impl.SearchSettingsRoute
 import com.common.lore.feature.settings.impl.SettingsRoute
+import com.common.lore.feature.settings.impl.SiteAutoplaySettingsRoute
+import com.common.lore.feature.settings.impl.SitePermissionDetailRoute
 import com.common.lore.feature.settings.impl.SiteSettingsRoute
+import com.common.lore.feature.settings.impl.TrackingProtectionInfoSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
 
 /**
@@ -93,6 +103,18 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     entry<TrackingProtectionSettingsNavKey> {
         TrackingProtectionSettingsRoute(
             onNavigateBack = onNavigateBack,
+            onOpenLevelInfo = { level ->
+                onNavigateTo(TrackingProtectionInfoSettingsNavKey(level.name))
+            },
+        )
+    }
+
+    entry<TrackingProtectionInfoSettingsNavKey> { key ->
+        val level = runCatching { TrackingProtectionLevel.valueOf(key.levelName) }
+            .getOrDefault(TrackingProtectionLevel.STANDARD)
+        TrackingProtectionInfoSettingsRoute(
+            level = level,
+            onNavigateBack = onNavigateBack,
         )
     }
 
@@ -111,11 +133,36 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     entry<SiteSettingsNavKey> {
         SiteSettingsRoute(
             onNavigateBack = onNavigateBack,
+            onOpenAutoplay = { onNavigateTo(SiteAutoplaySettingsNavKey) },
+            onOpenPermission = { permission ->
+                onNavigateTo(SitePermissionDetailNavKey(permission.name))
+            },
+        )
+    }
+
+    entry<SiteAutoplaySettingsNavKey> {
+        SiteAutoplaySettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<SitePermissionDetailNavKey> { key ->
+        val permission = runCatching { ConfigurableSitePermission.valueOf(key.permissionName) }
+            .getOrDefault(ConfigurableSitePermission.CAMERA)
+        SitePermissionDetailRoute(
+            permission = permission,
+            onNavigateBack = onNavigateBack,
         )
     }
 
     entry<AutoArchiveSettingsNavKey> {
         AutoArchiveSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<ArchiveSettingsNavKey> {
+        ArchiveSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }

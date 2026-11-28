@@ -62,6 +62,8 @@ sealed interface SettingsUiState {
         val userData: UserData,
         val isDefaultBrowser: Boolean,
         val supportsDynamicColor: Boolean,
+        val openTabCount: Int = 0,
+        val historyCount: Int = 0,
         val isClearingData: Boolean = false,
         val isClearDataDialogOpen: Boolean = false,
         val isAddSearchEngineDialogOpen: Boolean = false,
@@ -101,11 +103,15 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         userDataRepository.userData,
         localState,
-    ) { userData, local ->
+        clearBrowsingData.observeOpenTabCount(),
+        clearBrowsingData.observeHistoryCount(),
+    ) { userData, local, openTabCount, historyCount ->
         SettingsUiState.Success(
             userData = userData,
             isDefaultBrowser = local.isDefaultBrowser,
             supportsDynamicColor = defaultBrowserChecker.supportsDynamicColor(),
+            openTabCount = openTabCount,
+            historyCount = historyCount,
             isClearingData = local.isClearingData,
             isClearDataDialogOpen = local.isClearDataDialogOpen,
             isAddSearchEngineDialogOpen = local.isAddSearchEngineDialogOpen,

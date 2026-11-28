@@ -51,10 +51,11 @@ enum class AutoArchiveDuration(val durationMs: Long?) {
  * Browsing data categories selectable in Clear Browsing Data.
  */
 enum class BrowsingDataCategory {
+    OPEN_TABS,
     HISTORY,
     COOKIES_AND_SITE_DATA,
     CACHE,
-    SITE_STORAGE,
+    SITE_PERMISSIONS,
 }
 
 /**
@@ -110,6 +111,7 @@ enum class OpenLinksInAppsMode {
 enum class GlobalPermissionPolicy {
     ASK_TO_ALLOW,
     BLOCKED,
+    ALLOWED,
 }
 
 /**
@@ -131,7 +133,9 @@ enum class ConfigurableSitePermission {
     MICROPHONE,
     NOTIFICATIONS,
     PERSISTENT_STORAGE,
+    CROSS_SITE_COOKIES,
     DRM_CONTENT,
+    LOCAL_NETWORK_DEVICES,
 }
 
 /**
@@ -140,6 +144,8 @@ enum class ConfigurableSitePermission {
 data class SitePermissionSettings(
     val autoplay: AutoplayPolicy = AutoplayPolicy.BLOCK_ON_CELLULAR,
     val camera: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val crossSiteCookies: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
+    val localNetworkDevices: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
     val location: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
     val microphone: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
     val notifications: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,

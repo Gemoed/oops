@@ -17,8 +17,6 @@ package com.common.lore.feature.settings.impl
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,8 +39,12 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.SettingsSwitch
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
+import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -71,6 +73,7 @@ internal fun AutoArchiveSettingsScreen(
 ) {
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_auto_archive),
+        subtitle = stringResource(R.string.feature_settings_impl_auto_archive_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -88,29 +91,65 @@ internal fun AutoArchiveSettingsScreen(
 
             is SettingsUiState.Success -> {
                 val itemColors = settingsSegmentedColors()
-                val durations = AutoArchiveDuration.entries
+                val isEnabled = uiState.userData.autoArchiveDuration != AutoArchiveDuration.NEVER
+                val enabledDurations = AutoArchiveDuration.entries.filter { it != AutoArchiveDuration.NEVER }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    item(key = "segment-auto-archive") {
-                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                            durations.forEachIndexed { index, duration ->
-                                val selected = uiState.userData.autoArchiveDuration == duration
-                                SegmentedListItem(
-                                    selected = selected,
-                                    onClick = { onSelectAutoArchiveDuration(duration) },
-                                    shapes = ListItemDefaults.segmentedShapes(index = index, count = durations.size),
-                                    colors = itemColors,
-
-                                    contentPadding = SettingsSegmentedContentPadding,
-                                    leadingContent = {
-                                        RadioButton(selected = selected, onClick = null)
+                    item(key = "segment-auto-archive-toggle") {
+                        SegmentedListItem(
+                            onClick = {
+                                onSelectAutoArchiveDuration(
+                                    if (isEnabled) AutoArchiveDuration.NEVER else AutoArchiveDuration.DAYS_7,
+                                )
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = settingsPrimarySegmentedColors(),
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(R.string.feature_settings_impl_auto_archive_toggle_subtitle))
+                            },
+                            trailingContent = {
+                                SettingsSwitch(
+                                    checked = isEnabled,
+                                    onCheckedChange = { checked ->
+                                        onSelectAutoArchiveDuration(
+                                            if (checked) AutoArchiveDuration.DAYS_7 else AutoArchiveDuration.NEVER,
+                                        )
                                     },
-                                ) {
-                                    Text(text = stringResource(duration.labelRes()))
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_auto_archive))
+                        }
+                    }
+
+                    if (isEnabled) {
+                        item(key = "group-auto-archive-durations") {
+                            SettingsSectionGroup(
+                                title = stringResource(R.string.feature_settings_impl_auto_archive_section),
+                            ) {
+                                enabledDurations.forEachIndexed { index, duration ->
+                                    val selected = uiState.userData.autoArchiveDuration == duration
+                                    SegmentedListItem(
+                                        selected = selected,
+                                        onClick = { onSelectAutoArchiveDuration(duration) },
+                                        shapes = ListItemDefaults.segmentedShapes(
+                                            index = index,
+                                            count = enabledDurations.size,
+                                        ),
+                                        colors = itemColors,
+                                        contentPadding = SettingsSegmentedContentPadding,
+                                        leadingContent = {
+                                            RadioButton(selected = selected, onClick = null)
+                                        },
+                                    ) {
+                                        Text(text = stringResource(duration.labelRes()))
+                                    }
                                 }
                             }
                         }
