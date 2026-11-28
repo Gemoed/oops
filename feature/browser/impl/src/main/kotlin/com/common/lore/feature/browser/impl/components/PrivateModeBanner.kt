@@ -45,8 +45,8 @@ internal fun PrivateModeBanner(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = MaterialTheme.colorScheme.surfaceDim,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             modifier = Modifier
@@ -56,8 +56,9 @@ internal fun PrivateModeBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                painter = painterResource(LoreIcons.Add),
+                painter = painterResource(LoreIcons.IncognitoFilled),
                 contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(16.dp),
             )
             Text(
@@ -67,6 +68,7 @@ internal fun PrivateModeBanner(
             Text(
                 text = stringResource(R.string.feature_browser_impl_private_mode_subtitle),
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

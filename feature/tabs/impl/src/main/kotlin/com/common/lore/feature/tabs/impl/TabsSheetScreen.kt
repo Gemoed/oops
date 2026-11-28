@@ -392,8 +392,8 @@ internal fun TabsSheetScreen(
                                         scaleX = s
                                         scaleY = s
                                         translationX = reflowShift -
-                                            relativePage * slotStridePx * 0.92f * gatherProgress
-                                        translationY = currentDragY * (1f - 0.06f * distance).coerceAtLeast(0.5f)
+                                            relativePage * slotStridePx * gatherProgress
+                                        translationY = currentDragY * (1f - 0.04f * distance).coerceAtLeast(0.85f)
                                         alpha = lerp(
                                             restingAlpha,
                                             (0.85f - 0.18f * distance).coerceAtLeast(0f),
