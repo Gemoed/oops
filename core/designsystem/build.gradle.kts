@@ -35,6 +35,7 @@ dependencies {
     api(libs.androidx.compose.material3.adaptive)
     api(libs.androidx.compose.runtime)
     api(libs.androidx.compose.ui.util)
+    api(libs.materialKolor.material3)
 
     implementation(libs.coil.kt.compose)
 

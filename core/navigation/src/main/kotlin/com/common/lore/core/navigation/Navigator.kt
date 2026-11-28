@@ -38,10 +38,12 @@ class Navigator(val state: NavigationState) {
     fun goBack() {
         when (state.currentKey) {
             state.startKey -> error("You cannot go back from the start route")
+
             state.currentTopLevelKey -> {
                 state.topLevelStack.removeLastOrNull()
                 state.currentTopLevelKey = state.topLevelStack.last()
             }
+
             else -> state.currentSubStack.removeLastOrNull()
         }
     }

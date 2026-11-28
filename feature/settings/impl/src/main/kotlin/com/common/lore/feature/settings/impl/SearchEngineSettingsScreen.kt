@@ -218,6 +218,7 @@ private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {
     SearchEngineId.BRAVE,
     SearchEngineId.PERPLEXITY,
     -> true
+
     SearchEngineId.KAGI,
     SearchEngineId.CUSTOM,
     -> false

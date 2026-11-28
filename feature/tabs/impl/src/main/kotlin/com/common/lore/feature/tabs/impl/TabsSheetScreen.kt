@@ -97,6 +97,7 @@ internal fun TabsRoute(
         viewModel.events.collect { event ->
             when (event) {
                 TabsEvent.DismissSheet -> onDismiss()
+
                 is TabsEvent.ShowUndoSnackbar -> {
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val undone = withContext(NonCancellable) {

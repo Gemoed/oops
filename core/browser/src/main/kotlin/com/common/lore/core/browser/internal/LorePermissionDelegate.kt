@@ -112,7 +112,9 @@ internal class LorePermissionDelegate(
                     AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO,
                     AutoplayPolicy.ALLOW_AUDIO_ONLY,
                     -> true
+
                     AutoplayPolicy.BLOCK_ON_CELLULAR -> !isMeteredConnection()
+
                     AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> false
                 }
                 return GeckoResult.fromValue(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)

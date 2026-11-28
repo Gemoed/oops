@@ -180,8 +180,10 @@ internal class LorePromptDelegate(
                         if (prompt.isComplete) return@launch
                         val response = when {
                             fileUris.isEmpty() -> prompt.dismiss()
+
                             prompt.type == FilePrompt.Type.MULTIPLE ->
                                 prompt.confirm(appContext, fileUris.toTypedArray())
+
                             else -> prompt.confirm(appContext, fileUris.first())
                         }
                         result.complete(response)
