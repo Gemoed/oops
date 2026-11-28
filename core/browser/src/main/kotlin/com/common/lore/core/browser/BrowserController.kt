@@ -100,7 +100,7 @@ interface BrowserController {
      * Captures the active tab's live pixels into [TabPreviewBitmapCache] before navigating into
      * the tab switcher, waiting at most [timeoutMs] so the shrink transition starts with a live frame.
      */
-    suspend fun captureActiveThumbnailBeforeTransition(timeoutMs: Long = 90L) {
+    suspend fun captureActiveThumbnailBeforeTransition(timeoutMs: Long = 55L) {
         captureActiveThumbnail()
     }
 

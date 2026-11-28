@@ -73,13 +73,13 @@ val BrowserSpatialEaseOut = BrowserStandardEasing
 /** Smooth decelerate alias used by quick interactive surface movements. */
 val BrowserSnappyEaseOut = BrowserStandardEasing
 
-const val BROWSER_SPATIAL_TRANSITION_DURATION_MS: Int = 210
+const val BROWSER_SPATIAL_TRANSITION_DURATION_MS: Int = 155
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val BrowserSpatialBoundsTransform = BoundsTransform { _, _ ->
     spring(
-        dampingRatio = 0.94f,
-        stiffness = 560f,
+        dampingRatio = 0.95f,
+        stiffness = 1100f,
     )
 }
 
@@ -94,9 +94,9 @@ fun Modifier.sharedTabViewportBounds(
     cornerRadius: Dp = 0.dp,
     zIndexInOverlay: Float = 0f,
     boundsTransform: BoundsTransform = BrowserSpatialBoundsTransform,
-    enter: EnterTransition = fadeIn(tween(durationMillis = 140, easing = BrowserStandardEasing)),
+    enter: EnterTransition = fadeIn(tween(durationMillis = 110, easing = BrowserStandardEasing)),
     exit: ExitTransition = fadeOut(
-        tween(durationMillis = 150, delayMillis = 40, easing = BrowserStandardEasing),
+        tween(durationMillis = 110, delayMillis = 25, easing = BrowserStandardEasing),
     ),
 ): Modifier {
     val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
@@ -114,7 +114,7 @@ fun Modifier.sharedTabViewportBounds(
             exit = exit,
             boundsTransform = boundsTransform,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.FillWidth,
                 alignment = Alignment.TopCenter,
             ),
             zIndexInOverlay = zIndexInOverlay,
