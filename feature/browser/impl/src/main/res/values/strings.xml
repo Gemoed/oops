@@ -66,6 +66,7 @@
     <string name="feature_browser_impl_recent_history_header">Recent history</string>
     <string name="feature_browser_impl_empty_history">No browsing history yet</string>
     <string name="feature_browser_impl_private_sheet_hint">Private mode is on. History stays hidden until you type.</string>
+    <string name="feature_browser_impl_gone_incognito_title">You have gone incognito</string>
     <string name="feature_browser_impl_go_to_url">Go to %1$s</string>
     <string name="feature_browser_impl_search_with_engine">Search with %1$s</string>
     <string name="feature_browser_impl_delete_history_item">Delete from history</string>
