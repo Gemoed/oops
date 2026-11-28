@@ -15,31 +15,20 @@
  */
 package com.common.lore.feature.settings.impl
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,7 +39,6 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.GlobalPermissionPolicy
 import com.common.lore.core.model.data.SitePermissionSettings
@@ -58,11 +46,14 @@ import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
 internal fun SiteSettingsRoute(
     onNavigateBack: () -> Unit,
+    onOpenAutoplay: () -> Unit,
+    onOpenPermission: (ConfigurableSitePermission) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -71,8 +62,8 @@ internal fun SiteSettingsRoute(
     SiteSettingsScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
-        onSelectAutoplayPolicy = viewModel::onSelectAutoplayPolicy,
-        onSelectSitePermissionPolicy = viewModel::onSelectSitePermissionPolicy,
+        onOpenAutoplay = onOpenAutoplay,
+        onOpenPermission = onOpenPermission,
         modifier = modifier,
     )
 }
@@ -82,15 +73,13 @@ internal fun SiteSettingsRoute(
 internal fun SiteSettingsScreen(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
-    onSelectAutoplayPolicy: (AutoplayPolicy) -> Unit,
-    onSelectSitePermissionPolicy: (ConfigurableSitePermission, GlobalPermissionPolicy) -> Unit,
+    onOpenAutoplay: () -> Unit,
+    onOpenPermission: (ConfigurableSitePermission) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var editingAutoplay by remember { mutableStateOf(false) }
-    var editingPermission by remember { mutableStateOf<ConfigurableSitePermission?>(null) }
-
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_site_settings),
+        subtitle = stringResource(R.string.feature_settings_impl_site_settings_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -116,12 +105,12 @@ internal fun SiteSettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
                 ) {
                     item(key = "segment-site-permissions") {
                         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                             SegmentedListItem(
-                                onClick = { editingAutoplay = true },
+                                onClick = onOpenAutoplay,
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = totalCount),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -138,7 +127,7 @@ internal fun SiteSettingsScreen(
                             configurablePermissions.forEachIndexed { idx, permission ->
                                 val policy = permissions.policyFor(permission)
                                 SegmentedListItem(
-                                    onClick = { editingPermission = permission },
+                                    onClick = { onOpenPermission(permission) },
                                     shapes = ListItemDefaults.segmentedShapes(
                                         index = idx + 1,
                                         count = totalCount,
@@ -158,81 +147,17 @@ internal fun SiteSettingsScreen(
                         }
                     }
                 }
-
-                if (editingAutoplay) {
-                    PolicySelectionDialog(
-                        title = stringResource(R.string.feature_settings_impl_site_autoplay),
-                        options = AutoplayPolicy.entries,
-                        selectedOption = permissions.autoplay,
-                        labelRes = { it.labelRes() },
-                        onSelect = {
-                            editingAutoplay = false
-                            onSelectAutoplayPolicy(it)
-                        },
-                        onDismiss = { editingAutoplay = false },
-                    )
-                }
-
-                editingPermission?.let { permission ->
-                    PolicySelectionDialog(
-                        title = stringResource(permission.labelRes()),
-                        options = GlobalPermissionPolicy.entries,
-                        selectedOption = permissions.policyFor(permission),
-                        labelRes = { it.labelRes() },
-                        onSelect = { policy ->
-                            editingPermission = null
-                            onSelectSitePermissionPolicy(permission, policy)
-                        },
-                        onDismiss = { editingPermission = null },
-                    )
-                }
             }
         }
     }
 }
 
-@Composable
-private fun <T> PolicySelectionDialog(
-    title: String,
-    options: List<T>,
-    selectedOption: T,
-    labelRes: (T) -> Int,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column {
-                options.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(option) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = option == selectedOption,
-                            onClick = { onSelect(option) },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(labelRes(option)))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.feature_settings_impl_cancel_action))
-            }
-        },
-    )
-}
-
-private fun SitePermissionSettings.policyFor(permission: ConfigurableSitePermission): GlobalPermissionPolicy = when (permission) {
+private fun SitePermissionSettings.policyFor(
+    permission: ConfigurableSitePermission,
+): GlobalPermissionPolicy = when (permission) {
     ConfigurableSitePermission.CAMERA -> camera
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> crossSiteCookies
+    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> localNetworkDevices
     ConfigurableSitePermission.LOCATION -> location
     ConfigurableSitePermission.MICROPHONE -> microphone
     ConfigurableSitePermission.NOTIFICATIONS -> notifications
@@ -241,12 +166,14 @@ private fun SitePermissionSettings.policyFor(permission: ConfigurableSitePermiss
 }
 
 private fun ConfigurableSitePermission.iconRes(): Int = when (this) {
-    ConfigurableSitePermission.CAMERA -> LoreIcons.VideocamFilled
-    ConfigurableSitePermission.LOCATION -> LoreIcons.LocationOnFilled
+    ConfigurableSitePermission.CAMERA -> LoreIcons.VideoFilled
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookieFilled
+    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> LoreIcons.RouterFilled
+    ConfigurableSitePermission.LOCATION -> LoreIcons.LocationFilled
     ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicFilled
-    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.NotificationsFilled
+    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.AlertFilled
     ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.DatabaseFilled
-    ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VerifiedUserFilled
+    ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VideoClipFilled
 }
 
 @ThemePreviews
@@ -261,8 +188,8 @@ private fun SiteSettingsScreenPreview() {
                     supportsDynamicColor = true,
                 ),
                 onNavigateBack = {},
-                onSelectAutoplayPolicy = {},
-                onSelectSitePermissionPolicy = { _, _ -> },
+                onOpenAutoplay = {},
+                onOpenPermission = {},
             )
         }
     }

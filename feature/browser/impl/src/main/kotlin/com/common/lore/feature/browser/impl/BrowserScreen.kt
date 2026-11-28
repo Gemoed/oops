@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -88,17 +90,111 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
+import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.components.BrowserBottomBar
+import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
+import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
 import com.common.lore.feature.browser.impl.components.BrowserErrorOverlay
 import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
 import com.common.lore.feature.browser.impl.components.BrowserLoadingBar
 import com.common.lore.feature.browser.impl.components.FindInPageBar
 import com.common.lore.feature.browser.impl.components.NewTabSearchBottomSheet
 import com.common.lore.feature.browser.impl.components.PageOptionsBottomSheet
+import com.common.lore.feature.browser.impl.components.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.PrivateModeBanner
 import com.common.lore.feature.browser.impl.components.StartBookmarksSection
 import kotlinx.coroutines.launch
 
+/**
+ * Root-level persistent bottom chrome and [NewTabSearchBottomSheet] host shared across
+ * `BrowserNavKey` and `TabsNavKey`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BrowserPersistentChromeHost(
+    viewModel: BrowserViewModel,
+    isBrowserRoute: Boolean,
+    isTabSwitcherOpen: Boolean,
+    scrollBehavior: BottomAppBarScrollBehavior?,
+    onOpenTabs: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismissTabSwitcherIfOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeState = uiState as? BrowserUiState.Active ?: return
+    val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
+
+    if (activeState.searchSheet != null && isTabSwitcherOpen) {
+        BackHandler(onBack = viewModel::onDismissSearchSheet)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        PersistentBrowserBottomChrome(
+            state = BrowserChromeVisibilityState(
+                isVisible = isChromeVisible,
+                isTabSwitcherOpen = isTabSwitcherOpen,
+                isPrivate = activeState.session.isPrivate,
+                activeTabCount = activeState.activeTabCount,
+                tabPreviews = activeState.tabPreviews,
+            ),
+            onOpenTabs = {
+                viewModel.onOpenTabsRequested()
+                onOpenTabs()
+            },
+            onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
+            onOpenPageOptions = viewModel::onOpenPageOptions,
+            onOpenSettings = onOpenSettings,
+            onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                viewModel::onSwitchToAdjacentTab
+            } else {
+                null
+            },
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+
+        activeState.searchSheet?.let { sheetState ->
+            NewTabSearchBottomSheet(
+                state = sheetState,
+                onDismiss = viewModel::onDismissSearchSheet,
+                onQueryChanged = viewModel::onSearchQueryChanged,
+                onClearQuery = viewModel::onClearSearchQuery,
+                onTogglePrivateMode = viewModel::onToggleSearchPrivateMode,
+                onSubmit = { rawInput ->
+                    viewModel.onSubmitSearchInput(rawInput)
+                    if (rawInput.isNotBlank()) {
+                        onDismissTabSwitcherIfOpen()
+                    }
+                },
+                onHistoryItemClick = { entry ->
+                    viewModel.onOpenHistoryItemFromSheet(entry)
+                    onDismissTabSwitcherIfOpen()
+                },
+                onDeleteHistoryItem = viewModel::onDeleteHistoryItemFromSheet,
+                onBookmarkClick = { bookmark ->
+                    viewModel.onOpenBookmarkFromSheet(bookmark)
+                    onDismissTabSwitcherIfOpen()
+                },
+                onSelectSearchSuggestion = { query ->
+                    viewModel.onSelectSearchSuggestion(query)
+                    if (query.isNotBlank()) {
+                        onDismissTabSwitcherIfOpen()
+                    }
+                },
+                onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
+                onOpenClipboardLink = { url ->
+                    viewModel.onOpenClipboardLink(url)
+                    if (url.isNotBlank()) {
+                        onDismissTabSwitcherIfOpen()
+                    }
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserRoute(
     onOpenTabs: () -> Unit,
@@ -107,6 +203,8 @@ internal fun BrowserRoute(
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    useExternalBottomChrome: Boolean = false,
+    bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -250,6 +348,8 @@ internal fun BrowserRoute(
         onResolveOsPermission = viewModel::onResolveOsPermission,
         onResolveSitePermission = viewModel::onResolveSitePermission,
         onResolveDownload = viewModel::onResolveDownload,
+        useExternalBottomChrome = useExternalBottomChrome,
+        externalBottomBarScrollBehavior = bottomBarScrollBehavior,
         modifier = modifier,
     )
 }
@@ -305,6 +405,8 @@ internal fun BrowserScreen(
     onResolveSitePermission: (String, Boolean) -> Unit,
     onResolveDownload: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    useExternalBottomChrome: Boolean = false,
+    externalBottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
     val activeState = uiState as BrowserUiState.Active
     val session = activeState.session
@@ -312,7 +414,7 @@ internal fun BrowserScreen(
     val context = LocalContext.current
     val isInspectionMode = LocalInspectionMode.current
     val bottomBarScrollBehavior = if (activeState.scrollToHideToolbarEnabled) {
-        BottomAppBarDefaults.exitAlwaysScrollBehavior()
+        externalBottomBarScrollBehavior ?: BottomAppBarDefaults.exitAlwaysScrollBehavior()
     } else {
         null
     }
@@ -350,6 +452,10 @@ internal fun BrowserScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .sharedTabViewportBounds(
+                        tabId = activeState.selectedTabId,
+                        cornerRadius = 0.dp,
+                    )
                     .then(
                         if (bottomBarScrollBehavior != null) {
                             Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
@@ -430,39 +536,54 @@ internal fun BrowserScreen(
                     )
                 }
 
-                BrowserBottomBar(
-                    activeTabCount = activeState.activeTabCount,
-                    tabPreviews = activeState.tabPreviews,
-                    isPrivate = session.isPrivate,
-                    onOpenTabs = onOpenTabs,
-                    onOpenNewTabSearch = onOpenNewTabSearch,
-                    onOpenPageOptions = onOpenPageOptions,
-                    onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
-                        onSwitchToAdjacentTab
-                    } else {
-                        null
-                    },
-                    scrollBehavior = bottomBarScrollBehavior,
-                    modifier = Modifier.windowInsetsPadding(navBottomInsets),
-                )
+                if (useExternalBottomChrome) {
+                    val density = LocalDensity.current
+                    val scrollOffsetDp = with(density) {
+                        (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
+                    }
+                    val reservedBarHeight = (BrowserBottomBarHeight + scrollOffsetDp).coerceAtLeast(0.dp)
+                    Spacer(
+                        modifier = Modifier
+                            .windowInsetsPadding(navBottomInsets)
+                            .height(reservedBarHeight),
+                    )
+                } else {
+                    BrowserBottomBar(
+                        activeTabCount = activeState.activeTabCount,
+                        tabPreviews = activeState.tabPreviews,
+                        isPrivate = session.isPrivate,
+                        onOpenTabs = onOpenTabs,
+                        onOpenNewTabSearch = onOpenNewTabSearch,
+                        onOpenPageOptions = onOpenPageOptions,
+                        onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                            onSwitchToAdjacentTab
+                        } else {
+                            null
+                        },
+                        scrollBehavior = bottomBarScrollBehavior,
+                        modifier = Modifier.windowInsetsPadding(navBottomInsets),
+                    )
+                }
             }
         }
 
-        activeState.searchSheet?.let { sheetState ->
-            NewTabSearchBottomSheet(
-                state = sheetState,
-                onDismiss = onDismissSearchSheet,
-                onQueryChanged = onSearchQueryChanged,
-                onClearQuery = onClearSearchQuery,
-                onTogglePrivateMode = onToggleSearchPrivateMode,
-                onSubmit = onSubmitSearchInput,
-                onHistoryItemClick = onOpenHistoryItemFromSheet,
-                onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
-                onBookmarkClick = onOpenBookmarkFromSheet,
-                onSelectSearchSuggestion = onSelectSearchSuggestion,
-                onDeleteRecentSearch = onDeleteRecentSearch,
-                onOpenClipboardLink = onOpenClipboardLink,
-            )
+        if (!useExternalBottomChrome) {
+            activeState.searchSheet?.let { sheetState ->
+                NewTabSearchBottomSheet(
+                    state = sheetState,
+                    onDismiss = onDismissSearchSheet,
+                    onQueryChanged = onSearchQueryChanged,
+                    onClearQuery = onClearSearchQuery,
+                    onTogglePrivateMode = onToggleSearchPrivateMode,
+                    onSubmit = onSubmitSearchInput,
+                    onHistoryItemClick = onOpenHistoryItemFromSheet,
+                    onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+                    onBookmarkClick = onOpenBookmarkFromSheet,
+                    onSelectSearchSuggestion = onSelectSearchSuggestion,
+                    onDeleteRecentSearch = onDeleteRecentSearch,
+                    onOpenClipboardLink = onOpenClipboardLink,
+                )
+            }
         }
 
         if (activeState.isPageOptionsOpen) {

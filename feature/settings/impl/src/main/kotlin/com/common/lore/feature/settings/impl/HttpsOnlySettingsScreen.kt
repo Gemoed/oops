@@ -41,9 +41,12 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
+import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -72,6 +75,7 @@ internal fun HttpsOnlySettingsScreen(
 ) {
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_https_only_mode),
+        subtitle = stringResource(R.string.feature_settings_impl_https_only_mode_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -98,7 +102,7 @@ internal fun HttpsOnlySettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item(key = "segment-https-only-toggle") {
@@ -109,7 +113,7 @@ internal fun HttpsOnlySettingsScreen(
                                 )
                             },
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                            colors = itemColors,
+                            colors = settingsPrimarySegmentedColors(),
                             contentPadding = SettingsSegmentedContentPadding,
                             supportingContent = {
                                 Text(text = stringResource(HttpsOnlyMode.ALL_TABS.descRes()))
@@ -131,7 +135,9 @@ internal fun HttpsOnlySettingsScreen(
 
                     if (isEnabled) {
                         item(key = "segment-https-only-options") {
-                            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                            SettingsSectionGroup(
+                                title = stringResource(R.string.feature_settings_impl_https_only_scope_section),
+                            ) {
                                 enabledModes.forEachIndexed { index, mode ->
                                     val selected = uiState.userData.httpsOnlyMode == mode
                                     SegmentedListItem(

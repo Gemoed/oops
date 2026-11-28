@@ -15,28 +15,57 @@
  */
 package com.common.lore.feature.browser.impl.navigation
 
+import androidx.compose.material3.BottomAppBarScrollBehavior
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.impl.BrowserRoute
+import com.common.lore.feature.browser.impl.BrowserViewModel
 
 /**
  * Registers the single-session browser screen in Navigation 3's [EntryProviderScope].
  */
+@OptIn(ExperimentalMaterial3Api::class)
 fun EntryProviderScope<NavKey>.browserEntry(
     onOpenTabs: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
+    useExternalBottomChrome: Boolean = false,
+    bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
+    sharedViewModel: BrowserViewModel? = null,
 ) {
     entry<BrowserNavKey> {
-        BrowserRoute(
-            onOpenTabs = onOpenTabs,
-            onOpenHistory = onOpenHistory,
-            onOpenBookmarks = onOpenBookmarks,
-            onOpenSettings = onOpenSettings,
-            onShowSnackbar = { message -> onShowSnackbar(message, null) },
-        )
+        CompositionLocalProvider(
+            LocalBrowserNavAnimatedVisibilityScope provides LocalNavAnimatedContentScope.current,
+        ) {
+            if (sharedViewModel != null) {
+                BrowserRoute(
+                    onOpenTabs = onOpenTabs,
+                    onOpenHistory = onOpenHistory,
+                    onOpenBookmarks = onOpenBookmarks,
+                    onOpenSettings = onOpenSettings,
+                    onShowSnackbar = { message -> onShowSnackbar(message, null) },
+                    useExternalBottomChrome = useExternalBottomChrome,
+                    bottomBarScrollBehavior = bottomBarScrollBehavior,
+                    viewModel = sharedViewModel,
+                )
+            } else {
+                BrowserRoute(
+                    onOpenTabs = onOpenTabs,
+                    onOpenHistory = onOpenHistory,
+                    onOpenBookmarks = onOpenBookmarks,
+                    onOpenSettings = onOpenSettings,
+                    onShowSnackbar = { message -> onShowSnackbar(message, null) },
+                    useExternalBottomChrome = useExternalBottomChrome,
+                    bottomBarScrollBehavior = bottomBarScrollBehavior,
+                )
+            }
+        }
     }
 }

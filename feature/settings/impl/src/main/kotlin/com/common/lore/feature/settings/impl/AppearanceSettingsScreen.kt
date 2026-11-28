@@ -44,6 +44,7 @@ import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -96,7 +97,7 @@ internal fun AppearanceSettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item(key = "segment-theme") {
@@ -114,6 +115,17 @@ internal fun AppearanceSettingsScreen(
                                     contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
                                         RadioButton(selected = selected, onClick = null)
+                                    },
+                                    supportingContent = if (config == DarkThemeConfig.FOLLOW_SYSTEM) {
+                                        {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.feature_settings_impl_theme_system_subtitle,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        null
                                     },
                                 ) {
                                     Text(text = stringResource(config.labelRes()))

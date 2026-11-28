@@ -21,21 +21,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -123,27 +128,25 @@ internal fun SettingsIconBadge(
 }
 
 /**
- * Shared scaffold for Settings screens and sub-pages.
+ * Shared scaffold for Settings screens and sub-pages using [LargeFlexibleTopAppBar].
  *
- * When [isRoot] is `true`, uses a collapsible [LargeTopAppBar] with an empty navigation slot
- * and a trailing close action. Sub-pages use a [CenterAlignedTopAppBar] with a chevron-left
- * navigation button.
+ * When [isRoot] is `true`, uses an empty navigation slot and a trailing dismiss action.
+ * Sub-pages display a leading chevron-left navigation button and optional [subtitle].
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsSubPageScaffold(
     title: String,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     isRoot: Boolean = false,
     snackbarHost: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scrollBehavior = if (isRoot) {
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    } else {
-        TopAppBarDefaults.pinnedScrollBehavior()
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = modifier
@@ -151,43 +154,32 @@ internal fun SettingsSubPageScaffold(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.navigationBars),
         snackbarHost = snackbarHost,
+        bottomBar = bottomBar,
+        floatingActionButton = floatingActionButton,
         topBar = {
-            if (isRoot) {
-                LargeTopAppBar(
-                    title = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                subtitle = subtitle?.let { sub ->
+                    {
                         Text(
-                            text = title,
-                            maxLines = 1,
+                            text = sub,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                    },
-                    navigationIcon = {},
-                    actions = {
-                        Box(modifier = Modifier.padding(start = 4.dp, end = 8.dp)) {
-                            FilledTonalIconButton(onClick = onNavigateBack) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.Dismiss),
-                                    contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
-                                )
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                    ),
-                    scrollBehavior = scrollBehavior,
-                )
-            } else {
-                CenterAlignedTopAppBar(
-                    title = {
-                        Text(
-                            text = title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
+                    }
+                },
+                navigationIcon = {
+                    if (!isRoot) {
                         Box(modifier = Modifier.padding(start = 8.dp, end = 4.dp)) {
                             FilledTonalIconButton(onClick = onNavigateBack) {
                                 Icon(
@@ -196,13 +188,26 @@ internal fun SettingsSubPageScaffold(
                                 )
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                    ),
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+                    }
+                },
+                actions = {
+                    if (isRoot) {
+                        Box(modifier = Modifier.padding(start = 4.dp, end = 8.dp)) {
+                            FilledTonalIconButton(onClick = onNavigateBack) {
+                                Icon(
+                                    painter = painterResource(LoreIcons.Dismiss),
+                                    contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
+                                )
+                            }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
         },
         content = content,
     )
@@ -217,4 +222,33 @@ internal fun settingsSegmentedColors(): ListItemColors = ListItemDefaults.segmen
     containerColor = MaterialTheme.colorScheme.surface,
 )
 
+/**
+ * Primary-emphasized Material 3 Expressive colors for top-level toggle or hero
+ * [androidx.compose.material3.SegmentedListItem] rows.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun settingsPrimarySegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
+    containerColor = MaterialTheme.colorScheme.primaryContainer,
+    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    supportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    leadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    trailingContentColor = MaterialTheme.colorScheme.primary,
+)
+
 internal val SettingsSegmentedContentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+
+/**
+ * Standard content padding for scrollable Settings lists and grids, including navigation bar
+ * bottom insets and extra scroll clearance so items can scroll past the navigation bar.
+ */
+@Composable
+internal fun settingsLazyListContentPadding(): PaddingValues {
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return PaddingValues(
+        start = 16.dp,
+        top = 12.dp,
+        end = 16.dp,
+        bottom = 32.dp + navBarBottom,
+    )
+}

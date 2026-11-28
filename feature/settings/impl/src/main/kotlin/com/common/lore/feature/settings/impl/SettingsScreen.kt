@@ -53,6 +53,7 @@ import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
+import com.common.lore.feature.settings.api.ArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
@@ -66,6 +67,8 @@ import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
+import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -127,20 +130,14 @@ internal fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item(key = "item-default-browser") {
                         SegmentedListItem(
                             onClick = onRequestDefaultBrowser,
                             shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                            colors = ListItemDefaults.segmentedColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                supportingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                leadingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                trailingContentColor = MaterialTheme.colorScheme.secondary,
-                            ),
+                            colors = settingsPrimarySegmentedColors(),
                             contentPadding = SettingsSegmentedContentPadding,
                             leadingContent = {
                                 SettingsIconBadge(
@@ -164,7 +161,7 @@ internal fun SettingsScreen(
                                     Icon(
                                         painter = painterResource(LoreIcons.Check),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
                             } else {
@@ -187,7 +184,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.SearchFilled,
+                                        iconRes = LoreIcons.SearchSparkleFilled,
                                         seedColor = SettingsBadgeSeeds.Search,
                                     )
                                 },
@@ -255,7 +252,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.GestureFilled,
+                                        iconRes = LoreIcons.HandDrawFilled,
                                         seedColor = SettingsBadgeSeeds.Gestures,
                                     )
                                 },
@@ -355,7 +352,7 @@ internal fun SettingsScreen(
                             title = stringResource(R.string.feature_settings_impl_section_tabs),
                         ) {
                             SegmentedListItem(
-                                onClick = {},
+                                onClick = { onNavigateTo(ArchiveSettingsNavKey) },
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                                 colors = itemColors,
 

@@ -43,10 +43,24 @@ data object AppearanceSettingsNavKey : NavKey
 data object TrackingProtectionSettingsNavKey : NavKey
 
 /**
+ * Navigation 3 destination key for the blocked content details sub-page of a tracking protection level.
+ */
+@Serializable
+data class TrackingProtectionInfoSettingsNavKey(
+    val levelName: String,
+) : NavKey
+
+/**
  * Navigation 3 destination key for the auto-archive inactive tabs settings sub-page.
  */
 @Serializable
 data object AutoArchiveSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the archived tabs settings sub-page.
+ */
+@Serializable
+data object ArchiveSettingsNavKey : NavKey
 
 /**
  * Navigation 3 destination key for the clear browsing data settings sub-page.
@@ -89,6 +103,20 @@ data object DohSettingsNavKey : NavKey
  */
 @Serializable
 data object SiteSettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for the autoplay policy settings sub-page.
+ */
+@Serializable
+data object SiteAutoplaySettingsNavKey : NavKey
+
+/**
+ * Navigation 3 destination key for a single site permission detail settings sub-page.
+ */
+@Serializable
+data class SitePermissionDetailNavKey(
+    val permissionName: String,
+) : NavKey
 
 /**
  * Navigation 3 destination key for the open links in apps settings sub-page.

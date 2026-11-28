@@ -73,9 +73,12 @@ class TrackingProtectionMapperTest {
 
     @Test
     fun `storage cleaner maps each browsing data category to expected gecko flags`() {
+        assertEquals(0L, GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.OPEN_TABS)))
         assertEquals(0L, GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.HISTORY)))
         assertEquals(
-            StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.AUTH_SESSIONS,
+            StorageController.ClearFlags.COOKIES or
+                StorageController.ClearFlags.AUTH_SESSIONS or
+                StorageController.ClearFlags.DOM_STORAGES,
             GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.COOKIES_AND_SITE_DATA)),
         )
         assertEquals(
@@ -83,8 +86,8 @@ class TrackingProtectionMapperTest {
             GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.CACHE)),
         )
         assertEquals(
-            StorageController.ClearFlags.DOM_STORAGES or StorageController.ClearFlags.SITE_SETTINGS,
-            GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.SITE_STORAGE)),
+            StorageController.ClearFlags.SITE_SETTINGS,
+            GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.SITE_PERMISSIONS)),
         )
     }
 }

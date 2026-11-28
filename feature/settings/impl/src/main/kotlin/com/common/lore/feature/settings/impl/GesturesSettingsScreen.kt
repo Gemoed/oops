@@ -35,15 +35,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
-import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -64,7 +63,6 @@ internal fun GesturesSettingsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun GesturesSettingsScreen(
     uiState: SettingsUiState,
@@ -76,6 +74,7 @@ internal fun GesturesSettingsScreen(
 ) {
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_gestures),
+        subtitle = stringResource(R.string.feature_settings_impl_gestures_page_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -97,7 +96,7 @@ internal fun GesturesSettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     item(key = "segment-gestures") {
@@ -107,9 +106,6 @@ internal fun GesturesSettingsScreen(
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Refresh)
-                                },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
                                 },
@@ -130,9 +126,6 @@ internal fun GesturesSettingsScreen(
                                 shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.SwipeVertical)
-                                },
                                 supportingContent = {
                                     Text(
                                         text = stringResource(
@@ -159,9 +152,6 @@ internal fun GesturesSettingsScreen(
                                 shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.SwapHoriz)
-                                },
                                 supportingContent = {
                                     Text(
                                         text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),

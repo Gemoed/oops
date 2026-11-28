@@ -17,8 +17,6 @@ package com.common.lore.feature.settings.impl
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,8 +39,12 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.lore.feature.settings.impl.components.SettingsSwitch
+import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
+import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
 @Composable
@@ -71,6 +73,7 @@ internal fun OpenLinksInAppsSettingsScreen(
 ) {
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_open_links_in_apps),
+        subtitle = stringResource(R.string.feature_settings_impl_open_links_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -88,32 +91,76 @@ internal fun OpenLinksInAppsSettingsScreen(
 
             is SettingsUiState.Success -> {
                 val itemColors = settingsSegmentedColors()
-                val modes = OpenLinksInAppsMode.entries
+                val isEnabled = uiState.userData.openLinksInAppsMode != OpenLinksInAppsMode.NEVER
+                val enabledModes = OpenLinksInAppsMode.entries.filter { it != OpenLinksInAppsMode.NEVER }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = settingsLazyListContentPadding(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    item(key = "segment-open-links") {
-                        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                            modes.forEachIndexed { index, mode ->
-                                val selected = uiState.userData.openLinksInAppsMode == mode
-                                SegmentedListItem(
-                                    selected = selected,
-                                    onClick = { onSelectMode(mode) },
-                                    shapes = ListItemDefaults.segmentedShapes(index = index, count = modes.size),
-                                    colors = itemColors,
+                    item(key = "segment-open-links-toggle") {
+                        SegmentedListItem(
+                            onClick = {
+                                onSelectMode(
+                                    if (isEnabled) {
+                                        OpenLinksInAppsMode.NEVER
+                                    } else {
+                                        OpenLinksInAppsMode.ASK_BEFORE_OPENING
+                                    },
+                                )
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = settingsPrimarySegmentedColors(),
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(R.string.feature_settings_impl_open_links_toggle_subtitle))
+                            },
+                            trailingContent = {
+                                SettingsSwitch(
+                                    checked = isEnabled,
+                                    onCheckedChange = { checked ->
+                                        onSelectMode(
+                                            if (checked) {
+                                                OpenLinksInAppsMode.ASK_BEFORE_OPENING
+                                            } else {
+                                                OpenLinksInAppsMode.NEVER
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_open_links_in_apps))
+                        }
+                    }
 
-                                    contentPadding = SettingsSegmentedContentPadding,
-                                    leadingContent = {
-                                        RadioButton(selected = selected, onClick = null)
-                                    },
-                                    supportingContent = {
-                                        Text(text = stringResource(mode.descRes()))
-                                    },
-                                ) {
-                                    Text(text = stringResource(mode.labelRes()))
+                    if (isEnabled) {
+                        item(key = "group-open-links-options") {
+                            SettingsSectionGroup(
+                                title = stringResource(R.string.feature_settings_impl_open_links_section),
+                            ) {
+                                enabledModes.forEachIndexed { index, mode ->
+                                    val selected = uiState.userData.openLinksInAppsMode == mode
+                                    SegmentedListItem(
+                                        selected = selected,
+                                        onClick = { onSelectMode(mode) },
+                                        shapes = ListItemDefaults.segmentedShapes(
+                                            index = index,
+                                            count = enabledModes.size,
+                                        ),
+                                        colors = itemColors,
+                                        contentPadding = SettingsSegmentedContentPadding,
+                                        leadingContent = {
+                                            RadioButton(selected = selected, onClick = null)
+                                        },
+                                        supportingContent = {
+                                            Text(text = stringResource(mode.descRes()))
+                                        },
+                                    ) {
+                                        Text(text = stringResource(mode.labelRes()))
+                                    }
                                 }
                             }
                         }

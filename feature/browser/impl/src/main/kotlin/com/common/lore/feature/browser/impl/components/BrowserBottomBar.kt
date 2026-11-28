@@ -15,38 +15,53 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,11 +69,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
@@ -67,22 +82,156 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
+import com.common.lore.core.ui.BrowserSpatialEaseOut
 import com.common.lore.feature.browser.impl.R
 import java.io.File
 import java.net.URI
 import kotlin.math.abs
 
-/** Height of the browser bottom bar, matching the standard M3 NavigationBar container height. */
-internal val BrowserBottomBarHeight = 56.dp
+/** Maximum height of the compact browser bottom bar (`<= 64.dp`). */
+val BrowserBottomBarHeight = 64.dp
+
+private val BrowserBottomBarHorizontalPadding = 20.dp
+private val BottomBarPillWidth = 84.dp
+private val BottomBarPillHeight = 48.dp
 
 /**
- * Arc-style three-action bottom bar featuring:
- * - Left: Stacked miniature tab previews button (hidden when no tabs are open; opens Tab Switcher)
- * - Center: Prominent `+` pill button (opens New Tab / Search Bottom Sheet)
- * - Right: Upward arrow button (opens Page Options Bottom Sheet)
- * - Gesture: Upward swipe triggers Page Options
- * - Scroll: Hides on downward scroll and reappears on upward scroll via [scrollBehavior]
+ * Shared state driving [PersistentBrowserBottomChrome] across `BrowserNavKey` and `TabsNavKey`.
  */
+@Immutable
+data class BrowserChromeVisibilityState(
+    val isVisible: Boolean = false,
+    val isTabSwitcherOpen: Boolean = false,
+    val isPrivate: Boolean = false,
+    val activeTabCount: Int = 0,
+    val tabPreviews: List<TabSummary> = emptyList(),
+)
+
+/**
+ * Persistent bottom chrome layer shared between the Browser screen and Tab Switcher:
+ * - Base layer: Bottom-right Settings wide small [IconButton] sitting beneath the right bar slot,
+ *   smoothly uncovered as the bar container slides down into the Tab Switcher.
+ * - Sliding layer: Compact (`<= 64.dp`) [BottomAppBar] container carrying the left
+ *   [StackedTabPreviewsButton] and right Page Options wide small [IconButton], sliding vertically
+ *   downward out of view on Tab Switcher entry and upward on exit.
+ * - Stationary center slot: Wide pill `+` [NewTabSearchPillButton] that stays anchored (`0.dp`
+ *   jump) across Browser <-> Tab Switcher transitions and follows scroll-to-hide only on Browser.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PersistentBrowserBottomChrome(
+    state: BrowserChromeVisibilityState,
+    onOpenTabs: () -> Unit,
+    onOpenNewTabSearch: () -> Unit,
+    onOpenPageOptions: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
+    scrollBehavior: BottomAppBarScrollBehavior? = null,
+    modifier: Modifier = Modifier,
+) {
+    LaunchedEffect(state.isTabSwitcherOpen, scrollBehavior) {
+        if (state.isTabSwitcherOpen) {
+            scrollBehavior?.state?.heightOffset = 0f
+        }
+    }
+
+    AnimatedVisibility(
+        visible = state.isVisible,
+        enter = slideInVertically(
+            animationSpec = tween(durationMillis = 220, easing = BrowserSpatialEaseOut),
+        ) { it } + fadeIn(animationSpec = tween(durationMillis = 160)),
+        exit = slideOutVertically(
+            animationSpec = tween(durationMillis = 180, easing = BrowserSpatialEaseOut),
+        ) { it } + fadeOut(animationSpec = tween(durationMillis = 120)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        val navBottomInsets = WindowInsets.navigationBars
+            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+        val activeScrollBehavior = if (state.isTabSwitcherOpen) null else scrollBehavior
+        val scrollTranslationY = activeScrollBehavior?.state?.heightOffset ?: 0f
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(navBottomInsets)
+                .height(BrowserBottomBarHeight),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            // Base layer: permanent bottom-right Settings button revealed as the bar slides down.
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = BrowserBottomBarHorizontalPadding)
+                    .then(
+                        if (state.isTabSwitcherOpen) {
+                            Modifier
+                        } else {
+                            Modifier.clearAndSetSemantics {}
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(BottomBarPillWidth))
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    BottomBarWideIconButton(
+                        onClick = onOpenSettings,
+                        enabled = state.isTabSwitcherOpen,
+                        iconRes = LoreIcons.Settings,
+                        contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            // Sliding layer: BottomAppBar background + left stacked tab previews + right arrow.
+            AnimatedVisibility(
+                visible = !state.isTabSwitcherOpen,
+                enter = slideInVertically(
+                    animationSpec = tween(
+                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
+                        easing = BrowserSpatialEaseOut,
+                    ),
+                ) { fullHeight -> fullHeight * 2 },
+                exit = slideOutVertically(
+                    animationSpec = tween(
+                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
+                        easing = BrowserSpatialEaseOut,
+                    ),
+                ) { fullHeight -> fullHeight * 2 },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                BrowserSlidingBarContainer(
+                    activeTabCount = state.activeTabCount,
+                    tabPreviews = state.tabPreviews,
+                    isPrivate = state.isPrivate,
+                    onOpenTabs = onOpenTabs,
+                    onOpenPageOptions = onOpenPageOptions,
+                    onSwipeToAdjacentTab = onSwipeToAdjacentTab,
+                    scrollBehavior = activeScrollBehavior,
+                )
+            }
+
+            // Stationary center `+` pill button: anchored in place across Browser <-> Tab Switcher.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = scrollTranslationY },
+                contentAlignment = Alignment.Center,
+            ) {
+                NewTabSearchPillButton(
+                    isPrivate = state.isPrivate,
+                    onClick = onOpenNewTabSearch,
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserBottomBar(
@@ -95,6 +244,40 @@ internal fun BrowserBottomBar(
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(BrowserBottomBarHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        BrowserSlidingBarContainer(
+            activeTabCount = activeTabCount,
+            tabPreviews = tabPreviews,
+            isPrivate = isPrivate,
+            onOpenTabs = onOpenTabs,
+            onOpenPageOptions = onOpenPageOptions,
+            onSwipeToAdjacentTab = onSwipeToAdjacentTab,
+            scrollBehavior = scrollBehavior,
+        )
+        NewTabSearchPillButton(
+            isPrivate = isPrivate,
+            onClick = onOpenNewTabSearch,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowserSlidingBarContainer(
+    activeTabCount: Int,
+    tabPreviews: List<TabSummary>,
+    isPrivate: Boolean,
+    onOpenTabs: () -> Unit,
+    onOpenPageOptions: () -> Unit,
+    onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
+    scrollBehavior: BottomAppBarScrollBehavior?,
+    modifier: Modifier = Modifier,
 ) {
     val containerColor = if (isPrivate) {
         MaterialTheme.colorScheme.tertiaryContainer
@@ -109,6 +292,7 @@ internal fun BrowserBottomBar(
 
     BottomAppBar(
         modifier = modifier
+            .height(BrowserBottomBarHeight)
             .pointerInput(onOpenPageOptions, onSwipeToAdjacentTab) {
                 var totalDx = 0f
                 var totalDy = 0f
@@ -144,46 +328,98 @@ internal fun BrowserBottomBar(
         scrollBehavior = scrollBehavior,
         contentPadding = PaddingValues(0.dp),
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = BrowserBottomBarHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (tabPreviews.isNotEmpty()) {
-                        StackedTabPreviewsButton(
-                            tabPreviews = tabPreviews,
-                            totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
-                            isPrivate = isPrivate,
-                            onClick = onOpenTabs,
-                        )
-                    }
-                }
-
-                NewTabSearchPillButton(
-                    isPrivate = isPrivate,
-                    onClick = onOpenNewTabSearch,
-                )
-
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    IconButton(onClick = onOpenPageOptions) {
-                        Icon(
-                            painter = painterResource(LoreIcons.KeyboardArrowUp),
-                            contentDescription = stringResource(R.string.feature_browser_impl_page_options_button),
-                            tint = contentColor,
-                        )
-                    }
+                if (tabPreviews.isNotEmpty()) {
+                    StackedTabPreviewsButton(
+                        tabPreviews = tabPreviews,
+                        totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
+                        isPrivate = isPrivate,
+                        contentColor = contentColor,
+                        onClick = onOpenTabs,
+                    )
                 }
             }
+
+            Spacer(modifier = Modifier.width(BottomBarPillWidth))
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                BottomBarWideIconButton(
+                    onClick = onOpenPageOptions,
+                    iconRes = LoreIcons.KeyboardArrowUp,
+                    contentDescription = stringResource(R.string.feature_browser_impl_page_options_button),
+                    tint = contentColor,
+                )
+            }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BottomBarPillButton(
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .width(BottomBarPillWidth)
+            .height(BottomBarPillHeight)
+            .semantics { this.contentDescription = contentDescription },
+        shapes = ButtonDefaults.shapes(),
+        contentPadding = contentPadding,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+        elevation = null,
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BottomBarWideIconButton(
+    onClick: () -> Unit,
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = modifier.size(
+            IconButtonDefaults.smallContainerSize(
+                widthOption = IconButtonDefaults.IconButtonWidthOption.Wide,
+            ),
+        ),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+        )
     }
 }
 
@@ -192,46 +428,60 @@ private fun StackedTabPreviewsButton(
     tabPreviews: List<TabSummary>,
     totalCount: Int,
     isPrivate: Boolean,
+    contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.feature_browser_impl_tabs_button, totalCount)
-    Box(
-        modifier = modifier
-            .height(ButtonDefaults.MinHeight)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Button
-                contentDescription = description
-            }
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
+    BottomBarPillButton(
+        onClick = onClick,
+        containerColor = Color.Transparent,
+        contentColor = contentColor,
+        contentDescription = description,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        if (tabPreviews.size == 1) {
-            MiniTabPreviewCard(
-                tab = tabPreviews.first(),
-                isFront = true,
-                isPrivate = isPrivate,
-                modifier = Modifier.graphicsLayer { rotationZ = 6f },
-            )
-        } else {
-            MiniTabPreviewCard(
-                tab = tabPreviews[0],
-                isFront = false,
-                isPrivate = isPrivate,
-                modifier = Modifier
-                    .offset(x = (-5).dp, y = 2.dp)
-                    .graphicsLayer { rotationZ = -14f },
-            )
-            MiniTabPreviewCard(
-                tab = tabPreviews[1],
-                isFront = true,
-                isPrivate = isPrivate,
-                modifier = Modifier
-                    .offset(x = 5.dp, y = (-2).dp)
-                    .graphicsLayer { rotationZ = 10f },
-            )
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tabPreviews.size == 1) {
+                val cardHeight = (maxHeight * 0.80f).coerceIn(18.dp, 34.dp)
+                val cardWidth = cardHeight * 0.78f
+                MiniTabPreviewCard(
+                    tab = tabPreviews.first(),
+                    isFront = true,
+                    isPrivate = isPrivate,
+                    cardWidth = cardWidth,
+                    cardHeight = cardHeight,
+                    modifier = Modifier.graphicsLayer { rotationZ = 6f },
+                )
+            } else {
+                val cardHeight = (maxHeight * 0.74f).coerceIn(16.dp, 32.dp)
+                val cardWidth = cardHeight * 0.78f
+                val offsetX = cardWidth * 0.24f
+                val offsetY = cardHeight * 0.08f
+                MiniTabPreviewCard(
+                    tab = tabPreviews[0],
+                    isFront = false,
+                    isPrivate = isPrivate,
+                    cardWidth = cardWidth,
+                    cardHeight = cardHeight,
+                    modifier = Modifier
+                        .offset(x = -offsetX, y = offsetY)
+                        .graphicsLayer { rotationZ = -14f },
+                )
+                MiniTabPreviewCard(
+                    tab = tabPreviews[1],
+                    isFront = true,
+                    isPrivate = isPrivate,
+                    cardWidth = cardWidth,
+                    cardHeight = cardHeight,
+                    modifier = Modifier
+                        .offset(x = offsetX, y = -offsetY)
+                        .graphicsLayer { rotationZ = 10f },
+                )
+            }
         }
     }
 }
@@ -241,6 +491,8 @@ private fun MiniTabPreviewCard(
     tab: TabSummary,
     isFront: Boolean,
     isPrivate: Boolean,
+    cardWidth: Dp,
+    cardHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -263,7 +515,7 @@ private fun MiniTabPreviewCard(
     }
 
     Surface(
-        modifier = modifier.size(width = 20.dp, height = 24.dp),
+        modifier = modifier.size(width = cardWidth, height = cardHeight),
         shape = MaterialTheme.shapes.extraSmall,
         color = fallbackContainer,
         border = BorderStroke(1.dp, borderColor),
@@ -337,6 +589,7 @@ private fun MiniTabFallbackContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NewTabSearchPillButton(
     isPrivate: Boolean,
@@ -355,44 +608,19 @@ private fun NewTabSearchPillButton(
         MaterialTheme.colorScheme.onPrimaryContainer
     }
 
-    val size = ButtonDefaults.MediumContainerHeight
-
-    Button(
+    BottomBarPillButton(
         onClick = onClick,
-        modifier = Modifier.heightIn(size),
-        contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = false),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = pillContainerColor,
-            contentColor = pillContentColor,
-        ),
+        containerColor = pillContainerColor,
+        contentColor = pillContentColor,
+        contentDescription = description,
+        modifier = modifier,
     ) {
         Icon(
             painter = painterResource(LoreIcons.Add),
             contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
+            modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)),
         )
     }
-//    Surface(
-//        onClick = onClick,
-//        modifier = modifier
-//            .width(88.dp)
-//            .heightIn(size)
-//            .semantics {
-//                role = Role.Button
-//                contentDescription = description
-//            },
-//        shape = CircleShape,
-//        color = pillContainerColor,
-//        contentColor = pillContentColor,
-//    ) {
-//        Box(contentAlignment = Alignment.Center) {
-//            Icon(
-//                painter = painterResource(LoreIcons.Add),
-//                contentDescription = null,
-//                modifier = Modifier.size(ButtonDefaults.iconSizeFor(size)),
-//            )
-//        }
-//    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -496,5 +724,27 @@ private fun BrowserBottomBarPrivatePreview() {
             onOpenNewTabSearch = {},
             onOpenPageOptions = {},
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun PersistentBrowserBottomChromeTabSwitcherPreview() {
+    LoreTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            PersistentBrowserBottomChrome(
+                state = BrowserChromeVisibilityState(
+                    isVisible = true,
+                    isTabSwitcherOpen = true,
+                    isPrivate = false,
+                    activeTabCount = 2,
+                ),
+                onOpenTabs = {},
+                onOpenNewTabSearch = {},
+                onOpenPageOptions = {},
+                onOpenSettings = {},
+            )
+        }
     }
 }
