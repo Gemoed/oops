@@ -143,20 +143,20 @@ class BrowserViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { url -> bookmarkRepository.isBookmarked(url) }
 
-    private val sheetSuggestionsFlow = combine(
+    private val sheetSuggestionsFlow: Flow<Pair<SearchDraft?, AddressBarSuggestionsResult>> = combine(
         searchDraft,
         userDataRepository.userData,
     ) { draft, userData ->
         draft to userData
     }.flatMapLatest { (draft, userData) ->
         if (draft == null) {
-            flowOf(AddressBarSuggestionsResult())
+            flowOf(null to AddressBarSuggestionsResult())
         } else {
             getAddressBarSuggestions(
                 query = draft.query,
                 isPrivate = draft.isPrivate,
                 userData = userData,
-            )
+            ).map { suggestions -> draft to suggestions }
         }
     }
 
@@ -171,12 +171,11 @@ class BrowserViewModel @Inject constructor(
     }
 
     private val overlayInputsFlow = combine(
-        searchDraft,
+        sheetSuggestionsFlow,
         isPageOptionsOpen,
         isCurrentPageBookmarkedFlow,
-        sheetSuggestionsFlow,
         bookmarkRepository.observeBookmarks(),
-    ) { draft, pageOptionsOpen, isBookmarked, suggestions, bookmarks ->
+    ) { (draft, suggestions), pageOptionsOpen, isBookmarked, bookmarks ->
         BrowserOverlayInputs(draft, pageOptionsOpen, isBookmarked, suggestions, bookmarks)
     }
 

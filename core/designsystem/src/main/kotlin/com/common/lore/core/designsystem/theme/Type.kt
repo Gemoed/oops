@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.designsystem.theme
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.googlefonts.Font
@@ -42,8 +43,10 @@ internal val displayFontFamily = FontFamily(
 )
 
 // Default Material 3 typography values
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val baseline = Typography()
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal val LoreTypography = Typography(
     displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
     displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
@@ -52,6 +55,7 @@ internal val LoreTypography = Typography(
     headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
     headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
     titleLarge = baseline.titleLarge.copy(fontFamily = bodyFontFamily),
+    titleLargeEmphasized = baseline.titleLargeEmphasized.copy(fontFamily = bodyFontFamily),
     titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
     titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
     bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
