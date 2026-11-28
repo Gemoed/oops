@@ -81,4 +81,23 @@ class SearchEngineCatalogTest {
             ),
         )
     }
+
+    @Test
+    fun `faviconUrlFor derives favicon url for preset and custom search engines`() {
+        assertEquals(
+            "https://www.google.com/favicon.ico",
+            SearchEngineCatalog.faviconUrlFor(SearchEngineId.GOOGLE),
+        )
+        assertEquals(
+            "https://duckduckgo.com/favicon.ico",
+            SearchEngineCatalog.faviconUrlFor(SearchEngineId.DUCKDUCKGO),
+        )
+        assertEquals(
+            "https://search.example.org/favicon.ico",
+            SearchEngineCatalog.faviconUrlFor(
+                searchEngineId = SearchEngineId.CUSTOM,
+                customSearchUrl = "https://search.example.org/q?term=%s",
+            ),
+        )
+    }
 }

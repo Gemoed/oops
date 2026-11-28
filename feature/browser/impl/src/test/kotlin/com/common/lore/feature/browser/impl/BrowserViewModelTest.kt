@@ -197,6 +197,7 @@ class BrowserViewModelTest {
 
     @Test
     fun `onOpenNewTabSearch from normal tab defaults isPrivate false and shows deduplicated recent history`() = runTest {
+        userDataRepository.setSearchBrowsingHistory(true)
         historyRepository.sendHistory(
             listOf(
                 HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L),
@@ -220,6 +221,7 @@ class BrowserViewModelTest {
 
     @Test
     fun `onOpenNewTabSearch from private tab defaults isPrivate true and hides history while query is blank`() = runTest {
+        userDataRepository.setSearchBrowsingHistory(true)
         historyRepository.sendHistory(
             listOf(
                 HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L),
@@ -289,6 +291,7 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("privacy browser")
         val searchState = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
         assertEquals("DuckDuckGo", searchState.searchEngineName)
+        assertEquals("https://duckduckgo.com/favicon.ico", searchState.searchEngineFaviconUrl)
         viewModel.onSubmitSearchInput()
         assertEquals(
             FakeNewTabCall(url = "https://duckduckgo.com/?q=privacy%20browser", isPrivate = false),
@@ -325,6 +328,7 @@ class BrowserViewModelTest {
 
     @Test
     fun `onDeleteHistoryItemFromSheet deletes immediately without resetting query`() = runTest {
+        userDataRepository.setSearchBrowsingHistory(true)
         val h1 = HistoryEntry("h1", "https://kotlinlang.org", "Kotlin", 20_000L, 2_000L)
         val h2 = HistoryEntry("h2", "https://kotlin.guide", "Kotlin Guide", 20_000L, 1_000L)
         historyRepository.sendHistory(listOf(h1, h2))

@@ -96,4 +96,20 @@ object SearchEngineCatalog {
         val encoded = URLEncoder.encode(query, Charsets.UTF_8.name()).replace("+", "%20")
         return template.replace(SearchEngineValidator.QUERY_PLACEHOLDER, encoded)
     }
+
+    fun faviconUrlFor(
+        searchEngineId: SearchEngineId,
+        customSearchUrl: String = "",
+    ): String {
+        val template = templateFor(searchEngineId, customSearchUrl)
+        val probe = template.replace(SearchEngineValidator.QUERY_PLACEHOLDER, "test")
+        val uri = runCatching { URI(probe) }.getOrNull()
+        val scheme = uri?.scheme?.takeIf { it.isNotBlank() } ?: "https"
+        val authority = uri?.authority?.takeIf { it.isNotBlank() }
+        return if (authority != null) {
+            "$scheme://$authority/favicon.ico"
+        } else {
+            "https://www.google.com/favicon.ico"
+        }
+    }
 }

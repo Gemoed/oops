@@ -89,7 +89,7 @@ class LorePreferencesDataSourceTest {
         assertEquals(AutoArchiveDuration.HOURS_24, defaults.autoArchiveDuration)
         assertTrue(defaults.showSearchSuggestions)
         assertTrue(defaults.showRecentSearches)
-        assertTrue(defaults.searchBrowsingHistory)
+        assertFalse(defaults.searchBrowsingHistory)
         assertTrue(defaults.autocompleteUrls)
         assertTrue(defaults.pullToRefreshEnabled)
         assertTrue(defaults.scrollToHideToolbarEnabled)

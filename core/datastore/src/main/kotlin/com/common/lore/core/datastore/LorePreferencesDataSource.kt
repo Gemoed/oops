@@ -107,7 +107,7 @@ class LorePreferencesDataSource @Inject constructor(
             },
             showSearchSuggestions = if (it.hasShowSearchSuggestions()) it.showSearchSuggestions else true,
             showRecentSearches = if (it.hasShowRecentSearches()) it.showRecentSearches else true,
-            searchBrowsingHistory = if (it.hasSearchBrowsingHistory()) it.searchBrowsingHistory else true,
+            searchBrowsingHistory = if (it.hasSearchBrowsingHistory()) it.searchBrowsingHistory else false,
             searchBookmarks = if (it.hasSearchBookmarks()) it.searchBookmarks else true,
             showClipboardSuggestions = if (it.hasShowClipboardSuggestions()) {
                 it.showClipboardSuggestions

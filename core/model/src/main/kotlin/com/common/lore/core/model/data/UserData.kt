@@ -29,7 +29,7 @@ data class UserData(
     val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
     val showSearchSuggestions: Boolean = true,
     val showRecentSearches: Boolean = true,
-    val searchBrowsingHistory: Boolean = true,
+    val searchBrowsingHistory: Boolean = false,
     val searchBookmarks: Boolean = true,
     val showClipboardSuggestions: Boolean = true,
     val autocompleteUrls: Boolean = true,
