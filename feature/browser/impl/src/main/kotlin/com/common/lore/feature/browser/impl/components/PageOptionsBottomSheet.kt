@@ -79,7 +79,7 @@ internal fun PageOptionsBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     val containerColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        MaterialTheme.colorScheme.surfaceDim
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }

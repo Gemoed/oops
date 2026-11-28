@@ -30,8 +30,12 @@ import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
@@ -99,6 +103,7 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
+import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.components.BrowserBottomBar
@@ -478,13 +483,64 @@ internal fun BrowserScreen(
             if (session.isPrivate && !session.isFullscreen) {
                 PrivateModeBanner(modifier = Modifier.statusBarsPadding())
             }
+            @OptIn(ExperimentalSharedTransitionApi::class)
+            val isSharedTransitionActive =
+                LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
+            val selectedThumbnailPath = activeState.tabPreviews
+                .firstOrNull { it.id == activeState.selectedTabId }
+                ?.thumbnailPath
+            val transitionBitmap = if (!activeState.isEmptyStart && session.error == null) {
+                TabPreviewBitmapCache.rememberBitmap(
+                    tabId = activeState.selectedTabId,
+                    thumbnailPath = selectedThumbnailPath,
+                )
+            } else {
+                null
+            }
+            var keepPostTransitionCover by remember(activeState.selectedTabId) {
+                mutableStateOf(false)
+            }
+            LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
+                if (isSharedTransitionActive) {
+                    keepPostTransitionCover = true
+                } else if (keepPostTransitionCover) {
+                    delay(70L)
+                    keepPostTransitionCover = false
+                }
+            }
+            val showSnapshotCover = !activeState.isEmptyStart &&
+                session.error == null &&
+                (isSharedTransitionActive || keepPostTransitionCover) &&
+                (transitionBitmap != null || session.isPrivate)
+            val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
+            val transitionCornerRadius = if (navVisibilityScope != null) {
+                val animatedRadius by navVisibilityScope.transition.animateDp(
+                    transitionSpec = {
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 1100f,
+                        )
+                    },
+                    label = "browserViewportTransitionCornerRadius",
+                ) { transitionState ->
+                    when (transitionState) {
+                        EnterExitState.Visible -> 0.dp
+                        EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
+                    }
+                }
+                animatedRadius.coerceAtLeast(0.dp)
+            } else {
+                0.dp
+            }
+            val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
+
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .sharedTabViewportBounds(
                         tabId = activeState.selectedTabId,
-                        cornerRadius = 0.dp,
+                        cornerRadius = transitionCornerRadius,
                     )
                     .then(
                         if (bottomBarScrollBehavior != null) {
@@ -510,12 +566,14 @@ internal fun BrowserScreen(
                         BrowserSurface(
                             controller = controller,
                             modifier = Modifier.fillMaxSize(),
+                            isContentVisible = isSurfaceVisible,
                         )
                     }
                 } else {
                     BrowserSurface(
                         controller = controller,
                         modifier = Modifier.fillMaxSize(),
+                        isContentVisible = isSurfaceVisible,
                     )
                 }
 
@@ -526,30 +584,6 @@ internal fun BrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else if (session.error == null) {
-                    val selectedThumbnailPath = activeState.tabPreviews
-                        .firstOrNull { it.id == activeState.selectedTabId }
-                        ?.thumbnailPath
-                    val transitionBitmap = TabPreviewBitmapCache.rememberBitmap(
-                        tabId = activeState.selectedTabId,
-                        thumbnailPath = selectedThumbnailPath,
-                    )
-
-                    @OptIn(ExperimentalSharedTransitionApi::class)
-                    val isSharedTransitionActive =
-                        LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
-                    var keepPostTransitionCover by remember(activeState.selectedTabId) {
-                        mutableStateOf(false)
-                    }
-                    LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
-                        if (isSharedTransitionActive) {
-                            keepPostTransitionCover = true
-                        } else if (keepPostTransitionCover) {
-                            delay(70L)
-                            keepPostTransitionCover = false
-                        }
-                    }
-                    val showSnapshotCover = (isSharedTransitionActive || keepPostTransitionCover) &&
-                        (transitionBitmap != null || session.isPrivate)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showSnapshotCover,
                         enter = EnterTransition.None,

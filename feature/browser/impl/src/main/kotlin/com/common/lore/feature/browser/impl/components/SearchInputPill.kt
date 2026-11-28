@@ -74,26 +74,11 @@ internal fun SearchInputPill(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val tonalColors = TextFieldDefaults.tonalColors()
-    val colors = if (isPrivate) {
-        val onTertiaryContainer = MaterialTheme.colorScheme.onTertiaryContainer
-        val mutedTertiary = onTertiaryContainer.copy(alpha = 0.72f)
-        tonalColors.copy(
-            focusedTextColor = onTertiaryContainer,
-            unfocusedTextColor = onTertiaryContainer,
-            focusedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            unfocusedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            cursorColor = onTertiaryContainer,
-            focusedLeadingIconColor = mutedTertiary,
-            unfocusedLeadingIconColor = mutedTertiary,
-            focusedTrailingIconColor = mutedTertiary,
-            unfocusedTrailingIconColor = mutedTertiary,
-            focusedPlaceholderColor = mutedTertiary,
-            unfocusedPlaceholderColor = mutedTertiary,
-        )
-    } else {
-        tonalColors
-    }
+    val pillContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val colors = TextFieldDefaults.tonalColors().copy(
+        focusedContainerColor = pillContainerColor,
+        unfocusedContainerColor = pillContainerColor,
+    )
 
     val hasTrailingActions = state.text.isNotEmpty() || canTogglePrivate
 
@@ -206,7 +191,7 @@ private fun SearchInputPillPreview(
     LoreTheme {
         Surface(
             color = if (previewState.isPrivate) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.surfaceDim
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },

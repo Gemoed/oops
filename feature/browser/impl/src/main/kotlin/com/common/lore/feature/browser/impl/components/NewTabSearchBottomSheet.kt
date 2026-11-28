@@ -188,7 +188,7 @@ internal fun NewTabSearchBottomSheet(
     }
 
     val sheetContainerColor = if (state.isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        MaterialTheme.colorScheme.surfaceDim
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }

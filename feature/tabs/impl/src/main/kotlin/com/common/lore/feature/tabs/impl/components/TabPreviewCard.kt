@@ -15,8 +15,10 @@
  */
 package com.common.lore.feature.tabs.impl.components
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -330,7 +332,26 @@ internal fun TabPreviewCard(
                 )
             }
 
-            val shape = RoundedCornerShape(metrics.cornerRadius)
+            val animatedCornerRadius = if (navVisibilityScope != null && isSelected) {
+                val radius by navVisibilityScope.transition.animateDp(
+                    transitionSpec = {
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 1100f,
+                        )
+                    },
+                    label = "tabCardCornerRadius",
+                ) { transitionState ->
+                    when (transitionState) {
+                        EnterExitState.Visible -> metrics.cornerRadius
+                        EnterExitState.PreEnter, EnterExitState.PostExit -> 0.dp
+                    }
+                }
+                radius.coerceAtLeast(0.dp)
+            } else {
+                metrics.cornerRadius
+            }
+            val shape = RoundedCornerShape(animatedCornerRadius)
             val borderStroke = if (tab.isPrivate) {
                 BorderStroke(width = 0.75.dp, color = Color.White.copy(alpha = 0.14f))
             } else {
@@ -343,7 +364,7 @@ internal fun TabPreviewCard(
                     .height(metrics.cardHeight)
                     .sharedTabViewportBounds(
                         tabId = tab.id,
-                        cornerRadius = metrics.cornerRadius,
+                        cornerRadius = animatedCornerRadius,
                     )
                     .semantics {
                         role = Role.Button

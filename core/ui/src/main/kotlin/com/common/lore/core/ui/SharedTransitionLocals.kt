@@ -118,7 +118,9 @@ fun Modifier.sharedTabViewportBounds(
                 alignment = Alignment.TopCenter,
             ),
             zIndexInOverlay = zIndexInOverlay,
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(cornerRadius)),
+            clipInOverlayDuringTransition = OverlayClip(
+                RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp)),
+            ),
         )
     }
 }

@@ -312,15 +312,11 @@ private fun BrowserSlidingBarContainer(
     modifier: Modifier = Modifier,
 ) {
     val containerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiaryContainer
+        MaterialTheme.colorScheme.surfaceDim
     } else {
         BottomAppBarDefaults.containerColor
     }
-    val contentColor = if (isPrivate) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val contentColor = MaterialTheme.colorScheme.onSurface
     val outlineColor = lerp(containerColor, contentColor, 0.1f)
 
     BottomAppBar(
@@ -541,15 +537,15 @@ private fun MiniTabPreviewCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val fallbackContainer = when {
-        isFront && isPrivate -> cs.tertiary
+        isFront && isPrivate -> cs.tertiaryContainer
         isFront -> cs.primary
-        isPrivate -> cs.tertiary.copy(alpha = 0.55f)
+        isPrivate -> cs.tertiaryContainer.copy(alpha = 0.65f)
         else -> cs.surfaceContainerHighest
     }
     val fallbackContent = when {
-        isFront && isPrivate -> cs.onTertiary
+        isFront && isPrivate -> cs.onTertiaryContainer
         isFront -> cs.onPrimary
-        isPrivate -> cs.onTertiary
+        isPrivate -> cs.onTertiaryContainer
         else -> cs.onSurfaceVariant
     }
 
@@ -639,12 +635,12 @@ private fun NewTabSearchPillButton(
 ) {
     val description = stringResource(R.string.feature_browser_impl_new_tab_search_button)
     val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiary
+        MaterialTheme.colorScheme.tertiaryContainer
     } else {
         MaterialTheme.colorScheme.primaryContainer
     }
     val pillContentColor = if (isPrivate) {
-        MaterialTheme.colorScheme.onTertiary
+        MaterialTheme.colorScheme.onTertiaryContainer
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer
     }
