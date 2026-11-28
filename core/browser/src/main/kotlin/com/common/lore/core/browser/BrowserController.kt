@@ -96,6 +96,14 @@ interface BrowserController {
     fun flushActiveSessionState()
     fun captureActiveThumbnail()
 
+    /**
+     * Captures the active tab's live pixels into [TabPreviewBitmapCache] before navigating into
+     * the tab switcher, waiting at most [timeoutMs] so the shrink transition starts with a live frame.
+     */
+    suspend fun captureActiveThumbnailBeforeTransition(timeoutMs: Long = 90L) {
+        captureActiveThumbnail()
+    }
+
     // Persistence hydration (Phase 2)
     fun restorePersistedSnapshot(tabs: List<PersistedTab>)
     fun currentPersistedSnapshot(): List<PersistedTab>

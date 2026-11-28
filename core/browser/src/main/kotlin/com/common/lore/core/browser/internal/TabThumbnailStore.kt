@@ -17,6 +17,7 @@ package com.common.lore.core.browser.internal
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
@@ -49,20 +50,26 @@ internal class TabThumbnailStore @Inject constructor(
     fun captureThumbnail(
         view: LoreGeckoView,
         tabId: String,
+        onCapturedInMemory: (() -> Unit)? = null,
         onSaved: (String?) -> Unit,
     ) {
         view.capturePixels().accept(
             { bitmap ->
                 if (bitmap == null) {
+                    onCapturedInMemory?.invoke()
                     onSaved(null)
                     return@accept
                 }
+                val scaledForCache = scaleBitmapIfNeeded(bitmap)
+                TabPreviewBitmapCache.put(tabId, scaledForCache)
+                onCapturedInMemory?.invoke()
                 appScope.launch(ioDispatcher) {
-                    val savedPath = writeBitmapJpeg(tabId, bitmap)
+                    val savedPath = writeScaledBitmapJpeg(tabId, scaledForCache, bitmap)
                     onSaved(savedPath)
                 }
             },
             {
+                onCapturedInMemory?.invoke()
                 onSaved(null)
             },
         )
@@ -70,6 +77,7 @@ internal class TabThumbnailStore @Inject constructor(
 
     fun deleteThumbnails(tabIds: Collection<String>) {
         if (tabIds.isEmpty()) return
+        TabPreviewBitmapCache.removeAll(tabIds)
         appScope.launch(ioDispatcher) {
             for (tabId in tabIds) {
                 deleteThumbnailsForTab(tabId, keepFile = null)
@@ -77,11 +85,10 @@ internal class TabThumbnailStore @Inject constructor(
         }
     }
 
-    private fun writeBitmapJpeg(tabId: String, source: Bitmap): String? = runCatching {
+    private fun writeScaledBitmapJpeg(tabId: String, scaled: Bitmap, source: Bitmap): String? = runCatching {
         if (!thumbnailDir.exists()) {
             thumbnailDir.mkdirs()
         }
-        val scaled = scaleBitmapIfNeeded(source)
         val version = "${System.currentTimeMillis()}_${sequence.incrementAndGet()}"
         val targetFile = File(thumbnailDir, "${tabId}_$version.jpg")
         val tempFile = File(thumbnailDir, "${tabId}_$version.jpg.tmp")

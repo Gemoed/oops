@@ -22,6 +22,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,16 +58,28 @@ sealed interface BrowserSharedElementKey {
     data class ActiveTabViewport(val tabId: String) : BrowserSharedElementKey
 }
 
-/** Standard ease-out decelerating curve for spatial browser <-> tab switcher bounds transitions. */
-val BrowserSpatialEaseOut = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+/** Smooth continuous standard ease-out curve for browser <-> tab switcher transitions. */
+val BrowserStandardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
-const val BROWSER_SPATIAL_TRANSITION_DURATION_MS: Int = 340
+/** Decelerate exit curve for collapsing bottom bar elements smoothly off-screen. */
+val BrowserExitEasing = CubicBezierEasing(0.3f, 0.0f, 0.2f, 1.0f)
+
+/** Accelerate curve for flinging dismissed tab cards cleanly off the top edge. */
+val BrowserAccelerateEasing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
+
+/** Standard ease-out curve for spatial browser <-> tab switcher bounds transitions. */
+val BrowserSpatialEaseOut = BrowserStandardEasing
+
+/** Smooth decelerate alias used by quick interactive surface movements. */
+val BrowserSnappyEaseOut = BrowserStandardEasing
+
+const val BROWSER_SPATIAL_TRANSITION_DURATION_MS: Int = 210
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val BrowserSpatialBoundsTransform = BoundsTransform { _, _ ->
-    tween(
-        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-        easing = BrowserSpatialEaseOut,
+    spring(
+        dampingRatio = 0.94f,
+        stiffness = 560f,
     )
 }
 
@@ -81,8 +94,10 @@ fun Modifier.sharedTabViewportBounds(
     cornerRadius: Dp = 0.dp,
     zIndexInOverlay: Float = 0f,
     boundsTransform: BoundsTransform = BrowserSpatialBoundsTransform,
-    enter: EnterTransition = fadeIn(tween(durationMillis = 180, easing = BrowserSpatialEaseOut)),
-    exit: ExitTransition = fadeOut(tween(durationMillis = 180, easing = BrowserSpatialEaseOut)),
+    enter: EnterTransition = fadeIn(tween(durationMillis = 140, easing = BrowserStandardEasing)),
+    exit: ExitTransition = fadeOut(
+        tween(durationMillis = 150, delayMillis = 40, easing = BrowserStandardEasing),
+    ),
 ): Modifier {
     val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
     val animatedVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
