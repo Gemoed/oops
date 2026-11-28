@@ -158,7 +158,7 @@ fun PersistentBrowserBottomChrome(
                 .height(barContainerHeight),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            // Base layer: permanent bottom-right Settings button revealed smoothly as bar slides down.
+            // Base layer: stationary bottom-right Settings button uncovered as the bar slides down.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -180,30 +180,16 @@ fun PersistentBrowserBottomChrome(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = state.isTabSwitcherOpen,
-                        enter = fadeIn(
-                            animationSpec = tween(
-                                durationMillis = 100,
-                                delayMillis = 25,
-                                easing = BrowserStandardEasing,
-                            ),
-                        ),
-                        exit = fadeOut(
-                            animationSpec = tween(
-                                durationMillis = 75,
-                                easing = BrowserExitEasing,
-                            ),
-                        ),
-                    ) {
-                        BottomBarWideIconButton(
-                            onClick = onOpenSettings,
-                            enabled = state.isTabSwitcherOpen,
-                            iconRes = LoreIcons.SettingsFilled,
-                            contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    BottomBarWideIconButton(
+                        onClick = {
+                            if (state.isTabSwitcherOpen) {
+                                onOpenSettings()
+                            }
+                        },
+                        iconRes = LoreIcons.SettingsFilled,
+                        contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
 
@@ -247,7 +233,6 @@ fun PersistentBrowserBottomChrome(
             ) {
                 NewTabSearchPillButton(
                     isPrivate = state.isPrivate,
-                    elevated = state.isTabSwitcherOpen,
                     onClick = onOpenNewTabSearch,
                 )
             }
@@ -286,7 +271,6 @@ internal fun BrowserBottomBar(
         )
         NewTabSearchPillButton(
             isPrivate = isPrivate,
-            elevated = false,
             onClick = onOpenNewTabSearch,
         )
     }
@@ -315,7 +299,7 @@ private fun BrowserSlidingBarContainer(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val outlineColor = lerp(containerColor, contentColor, 0.16f)
+    val outlineColor = lerp(containerColor, contentColor, 0.1f)
 
     BottomAppBar(
         modifier = modifier
@@ -418,7 +402,6 @@ private fun BottomBarPillButton(
     contentColor: Color,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    elevated: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -434,11 +417,7 @@ private fun BottomBarPillButton(
             containerColor = containerColor,
             contentColor = contentColor,
         ),
-        elevation = if (elevated) {
-            ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
-        } else {
-            null
-        },
+        elevation = null,
         content = content,
     )
 }
@@ -633,7 +612,6 @@ private fun MiniTabFallbackContent(
 @Composable
 private fun NewTabSearchPillButton(
     isPrivate: Boolean,
-    elevated: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -654,7 +632,6 @@ private fun NewTabSearchPillButton(
         containerColor = pillContainerColor,
         contentColor = pillContentColor,
         contentDescription = description,
-        elevated = elevated,
         modifier = modifier,
     ) {
         Icon(
