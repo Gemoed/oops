@@ -27,13 +27,10 @@ object LoreIcons {
     val Add = R.drawable.ic_add
 
     @DrawableRes
-    val Apps = R.drawable.ic_apps
-
-    @DrawableRes
-    val Archive = R.drawable.ic_archive
-
-    @DrawableRes
     val ArchiveFilled = R.drawable.ic_archive_filled
+
+    @DrawableRes
+    val ArchiveSettingsFilled = R.drawable.ic_archive_settings_filled
 
     @DrawableRes
     val ArrowBack = R.drawable.ic_arrow_back
@@ -48,10 +45,22 @@ object LoreIcons {
     val BookmarkBorder = R.drawable.ic_bookmark_add
 
     @DrawableRes
+    val BroomFilled = R.drawable.ic_broom_filled
+
+    @DrawableRes
     val Check = R.drawable.ic_check
 
     @DrawableRes
+    val ChevronLeft = R.drawable.ic_chevron_left
+
+    @DrawableRes
     val Close = R.drawable.ic_close
+
+    @DrawableRes
+    val ColorFilled = R.drawable.ic_color_filled
+
+    @DrawableRes
+    val ContentSettingsFilled = R.drawable.ic_content_settings_filled
 
     @DrawableRes
     val DatabaseFilled = R.drawable.ic_database_filled
@@ -66,16 +75,7 @@ object LoreIcons {
     val DesktopWindows = R.drawable.ic_desktop_windows
 
     @DrawableRes
-    val Dns = R.drawable.ic_dns
-
-    @DrawableRes
-    val DnsFilled = R.drawable.ic_dns_filled
-
-    @DrawableRes
-    val EnhancedEncryption = R.drawable.ic_enhanced_encryption
-
-    @DrawableRes
-    val EnhancedEncryptionFilled = R.drawable.ic_enhanced_encryption_filled
+    val Dismiss = R.drawable.ic_dismiss
 
     @DrawableRes
     val ExpandLess = R.drawable.ic_keyboard_arrow_up
@@ -94,9 +94,6 @@ object LoreIcons {
 
     @DrawableRes
     val History = R.drawable.ic_history
-
-    @DrawableRes
-    val Inventory2Filled = R.drawable.ic_inventory_2_filled
 
     @DrawableRes
     val KeyboardArrowUp = R.drawable.ic_keyboard_arrow_up
@@ -129,31 +126,16 @@ object LoreIcons {
     val LogoPerplexity = R.drawable.logo_perplexity
 
     @DrawableRes
-    val ManageSearch = R.drawable.ic_manage_search
-
-    @DrawableRes
     val MicFilled = R.drawable.ic_mic_filled
-
-    @DrawableRes
-    val MopFilled = R.drawable.ic_mop_filled
 
     @DrawableRes
     val NotificationsFilled = R.drawable.ic_notifications_filled
 
     @DrawableRes
-    val OpenInNew = R.drawable.ic_open_in_new
-
-    @DrawableRes
-    val Palette = R.drawable.ic_palette
-
-    @DrawableRes
-    val PaletteFilled = R.drawable.ic_palette_filled
+    val OpenFilled = R.drawable.ic_open_filled
 
     @DrawableRes
     val PlayCircleFilled = R.drawable.ic_play_circle_filled
-
-    @DrawableRes
-    val PrivacyTip = R.drawable.ic_privacy_tip
 
     @DrawableRes
     val Public = R.drawable.ic_public
@@ -165,16 +147,25 @@ object LoreIcons {
     val Search = R.drawable.ic_search
 
     @DrawableRes
+    val SearchFilled = R.drawable.ic_search_filled
+
+    @DrawableRes
+    val ServerFilled = R.drawable.ic_server_filled
+
+    @DrawableRes
     val Settings = R.drawable.ic_settings
 
     @DrawableRes
     val Share = R.drawable.ic_share
 
     @DrawableRes
-    val Shield = R.drawable.ic_shield
+    val ShapesFilled = R.drawable.ic_shapes_filled
 
     @DrawableRes
     val ShieldFilled = R.drawable.ic_shield_filled
+
+    @DrawableRes
+    val ShieldLockFilled = R.drawable.ic_shield_lock_filled
 
     @DrawableRes
     val SwapHoriz = R.drawable.ic_swap_horiz
@@ -184,15 +175,6 @@ object LoreIcons {
 
     @DrawableRes
     val Tab = R.drawable.ic_tab
-
-    @DrawableRes
-    val TokenFilled = R.drawable.ic_token_filled
-
-    @DrawableRes
-    val Tune = R.drawable.ic_tune
-
-    @DrawableRes
-    val TuneFilled = R.drawable.ic_tune_filled
 
     @DrawableRes
     val VerifiedUserFilled = R.drawable.ic_verified_user_filled
@@ -205,4 +187,10 @@ object LoreIcons {
 
     @DrawableRes
     val VisibilityOff = R.drawable.ic_visibility_off
+
+    @DrawableRes
+    val WebAssetFilled = R.drawable.ic_web_asset_filled
+
+    @DrawableRes
+    val WindowFilled = R.drawable.ic_window_filled
 }

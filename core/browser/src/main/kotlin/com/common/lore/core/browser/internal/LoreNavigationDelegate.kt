@@ -138,6 +138,7 @@ internal class LoreNavigationDelegate(
 
     private fun mapErrorType(code: Int): BrowserErrorType = when (code) {
         WebRequestError.ERROR_OFFLINE -> BrowserErrorType.OFFLINE
+
         WebRequestError.ERROR_UNKNOWN_HOST,
         WebRequestError.ERROR_UNKNOWN_PROXY_HOST,
         -> BrowserErrorType.UNKNOWN_HOST
@@ -164,7 +165,9 @@ internal class LoreNavigationDelegate(
         -> BrowserErrorType.SECURITY
 
         WebRequestError.ERROR_MALFORMED_URI -> BrowserErrorType.MALFORMED_URI
+
         WebRequestError.ERROR_UNKNOWN_PROTOCOL -> BrowserErrorType.UNSUPPORTED_PROTOCOL
+
         else -> BrowserErrorType.UNKNOWN
     }
 

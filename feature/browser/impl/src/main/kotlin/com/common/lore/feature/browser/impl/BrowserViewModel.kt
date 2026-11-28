@@ -282,6 +282,7 @@ class BrowserViewModel @Inject constructor(
             )
         ) {
             is NavigationInput.Url -> resolved.normalizedUrl
+
             is NavigationInput.Search -> {
                 viewModelScope.launch {
                     recentSearchRepository.recordSearch(
@@ -291,6 +292,7 @@ class BrowserViewModel @Inject constructor(
                 }
                 resolved.searchUrl
             }
+
             NavigationInput.Empty -> return
         }
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
@@ -472,16 +474,22 @@ class BrowserViewModel @Inject constructor(
         when (request) {
             is BrowserInteractionRequest.ScriptAlert ->
                 controller.dismissScriptPrompt(request.requestId)
+
             is BrowserInteractionRequest.ScriptConfirm ->
                 controller.confirmScriptDialog(request.requestId, accepted = false)
+
             is BrowserInteractionRequest.ScriptPrompt ->
                 controller.submitScriptPrompt(request.requestId, value = null)
+
             is BrowserInteractionRequest.FileUpload ->
                 controller.resolveFileUpload(request.requestId, uriStrings = emptyList())
+
             is BrowserInteractionRequest.OsPermission ->
                 controller.resolveOsPermission(request.requestId, grants = emptyMap())
+
             is BrowserInteractionRequest.SitePermission ->
                 controller.resolveSitePermission(request.requestId, allow = false)
+
             is BrowserInteractionRequest.DownloadConfirmation ->
                 controller.resolveDownload(request.requestId, confirmed = false)
         }
@@ -498,6 +506,7 @@ class BrowserViewModel @Inject constructor(
                     isPrivate = draft.isPrivate,
                 )
             }
+
             SearchSheetTarget.EDIT_CURRENT_TAB -> {
                 controller.openUrlInActiveOrNewTab(resolvedUrl)
             }

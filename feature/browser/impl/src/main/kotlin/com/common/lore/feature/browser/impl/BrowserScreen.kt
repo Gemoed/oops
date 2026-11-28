@@ -123,11 +123,13 @@ internal fun BrowserRoute(
                 ?: OpenLinksInAppsMode.ASK_BEFORE_OPENING
             when (mode) {
                 OpenLinksInAppsMode.NEVER -> onShowSnackbar(openLinksDisabledMessage)
+
                 OpenLinksInAppsMode.ALWAYS -> {
                     if (!ExternalAppLinkHandler.launchExternalApp(context, event.uri)) {
                         onShowSnackbar(noExternalAppMessage)
                     }
                 }
+
                 OpenLinksInAppsMode.ASK_BEFORE_OPENING -> {
                     val appLabel = ExternalAppLinkHandler.resolveTargetAppLabel(context, event.uri)
                     pendingExternalUri = event.uri to appLabel
@@ -612,10 +614,15 @@ private fun BrowserPlatformEffects(
     BackHandler(enabled = handleBack) {
         when {
             activeInteraction != null -> onDismissActiveInteraction()
+
             isSearchSheetOpen -> onDismissSearchSheet()
+
             isPageOptionsOpen -> onDismissPageOptions()
+
             isFindInPageActive -> onClearFindInPage()
+
             isFullscreen -> onExitFullscreen()
+
             else -> {
                 scope.launch {
                     val consumed = onProcessBackPressed()
@@ -751,9 +758,12 @@ private fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {
         val trimmed = entry.trim()
         when {
             trimmed.isEmpty() -> null
+
             '/' in trimmed -> trimmed
+
             trimmed.startsWith(".") ->
                 MimeTypeMap.getSingleton().getMimeTypeFromExtension(trimmed.removePrefix("."))
+
             else -> null
         }
     }

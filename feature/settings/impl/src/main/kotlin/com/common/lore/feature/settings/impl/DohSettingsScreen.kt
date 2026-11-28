@@ -150,6 +150,7 @@ internal fun DohSettingsScreen(
                                         DohProviderId.CUSTOM ->
                                             uiState.userData.dohCustomProviderUrl
                                                 .ifBlank { null }
+
                                         else -> provider.defaultUri
                                     }
                                     SegmentedListItem(

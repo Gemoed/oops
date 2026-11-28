@@ -25,13 +25,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -102,6 +106,7 @@ internal fun SettingsScreen(
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_title),
         onNavigateBack = onNavigateBack,
+        isRoot = true,
         modifier = modifier,
     ) { padding ->
         when (uiState) {
@@ -125,6 +130,51 @@ internal fun SettingsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
+                    item(key = "item-default-browser") {
+                        SegmentedListItem(
+                            onClick = onRequestDefaultBrowser,
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = ListItemDefaults.segmentedColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                supportingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                leadingContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                trailingContentColor = MaterialTheme.colorScheme.secondary,
+                            ),
+                            contentPadding = SettingsSegmentedContentPadding,
+                            leadingContent = {
+                                SettingsIconBadge(
+                                    iconRes = LoreIcons.WindowFilled,
+                                    seedColor = SettingsBadgeSeeds.DefaultBrowser,
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    text = stringResource(
+                                        if (uiState.isDefaultBrowser) {
+                                            R.string.feature_settings_impl_default_browser_is_default
+                                        } else {
+                                            R.string.feature_settings_impl_default_browser_not_default
+                                        },
+                                    ),
+                                )
+                            },
+                            trailingContent = if (uiState.isDefaultBrowser) {
+                                {
+                                    Icon(
+                                        painter = painterResource(LoreIcons.Check),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_default_browser))
+                        }
+                    }
+
                     item(key = "group-search") {
                         SettingsSectionGroup(
                             title = stringResource(R.string.feature_settings_impl_section_search),
@@ -136,7 +186,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Search)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.SearchFilled,
+                                        seedColor = SettingsBadgeSeeds.Search,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = uiState.userData.activeSearchEngineLabel())
@@ -158,7 +211,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.PaletteFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ColorFilled,
+                                        seedColor = SettingsBadgeSeeds.Appearance,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(
@@ -179,7 +235,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.TokenFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ShapesFilled,
+                                        seedColor = SettingsBadgeSeeds.AppIcon,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.appIcon.labelRes()))
@@ -195,7 +254,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.GestureFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.GestureFilled,
+                                        seedColor = SettingsBadgeSeeds.Gestures,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_gestures_subtitle))
@@ -217,7 +279,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.ShieldFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ShieldFilled,
+                                        seedColor = SettingsBadgeSeeds.TrackingProtection,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.trackingProtectionLevel.labelRes()))
@@ -233,7 +298,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.EnhancedEncryptionFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ShieldLockFilled,
+                                        seedColor = SettingsBadgeSeeds.HttpsOnly,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.httpsOnlyMode.labelRes()))
@@ -249,7 +317,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.DnsFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ServerFilled,
+                                        seedColor = SettingsBadgeSeeds.Doh,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.dohProtectionLevel.labelRes()))
@@ -265,7 +336,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.TuneFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ContentSettingsFilled,
+                                        seedColor = SettingsBadgeSeeds.SiteSettings,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_site_settings_subtitle))
@@ -287,7 +361,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.Inventory2Filled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ArchiveFilled,
+                                        seedColor = SettingsBadgeSeeds.Archive,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_archive_subtitle))
@@ -303,7 +380,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.ArchiveFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.ArchiveSettingsFilled,
+                                        seedColor = SettingsBadgeSeeds.AutoArchive,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.autoArchiveDuration.labelRes()))
@@ -319,7 +399,10 @@ internal fun SettingsScreen(
 
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.MopFilled)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.BroomFilled,
+                                        seedColor = SettingsBadgeSeeds.ClearBrowsingData,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(R.string.feature_settings_impl_clear_browsing_data_subtitle))
@@ -336,12 +419,14 @@ internal fun SettingsScreen(
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.OpenInNew)
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.OpenFilled,
+                                        seedColor = SettingsBadgeSeeds.OpenLinksInApps,
+                                    )
                                 },
                                 supportingContent = {
                                     Text(text = stringResource(uiState.userData.openLinksInAppsMode.labelRes()))
@@ -349,36 +434,28 @@ internal fun SettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_open_links_in_apps))
                             }
-
-                            SegmentedListItem(
-                                onClick = onRequestDefaultBrowser,
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                                colors = itemColors,
-
-                                contentPadding = SettingsSegmentedContentPadding,
-                                leadingContent = {
-                                    SettingsIconBadge(iconRes = LoreIcons.DesktopWindows)
-                                },
-                                supportingContent = {
-                                    Text(
-                                        text = stringResource(
-                                            if (uiState.isDefaultBrowser) {
-                                                R.string.feature_settings_impl_default_browser_is_default
-                                            } else {
-                                                R.string.feature_settings_impl_default_browser_not_default
-                                            },
-                                        ),
-                                    )
-                                },
-                            ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_default_browser))
-                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private object SettingsBadgeSeeds {
+    val DefaultBrowser = Color(0xFF2E7D32)
+    val Search = Color(0xFF1976D2)
+    val Appearance = Color(0xFF7B1FA2)
+    val AppIcon = Color(0xFF5E35B1)
+    val Gestures = Color(0xFFC2185B)
+    val TrackingProtection = Color(0xFF3949AB)
+    val HttpsOnly = Color(0xFF1E88E5)
+    val Doh = Color(0xFF00838F)
+    val SiteSettings = Color(0xFF00695C)
+    val Archive = Color(0xFFEF6C00)
+    val AutoArchive = Color(0xFFE65100)
+    val ClearBrowsingData = Color(0xFFC62828)
+    val OpenLinksInApps = Color(0xFF455A64)
 }
 
 @Composable

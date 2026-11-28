@@ -45,6 +45,7 @@ class LorePreferencesDataSource @Inject constructor(
                 ThemeBrandProto.UNRECOGNIZED,
                 ThemeBrandProto.THEME_BRAND_DEFAULT,
                 -> ThemeBrand.DEFAULT
+
                 ThemeBrandProto.THEME_BRAND_ANDROID -> ThemeBrand.ANDROID
             },
             darkThemeConfig = when (it.darkThemeConfig) {
@@ -53,7 +54,9 @@ class LorePreferencesDataSource @Inject constructor(
                 DarkThemeConfigProto.UNRECOGNIZED,
                 DarkThemeConfigProto.DARK_THEME_CONFIG_FOLLOW_SYSTEM,
                 -> DarkThemeConfig.FOLLOW_SYSTEM
+
                 DarkThemeConfigProto.DARK_THEME_CONFIG_LIGHT -> DarkThemeConfig.LIGHT
+
                 DarkThemeConfigProto.DARK_THEME_CONFIG_DARK -> DarkThemeConfig.DARK
             },
             useDynamicColor = it.useDynamicColor,
@@ -63,7 +66,9 @@ class LorePreferencesDataSource @Inject constructor(
                 TrackingProtectionLevelProto.UNRECOGNIZED,
                 TrackingProtectionLevelProto.TRACKING_PROTECTION_LEVEL_STRICT,
                 -> TrackingProtectionLevel.STRICT
+
                 TrackingProtectionLevelProto.TRACKING_PROTECTION_LEVEL_STANDARD -> TrackingProtectionLevel.STANDARD
+
                 TrackingProtectionLevelProto.TRACKING_PROTECTION_LEVEL_OFF -> TrackingProtectionLevel.OFF
             },
             searchEngineId = when (it.searchEngineId) {
@@ -72,10 +77,15 @@ class LorePreferencesDataSource @Inject constructor(
                 SearchEngineIdProto.UNRECOGNIZED,
                 SearchEngineIdProto.SEARCH_ENGINE_ID_GOOGLE,
                 -> SearchEngineId.GOOGLE
+
                 SearchEngineIdProto.SEARCH_ENGINE_ID_DUCKDUCKGO -> SearchEngineId.DUCKDUCKGO
+
                 SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI -> SearchEngineId.KAGI
+
                 SearchEngineIdProto.SEARCH_ENGINE_ID_BRAVE -> SearchEngineId.BRAVE
+
                 SearchEngineIdProto.SEARCH_ENGINE_ID_PERPLEXITY -> SearchEngineId.PERPLEXITY
+
                 SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM -> SearchEngineId.CUSTOM
             },
             customSearchEngineUrl = it.customSearchEngineUrl.orEmpty(),
@@ -86,9 +96,13 @@ class LorePreferencesDataSource @Inject constructor(
                 AutoArchiveDurationProto.UNRECOGNIZED,
                 AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_HOURS_24,
                 -> AutoArchiveDuration.HOURS_24
+
                 AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_HOURS_12 -> AutoArchiveDuration.HOURS_12
+
                 AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_DAYS_7 -> AutoArchiveDuration.DAYS_7
+
                 AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_DAYS_30 -> AutoArchiveDuration.DAYS_30
+
                 AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_NEVER -> AutoArchiveDuration.NEVER
             },
             showSearchSuggestions = if (it.hasShowSearchSuggestions()) it.showSearchSuggestions else true,
@@ -107,8 +121,11 @@ class LorePreferencesDataSource @Inject constructor(
                 AppIconProto.UNRECOGNIZED,
                 AppIconProto.APP_ICON_DEFAULT,
                 -> AppIconVariant.DEFAULT
+
                 AppIconProto.APP_ICON_LIGHT -> AppIconVariant.LIGHT
+
                 AppIconProto.APP_ICON_DARK -> AppIconVariant.DARK
+
                 AppIconProto.APP_ICON_MONOCHROME -> AppIconVariant.MONOCHROME
             },
             pullToRefreshEnabled = if (it.hasPullToRefreshEnabled()) it.pullToRefreshEnabled else true,
@@ -128,7 +145,9 @@ class LorePreferencesDataSource @Inject constructor(
                 HttpsOnlyModeProto.UNRECOGNIZED,
                 HttpsOnlyModeProto.HTTPS_ONLY_ALL_TABS,
                 -> HttpsOnlyMode.ALL_TABS
+
                 HttpsOnlyModeProto.HTTPS_ONLY_OFF -> HttpsOnlyMode.OFF
+
                 HttpsOnlyModeProto.HTTPS_ONLY_PRIVATE_TABS -> HttpsOnlyMode.PRIVATE_TABS
             },
             dohProtectionLevel = when (it.dohProtectionLevel) {
@@ -137,8 +156,11 @@ class LorePreferencesDataSource @Inject constructor(
                 DohProtectionLevelProto.UNRECOGNIZED,
                 DohProtectionLevelProto.DOH_DEFAULT,
                 -> DohProtectionLevel.DEFAULT
+
                 DohProtectionLevelProto.DOH_INCREASED -> DohProtectionLevel.INCREASED
+
                 DohProtectionLevelProto.DOH_MAX -> DohProtectionLevel.MAX
+
                 DohProtectionLevelProto.DOH_OFF -> DohProtectionLevel.OFF
             },
             dohProviderId = when (it.dohProviderId) {
@@ -147,7 +169,9 @@ class LorePreferencesDataSource @Inject constructor(
                 DohProviderIdProto.UNRECOGNIZED,
                 DohProviderIdProto.DOH_PROVIDER_CLOUDFLARE,
                 -> DohProviderId.CLOUDFLARE
+
                 DohProviderIdProto.DOH_PROVIDER_NEXTDNS -> DohProviderId.NEXTDNS
+
                 DohProviderIdProto.DOH_PROVIDER_CUSTOM -> DohProviderId.CUSTOM
             },
             dohCustomProviderUrl = it.dohCustomProviderUrl.orEmpty(),
@@ -162,7 +186,9 @@ class LorePreferencesDataSource @Inject constructor(
                 OpenLinksInAppsModeProto.UNRECOGNIZED,
                 OpenLinksInAppsModeProto.OPEN_LINKS_ASK,
                 -> OpenLinksInAppsMode.ASK_BEFORE_OPENING
+
                 OpenLinksInAppsModeProto.OPEN_LINKS_ALWAYS -> OpenLinksInAppsMode.ALWAYS
+
                 OpenLinksInAppsModeProto.OPEN_LINKS_NEVER -> OpenLinksInAppsMode.NEVER
             },
             sitePermissions = SitePermissionSettings(
@@ -172,8 +198,11 @@ class LorePreferencesDataSource @Inject constructor(
                     AutoplayPolicyProto.UNRECOGNIZED,
                     AutoplayPolicyProto.AUTOPLAY_BLOCK_ON_CELLULAR,
                     -> AutoplayPolicy.BLOCK_ON_CELLULAR
+
                     AutoplayPolicyProto.AUTOPLAY_ALLOW_AUDIO_AND_VIDEO -> AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO
+
                     AutoplayPolicyProto.AUTOPLAY_ALLOW_AUDIO_ONLY -> AutoplayPolicy.ALLOW_AUDIO_ONLY
+
                     AutoplayPolicyProto.AUTOPLAY_BLOCK_AUDIO_AND_VIDEO -> AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO
                 },
                 camera = it.siteCameraPolicy.toDomain(),
@@ -432,6 +461,7 @@ private fun GlobalPermissionPolicyProto?.toDomain(): GlobalPermissionPolicy = wh
     GlobalPermissionPolicyProto.UNRECOGNIZED,
     GlobalPermissionPolicyProto.GLOBAL_PERMISSION_ASK,
     -> GlobalPermissionPolicy.ASK_TO_ALLOW
+
     GlobalPermissionPolicyProto.GLOBAL_PERMISSION_BLOCKED -> GlobalPermissionPolicy.BLOCKED
 }
 

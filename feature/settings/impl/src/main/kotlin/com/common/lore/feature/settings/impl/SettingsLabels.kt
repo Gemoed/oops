@@ -38,6 +38,7 @@ internal fun UserData.activeSearchEngineLabel(): String = when (searchEngineId) 
     SearchEngineId.CUSTOM -> customSearchEngineName.ifBlank {
         stringResource(R.string.feature_settings_impl_search_custom)
     }
+
     else -> stringResource(searchEngineId.presetLabelRes())
 }
 

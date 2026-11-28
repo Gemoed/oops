@@ -123,8 +123,10 @@ internal fun BrowserInteractionDialogs(
                 when (type) {
                     SitePermissionType.LOCATION ->
                         stringResource(R.string.feature_browser_impl_permission_location)
+
                     SitePermissionType.CAMERA ->
                         stringResource(R.string.feature_browser_impl_permission_camera)
+
                     SitePermissionType.MICROPHONE ->
                         stringResource(R.string.feature_browser_impl_permission_microphone)
                 }
