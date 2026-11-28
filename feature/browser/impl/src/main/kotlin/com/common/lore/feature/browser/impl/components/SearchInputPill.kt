@@ -107,11 +107,7 @@ internal fun SearchInputPill(
         placeholder = {
             Text(
                 text = stringResource(
-                    if (isPrivate) {
-                        R.string.feature_browser_impl_search_private_placeholder
-                    } else {
-                        R.string.feature_browser_impl_address_bar_placeholder
-                    },
+                    id = R.string.feature_browser_impl_address_bar_placeholder,
                 ),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
