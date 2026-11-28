@@ -249,6 +249,15 @@ class BrowserViewModel @Inject constructor(
         )
     }
 
+    fun onStartPageOptionsUrlEdit() {
+        val session = controller.sessionState.value
+        searchDraft.value = SearchDraft(
+            target = SearchSheetTarget.EDIT_CURRENT_TAB,
+            query = session.currentUrl,
+            isPrivate = session.isPrivate,
+        )
+    }
+
     fun onDismissSearchSheet() {
         searchDraft.value = null
     }
@@ -339,6 +348,7 @@ class BrowserViewModel @Inject constructor(
 
     fun onDismissPageOptions() {
         isPageOptionsOpen.value = false
+        searchDraft.value = null
     }
 
     fun onToggleDesktopMode() {
@@ -352,7 +362,6 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun onToggleBookmark() {
-        isPageOptionsOpen.value = false
         val session = controller.sessionState.value
         val url = session.currentUrl.trim()
         if (url.isEmpty()) return
@@ -362,6 +371,20 @@ class BrowserViewModel @Inject constructor(
                 title = session.title.ifBlank { url },
             )
         }
+    }
+
+    fun onZoomIn() {
+        val current = controller.sessionState.value.zoomPercent
+        controller.setZoomPercent((current + ZOOM_STEP_PERCENT).coerceAtMost(MAX_ZOOM_PERCENT))
+    }
+
+    fun onZoomOut() {
+        val current = controller.sessionState.value.zoomPercent
+        controller.setZoomPercent((current - ZOOM_STEP_PERCENT).coerceAtLeast(MIN_ZOOM_PERCENT))
+    }
+
+    fun onResetZoom() {
+        controller.setZoomPercent(DEFAULT_ZOOM_PERCENT)
     }
 
     fun onNewPrivateTab() {
@@ -506,6 +529,7 @@ class BrowserViewModel @Inject constructor(
 
     private fun navigateFromSheet(draft: SearchDraft, resolvedUrl: String) {
         searchDraft.value = null
+        isPageOptionsOpen.value = false
         when (draft.target) {
             SearchSheetTarget.NEW_TAB -> {
                 controller.openNewTab(
@@ -593,5 +617,12 @@ class BrowserViewModel @Inject constructor(
         SearchEngineId.BRAVE -> "Brave"
         SearchEngineId.PERPLEXITY -> "Perplexity"
         SearchEngineId.CUSTOM -> "Custom"
+    }
+
+    private companion object {
+        const val MIN_ZOOM_PERCENT = 30
+        const val MAX_ZOOM_PERCENT = 300
+        const val DEFAULT_ZOOM_PERCENT = 100
+        const val ZOOM_STEP_PERCENT = 10
     }
 }

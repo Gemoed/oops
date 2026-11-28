@@ -47,9 +47,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.WebExtension
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,7 +72,12 @@ internal class GeckoBrowserController @Inject constructor(
         var isInitialLoad: Boolean = true,
         var pageLoadingUrl: String? = null,
         var awaitingExternalOpen: Boolean = false,
+        var zoomPort: WebExtension.Port? = null,
     )
+
+    private var zoomExtension: WebExtension? = null
+    private var zoomExtensionRequested = false
+    private val pendingZoomAttachments = mutableListOf<(WebExtension) -> Unit>()
 
     private val stateLock = Any()
     private val stateStore = MultiTabStateStore()
@@ -212,6 +219,29 @@ internal class GeckoBrowserController @Inject constructor(
                 session.loadUri(failingUrl)
             } else {
                 session.reload()
+            }
+        }
+    }
+
+    override fun setZoomPercent(zoomPercent: Int) {
+        val clamped = zoomPercent.coerceIn(30, 300)
+        val port = synchronized(stateLock) {
+            val targetId = stateStore.selectedTabId ?: return
+            stateStore.updateTab(targetId) { record ->
+                record.copy(
+                    sessionState = record.sessionState.copy(zoomPercent = clamped),
+                )
+            }
+            emitSnapshotsLocked()
+            sessionHolders[targetId]?.zoomPort
+        }
+        if (port != null) {
+            runOnMainThread {
+                port.postMessage(
+                    JSONObject()
+                        .put("type", "zoom")
+                        .put("value", clamped / 100.0),
+                )
             }
         }
     }
@@ -739,6 +769,7 @@ internal class GeckoBrowserController @Inject constructor(
         created.open(runtime.get())
         holder.session = created
         holder.awaitingExternalOpen = false
+        attachZoomExtension(tabId, created)
 
         val restored = restoreSessionStateIfValid(created, record?.serializedSessionState)
         if (restored) {
@@ -753,6 +784,67 @@ internal class GeckoBrowserController @Inject constructor(
 
         stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = true) }
         return created
+    }
+
+    private fun attachZoomExtension(tabId: String, session: GeckoSession) {
+        runOnMainThread {
+            val attach: (WebExtension) -> Unit = { ext ->
+                session.webExtensionController.setMessageDelegate(
+                    ext,
+                    object : WebExtension.MessageDelegate {
+                        override fun onConnect(port: WebExtension.Port) {
+                            val zoomPercent = synchronized(stateLock) {
+                                val holder = sessionHolders[tabId]
+                                if (holder != null) {
+                                    holder.zoomPort = port
+                                }
+                                stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100
+                            }
+                            port.setDelegate(
+                                object : WebExtension.PortDelegate {
+                                    override fun onPortMessage(message: Any, port: WebExtension.Port) = Unit
+
+                                    override fun onDisconnect(disconnectedPort: WebExtension.Port) {
+                                        synchronized(stateLock) {
+                                            val holder = sessionHolders[tabId]
+                                            if (holder?.zoomPort === disconnectedPort) {
+                                                holder.zoomPort = null
+                                            }
+                                        }
+                                    }
+                                },
+                            )
+                            if (zoomPercent != 100) {
+                                port.postMessage(
+                                    JSONObject()
+                                        .put("type", "zoom")
+                                        .put("value", zoomPercent / 100.0),
+                                )
+                            }
+                        }
+                    },
+                    "loreZoom",
+                )
+            }
+            val existing = zoomExtension
+            if (existing != null) {
+                attach(existing)
+            } else {
+                pendingZoomAttachments += attach
+                if (!zoomExtensionRequested) {
+                    zoomExtensionRequested = true
+                    runtime.get().webExtensionController
+                        .ensureBuiltIn("resource://android/assets/lore_zoom/", "lore-zoom@common.lore")
+                        .accept { ext ->
+                            if (ext != null) {
+                                zoomExtension = ext
+                                pendingZoomAttachments.forEach { it(ext) }
+                                pendingZoomAttachments.clear()
+                            }
+                        }
+                }
+            }
+        }
     }
 
     private fun createSessionWithDelegates(

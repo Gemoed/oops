@@ -15,14 +15,23 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,15 +40,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +62,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -57,6 +71,29 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.browser.impl.R
+
+/**
+ * Navigation, copy, and reload actions displayed by [SearchInputPill] when resting inside
+ * [PageOptionsBottomSheet] before the user taps the address text to edit.
+ */
+internal data class PageOptionsPillActions(
+    val canGoBack: Boolean,
+    val canGoForward: Boolean,
+    val canCopyAndReload: Boolean,
+    val isLoading: Boolean,
+    val onGoBack: () -> Unit,
+    val onGoForward: () -> Unit,
+    val onCopyLink: () -> Unit,
+    val onReloadOrStop: () -> Unit,
+    val onEnterEditMode: () -> Unit,
+)
+
+private enum class PillTrailingMode {
+    PAGE_ACTIONS,
+    CLEAR,
+    PRIVATE_TOGGLE,
+    NONE,
+}
 
 /**
  * Pill-shaped search and address input bar backed by Material 3 Expressive's state-based
@@ -73,6 +110,8 @@ internal fun SearchInputPill(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isEditing: Boolean = true,
+    pageActions: PageOptionsPillActions? = null,
 ) {
     val pillContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val colors = TextFieldDefaults.tonalColors().copy(
@@ -80,7 +119,29 @@ internal fun SearchInputPill(
         unfocusedContainerColor = pillContainerColor,
     )
 
-    val hasTrailingActions = state.text.isNotEmpty() || canTogglePrivate
+    val showPageActions = pageActions != null && !isEditing
+    val leadingVisibleState = remember { MutableTransitionState(showPageActions) }.apply {
+        targetState = showPageActions
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    LaunchedEffect(showPageActions, pageActions) {
+        if (showPageActions) {
+            interactionSource.interactions.collect { interaction ->
+                if (interaction is PressInteraction.Release) {
+                    pageActions.onEnterEditMode()
+                }
+            }
+        }
+    }
+
+    val trailingMode = when {
+        showPageActions -> PillTrailingMode.PAGE_ACTIONS
+        state.text.isNotEmpty() -> PillTrailingMode.CLEAR
+        canTogglePrivate -> PillTrailingMode.PRIVATE_TOGGLE
+        else -> PillTrailingMode.NONE
+    }
+    val hasTrailingSlot = pageActions != null || state.text.isNotEmpty() || canTogglePrivate
 
     TextField(
         state = state,
@@ -88,55 +149,132 @@ internal fun SearchInputPill(
             .fillMaxWidth()
             .focusRequester(focusRequester),
         enabled = enabled,
-        textStyle = MaterialTheme.typography.bodyLarge,
+        readOnly = showPageActions,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
+        ),
         placeholder = {
             Text(
                 text = stringResource(
                     id = R.string.feature_browser_impl_address_bar_placeholder,
                 ),
                 style = MaterialTheme.typography.bodyLarge,
+                textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
             )
         },
-        trailingIcon = if (hasTrailingActions) {
+        leadingIcon = if (pageActions != null && (leadingVisibleState.currentState || leadingVisibleState.targetState)) {
+            {
+                AnimatedVisibility(
+                    visibleState = leadingVisibleState,
+                    enter = fadeIn(tween(150)) + expandHorizontally(tween(170)),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(150)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PillActionIconButton(
+                            icon = LoreIcons.ChevronLeft,
+                            contentDescription = stringResource(R.string.feature_browser_impl_back),
+                            enabled = pageActions.canGoBack,
+                            onClick = pageActions.onGoBack,
+                        )
+                        PillActionIconButton(
+                            icon = LoreIcons.ChevronRight,
+                            contentDescription = stringResource(R.string.feature_browser_impl_forward),
+                            enabled = pageActions.canGoForward,
+                            onClick = pageActions.onGoForward,
+                        )
+                    }
+                }
+            }
+        } else {
+            null
+        },
+        trailingIcon = if (hasTrailingSlot) {
             {
                 AnimatedContent(
-                    targetState = state.text.isNotEmpty(),
-                    modifier = Modifier.padding(end = 4.dp),
+                    targetState = trailingMode,
                     transitionSpec = {
                         (fadeIn() + scaleIn(initialScale = 0.8f))
                             .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
                     },
                     contentAlignment = Alignment.Center,
                     label = "SearchInputPillTrailingAction",
-                ) { hasText ->
-                    if (hasText) {
-                        IconButton(onClick = onClearQuery) {
-                            Icon(
-                                painter = painterResource(LoreIcons.DismissCircleFilled),
-                                contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
-                            )
+                ) { mode ->
+                    when (mode) {
+                        PillTrailingMode.PAGE_ACTIONS -> {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PillActionIconButton(
+                                    icon = LoreIcons.Copy,
+                                    contentDescription = stringResource(
+                                        R.string.feature_browser_impl_menu_copy_link,
+                                    ),
+                                    enabled = pageActions!!.canCopyAndReload,
+                                    onClick = pageActions.onCopyLink,
+                                )
+                                PillActionIconButton(
+                                    icon = if (pageActions.isLoading) {
+                                        LoreIcons.Dismiss
+                                    } else {
+                                        LoreIcons.ArrowClockwise
+                                    },
+                                    contentDescription = stringResource(
+                                        if (pageActions.isLoading) {
+                                            R.string.feature_browser_impl_stop
+                                        } else {
+                                            R.string.feature_browser_impl_reload
+                                        },
+                                    ),
+                                    enabled = pageActions.canCopyAndReload,
+                                    onClick = pageActions.onReloadOrStop,
+                                )
+                            }
                         }
-                    } else if (canTogglePrivate) {
-                        val toggleIcon = if (isPrivate) LoreIcons.IncognitoFilled else LoreIcons.Incognito
-                        val toggleDescription = stringResource(
-                            if (isPrivate) {
-                                R.string.feature_browser_impl_private_toggle_on
-                            } else {
-                                R.string.feature_browser_impl_private_toggle_off
-                            },
-                        )
 
-                        FilledTonalIconToggleButton(
-                            checked = isPrivate,
-                            onCheckedChange = { onTogglePrivateMode() },
-                        ) {
-                            Icon(
-                                painter = painterResource(toggleIcon),
-                                contentDescription = toggleDescription,
-                            )
+                        PillTrailingMode.CLEAR -> {
+                            IconButton(
+                                onClick = onClearQuery,
+                                modifier = Modifier.padding(end = 4.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(LoreIcons.DismissCircleFilled),
+                                    contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
+                                )
+                            }
                         }
+
+                        PillTrailingMode.PRIVATE_TOGGLE -> {
+                            val toggleIcon = if (isPrivate) LoreIcons.IncognitoFilled else LoreIcons.Incognito
+                            val toggleDescription = stringResource(
+                                if (isPrivate) {
+                                    R.string.feature_browser_impl_private_toggle_on
+                                } else {
+                                    R.string.feature_browser_impl_private_toggle_off
+                                },
+                            )
+
+                            FilledTonalIconToggleButton(
+                                checked = isPrivate,
+                                onCheckedChange = { onTogglePrivateMode() },
+                                modifier = Modifier.padding(end = 4.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(toggleIcon),
+                                    contentDescription = toggleDescription,
+                                )
+                            }
+                        }
+
+                        PillTrailingMode.NONE -> Unit
                     }
                 }
             }
@@ -149,15 +287,45 @@ internal fun SearchInputPill(
         ),
         onKeyboardAction = { onSubmit() },
         lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interactionSource,
         shape = CircleShape,
         colors = colors,
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PillActionIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier =
+        Modifier.size(
+            IconButtonDefaults.extraSmallContainerSize(
+                IconButtonDefaults.IconButtonWidthOption.Uniform,
+            ),
+        ),
+        shape = IconButtonDefaults.smallRoundShape,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+        )
+    }
 }
 
 private data class SearchInputPillPreviewState(
     val query: String,
     val isPrivate: Boolean,
     val canTogglePrivate: Boolean,
+    val isEditing: Boolean = true,
+    val showPageActions: Boolean = false,
 )
 
 private class SearchInputPillPreviewParameterProvider : PreviewParameterProvider<SearchInputPillPreviewState> {
@@ -171,6 +339,13 @@ private class SearchInputPillPreviewParameterProvider : PreviewParameterProvider
             query = "https://developer.android.com/compose",
             isPrivate = false,
             canTogglePrivate = false,
+        ),
+        SearchInputPillPreviewState(
+            query = "developer.android.com",
+            isPrivate = false,
+            canTogglePrivate = false,
+            isEditing = false,
+            showPageActions = true,
         ),
         SearchInputPillPreviewState(
             query = "private search",
@@ -188,6 +363,21 @@ private fun SearchInputPillPreview(
 ) {
     val textFieldState = rememberTextFieldState(initialText = previewState.query)
     val focusRequester = remember { FocusRequester() }
+    val pageActions = if (previewState.showPageActions) {
+        PageOptionsPillActions(
+            canGoBack = true,
+            canGoForward = false,
+            canCopyAndReload = true,
+            isLoading = false,
+            onGoBack = {},
+            onGoForward = {},
+            onCopyLink = {},
+            onReloadOrStop = {},
+            onEnterEditMode = {},
+        )
+    } else {
+        null
+    }
     LoreTheme {
         Surface(
             color = if (previewState.isPrivate) {
@@ -208,6 +398,8 @@ private fun SearchInputPillPreview(
                     onClearQuery = {},
                     onTogglePrivateMode = {},
                     onSubmit = {},
+                    isEditing = previewState.isEditing,
+                    pageActions = pageActions,
                 )
             }
         }

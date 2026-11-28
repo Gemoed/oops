@@ -50,6 +50,7 @@ interface BrowserController {
     fun goForward()
     fun exitFullscreen()
     fun setDesktopMode(enabled: Boolean)
+    fun setZoomPercent(zoomPercent: Int) = Unit
 
     /**
      * Asks the underlying engine session whether the webpage consumes back navigation.

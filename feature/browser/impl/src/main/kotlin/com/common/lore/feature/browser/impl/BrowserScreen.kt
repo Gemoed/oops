@@ -30,6 +30,7 @@ import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -37,19 +38,24 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -187,7 +193,7 @@ fun BrowserPersistentChromeHost(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
-        activeState.searchSheet?.let { sheetState ->
+        activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }?.let { sheetState ->
             NewTabSearchBottomSheet(
                 state = sheetState,
                 onDismiss = viewModel::onDismissSearchSheet,
@@ -331,7 +337,7 @@ internal fun BrowserRoute(
         onOpenClipboardLink = viewModel::onOpenClipboardLink,
         onOpenPageOptions = viewModel::onOpenPageOptions,
         onDismissPageOptions = viewModel::onDismissPageOptions,
-        onEditCurrentUrl = viewModel::onEditCurrentUrl,
+        onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
         onToggleDesktopMode = viewModel::onToggleDesktopMode,
         onBookmarkClick = viewModel::onBookmarkClick,
         onToggleBookmark = viewModel::onToggleBookmark,
@@ -370,6 +376,9 @@ internal fun BrowserRoute(
         onGoBack = viewModel::onGoBack,
         onGoForward = viewModel::onGoForward,
         onReloadOrStop = viewModel::onReloadOrStop,
+        onZoomIn = viewModel::onZoomIn,
+        onZoomOut = viewModel::onZoomOut,
+        onResetZoom = viewModel::onResetZoom,
         onRetryLoad = viewModel::onRetryLoad,
         onContinueToHttpSite = viewModel::onContinueToHttpSite,
         onSwitchToAdjacentTab = viewModel::onSwitchToAdjacentTab,
@@ -389,7 +398,7 @@ internal fun BrowserRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun BrowserScreen(
     controller: BrowserController,
@@ -426,6 +435,9 @@ internal fun BrowserScreen(
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
     onReloadOrStop: () -> Unit,
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
+    onResetZoom: () -> Unit = {},
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit = {},
     onSwitchToAdjacentTab: (Boolean) -> Unit = {},
@@ -459,7 +471,7 @@ internal fun BrowserScreen(
     if (!isInspectionMode) {
         BrowserPlatformEffects(
             isFullscreen = session.isFullscreen,
-            isSearchSheetOpen = activeState.searchSheet != null,
+            isSearchSheetOpen = activeState.searchSheet != null && !activeState.isPageOptionsOpen,
             isPageOptionsOpen = activeState.isPageOptionsOpen,
             isFindInPageActive = session.findInPage.isActive,
             canGoBack = session.canGoBack,
@@ -627,37 +639,44 @@ internal fun BrowserScreen(
                             .fillMaxWidth(),
                     )
                 }
-            }
 
-            if (!session.isFullscreen) {
-                val navBottomInsets = WindowInsets.navigationBars
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                val findBarInsets = WindowInsets.ime
-                    .union(WindowInsets.navigationBars)
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-
-                if (session.findInPage.isActive) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !session.isFullscreen && session.findInPage.isActive,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .imePadding(),
+                ) {
                     FindInPageBar(
                         state = session.findInPage,
                         onQueryChanged = onFindInPageQueryChanged,
                         onFindPrevious = { onFindNextInPage(false) },
                         onFindNext = { onFindNextInPage(true) },
                         onClose = onClearFindInPage,
-                        modifier = Modifier.windowInsetsPadding(findBarInsets),
                     )
                 }
+            }
+
+            if (!session.isFullscreen) {
+                val navBottomInsets = WindowInsets.navigationBars
+                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                val isImeVisible = WindowInsets.isImeVisible
 
                 if (useExternalBottomChrome) {
-                    val density = LocalDensity.current
-                    val scrollOffsetDp = with(density) {
-                        (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
+                    if (!isImeVisible) {
+                        val density = LocalDensity.current
+                        val scrollOffsetDp = with(density) {
+                            (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
+                        }
+                        val reservedBarHeight = (BrowserBottomBarHeight + scrollOffsetDp).coerceAtLeast(0.dp)
+                        Spacer(
+                            modifier = Modifier
+                                .windowInsetsPadding(navBottomInsets)
+                                .height(reservedBarHeight),
+                        )
                     }
-                    val reservedBarHeight = (BrowserBottomBarHeight + scrollOffsetDp).coerceAtLeast(0.dp)
-                    Spacer(
-                        modifier = Modifier
-                            .windowInsetsPadding(navBottomInsets)
-                            .height(reservedBarHeight),
-                    )
                 } else {
                     BrowserBottomBar(
                         activeTabCount = activeState.activeTabCount,
@@ -679,7 +698,7 @@ internal fun BrowserScreen(
         }
 
         if (!useExternalBottomChrome) {
-            activeState.searchSheet?.let { sheetState ->
+            activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }?.let { sheetState ->
                 NewTabSearchBottomSheet(
                     state = sheetState,
                     onDismiss = onDismissSearchSheet,
@@ -716,6 +735,19 @@ internal fun BrowserScreen(
                 onOpenHistory = onOpenHistory,
                 onOpenBookmarks = onOpenBookmarks,
                 onOpenSettings = onOpenSettings,
+                onZoomIn = onZoomIn,
+                onZoomOut = onZoomOut,
+                onResetZoom = onResetZoom,
+                editSheetState = activeState.searchSheet,
+                onQueryChanged = onSearchQueryChanged,
+                onClearQuery = onClearSearchQuery,
+                onSubmitUrlOrSearch = onSubmitSearchInput,
+                onHistoryItemClick = onOpenHistoryItemFromSheet,
+                onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+                onBookmarkClick = onOpenBookmarkFromSheet,
+                onSelectSearchSuggestion = onSelectSearchSuggestion,
+                onDeleteRecentSearch = onDeleteRecentSearch,
+                onOpenClipboardLink = onOpenClipboardLink,
             )
         }
     }
