@@ -82,7 +82,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
+import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -126,8 +128,8 @@ internal fun TabPreviewCard(
     onClick: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    headerAlpha: Float = 1f,
-    isPagerScrolling: Boolean = false,
+    headerAlpha: () -> Float = { 1f },
+    isPagerScrolling: () -> Boolean = { false },
     onGatherStart: () -> Unit = {},
     onGatherDrag: (Float) -> Unit = {},
     onGatherRelease: (shouldClearAll: Boolean) -> Unit = {},
@@ -148,8 +150,8 @@ internal fun TabPreviewCard(
     val flingTargetPx = with(density) { (metrics.viewportHeight * 1.08f).toPx() }
     val flingVelocityThresholdPx = -750f
 
-    val effectiveHeaderAlpha by animateFloatAsState(
-        targetValue = if (isSingleSwipingUp) 0f else headerAlpha,
+    val dragHeaderAlpha by animateFloatAsState(
+        targetValue = if (isSingleSwipingUp) 0f else 1f,
         animationSpec = tween(durationMillis = 85, easing = BrowserStandardEasing),
         label = "tabCardHeaderAlpha",
     )
@@ -158,7 +160,7 @@ internal fun TabPreviewCard(
     Box(
         modifier = modifier
             .width(metrics.cardWidth)
-            .pointerInput(tab.id, metrics.viewportHeight, isPagerScrolling) {
+            .pointerInput(tab.id, metrics.viewportHeight) {
                 val touchSlop = viewConfiguration.touchSlop
                 val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
                 awaitEachGesture {
@@ -178,7 +180,7 @@ internal fun TabPreviewCard(
                             awaitPointerEvent()
                         }
                         if (event == null) {
-                            if (isPagerScrolling || abs(totalDx) > touchSlop * 0.45f) {
+                            if (isPagerScrolling() || abs(totalDx) > touchSlop * 0.45f) {
                                 mode = CardGestureMode.HorizontalPager
                                 return@awaitEachGesture
                             }
@@ -190,7 +192,7 @@ internal fun TabPreviewCard(
                         val change = event.changes.firstOrNull { it.id == down.id }
                             ?: event.changes.firstOrNull()
                         if (change == null || !change.pressed) {
-                            if (change != null && !change.isConsumed && !isPagerScrolling) {
+                            if (change != null && !change.isConsumed && !isPagerScrolling()) {
                                 onClick()
                             }
                             return@awaitEachGesture
@@ -207,7 +209,7 @@ internal fun TabPreviewCard(
                             return@awaitEachGesture
                         }
                         if (hypot(totalDx, totalDy) > touchSlop) {
-                            if (totalDy < 0f && abs(totalDy) > abs(totalDx) * 1.25f && !isPagerScrolling) {
+                            if (totalDy < 0f && abs(totalDy) > abs(totalDx) * 1.25f && !isPagerScrolling()) {
                                 mode = CardGestureMode.SingleSwipeUp
                                 isSingleSwipingUp = true
                                 change.consume()
@@ -304,7 +306,7 @@ internal fun TabPreviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(headerSlideModifier)
-                    .graphicsLayer { alpha = effectiveHeaderAlpha }
+                    .graphicsLayer { alpha = dragHeaderAlpha * headerAlpha() }
                     .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -359,7 +361,7 @@ internal fun TabPreviewCard(
                 shape = shape,
                 color = if (tab.isPrivate) Color.Black else cs.surfaceContainerHigh,
                 border = borderStroke,
-                shadowElevation = if (isSelected) 8.dp else 4.dp,
+                shadowElevation = 0.dp,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (tab.isPrivate) {
@@ -510,19 +512,17 @@ internal fun TabFaviconBadge(
         contentAlignment = Alignment.Center,
     ) {
         if (!faviconUrl.isNullOrBlank()) {
-            SubcomposeAsyncImage(
-                model = faviconUrl,
+            val painter = rememberAsyncImagePainter(model = faviconUrl)
+            if (painter.state !is AsyncImagePainter.State.Success) {
+                FaviconInitialText(letter = letter, size = size, color = letterColor)
+            }
+            Image(
+                painter = painter,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(size * 0.62f)
                     .clip(RoundedCornerShape(size / 8)),
-                loading = {
-                    FaviconInitialText(letter = letter, size = size, color = letterColor)
-                },
-                error = {
-                    FaviconInitialText(letter = letter, size = size, color = letterColor)
-                },
             )
         } else {
             FaviconInitialText(letter = letter, size = size, color = letterColor)

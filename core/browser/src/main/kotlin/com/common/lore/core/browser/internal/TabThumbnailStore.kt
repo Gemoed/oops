@@ -60,8 +60,15 @@ internal class TabThumbnailStore @Inject constructor(
                     onSaved(null)
                     return@accept
                 }
-                val scaledForCache = scaleBitmapIfNeeded(bitmap)
-                TabPreviewBitmapCache.put(tabId, scaledForCache)
+                val scaledForCache = scaleBitmapIfNeeded(bitmap).let { candidate ->
+                    if (candidate === bitmap) {
+                        val config = bitmap.config ?: Bitmap.Config.ARGB_8888
+                        bitmap.copy(config, false) ?: candidate
+                    } else {
+                        candidate
+                    }
+                }
+                TabPreviewBitmapCache.putPreallocated(tabId, scaledForCache)
                 onCapturedInMemory?.invoke()
                 appScope.launch(ioDispatcher) {
                     val savedPath = writeScaledBitmapJpeg(tabId, scaledForCache, bitmap)
@@ -103,10 +110,7 @@ internal class TabThumbnailStore @Inject constructor(
             deleteThumbnailsForTab(tabId, keepFile = targetFile)
             targetFile.absolutePath
         } finally {
-            if (scaled !== source && !scaled.isRecycled) {
-                scaled.recycle()
-            }
-            if (!source.isRecycled) {
+            if (scaled !== source && !source.isRecycled) {
                 source.recycle()
             }
         }

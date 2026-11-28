@@ -299,7 +299,7 @@ internal fun TabsSheetScreen(
                     HorizontalPager(
                         state = pagerState,
                         userScrollEnabled = gatherState is TabGatherGestureState.Resting,
-                        beyondViewportPageCount = 2,
+                        beyondViewportPageCount = 1,
                         contentPadding = PaddingValues(horizontal = metrics.horizontalContentPadding),
                         pageSpacing = metrics.pageSpacing,
                         modifier = Modifier.fillMaxSize(),
@@ -348,7 +348,6 @@ internal fun TabsSheetScreen(
                         val cardZIndex = when {
                             isAnchorCard -> 10f
                             isGathered -> (5f - distance).coerceAtLeast(0f)
-                            page == pagerState.settledPage -> 1f
                             else -> 0f
                         }
 
@@ -400,8 +399,8 @@ internal fun TabsSheetScreen(
                                 tab = tab,
                                 isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
-                                headerAlpha = if (isGathered) 1f - gatherProgress else 1f,
-                                isPagerScrolling = pagerState.isScrollInProgress,
+                                headerAlpha = { if (isGathered) 1f - gatherProgress else 1f },
+                                isPagerScrolling = { pagerState.isScrollInProgress },
                                 onClick = {
                                     if (gatherState is TabGatherGestureState.Resting) {
                                         frozenTabsDuringExit = displayTabs

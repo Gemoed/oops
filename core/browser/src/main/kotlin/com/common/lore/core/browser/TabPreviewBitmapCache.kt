@@ -20,8 +20,10 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -53,7 +55,15 @@ object TabPreviewBitmapCache {
             val config = bitmap.config ?: Bitmap.Config.ARGB_8888
             bitmap.copy(config, false)
         }.getOrNull() ?: return
-        val imageBitmap = copy.asImageBitmap()
+        putPreallocated(tabId, copy)
+    }
+
+    /**
+     * Stores an immutable/unrecycled [bitmap] directly without making an extra copy on the UI thread.
+     */
+    fun putPreallocated(tabId: String, bitmap: Bitmap) {
+        if (tabId.isBlank() || bitmap.isRecycled) return
+        val imageBitmap = bitmap.asImageBitmap()
         synchronized(lock) {
             cache.put(tabId, imageBitmap)
         }
@@ -77,9 +87,13 @@ object TabPreviewBitmapCache {
 
     @Composable
     fun rememberBitmap(tabId: String?, thumbnailPath: String?): ImageBitmap? {
-        @Suppress("UNUSED_EXPRESSION")
-        versionTick
-        val current = get(tabId)
+        val current by remember(tabId) {
+            derivedStateOf {
+                @Suppress("UNUSED_EXPRESSION")
+                versionTick
+                get(tabId)
+            }
+        }
         LaunchedEffect(tabId, thumbnailPath, current == null) {
             if (current == null && !tabId.isNullOrBlank() && !thumbnailPath.isNullOrBlank()) {
                 warmFromDisk(tabId, thumbnailPath)
