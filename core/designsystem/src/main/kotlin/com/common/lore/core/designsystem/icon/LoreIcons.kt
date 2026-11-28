@@ -72,6 +72,9 @@ object LoreIcons {
     val DeleteFilled = R.drawable.ic_delete_filled
 
     @DrawableRes
+    val Desktop = R.drawable.ic_desktop
+
+    @DrawableRes
     val Dismiss = R.drawable.ic_dismiss
 
     @DrawableRes
@@ -129,6 +132,9 @@ object LoreIcons {
     val OpenFilled = R.drawable.ic_open_filled
 
     @DrawableRes
+    val Pin = R.drawable.ic_pin
+
+    @DrawableRes
     val PlayCircleFilled = R.drawable.ic_play_circle_filled
 
     @DrawableRes
@@ -144,6 +150,9 @@ object LoreIcons {
     val RouterOffFilled = R.drawable.ic_router_off_filled
 
     @DrawableRes
+    val ScreenSearch = R.drawable.ic_screen_search
+
+    @DrawableRes
     val SearchSparkleFilled = R.drawable.ic_search_sparkle_filled
 
     @DrawableRes
@@ -154,6 +163,9 @@ object LoreIcons {
 
     @DrawableRes
     val ShapesFilled = R.drawable.ic_shapes_filled
+
+    @DrawableRes
+    val ShareAndroid = R.drawable.ic_share_android
 
     @DrawableRes
     val ShieldFilled = R.drawable.ic_shield_filled
