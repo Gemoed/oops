@@ -23,20 +23,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,25 +50,21 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -107,34 +105,77 @@ internal fun NewTabSearchBottomSheet(
     val keyboardController = LocalSoftwareKeyboardController.current
     val isInspectionMode = LocalInspectionMode.current
 
-    var fieldValue by remember(state.target) {
-        val initialSelection = if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
+    val initialSelection = remember(state.target) {
+        if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
             TextRange(0, state.query.length)
         } else {
             TextRange(state.query.length)
         }
-        mutableStateOf(TextFieldValue(text = state.query, selection = initialSelection))
     }
-    var lastUserTypedLength by remember(state.target) { mutableStateOf(state.query.length) }
+    val textFieldState = remember(state.target) {
+        TextFieldState(initialText = state.query, initialSelection = initialSelection)
+    }
+    var lastUserTypedLength by remember(state.target) { mutableIntStateOf(state.query.length) }
     var isDeleting by remember(state.target) { mutableStateOf(false) }
+    var programmaticText by remember(state.target) { mutableStateOf<String?>(state.query) }
+    var programmaticSelection by remember(state.target) { mutableStateOf<TextRange?>(initialSelection) }
+    val latestQuery by rememberUpdatedState(state.query)
+
+    LaunchedEffect(state.target) {
+        var previousText = state.query
+        var previousSelection = initialSelection
+        snapshotFlow { textFieldState.text.toString() to textFieldState.selection }
+            .collect { (text, selection) ->
+                if (text == programmaticText && selection == programmaticSelection) {
+                    programmaticText = null
+                    programmaticSelection = null
+                    previousText = text
+                    previousSelection = selection
+                    return@collect
+                }
+                val deleted = text.length < lastUserTypedLength ||
+                    (text == latestQuery && previousSelection.length > 0 && selection.length == 0)
+                if (text != previousText) {
+                    isDeleting = deleted
+                    lastUserTypedLength = text.length
+                    if (text != latestQuery) {
+                        onQueryChanged(text)
+                    }
+                } else if (deleted) {
+                    isDeleting = true
+                }
+                previousText = text
+                previousSelection = selection
+            }
+    }
 
     LaunchedEffect(state.query, state.urlAutocomplete) {
         val autocomplete = state.urlAutocomplete
+        val currentText = textFieldState.text.toString()
+        val currentSelection = textFieldState.selection
         if (!isDeleting &&
             autocomplete != null &&
             autocomplete.input == state.query &&
             state.query.isNotEmpty()
         ) {
             val fullText = autocomplete.input + autocomplete.completionSuffix
-            fieldValue = TextFieldValue(
-                text = fullText,
-                selection = TextRange(autocomplete.input.length, fullText.length),
-            )
-        } else if (fieldValue.text != state.query && !fieldValue.text.startsWith(state.query)) {
-            fieldValue = TextFieldValue(
-                text = state.query,
-                selection = TextRange(state.query.length),
-            )
+            val targetSelection = TextRange(autocomplete.input.length, fullText.length)
+            if (currentText != fullText || currentSelection != targetSelection) {
+                programmaticText = fullText
+                programmaticSelection = targetSelection
+                textFieldState.edit {
+                    replace(0, length, fullText)
+                    selection = targetSelection
+                }
+            }
+        } else if (currentText != state.query && !currentText.startsWith(state.query)) {
+            val targetSelection = TextRange(state.query.length)
+            programmaticText = state.query
+            programmaticSelection = targetSelection
+            textFieldState.edit {
+                replace(0, length, state.query)
+                selection = targetSelection
+            }
         }
     }
 
@@ -156,39 +197,42 @@ internal fun NewTabSearchBottomSheet(
         containerColor = sheetContainerColor,
         modifier = modifier,
     ) {
-        SearchSheetInputPill(
-            fieldValue = fieldValue,
-            onValueChange = { updated ->
-                val deleted = updated.text.length < lastUserTypedLength ||
-                    (updated.text == state.query && fieldValue.selection.length > 0 && updated.selection.length == 0)
-                isDeleting = deleted
-                lastUserTypedLength = updated.text.length
-                fieldValue = updated
-                onQueryChanged(updated.text)
-            },
+        SearchInputPill(
+            state = textFieldState,
             isPrivate = state.isPrivate,
             canTogglePrivate = state.canTogglePrivate,
             focusRequester = focusRequester,
             onClearQuery = {
                 isDeleting = false
                 lastUserTypedLength = 0
-                fieldValue = TextFieldValue("")
+                programmaticText = ""
+                programmaticSelection = TextRange.Zero
+                textFieldState.clearText()
                 onClearQuery()
             },
             onTogglePrivateMode = onTogglePrivateMode,
-            onSubmit = { onSubmit(fieldValue.text) },
+            onSubmit = { onSubmit(textFieldState.text.toString()) },
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        val listBottomPadding = WindowInsets.navigationBars
+            .union(WindowInsets.ime)
+            .asPaddingValues()
+            .calculateBottomPadding() + 16.dp
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 180.dp, max = 420.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                .weight(1f),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 8.dp,
+                end = 16.dp,
+                bottom = listBottomPadding,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.query.isBlank()) {
@@ -265,7 +309,7 @@ internal fun NewTabSearchBottomSheet(
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.feature_browser_impl_go_to_url, directUrl),
                             subtitle = directUrl,
-                            onClick = { onSubmit(fieldValue.text) },
+                            onClick = { onSubmit(textFieldState.text.toString()) },
                         )
                     }
                 }
@@ -341,154 +385,6 @@ internal fun NewTabSearchBottomSheet(
                         subtitle = state.query.trim(),
                         onClick = { onSubmit(state.query) },
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchSheetInputPill(
-    fieldValue: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    isPrivate: Boolean,
-    canTogglePrivate: Boolean,
-    focusRequester: FocusRequester,
-    onClearQuery: () -> Unit,
-    onTogglePrivateMode: () -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val pillColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-    val pillContentColor = if (isPrivate) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val hintColor = if (isPrivate) {
-        MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.72f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
-        color = pillColor,
-        contentColor = pillContentColor,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(LoreIcons.Add),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = hintColor,
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (fieldValue.text.isEmpty()) {
-                    Text(
-                        text = stringResource(
-                            if (isPrivate) {
-                                R.string.feature_browser_impl_search_private_placeholder
-                            } else {
-                                R.string.feature_browser_impl_address_bar_placeholder
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = hintColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = fieldValue,
-                    onValueChange = onValueChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = pillContentColor),
-                    cursorBrush = SolidColor(
-                        if (isPrivate) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onGo = { onSubmit() },
-                        onSearch = { onSubmit() },
-                        onDone = { onSubmit() },
-                    ),
-                )
-            }
-
-            if (fieldValue.text.isNotEmpty()) {
-                IconButton(onClick = onClearQuery) {
-                    Icon(
-                        painter = painterResource(LoreIcons.Add),
-                        contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
-                        tint = hintColor,
-                    )
-                }
-            }
-
-            if (canTogglePrivate) {
-                val toggleDescription = stringResource(
-                    if (isPrivate) {
-                        R.string.feature_browser_impl_private_toggle_on
-                    } else {
-                        R.string.feature_browser_impl_private_toggle_off
-                    },
-                )
-                IconButton(
-                    onClick = onTogglePrivateMode,
-                    modifier = Modifier.semantics { contentDescription = toggleDescription },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isPrivate) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(LoreIcons.Add),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (isPrivate) {
-                                MaterialTheme.colorScheme.onTertiary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
                 }
             }
         }
