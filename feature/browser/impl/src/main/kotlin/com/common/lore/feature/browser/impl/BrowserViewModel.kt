@@ -26,6 +26,7 @@ import com.common.lore.core.domain.AddressBarSuggestionsResult
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.domain.SearchEngineCatalog
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
@@ -73,6 +74,7 @@ data class SearchSheetState(
     val urlAutocomplete: UrlAutocompleteResult? = null,
     val directNavigationUrl: String? = null,
     val searchEngineName: String = "Google",
+    val searchEngineFaviconUrl: String = "https://www.google.com/favicon.ico",
 )
 
 sealed interface BrowserUiState {
@@ -564,6 +566,10 @@ class BrowserViewModel @Inject constructor(
             urlAutocomplete = suggestions.urlAutocomplete,
             directNavigationUrl = directUrl,
             searchEngineName = userData.searchEngineId.displayName(),
+            searchEngineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
+                searchEngineId = userData.searchEngineId,
+                customSearchUrl = userData.customSearchEngineUrl,
+            ),
         )
     }
 

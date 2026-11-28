@@ -75,10 +75,17 @@ class GetAddressBarSuggestionsUseCaseTest {
             fetchRemoteSuggestions = { query, _ -> listOf("$query remote") },
         )
 
-        val enabled = useCase(
+        val defaultResult = useCase(
             query = "moz",
             isPrivate = false,
             userData = UserData(),
+        ).first()
+        assertTrue(defaultResult.historyMatches.isEmpty())
+
+        val enabled = useCase(
+            query = "moz",
+            isPrivate = false,
+            userData = UserData(searchBrowsingHistory = true),
         ).first { it.searchSuggestions.isNotEmpty() }
         assertNotNull(enabled.urlAutocomplete)
         assertTrue(enabled.recentSearches.isNotEmpty())

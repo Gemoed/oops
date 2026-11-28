@@ -108,6 +108,9 @@ object LoreIcons {
     val LauncherPreview = R.drawable.ic_launcher_preview
 
     @DrawableRes
+    val Link = R.drawable.ic_link
+
+    @DrawableRes
     val LocationFilled = R.drawable.ic_location_filled
 
     @DrawableRes
@@ -157,6 +160,9 @@ object LoreIcons {
 
     @DrawableRes
     val ScreenSearch = R.drawable.ic_screen_search
+
+    @DrawableRes
+    val Search = R.drawable.ic_search
 
     @DrawableRes
     val SearchSparkleFilled = R.drawable.ic_search_sparkle_filled
