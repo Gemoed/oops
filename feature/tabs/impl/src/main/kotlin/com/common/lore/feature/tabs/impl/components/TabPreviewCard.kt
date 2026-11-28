@@ -145,10 +145,11 @@ internal fun TabPreviewCard(
     val host = remember(tab.url) { extractDisplayHost(tab.url) }
     val closeTabLabel = stringResource(R.string.feature_tabs_impl_close_tab)
 
-    val singleCloseThresholdPx = with(density) { 80.dp.toPx() }
-    val clearAllThresholdPx = with(density) { 120.dp.toPx() }
+    val singleCloseThresholdPx = with(density) { 140.dp.toPx() }
+    val clearAllThresholdPx = with(density) { 155.dp.toPx() }
+    val flingMinDragPx = with(density) { 44.dp.toPx() }
     val flingTargetPx = with(density) { (metrics.viewportHeight * 1.08f).toPx() }
-    val flingVelocityThresholdPx = -750f
+    val flingVelocityThresholdPx = -1250f
 
     val dragHeaderAlpha by animateFloatAsState(
         targetValue = if (isSingleSwipingUp) 0f else 1f,
@@ -245,7 +246,7 @@ internal fun TabPreviewCard(
                     if (mode == CardGestureMode.SingleSwipeUp) {
                         val velocityY = velocityTracker.calculateVelocity().y
                         val shouldDismiss = singleDragOffsetY.value < -singleCloseThresholdPx ||
-                            (velocityY < flingVelocityThresholdPx && singleDragOffsetY.value < -touchSlop)
+                            (velocityY < flingVelocityThresholdPx && singleDragOffsetY.value < -flingMinDragPx)
                         scope.launch {
                             if (shouldDismiss) {
                                 singleDragOffsetY.animateTo(
@@ -261,8 +262,8 @@ internal fun TabPreviewCard(
                                 singleDragOffsetY.animateTo(
                                     targetValue = 0f,
                                     animationSpec = spring(
-                                        dampingRatio = 0.82f,
-                                        stiffness = 750f,
+                                        dampingRatio = 0.60f,
+                                        stiffness = 560f,
                                     ),
                                 )
                             }

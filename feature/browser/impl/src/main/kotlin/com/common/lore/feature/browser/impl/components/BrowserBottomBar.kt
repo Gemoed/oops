@@ -17,6 +17,8 @@ package com.common.lore.feature.browser.impl.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,9 +60,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -151,20 +155,31 @@ fun PersistentBrowserBottomChrome(
         val barContainerHeight = BrowserBottomBarHeight + navBottomPadding
         val activeScrollBehavior = if (state.isTabSwitcherOpen) null else scrollBehavior
         val scrollTranslationY = activeScrollBehavior?.state?.heightOffset ?: 0f
+        val barSlideFraction by animateFloatAsState(
+            targetValue = if (state.isTabSwitcherOpen) 1f else 0f,
+            animationSpec = tween(durationMillis = 155, easing = FastOutSlowInEasing),
+            label = "bottomBarSlideFraction",
+        )
+        val isScrolledCollapsed = (activeScrollBehavior?.state?.collapsedFraction ?: 0f) > 0.05f
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barContainerHeight),
+                .height(barContainerHeight)
+                .clipToBounds(),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            // Base layer: stationary bottom-right Settings button uncovered as the bar slides down.
+            // Base layer: stationary bottom-right Settings button always present beneath the bar,
+            // naturally uncovered as the bar slides down and covered again as it slides up.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = navBottomPadding)
                     .height(BrowserBottomBarHeight)
                     .padding(horizontal = BrowserBottomBarHorizontalPadding)
+                    .graphicsLayer {
+                        alpha = if (isScrolledCollapsed) 0f else 1f
+                    }
                     .then(
                         if (state.isTabSwitcherOpen) {
                             Modifier
@@ -193,31 +208,38 @@ fun PersistentBrowserBottomChrome(
                 }
             }
 
-            // Sliding layer: outlined BottomAppBar container + left stacked previews + right arrow.
-            AnimatedVisibility(
-                visible = !state.isTabSwitcherOpen,
-                enter = slideInVertically(
-                    animationSpec = tween(
-                        durationMillis = 140,
-                        easing = BrowserStandardEasing,
+            // Sliding layer: always-composed opaque BottomAppBar container + outline + previews + arrow,
+            // gliding symmetrically downward on Tab Switcher entry and upward over Settings on exit.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = barSlideFraction * size.height
+                    }
+                    .then(
+                        if (state.isTabSwitcherOpen) {
+                            Modifier.clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        },
                     ),
-                ) { fullHeight -> fullHeight },
-                exit = slideOutVertically(
-                    animationSpec = tween(
-                        durationMillis = 120,
-                        easing = BrowserExitEasing,
-                    ),
-                ) { fullHeight -> fullHeight },
-                modifier = Modifier.fillMaxSize(),
             ) {
                 BrowserSlidingBarContainer(
                     activeTabCount = state.activeTabCount,
                     tabPreviews = state.tabPreviews,
                     isPrivate = state.isPrivate,
                     navBottomPadding = navBottomPadding,
-                    onOpenTabs = onOpenTabs,
-                    onOpenPageOptions = onOpenPageOptions,
-                    onSwipeToAdjacentTab = onSwipeToAdjacentTab,
+                    onOpenTabs = {
+                        if (!state.isTabSwitcherOpen) {
+                            onOpenTabs()
+                        }
+                    },
+                    onOpenPageOptions = {
+                        if (!state.isTabSwitcherOpen) {
+                            onOpenPageOptions()
+                        }
+                    },
+                    onSwipeToAdjacentTab = if (state.isTabSwitcherOpen) null else onSwipeToAdjacentTab,
                     scrollBehavior = activeScrollBehavior,
                 )
             }
