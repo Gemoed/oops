@@ -23,6 +23,8 @@ import com.common.lore.core.designsystem.theme.DarkDefaultColorScheme
 import com.common.lore.core.designsystem.theme.LightAndroidColorScheme
 import com.common.lore.core.designsystem.theme.LightDefaultColorScheme
 import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.designsystem.theme.bodyFontFamily
+import com.common.lore.core.designsystem.theme.displayFontFamily
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +70,30 @@ class ThemeTest {
         composeTestRule.setContent {
             LoreTheme(darkTheme = true, androidTheme = true) {
                 assertColorSchemesEqual(DarkAndroidColorScheme, MaterialTheme.colorScheme)
+            }
+        }
+    }
+
+    @Test
+    fun loreTheme_usesDisplayAndBodyFontFamilies() {
+        composeTestRule.setContent {
+            LoreTheme {
+                val typography = MaterialTheme.typography
+                assertEquals(displayFontFamily, typography.displayLarge.fontFamily)
+                assertEquals(displayFontFamily, typography.displayMedium.fontFamily)
+                assertEquals(displayFontFamily, typography.displaySmall.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineLarge.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineMedium.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineSmall.fontFamily)
+                assertEquals(displayFontFamily, typography.titleLarge.fontFamily)
+                assertEquals(displayFontFamily, typography.titleMedium.fontFamily)
+                assertEquals(displayFontFamily, typography.titleSmall.fontFamily)
+                assertEquals(bodyFontFamily, typography.bodyLarge.fontFamily)
+                assertEquals(bodyFontFamily, typography.bodyMedium.fontFamily)
+                assertEquals(bodyFontFamily, typography.bodySmall.fontFamily)
+                assertEquals(bodyFontFamily, typography.labelLarge.fontFamily)
+                assertEquals(bodyFontFamily, typography.labelMedium.fontFamily)
+                assertEquals(bodyFontFamily, typography.labelSmall.fontFamily)
             }
         }
     }
