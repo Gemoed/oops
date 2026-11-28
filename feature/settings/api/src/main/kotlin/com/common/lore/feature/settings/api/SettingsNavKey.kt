@@ -19,28 +19,34 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 /**
+ * Marker interface for all Settings destinations so [LoreApp] can layer Settings cleanly above the
+ * persistent bottom bar without dismissing or sliding the bottom bar container out of view.
+ */
+sealed interface SettingsDestinationNavKey : NavKey
+
+/**
  * Navigation 3 destination key for the browser settings screen.
  */
 @Serializable
-data object SettingsNavKey : NavKey
+data object SettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the search engine settings sub-page.
  */
 @Serializable
-data object SearchEngineSettingsNavKey : NavKey
+data object SearchEngineSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the appearance settings sub-page.
  */
 @Serializable
-data object AppearanceSettingsNavKey : NavKey
+data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the tracking protection settings sub-page.
  */
 @Serializable
-data object TrackingProtectionSettingsNavKey : NavKey
+data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the blocked content details sub-page of a tracking protection level.
@@ -48,67 +54,67 @@ data object TrackingProtectionSettingsNavKey : NavKey
 @Serializable
 data class TrackingProtectionInfoSettingsNavKey(
     val levelName: String,
-) : NavKey
+) : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the auto-archive inactive tabs settings sub-page.
  */
 @Serializable
-data object AutoArchiveSettingsNavKey : NavKey
+data object AutoArchiveSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the archived tabs settings sub-page.
  */
 @Serializable
-data object ArchiveSettingsNavKey : NavKey
+data object ArchiveSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the clear browsing data settings sub-page.
  */
 @Serializable
-data object ClearBrowsingDataSettingsNavKey : NavKey
+data object ClearBrowsingDataSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the search & address bar settings sub-page.
  */
 @Serializable
-data object SearchSettingsNavKey : NavKey
+data object SearchSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the custom app icon settings sub-page.
  */
 @Serializable
-data object AppIconSettingsNavKey : NavKey
+data object AppIconSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the gestures settings sub-page.
  */
 @Serializable
-data object GesturesSettingsNavKey : NavKey
+data object GesturesSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
  */
 @Serializable
-data object HttpsOnlySettingsNavKey : NavKey
+data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the DNS over HTTPS settings sub-page.
  */
 @Serializable
-data object DohSettingsNavKey : NavKey
+data object DohSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the global site permissions settings sub-page.
  */
 @Serializable
-data object SiteSettingsNavKey : NavKey
+data object SiteSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the autoplay policy settings sub-page.
  */
 @Serializable
-data object SiteAutoplaySettingsNavKey : NavKey
+data object SiteAutoplaySettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for a single site permission detail settings sub-page.
@@ -116,10 +122,10 @@ data object SiteAutoplaySettingsNavKey : NavKey
 @Serializable
 data class SitePermissionDetailNavKey(
     val permissionName: String,
-) : NavKey
+) : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the open links in apps settings sub-page.
  */
 @Serializable
-data object OpenLinksInAppsSettingsNavKey : NavKey
+data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey

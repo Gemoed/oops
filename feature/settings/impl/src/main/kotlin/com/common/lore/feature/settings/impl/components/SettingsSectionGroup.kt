@@ -58,6 +58,9 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.feature.settings.impl.R
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.rememberDynamicColorScheme
+import java.util.concurrent.ConcurrentHashMap
+
+private val SettingsBadgeColorCache = ConcurrentHashMap<Pair<ULong, Boolean>, Pair<Color, Color>>()
 
 /**
  * Labeled group of segmented list items with [ListItemDefaults.SegmentedGap] spacing.
@@ -97,17 +100,20 @@ internal fun SettingsIconBadge(
     tint: Color? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val dynamicScheme = seedColor?.let { seed ->
-        rememberDynamicColorScheme(
-            seedColor = seed,
-            isDark = isDark,
-            style = PaletteStyle.Vibrant,
-        )
-    }
-    val resolvedContainerColor = dynamicScheme?.primaryContainer ?: containerColor
-    val resolvedContentColor = when {
-        dynamicScheme != null -> if (isDark) dynamicScheme.onPrimary else dynamicScheme.onPrimaryContainer
-        else -> contentColor
+    val (resolvedContainerColor, resolvedContentColor) = if (seedColor != null) {
+        val cacheKey = seedColor.value to isDark
+        SettingsBadgeColorCache[cacheKey] ?: run {
+            val scheme = rememberDynamicColorScheme(
+                seedColor = seedColor,
+                isDark = isDark,
+                style = PaletteStyle.Vibrant,
+            )
+            val pair = scheme.primaryContainer to if (isDark) scheme.onPrimary else scheme.onPrimaryContainer
+            SettingsBadgeColorCache.putIfAbsent(cacheKey, pair)
+            pair
+        }
+    } else {
+        containerColor to contentColor
     }
 
     Surface(
@@ -163,7 +169,7 @@ internal fun SettingsSubPageScaffold(
                 title = {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
