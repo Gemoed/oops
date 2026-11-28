@@ -107,14 +107,14 @@ internal fun FindInPageBar(
                 enabled = state.totalMatches > 0,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.ExpandMore),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_find_next),
                 )
             }
 
             IconButton(onClick = onClose) {
                 Icon(
-                    painter = painterResource(LoreIcons.Close),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_find_close),
                 )
             }

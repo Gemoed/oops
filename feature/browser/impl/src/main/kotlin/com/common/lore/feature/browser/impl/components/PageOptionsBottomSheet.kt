@@ -110,11 +110,7 @@ internal fun PageOptionsBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PageActionTile(
-                    icon = if (isCurrentPageBookmarked) {
-                        LoreIcons.Bookmark
-                    } else {
-                        LoreIcons.BookmarkBorder
-                    },
+                    icon = LoreIcons.Add,
                     label = stringResource(
                         if (isCurrentPageBookmarked) {
                             R.string.feature_browser_impl_menu_remove_bookmark
@@ -128,7 +124,7 @@ internal fun PageOptionsBottomSheet(
                     modifier = Modifier.weight(1f),
                 )
                 PageActionTile(
-                    icon = LoreIcons.FindInPage,
+                    icon = LoreIcons.Add,
                     label = stringResource(R.string.feature_browser_impl_menu_find_in_page),
                     enabled = hasActivePage,
                     selected = session.findInPage.isActive,
@@ -136,7 +132,7 @@ internal fun PageOptionsBottomSheet(
                     modifier = Modifier.weight(1f),
                 )
                 PageActionTile(
-                    icon = LoreIcons.Share,
+                    icon = LoreIcons.Add,
                     label = stringResource(R.string.feature_browser_impl_menu_share),
                     enabled = hasActivePage,
                     selected = false,
@@ -144,7 +140,7 @@ internal fun PageOptionsBottomSheet(
                     modifier = Modifier.weight(1f),
                 )
                 PageActionTile(
-                    icon = LoreIcons.DesktopWindows,
+                    icon = LoreIcons.Add,
                     label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
                     enabled = hasActivePage,
                     selected = session.isDesktopMode,
@@ -166,22 +162,22 @@ internal fun PageOptionsBottomSheet(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ShortcutListRow(
-                            icon = LoreIcons.VisibilityOff,
+                            icon = LoreIcons.Add,
                             label = stringResource(R.string.feature_browser_impl_menu_new_private_tab),
                             onClick = onNewPrivateTab,
                         )
                         ShortcutListRow(
-                            icon = LoreIcons.History,
+                            icon = LoreIcons.Add,
                             label = stringResource(R.string.feature_browser_impl_menu_history),
                             onClick = onOpenHistory,
                         )
                         ShortcutListRow(
-                            icon = LoreIcons.Bookmark,
+                            icon = LoreIcons.Add,
                             label = stringResource(R.string.feature_browser_impl_menu_bookmarks),
                             onClick = onOpenBookmarks,
                         )
                         ShortcutListRow(
-                            icon = LoreIcons.Settings,
+                            icon = LoreIcons.SettingsFilled,
                             label = stringResource(R.string.feature_browser_impl_menu_settings),
                             onClick = onOpenSettings,
                         )
@@ -227,7 +223,7 @@ private fun PageOptionsUrlHeader(
                 enabled = hasActivePage && session.canGoBack,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.ArrowBack),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_back),
                 )
             }
@@ -236,7 +232,7 @@ private fun PageOptionsUrlHeader(
                 enabled = hasActivePage && session.canGoForward,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.ArrowForward),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_forward),
                 )
             }
@@ -252,7 +248,7 @@ private fun PageOptionsUrlHeader(
             ) {
                 if (hasActivePage && session.isSecure) {
                     Icon(
-                        painter = painterResource(LoreIcons.Lock),
+                        painter = painterResource(LoreIcons.Add),
                         contentDescription = stringResource(R.string.feature_browser_impl_secure_connection),
                         modifier = Modifier.size(15.dp),
                         tint = MaterialTheme.colorScheme.primary,
@@ -276,7 +272,7 @@ private fun PageOptionsUrlHeader(
                 enabled = hasActivePage,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.Link),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_menu_copy_link),
                 )
             }
@@ -286,7 +282,7 @@ private fun PageOptionsUrlHeader(
                 enabled = hasActivePage,
             ) {
                 Icon(
-                    painter = painterResource(if (session.isLoading) LoreIcons.Close else LoreIcons.Refresh),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(
                         if (session.isLoading) {
                             R.string.feature_browser_impl_stop

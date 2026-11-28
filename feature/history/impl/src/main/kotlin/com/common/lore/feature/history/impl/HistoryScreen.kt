@@ -139,7 +139,7 @@ internal fun HistoryScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            painter = painterResource(LoreIcons.ArrowBack),
+                            painter = painterResource(LoreIcons.Add),
                             contentDescription = stringResource(R.string.feature_history_impl_navigate_back),
                         )
                     }
@@ -187,13 +187,13 @@ internal fun HistoryScreen(
                             Text(text = stringResource(R.string.feature_history_impl_search_placeholder))
                         },
                         leadingIcon = {
-                            Icon(painter = painterResource(LoreIcons.Search), contentDescription = null)
+                            Icon(painter = painterResource(LoreIcons.Add), contentDescription = null)
                         },
                         trailingIcon = if (uiState.query.isNotEmpty()) {
                             {
                                 IconButton(onClick = onClearSearch) {
                                     Icon(
-                                        painter = painterResource(LoreIcons.Close),
+                                        painter = painterResource(LoreIcons.Add),
                                         contentDescription = stringResource(R.string.feature_history_impl_clear_search),
                                     )
                                 }

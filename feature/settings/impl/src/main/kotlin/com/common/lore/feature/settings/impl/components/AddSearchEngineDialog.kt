@@ -83,7 +83,7 @@ internal fun AddSearchEngineDialog(
                         {
                             IconButton(onClick = { nameState.clearText() }) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.Close),
+                                    painter = painterResource(LoreIcons.Add),
                                     contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                                 )
                             }
@@ -108,7 +108,7 @@ internal fun AddSearchEngineDialog(
                         {
                             IconButton(onClick = { urlState.clearText() }) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.Close),
+                                    painter = painterResource(LoreIcons.Add),
                                     contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                                 )
                             }

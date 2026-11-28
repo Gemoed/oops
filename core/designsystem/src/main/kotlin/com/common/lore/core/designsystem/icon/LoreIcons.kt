@@ -39,18 +39,6 @@ object LoreIcons {
     val ArchiveSettingsFilled = R.drawable.ic_archive_settings_filled
 
     @DrawableRes
-    val ArrowBack = R.drawable.ic_arrow_back
-
-    @DrawableRes
-    val ArrowForward = R.drawable.ic_arrow_forward
-
-    @DrawableRes
-    val Bookmark = R.drawable.ic_bookmark
-
-    @DrawableRes
-    val BookmarkBorder = R.drawable.ic_bookmark_add
-
-    @DrawableRes
     val BroomFilled = R.drawable.ic_broom_filled
 
     @DrawableRes
@@ -60,10 +48,10 @@ object LoreIcons {
     val ChevronLeft = R.drawable.ic_chevron_left
 
     @DrawableRes
-    val ClockFilled = R.drawable.ic_clock_filled
+    val ChevronUp = R.drawable.ic_chevron_up
 
     @DrawableRes
-    val Close = R.drawable.ic_close
+    val ClockFilled = R.drawable.ic_clock_filled
 
     @DrawableRes
     val ColorFilled = R.drawable.ic_color_filled
@@ -84,34 +72,16 @@ object LoreIcons {
     val DeleteFilled = R.drawable.ic_delete_filled
 
     @DrawableRes
-    val DeleteSweep = R.drawable.ic_delete_sweep
-
-    @DrawableRes
-    val DesktopWindows = R.drawable.ic_desktop_windows
-
-    @DrawableRes
     val Dismiss = R.drawable.ic_dismiss
 
     @DrawableRes
-    val ExpandLess = R.drawable.ic_keyboard_arrow_up
-
-    @DrawableRes
-    val ExpandMore = R.drawable.ic_keyboard_arrow_down
-
-    @DrawableRes
-    val FindInPage = R.drawable.ic_find_in_page
+    val ExpandLess = R.drawable.ic_chevron_up
 
     @DrawableRes
     val GlobeFilled = R.drawable.ic_globe_filled
 
     @DrawableRes
-    val GridView = R.drawable.ic_grid_view
-
-    @DrawableRes
     val HandDrawFilled = R.drawable.ic_hand_draw_filled
-
-    @DrawableRes
-    val History = R.drawable.ic_history
 
     @DrawableRes
     val ImageShadowFilled = R.drawable.ic_image_shadow_filled
@@ -126,25 +96,13 @@ object LoreIcons {
     val InfoFilled = R.drawable.ic_info_filled
 
     @DrawableRes
-    val KeyboardArrowUp = R.drawable.ic_keyboard_arrow_up
-
-    @DrawableRes
-    val Language = R.drawable.ic_language
-
-    @DrawableRes
     val LauncherPreview = R.drawable.ic_launcher_preview
-
-    @DrawableRes
-    val Link = R.drawable.ic_link
 
     @DrawableRes
     val LocationFilled = R.drawable.ic_location_filled
 
     @DrawableRes
     val LocationOffFilled = R.drawable.ic_location_off_filled
-
-    @DrawableRes
-    val Lock = R.drawable.ic_lock
 
     @DrawableRes
     val LogoBrave = R.drawable.logo_brave
@@ -180,16 +138,10 @@ object LoreIcons {
     val ProhibitedFilled = R.drawable.ic_prohibited_filled
 
     @DrawableRes
-    val Refresh = R.drawable.ic_refresh
-
-    @DrawableRes
     val RouterFilled = R.drawable.ic_router_filled
 
     @DrawableRes
     val RouterOffFilled = R.drawable.ic_router_off_filled
-
-    @DrawableRes
-    val Search = R.drawable.ic_search
 
     @DrawableRes
     val SearchSparkleFilled = R.drawable.ic_search_sparkle_filled
@@ -198,10 +150,7 @@ object LoreIcons {
     val ServerFilled = R.drawable.ic_server_filled
 
     @DrawableRes
-    val Settings = R.drawable.ic_settings
-
-    @DrawableRes
-    val Share = R.drawable.ic_share
+    val SettingsFilled = R.drawable.ic_settings_filled
 
     @DrawableRes
     val ShapesFilled = R.drawable.ic_shapes_filled
@@ -225,9 +174,6 @@ object LoreIcons {
     val SpeakerOffFilled = R.drawable.ic_speaker_off_filled
 
     @DrawableRes
-    val Tab = R.drawable.ic_tab
-
-    @DrawableRes
     val TabDesktopFilled = R.drawable.ic_tab_desktop_filled
 
     @DrawableRes
@@ -244,12 +190,6 @@ object LoreIcons {
 
     @DrawableRes
     val VideoOffFilled = R.drawable.ic_video_off_filled
-
-    @DrawableRes
-    val ViewCarousel = R.drawable.ic_view_carousel
-
-    @DrawableRes
-    val VisibilityOff = R.drawable.ic_visibility_off
 
     @DrawableRes
     val WifiFilled = R.drawable.ic_wifi_filled
