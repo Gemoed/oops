@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -107,6 +108,7 @@ private val BottomBarPillHeight = 48.dp
 @Immutable
 data class BrowserChromeVisibilityState(
     val isVisible: Boolean = false,
+    val hasOpenTabs: Boolean = false,
     val isTabSwitcherOpen: Boolean = false,
     val isPrivate: Boolean = false,
     val activeTabCount: Int = 0,
@@ -116,12 +118,13 @@ data class BrowserChromeVisibilityState(
 /**
  * Persistent bottom chrome layer shared between the Browser screen and Tab Switcher:
  * - Base layer: Bottom-right Settings wide small [IconButton] sitting beneath the right bar slot,
- *   smoothly uncovered as the bar container slides down into the Tab Switcher.
+ *   uncovered whenever the bar container is hidden (Tab Switcher or No Open Tabs).
  * - Sliding layer: Compact (`<= 64.dp`) [BottomAppBar] container carrying the left
  *   [StackedTabPreviewsButton] and right Page Options wide small [IconButton], sliding vertically
- *   downward out of view on Tab Switcher entry and upward on exit.
+ *   downward out of view on Tab Switcher entry or No Open Tabs and upward once a tab is open.
  * - Stationary center slot: Wide pill `+` [NewTabSearchPillButton] that stays anchored (`0.dp`
- *   jump) across Browser <-> Tab Switcher transitions and follows scroll-to-hide only on Browser.
+ *   jump) across Browser <-> Tab Switcher <-> No Open Tabs transitions and follows scroll-to-hide
+ *   only on active pages.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,8 +138,12 @@ fun PersistentBrowserBottomChrome(
     scrollBehavior: BottomAppBarScrollBehavior? = null,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(state.isTabSwitcherOpen, scrollBehavior) {
-        if (state.isTabSwitcherOpen) {
+    val isBarContainerHidden = state.isTabSwitcherOpen || !state.hasOpenTabs
+    val isSettingsVisibleAndInteractive = isBarContainerHidden
+    val isNoOpenTabsBackdropChrome = !state.hasOpenTabs && !state.isTabSwitcherOpen
+
+    LaunchedEffect(isBarContainerHidden, scrollBehavior) {
+        if (isBarContainerHidden) {
             scrollBehavior?.state?.heightOffset = 0f
         }
     }
@@ -153,10 +160,10 @@ fun PersistentBrowserBottomChrome(
     ) {
         val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barContainerHeight = BrowserBottomBarHeight + navBottomPadding
-        val activeScrollBehavior = if (state.isTabSwitcherOpen) null else scrollBehavior
+        val activeScrollBehavior = if (isBarContainerHidden) null else scrollBehavior
         val scrollTranslationY = activeScrollBehavior?.state?.heightOffset ?: 0f
         val barSlideFraction by animateFloatAsState(
-            targetValue = if (state.isTabSwitcherOpen) 1f else 0f,
+            targetValue = if (isBarContainerHidden) 1f else 0f,
             animationSpec = tween(durationMillis = 155, easing = FastOutSlowInEasing),
             label = "bottomBarSlideFraction",
         )
@@ -170,7 +177,7 @@ fun PersistentBrowserBottomChrome(
             contentAlignment = Alignment.BottomCenter,
         ) {
             // Base layer: stationary bottom-right Settings button always present beneath the bar,
-            // naturally uncovered as the bar slides down and covered again as it slides up.
+            // uncovered whenever the bar container is hidden (Tab Switcher or No Open Tabs).
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -181,7 +188,7 @@ fun PersistentBrowserBottomChrome(
                         alpha = if (isScrolledCollapsed) 0f else 1f
                     }
                     .then(
-                        if (state.isTabSwitcherOpen) {
+                        if (isSettingsVisibleAndInteractive) {
                             Modifier
                         } else {
                             Modifier.clearAndSetSemantics {}
@@ -197,19 +204,24 @@ fun PersistentBrowserBottomChrome(
                 ) {
                     BottomBarWideIconButton(
                         onClick = {
-                            if (state.isTabSwitcherOpen) {
+                            if (isSettingsVisibleAndInteractive) {
                                 onOpenSettings()
                             }
                         },
+                        enabled = isSettingsVisibleAndInteractive,
                         iconRes = LoreIcons.SettingsFilled,
                         contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = if (isNoOpenTabsBackdropChrome) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     )
                 }
             }
 
             // Sliding layer: always-composed opaque BottomAppBar container + outline + previews + arrow,
-            // gliding symmetrically downward on Tab Switcher entry and upward over Settings on exit.
+            // gliding symmetrically downward when hidden and upward over Settings when tabs open.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -217,7 +229,7 @@ fun PersistentBrowserBottomChrome(
                         translationY = barSlideFraction * size.height
                     }
                     .then(
-                        if (state.isTabSwitcherOpen) {
+                        if (isBarContainerHidden) {
                             Modifier.clearAndSetSemantics {}
                         } else {
                             Modifier
@@ -230,21 +242,21 @@ fun PersistentBrowserBottomChrome(
                     isPrivate = state.isPrivate,
                     navBottomPadding = navBottomPadding,
                     onOpenTabs = {
-                        if (!state.isTabSwitcherOpen) {
+                        if (!isBarContainerHidden) {
                             onOpenTabs()
                         }
                     },
                     onOpenPageOptions = {
-                        if (!state.isTabSwitcherOpen) {
+                        if (!isBarContainerHidden) {
                             onOpenPageOptions()
                         }
                     },
-                    onSwipeToAdjacentTab = if (state.isTabSwitcherOpen) null else onSwipeToAdjacentTab,
+                    onSwipeToAdjacentTab = if (isBarContainerHidden) null else onSwipeToAdjacentTab,
                     scrollBehavior = activeScrollBehavior,
                 )
             }
 
-            // Stationary center `+` pill button: anchored in place across Browser <-> Tab Switcher.
+            // Stationary center `+` pill button: anchored in place across Browser <-> Tab Switcher <-> No Open Tabs.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,6 +267,7 @@ fun PersistentBrowserBottomChrome(
             ) {
                 NewTabSearchPillButton(
                     isPrivate = state.isPrivate,
+                    isNoOpenTabsBackdrop = isNoOpenTabsBackdropChrome,
                     onClick = onOpenNewTabSearch,
                 )
             }
@@ -632,17 +645,18 @@ private fun NewTabSearchPillButton(
     isPrivate: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isNoOpenTabsBackdrop: Boolean = false,
 ) {
     val description = stringResource(R.string.feature_browser_impl_new_tab_search_button)
-    val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
+    val pillContainerColor = when {
+        isNoOpenTabsBackdrop -> Color.White.copy(alpha = 0.16f)
+        isPrivate -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.primaryContainer
     }
-    val pillContentColor = if (isPrivate) {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val pillContentColor = when {
+        isNoOpenTabsBackdrop -> Color.White
+        isPrivate -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
     }
 
     BottomBarPillButton(
@@ -773,9 +787,39 @@ private fun PersistentBrowserBottomChromeTabSwitcherPreview() {
             PersistentBrowserBottomChrome(
                 state = BrowserChromeVisibilityState(
                     isVisible = true,
+                    hasOpenTabs = true,
                     isTabSwitcherOpen = true,
                     isPrivate = false,
                     activeTabCount = 2,
+                ),
+                onOpenTabs = {},
+                onOpenNewTabSearch = {},
+                onOpenPageOptions = {},
+                onOpenSettings = {},
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun BrowserBottomBarNoOpenTabsPreview() {
+    LoreTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
+            PersistentBrowserBottomChrome(
+                state = BrowserChromeVisibilityState(
+                    isVisible = true,
+                    hasOpenTabs = false,
+                    isTabSwitcherOpen = false,
+                    isPrivate = false,
+                    activeTabCount = 0,
                 ),
                 onOpenTabs = {},
                 onOpenNewTabSearch = {},

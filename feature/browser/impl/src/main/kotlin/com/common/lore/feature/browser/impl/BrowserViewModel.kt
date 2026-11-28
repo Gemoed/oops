@@ -82,11 +82,10 @@ sealed interface BrowserUiState {
         val session: BrowserSessionState = BrowserSessionState(),
         val selectedTabId: String? = null,
         val activeInteraction: BrowserInteractionRequest? = null,
-        val isEmptyStart: Boolean = true,
+        val hasOpenTabs: Boolean = false,
         val activeTabCount: Int = 0,
         val tabPreviews: List<TabSummary> = emptyList(),
         val isCurrentPageBookmarked: Boolean = false,
-        val startBookmarks: List<BookmarkItem> = emptyList(),
         val searchSheet: SearchSheetState? = null,
         val isPageOptionsOpen: Boolean = false,
         val hasActivePage: Boolean = false,
@@ -187,8 +186,7 @@ class BrowserViewModel @Inject constructor(
             snapshot = core.tabsSnapshot,
             autoArchiveDuration = core.userData.autoArchiveDuration,
         )
-        val isEmptyStart = core.tabsSnapshot.selectedTabId == null ||
-            (core.session.currentUrl.isBlank() && !core.session.isLoading && core.session.error == null)
+        val hasOpenTabs = partitioned.activeTabs.isNotEmpty() || partitioned.privateTabs.isNotEmpty()
         val currentModeTabs = if (core.session.isPrivate) {
             partitioned.privateTabs
         } else {
@@ -211,14 +209,13 @@ class BrowserViewModel @Inject constructor(
             session = core.session,
             selectedTabId = core.tabsSnapshot.selectedTabId,
             activeInteraction = core.interaction,
-            isEmptyStart = isEmptyStart,
+            hasOpenTabs = hasOpenTabs,
             activeTabCount = tabCount,
             tabPreviews = tabPreviews,
             isCurrentPageBookmarked = overlay.isBookmarked,
-            startBookmarks = overlay.bookmarks,
             searchSheet = searchSheetState,
             isPageOptionsOpen = overlay.isPageOptionsOpen,
-            hasActivePage = !isEmptyStart && core.session.currentUrl.isNotBlank(),
+            hasActivePage = hasOpenTabs && core.session.currentUrl.isNotBlank(),
             pullToRefreshEnabled = core.userData.pullToRefreshEnabled,
             scrollToHideToolbarEnabled = core.userData.scrollToHideToolbarEnabled,
             swipeAddressBarToSwitchTabsEnabled = core.userData.swipeAddressBarToSwitchTabsEnabled,
@@ -355,10 +352,6 @@ class BrowserViewModel @Inject constructor(
         val currentDesktop = controller.sessionState.value.isDesktopMode
         isPageOptionsOpen.value = false
         controller.setDesktopMode(!currentDesktop)
-    }
-
-    fun onBookmarkClick(bookmark: BookmarkItem) {
-        controller.openUrlInActiveOrNewTab(bookmark.url)
     }
 
     fun onToggleBookmark() {
