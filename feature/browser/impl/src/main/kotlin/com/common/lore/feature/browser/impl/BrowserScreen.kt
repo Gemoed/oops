@@ -544,7 +544,7 @@ internal fun BrowserScreen(
                         if (isSharedTransitionActive) {
                             keepPostTransitionCover = true
                         } else if (keepPostTransitionCover) {
-                            delay(120L)
+                            delay(70L)
                             keepPostTransitionCover = false
                         }
                     }
@@ -553,14 +553,14 @@ internal fun BrowserScreen(
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showSnapshotCover,
                         enter = EnterTransition.None,
-                        exit = fadeOut(animationSpec = tween(durationMillis = 100)),
+                        exit = fadeOut(animationSpec = tween(durationMillis = 75)),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (transitionBitmap != null && !session.isPrivate) {
                             Image(
                                 bitmap = transitionBitmap,
                                 contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.FillWidth,
                                 alignment = Alignment.TopCenter,
                                 modifier = Modifier.fillMaxSize(),
                             )

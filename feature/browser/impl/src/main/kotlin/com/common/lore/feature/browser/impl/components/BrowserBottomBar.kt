@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
@@ -49,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -139,11 +140,11 @@ fun PersistentBrowserBottomChrome(
     AnimatedVisibility(
         visible = state.isVisible,
         enter = slideInVertically(
-            animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
-        ) { it } + fadeIn(animationSpec = tween(durationMillis = 150, easing = BrowserStandardEasing)),
+            animationSpec = tween(durationMillis = 150, easing = BrowserStandardEasing),
+        ) { it } + fadeIn(animationSpec = tween(durationMillis = 110, easing = BrowserStandardEasing)),
         exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 170, easing = BrowserExitEasing),
-        ) { it } + fadeOut(animationSpec = tween(durationMillis = 120)),
+            animationSpec = tween(durationMillis = 130, easing = BrowserExitEasing),
+        ) { it } + fadeOut(animationSpec = tween(durationMillis = 90)),
         modifier = modifier.fillMaxWidth(),
     ) {
         val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -183,14 +184,14 @@ fun PersistentBrowserBottomChrome(
                         visible = state.isTabSwitcherOpen,
                         enter = fadeIn(
                             animationSpec = tween(
-                                durationMillis = 130,
-                                delayMillis = 40,
+                                durationMillis = 100,
+                                delayMillis = 25,
                                 easing = BrowserStandardEasing,
                             ),
                         ),
                         exit = fadeOut(
                             animationSpec = tween(
-                                durationMillis = 90,
+                                durationMillis = 75,
                                 easing = BrowserExitEasing,
                             ),
                         ),
@@ -211,13 +212,13 @@ fun PersistentBrowserBottomChrome(
                 visible = !state.isTabSwitcherOpen,
                 enter = slideInVertically(
                     animationSpec = tween(
-                        durationMillis = 200,
+                        durationMillis = 140,
                         easing = BrowserStandardEasing,
                     ),
                 ) { fullHeight -> fullHeight },
                 exit = slideOutVertically(
                     animationSpec = tween(
-                        durationMillis = 170,
+                        durationMillis = 120,
                         easing = BrowserExitEasing,
                     ),
                 ) { fullHeight -> fullHeight },
@@ -315,7 +316,6 @@ private fun BrowserSlidingBarContainer(
         MaterialTheme.colorScheme.onSurface
     }
     val outlineColor = lerp(containerColor, contentColor, 0.16f)
-    val barShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
     BottomAppBar(
         modifier = modifier
@@ -357,45 +357,53 @@ private fun BrowserSlidingBarContainer(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            shape = barShape,
+            shape = RectangleShape,
             color = containerColor,
             contentColor = contentColor,
             tonalElevation = 3.dp,
-            border = BorderStroke(1.dp, outlineColor),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = navBottomPadding)
-                    .padding(horizontal = BrowserBottomBarHorizontalPadding),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
+            Box(modifier = Modifier.fillMaxSize()) {
+                HorizontalDivider(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter),
+                    thickness = 1.dp,
+                    color = outlineColor,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = navBottomPadding)
+                        .padding(horizontal = BrowserBottomBarHorizontalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StackedTabPreviewsButton(
-                        tabPreviews = tabPreviews,
-                        totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
-                        isPrivate = isPrivate,
-                        barContainerColor = containerColor,
-                        contentColor = contentColor,
-                        onClick = onOpenTabs,
-                    )
-                }
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        StackedTabPreviewsButton(
+                            tabPreviews = tabPreviews,
+                            totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
+                            isPrivate = isPrivate,
+                            barContainerColor = containerColor,
+                            contentColor = contentColor,
+                            onClick = onOpenTabs,
+                        )
+                    }
 
-                Spacer(modifier = Modifier.width(BottomBarPillWidth))
+                    Spacer(modifier = Modifier.width(BottomBarPillWidth))
 
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    BottomBarWideIconButton(
-                        onClick = onOpenPageOptions,
-                        iconRes = LoreIcons.ChevronUp,
-                        contentDescription = stringResource(R.string.feature_browser_impl_page_options_button),
-                        tint = contentColor,
-                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        BottomBarWideIconButton(
+                            onClick = onOpenPageOptions,
+                            iconRes = LoreIcons.ChevronUp,
+                            contentDescription = stringResource(R.string.feature_browser_impl_page_options_button),
+                            tint = contentColor,
+                        )
+                    }
                 }
             }
         }

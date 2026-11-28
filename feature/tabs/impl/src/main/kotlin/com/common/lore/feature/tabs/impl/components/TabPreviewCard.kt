@@ -150,7 +150,7 @@ internal fun TabPreviewCard(
 
     val effectiveHeaderAlpha by animateFloatAsState(
         targetValue = if (isSingleSwipingUp) 0f else headerAlpha,
-        animationSpec = tween(durationMillis = 110, easing = BrowserStandardEasing),
+        animationSpec = tween(durationMillis = 85, easing = BrowserStandardEasing),
         label = "tabCardHeaderAlpha",
     )
 
@@ -249,7 +249,7 @@ internal fun TabPreviewCard(
                                 singleDragOffsetY.animateTo(
                                     targetValue = -flingTargetPx,
                                     animationSpec = tween(
-                                        durationMillis = 150,
+                                        durationMillis = 115,
                                         easing = BrowserAccelerateEasing,
                                     ),
                                 )
@@ -259,8 +259,8 @@ internal fun TabPreviewCard(
                                 singleDragOffsetY.animateTo(
                                     targetValue = 0f,
                                     animationSpec = spring(
-                                        dampingRatio = 0.80f,
-                                        stiffness = 500f,
+                                        dampingRatio = 0.82f,
+                                        stiffness = 750f,
                                     ),
                                 )
                             }
@@ -283,16 +283,16 @@ internal fun TabPreviewCard(
                 with(navVisibilityScope) {
                     Modifier.animateEnterExit(
                         enter = slideInVertically(
-                            animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
+                            animationSpec = tween(durationMillis = 130, easing = BrowserStandardEasing),
                         ) { -it / 2 } + fadeIn(
                             animationSpec = tween(
-                                durationMillis = 150,
-                                delayMillis = 30,
+                                durationMillis = 110,
+                                delayMillis = 20,
                                 easing = BrowserStandardEasing,
                             ),
                         ),
                         exit = fadeOut(
-                            animationSpec = tween(durationMillis = 100, easing = BrowserStandardEasing),
+                            animationSpec = tween(durationMillis = 80, easing = BrowserStandardEasing),
                         ),
                     )
                 }
@@ -373,7 +373,7 @@ internal fun TabPreviewCard(
                             Image(
                                 bitmap = cachedBitmap,
                                 contentDescription = tab.displayTitleOrNull(),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.FillWidth,
                                 alignment = Alignment.TopCenter,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -389,7 +389,7 @@ internal fun TabPreviewCard(
                                 SubcomposeAsyncImage(
                                     model = request,
                                     contentDescription = tab.displayTitleOrNull(),
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.FillWidth,
                                     alignment = Alignment.TopCenter,
                                     modifier = Modifier.fillMaxSize(),
                                     loading = {

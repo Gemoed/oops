@@ -36,7 +36,7 @@ data class OverviewTabCardMetrics(
 
 private const val MIN_VIEWPORT_ASPECT_RATIO = 0.42f
 private const val MAX_VIEWPORT_ASPECT_RATIO = 1.8f
-private const val PORTRAIT_WIDTH_FRACTION = 0.64f
+private const val PORTRAIT_WIDTH_FRACTION = 0.61f
 private const val PORTRAIT_MAX_WIDTH_FRACTION = 0.84f
 private const val LANDSCAPE_HEIGHT_FRACTION = 0.72f
 private const val LANDSCAPE_MAX_WIDTH_FRACTION = 0.62f

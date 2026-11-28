@@ -66,7 +66,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -224,22 +223,15 @@ internal fun TabsSheetScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                val windowInfo = LocalWindowInfo.current
                 val density = LocalDensity.current
                 val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val containerSize = windowInfo.containerSize
-                val viewportWidth = with(density) {
-                    containerSize.width.takeIf { it > 0 }?.toDp() ?: maxWidth
-                }
-                val viewportHeight = with(density) {
-                    containerSize.height.takeIf { it > 0 }?.toDp() ?: maxHeight
-                }
-                val metrics = remember(maxWidth, maxHeight, viewportWidth, viewportHeight, statusBarTopPadding) {
+                val browserViewportHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp)
+                val metrics = remember(maxWidth, browserViewportHeight) {
                     calculateOverviewTabCardMetrics(
                         availableWidth = maxWidth,
-                        availableHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp),
-                        viewportWidth = viewportWidth,
-                        viewportHeight = viewportHeight,
+                        availableHeight = browserViewportHeight,
+                        viewportWidth = maxWidth,
+                        viewportHeight = browserViewportHeight,
                         headerClearance = 56.dp,
                     )
                 }
@@ -332,7 +324,7 @@ internal fun TabsSheetScreen(
                                         ),
                                     ) { fullWidth -> if (fromLeft) -fullWidth / 3 else fullWidth / 3 } + fadeIn(
                                         animationSpec = tween(
-                                            durationMillis = 160,
+                                            durationMillis = 120,
                                             easing = BrowserStandardEasing,
                                         ),
                                     ),
@@ -343,7 +335,7 @@ internal fun TabsSheetScreen(
                                         ),
                                     ) { fullWidth -> if (fromLeft) -fullWidth / 3 else fullWidth / 3 } + fadeOut(
                                         animationSpec = tween(
-                                            durationMillis = 130,
+                                            durationMillis = 100,
                                             easing = BrowserStandardEasing,
                                         ),
                                     ),
@@ -431,7 +423,7 @@ internal fun TabsSheetScreen(
                                             closingReflowOffsetX.animateTo(
                                                 targetValue = 0f,
                                                 animationSpec = tween(
-                                                    durationMillis = 180,
+                                                    durationMillis = 135,
                                                     easing = BrowserStandardEasing,
                                                 ),
                                             )
@@ -463,7 +455,7 @@ internal fun TabsSheetScreen(
                                                 gatherReleaseAnimY.animateTo(
                                                     targetValue = -availableHeightPx * 1.1f,
                                                     animationSpec = tween(
-                                                        durationMillis = 180,
+                                                        durationMillis = 140,
                                                         easing = BrowserStandardEasing,
                                                     ),
                                                 )
@@ -473,8 +465,8 @@ internal fun TabsSheetScreen(
                                                 gatherReleaseAnimY.animateTo(
                                                     targetValue = 0f,
                                                     animationSpec = spring(
-                                                        dampingRatio = 0.85f,
-                                                        stiffness = Spring.StiffnessMedium,
+                                                        dampingRatio = 0.88f,
+                                                        stiffness = 700f,
                                                     ),
                                                 )
                                             }
