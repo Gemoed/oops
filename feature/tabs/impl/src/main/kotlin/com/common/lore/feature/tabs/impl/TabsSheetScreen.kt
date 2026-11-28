@@ -274,16 +274,24 @@ internal fun TabsSheetScreen(
                     }
 
                     val isGathered = gatherState !is TabGatherGestureState.Resting
+                    var lastGatherAnchorId by remember { mutableStateOf<String?>(null) }
                     val gatherProgress by animateFloatAsState(
                         targetValue = if (isGathered) 1f else 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.90f,
-                            stiffness = Spring.StiffnessMedium,
+                            dampingRatio = 0.88f,
+                            stiffness = 520f,
                         ),
                         label = "tabGatherProgress",
                     )
+                    val isVisuallyGathered = isGathered || gatherProgress > 0.002f
+                    LaunchedEffect(isGathered, gatherProgress) {
+                        if (!isGathered && gatherProgress <= 0.002f) {
+                            lastGatherAnchorId = null
+                        }
+                    }
 
                     val activeAnchorId = (gatherState as? TabGatherGestureState.Gathered)?.anchorTabId
+                        ?: lastGatherAnchorId?.takeIf { isVisuallyGathered }
                         ?: displayTabs.getOrNull(pagerState.currentPage)?.id
                     val anchorPage = remember(displayTabs, activeAnchorId, pagerState.currentPage) {
                         displayTabs.indexOfFirst { it.id == activeAnchorId }
@@ -306,7 +314,7 @@ internal fun TabsSheetScreen(
                         key = { displayTabs[it].id },
                     ) { page ->
                         val tab = displayTabs[page]
-                        val isAnchorCard = isGathered && tab.id == activeAnchorId
+                        val isAnchorCard = isVisuallyGathered && tab.id == activeAnchorId
                         val relativePage = page - anchorPage
                         val distance = abs(relativePage).coerceAtLeast(1)
 
@@ -347,7 +355,7 @@ internal fun TabsSheetScreen(
 
                         val cardZIndex = when {
                             isAnchorCard -> 10f
-                            isGathered -> (5f - distance).coerceAtLeast(0f)
+                            isVisuallyGathered -> (5f - distance).coerceAtLeast(0f)
                             else -> 0f
                         }
 
@@ -399,7 +407,7 @@ internal fun TabsSheetScreen(
                                 tab = tab,
                                 isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
-                                headerAlpha = { if (isGathered) 1f - gatherProgress else 1f },
+                                headerAlpha = { if (isVisuallyGathered) 1f - gatherProgress else 1f },
                                 isPagerScrolling = { pagerState.isScrollInProgress },
                                 onClick = {
                                     if (gatherState is TabGatherGestureState.Resting) {
@@ -433,6 +441,7 @@ internal fun TabsSheetScreen(
                                 },
                                 onGatherStart = {
                                     scope.launch { gatherReleaseAnimY.snapTo(0f) }
+                                    lastGatherAnchorId = tab.id
                                     gatherState = TabGatherGestureState.Gathered(
                                         anchorTabId = tab.id,
                                         dragOffsetY = 0f,

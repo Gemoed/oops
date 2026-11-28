@@ -87,7 +87,17 @@ class NavigationState(
 @Composable
 fun NavigationState.toEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
-): SnapshotStateList<NavEntry<NavKey>> {
+): SnapshotStateList<NavEntry<NavKey>> = toKeyedEntries(entryProvider)
+    .map { it.second }
+    .toMutableStateList()
+
+/**
+ * Converts [NavigationState] back stacks into decorated [NavEntry] items paired with their source [NavKey].
+ */
+@Composable
+fun NavigationState.toKeyedEntries(
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+): List<Pair<NavKey, NavEntry<NavKey>>> {
     val decoratedEntries = subStacks.mapValues { (_, stack) ->
         val decorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
@@ -100,9 +110,9 @@ fun NavigationState.toEntries(
         )
     }
 
-    return stacksInUse
-        .flatMap { decoratedEntries[it] ?: emptyList() }
-        .toMutableStateList()
+    val keys = stacksInUse.flatMap { subStacks[it] ?: emptyList() }
+    val entries = stacksInUse.flatMap { decoratedEntries[it] ?: emptyList() }
+    return keys.zip(entries)
 }
 
 private val NavigationState.stacksInUse: List<NavKey>

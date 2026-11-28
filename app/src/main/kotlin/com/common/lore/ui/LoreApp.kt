@@ -15,8 +15,18 @@
  */
 package com.common.lore.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,19 +45,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.common.lore.R
 import com.common.lore.core.designsystem.theme.LoreBackground
-import com.common.lore.core.navigation.toEntries
+import com.common.lore.core.navigation.toKeyedEntries
+import com.common.lore.core.ui.BrowserExitEasing
+import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.impl.BrowserPersistentChromeHost
@@ -58,6 +74,7 @@ import com.common.lore.feature.browser.impl.navigation.browserEntry
 import com.common.lore.feature.history.api.BookmarksNavKey
 import com.common.lore.feature.history.api.HistoryNavKey
 import com.common.lore.feature.history.impl.navigation.historyEntries
+import com.common.lore.feature.settings.api.SettingsDestinationNavKey
 import com.common.lore.feature.settings.api.SettingsNavKey
 import com.common.lore.feature.settings.impl.navigation.settingsEntries
 import com.common.lore.feature.tabs.api.TabsNavKey
@@ -84,8 +101,12 @@ fun LoreApp(
         val browserUiState by browserViewModel.uiState.collectAsStateWithLifecycle()
         val browserActiveState = browserUiState as? BrowserUiState.Active
         val currentKey = appState.navigationState.currentKey
-        val isBrowserRoute = currentKey == BrowserNavKey
-        val isTabSwitcherRoute = currentKey == TabsNavKey
+        val isSettingsKey = currentKey is SettingsDestinationNavKey
+        val nonSettingsCurrentKey = appState.navigationState.currentSubStack
+            .lastOrNull { it !is SettingsDestinationNavKey }
+            ?: appState.navigationState.startKey
+        val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
+        val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
         val isFullscreen = browserActiveState?.session?.isFullscreen == true
         val scrollToHideEnabled = browserActiveState?.scrollToHideToolbarEnabled == true
         val bottomBarScrollBehavior = if (scrollToHideEnabled) {
@@ -116,7 +137,7 @@ fun LoreApp(
             contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
-                val bottomClearance = if ((isBrowserRoute || isTabSwitcherRoute) && !isFullscreen) {
+                val bottomClearance = if ((isBrowserRoute || isTabSwitcherRoute) && !isSettingsKey && !isFullscreen) {
                     BrowserBottomBarHeight
                 } else {
                     0.dp
@@ -194,10 +215,36 @@ fun LoreApp(
                             )
                         }
 
+                        val keyedEntries = appState.navigationState.toKeyedEntries(entryProvider)
+                        val baseEntries = remember(keyedEntries) {
+                            keyedEntries
+                                .filterNot { (key, _) -> key is SettingsDestinationNavKey }
+                                .map { it.second }
+                                .toMutableStateList()
+                        }
+                        val settingsEntries = remember(keyedEntries) {
+                            keyedEntries
+                                .filter { (key, _) -> key is SettingsDestinationNavKey }
+                                .map { it.second }
+                                .toMutableStateList()
+                        }
+                        val isSettingsOpen = settingsEntries.isNotEmpty()
+                        var exitSettingsEntries by remember {
+                            mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
+                        }
+                        if (isSettingsOpen) {
+                            exitSettingsEntries = settingsEntries.toList()
+                        }
+                        val displayedSettingsEntries = if (isSettingsOpen) {
+                            settingsEntries
+                        } else {
+                            exitSettingsEntries
+                        }
+
                         NavDisplay(
-                            entries = appState.navigationState.toEntries(entryProvider),
+                            entries = baseEntries,
                             onBack = {
-                                if (appState.navigationState.currentKey != BrowserNavKey) {
+                                if (!isSettingsOpen && appState.navigationState.currentKey != BrowserNavKey) {
                                     appState.navigator.goBack()
                                 }
                             },
@@ -216,6 +263,75 @@ fun LoreApp(
                                 }
                             },
                         )
+
+                        AnimatedVisibility(
+                            visible = isSettingsOpen && displayedSettingsEntries.isNotEmpty(),
+                            enter = fadeIn(
+                                animationSpec = tween(
+                                    durationMillis = 155,
+                                    easing = BrowserStandardEasing,
+                                ),
+                            ) + slideInVertically(
+                                animationSpec = tween(
+                                    durationMillis = 170,
+                                    easing = BrowserStandardEasing,
+                                ),
+                            ) { fullHeight -> fullHeight / 14 },
+                            exit = fadeOut(
+                                animationSpec = tween(
+                                    durationMillis = 140,
+                                    easing = BrowserExitEasing,
+                                ),
+                            ) + slideOutVertically(
+                                animationSpec = tween(
+                                    durationMillis = 150,
+                                    easing = BrowserExitEasing,
+                                ),
+                            ) { fullHeight -> fullHeight / 14 },
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            if (displayedSettingsEntries.isNotEmpty()) {
+                                BackHandler(enabled = isSettingsOpen && settingsEntries.size == 1) {
+                                    appState.navigator.goBack()
+                                }
+                                LoreBackground(modifier = Modifier.fillMaxSize()) {
+                                    NavDisplay(
+                                        entries = displayedSettingsEntries,
+                                        onBack = {
+                                            if (appState.navigationState.currentKey != BrowserNavKey) {
+                                                appState.navigator.goBack()
+                                            }
+                                        },
+                                        transitionSpec = {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { it / 4 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { -it / 6 } +
+                                                    fadeOut(tween(120, easing = BrowserExitEasing))
+                                                )
+                                        },
+                                        popTransitionSpec = {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { -it / 6 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { it / 4 } +
+                                                    fadeOut(tween(140, easing = BrowserExitEasing))
+                                                )
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
