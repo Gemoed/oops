@@ -78,6 +78,9 @@ object LoreIcons {
     val Dismiss = R.drawable.ic_dismiss
 
     @DrawableRes
+    val DismissCircleFilled = R.drawable.ic_dismiss_circle_filled
+
+    @DrawableRes
     val ExpandLess = R.drawable.ic_chevron_up
 
     @DrawableRes
@@ -88,6 +91,9 @@ object LoreIcons {
 
     @DrawableRes
     val ImageShadowFilled = R.drawable.ic_image_shadow_filled
+
+    @DrawableRes
+    val Incognito = R.drawable.ic_incognito
 
     @DrawableRes
     val IncognitoFilled = R.drawable.ic_incognito_filled
