@@ -25,7 +25,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.common.lore.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
-import com.common.lore.core.ui.BrowserSpatialEaseOut
+import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.feature.tabs.api.TabsNavKey
 import com.common.lore.feature.tabs.impl.TabsRoute
@@ -43,36 +43,36 @@ fun EntryProviderScope<NavKey>.tabsEntry(
             fadeIn(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             ) togetherWith fadeOut(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             )
         } + NavDisplay.popTransitionSpec {
             fadeIn(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             ) togetherWith fadeOut(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             )
         } + NavDisplay.predictivePopTransitionSpec {
             fadeIn(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             ) togetherWith fadeOut(
                 animationSpec = tween(
                     durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserSpatialEaseOut,
+                    easing = BrowserStandardEasing,
                 ),
             )
         },

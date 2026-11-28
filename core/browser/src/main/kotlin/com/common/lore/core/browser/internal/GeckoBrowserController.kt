@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
@@ -579,6 +580,19 @@ internal class GeckoBrowserController @Inject constructor(
         }
     }
 
+    override suspend fun captureActiveThumbnailBeforeTransition(timeoutMs: Long) {
+        val selectedId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
+        withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine { cont ->
+                runOnMainThread {
+                    captureThumbnailForTab(selectedId) {
+                        if (cont.isActive) cont.resume(Unit)
+                    }
+                }
+            }
+        }
+    }
+
     override fun restorePersistedSnapshot(tabs: List<PersistedTab>) {
         val oldSessions = synchronized(stateLock) {
             val existing = sessionHolders.values.mapNotNull { it.session }
@@ -834,16 +848,35 @@ internal class GeckoBrowserController @Inject constructor(
         sessionHolders[selectedId]?.session
     }
 
-    private fun captureThumbnailForTab(tabId: String) {
-        val view = attachedViewRef?.get() ?: return
-        if (Looper.myLooper() != Looper.getMainLooper()) return
-        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return
+    private fun captureThumbnailForTab(
+        tabId: String,
+        onCapturedInMemory: (() -> Unit)? = null,
+    ) {
+        val view = attachedViewRef?.get() ?: run {
+            onCapturedInMemory?.invoke()
+            return
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            onCapturedInMemory?.invoke()
+            return
+        }
+        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) {
+            onCapturedInMemory?.invoke()
+            return
+        }
         val hasLiveSession = synchronized(stateLock) {
             sessionHolders[tabId]?.session != null && view.session === sessionHolders[tabId]?.session
         }
-        if (!hasLiveSession) return
+        if (!hasLiveSession) {
+            onCapturedInMemory?.invoke()
+            return
+        }
 
-        thumbnailStore.captureThumbnail(view, tabId) { path ->
+        thumbnailStore.captureThumbnail(
+            view = view,
+            tabId = tabId,
+            onCapturedInMemory = onCapturedInMemory,
+        ) { path ->
             if (path != null) {
                 updateTabRecord(tabId) { it.copy(thumbnailPath = path) }
             }

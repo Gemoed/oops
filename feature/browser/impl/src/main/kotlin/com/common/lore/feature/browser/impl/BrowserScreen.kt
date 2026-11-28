@@ -30,6 +30,12 @@ import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +71,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -82,6 +90,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.BrowserSurface
+import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -90,6 +99,7 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
+import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.components.BrowserBottomBar
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
@@ -103,6 +113,7 @@ import com.common.lore.feature.browser.impl.components.PageOptionsBottomSheet
 import com.common.lore.feature.browser.impl.components.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.PrivateModeBanner
 import com.common.lore.feature.browser.impl.components.StartBookmarksSection
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -124,6 +135,14 @@ fun BrowserPersistentChromeHost(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeState = uiState as? BrowserUiState.Active ?: return
     val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
+    val scope = rememberCoroutineScope()
+    var isPreparingTabsTransition by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isTabSwitcherOpen) {
+        if (!isTabSwitcherOpen) {
+            isPreparingTabsTransition = false
+        }
+    }
 
     if (activeState.searchSheet != null && isTabSwitcherOpen) {
         BackHandler(onBack = viewModel::onDismissSearchSheet)
@@ -139,8 +158,17 @@ fun BrowserPersistentChromeHost(
                 tabPreviews = activeState.tabPreviews,
             ),
             onOpenTabs = {
-                viewModel.onOpenTabsRequested()
-                onOpenTabs()
+                if (!isPreparingTabsTransition && !isTabSwitcherOpen) {
+                    isPreparingTabsTransition = true
+                    scope.launch {
+                        try {
+                            viewModel.prepareTabsTransition()
+                            onOpenTabs()
+                        } finally {
+                            isPreparingTabsTransition = false
+                        }
+                    }
+                }
             },
             onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
             onOpenPageOptions = viewModel::onOpenPageOptions,
@@ -279,8 +307,10 @@ internal fun BrowserRoute(
         controller = viewModel.controller,
         uiState = uiState,
         onOpenTabs = {
-            viewModel.onOpenTabsRequested()
-            onOpenTabs()
+            scope.launch {
+                viewModel.prepareTabsTransition()
+                onOpenTabs()
+            }
         },
         onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
         onDismissSearchSheet = viewModel::onDismissSearchSheet,
@@ -495,6 +525,53 @@ internal fun BrowserScreen(
                         onBookmarkClick = onBookmarkClick,
                         modifier = Modifier.fillMaxSize(),
                     )
+                } else if (session.error == null) {
+                    val selectedThumbnailPath = activeState.tabPreviews
+                        .firstOrNull { it.id == activeState.selectedTabId }
+                        ?.thumbnailPath
+                    val transitionBitmap = TabPreviewBitmapCache.rememberBitmap(
+                        tabId = activeState.selectedTabId,
+                        thumbnailPath = selectedThumbnailPath,
+                    )
+
+                    @OptIn(ExperimentalSharedTransitionApi::class)
+                    val isSharedTransitionActive =
+                        LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
+                    var keepPostTransitionCover by remember(activeState.selectedTabId) {
+                        mutableStateOf(false)
+                    }
+                    LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
+                        if (isSharedTransitionActive) {
+                            keepPostTransitionCover = true
+                        } else if (keepPostTransitionCover) {
+                            delay(120L)
+                            keepPostTransitionCover = false
+                        }
+                    }
+                    val showSnapshotCover = (isSharedTransitionActive || keepPostTransitionCover) &&
+                        (transitionBitmap != null || session.isPrivate)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showSnapshotCover,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(animationSpec = tween(durationMillis = 100)),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (transitionBitmap != null && !session.isPrivate) {
+                            Image(
+                                bitmap = transitionBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else if (session.isPrivate) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black),
+                            )
+                        }
+                    }
                 }
 
                 session.error?.let { error ->

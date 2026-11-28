@@ -391,6 +391,12 @@ class BrowserViewModel @Inject constructor(
         controller.captureActiveThumbnail()
     }
 
+    suspend fun prepareTabsTransition() {
+        searchDraft.value = null
+        isPageOptionsOpen.value = false
+        controller.captureActiveThumbnailBeforeTransition()
+    }
+
     fun onGoBack() {
         isPageOptionsOpen.value = false
         controller.goBack()

@@ -36,13 +36,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +82,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
-import com.common.lore.core.ui.BrowserSpatialEaseOut
+import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
@@ -162,12 +165,15 @@ internal fun TabsSheetScreen(
     val backgroundInteraction = remember { MutableInteractionSource() }
     var gatherState by remember { mutableStateOf(initialGatherState) }
     var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
+    var frozenSelectedTabIdDuringExit by remember { mutableStateOf<String?>(null) }
     val displayTabs = frozenTabsDuringExit ?: readyState.tabs
+    val activeTransitionTabId = frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
 
     DisposableEffect(Unit) {
         onDispose {
             gatherState = TabGatherGestureState.Resting
             frozenTabsDuringExit = null
+            frozenSelectedTabIdDuringExit = null
         }
     }
 
@@ -177,8 +183,8 @@ internal fun TabsSheetScreen(
         }
     }
 
-    val isPrivateActive = remember(displayTabs, readyState.selectedTabId) {
-        displayTabs.firstOrNull { it.id == readyState.selectedTabId }?.isPrivate == true
+    val isPrivateActive = remember(displayTabs, activeTransitionTabId) {
+        displayTabs.firstOrNull { it.id == activeTransitionTabId }?.isPrivate == true
     }
 
     val gradientColors = if (isPrivateActive) {
@@ -210,7 +216,6 @@ internal fun TabsSheetScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
             BoxWithConstraints(
@@ -221,6 +226,7 @@ internal fun TabsSheetScreen(
             ) {
                 val windowInfo = LocalWindowInfo.current
                 val density = LocalDensity.current
+                val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val containerSize = windowInfo.containerSize
                 val viewportWidth = with(density) {
                     containerSize.width.takeIf { it > 0 }?.toDp() ?: maxWidth
@@ -228,35 +234,49 @@ internal fun TabsSheetScreen(
                 val viewportHeight = with(density) {
                     containerSize.height.takeIf { it > 0 }?.toDp() ?: maxHeight
                 }
-                val metrics = remember(maxWidth, maxHeight, viewportWidth, viewportHeight) {
+                val metrics = remember(maxWidth, maxHeight, viewportWidth, viewportHeight, statusBarTopPadding) {
                     calculateOverviewTabCardMetrics(
                         availableWidth = maxWidth,
-                        availableHeight = maxHeight,
+                        availableHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp),
                         viewportWidth = viewportWidth,
                         viewportHeight = viewportHeight,
+                        headerClearance = 56.dp,
                     )
                 }
                 val availableHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
                 val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
 
                 if (displayTabs.isEmpty()) {
-                    EmptyTabsPlaceholder()
+                    Box(modifier = Modifier.padding(top = statusBarTopPadding)) {
+                        EmptyTabsPlaceholder()
+                    }
                 } else {
-                    val selectedIndex = remember(displayTabs, readyState.selectedTabId) {
-                        displayTabs.indexOfFirst { it.id == readyState.selectedTabId }
+                    val selectedIndex = remember(displayTabs, activeTransitionTabId) {
+                        displayTabs.indexOfFirst { it.id == activeTransitionTabId }
                             .takeIf { it >= 0 }
                             ?: displayTabs.lastIndex
                     }
                     val pagerState = rememberPagerState(initialPage = selectedIndex) { displayTabs.size }
                     val scope = rememberCoroutineScope()
                     val gatherReleaseAnimY = remember { Animatable(0f) }
+                    val closingReflowOffsetX = remember { Animatable(0f) }
+                    var reflowStartPage by remember { mutableIntStateOf(0) }
+                    var reflowFromLeft by remember { mutableStateOf(true) }
+                    var suppressSelectionSnap by remember { mutableStateOf(false) }
                     val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
 
-                    LaunchedEffect(displayTabs.size, readyState.selectedTabId) {
+                    LaunchedEffect(readyState.selectedTabId) {
+                        if (suppressSelectionSnap) {
+                            suppressSelectionSnap = false
+                            return@LaunchedEffect
+                        }
+                        if (pagerState.isScrollInProgress || frozenTabsDuringExit != null) {
+                            return@LaunchedEffect
+                        }
                         val target = displayTabs.indexOfFirst { it.id == readyState.selectedTabId }
                             .takeIf { it >= 0 }
                             ?: displayTabs.lastIndex
-                        if (target in displayTabs.indices && frozenTabsDuringExit == null) {
+                        if (target in displayTabs.indices && target != pagerState.currentPage) {
                             pagerState.scrollToPage(target)
                         }
                     }
@@ -265,8 +285,8 @@ internal fun TabsSheetScreen(
                     val gatherProgress by animateFloatAsState(
                         targetValue = if (isGathered) 1f else 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = Spring.StiffnessMediumLow,
+                            dampingRatio = 0.90f,
+                            stiffness = Spring.StiffnessMedium,
                         ),
                         label = "tabGatherProgress",
                     )
@@ -300,7 +320,7 @@ internal fun TabsSheetScreen(
 
                         val directionalEnterExitModifier = if (
                             navVisibilityScope != null &&
-                            tab.id != readyState.selectedTabId
+                            tab.id != activeTransitionTabId
                         ) {
                             val fromLeft = page < selectedIndex
                             with(navVisibilityScope) {
@@ -308,23 +328,23 @@ internal fun TabsSheetScreen(
                                     enter = slideInHorizontally(
                                         animationSpec = tween(
                                             durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                                            easing = BrowserSpatialEaseOut,
+                                            easing = BrowserStandardEasing,
                                         ),
-                                    ) { fullWidth -> if (fromLeft) -fullWidth / 2 else fullWidth / 2 } + fadeIn(
+                                    ) { fullWidth -> if (fromLeft) -fullWidth / 3 else fullWidth / 3 } + fadeIn(
                                         animationSpec = tween(
-                                            durationMillis = 240,
-                                            easing = BrowserSpatialEaseOut,
+                                            durationMillis = 160,
+                                            easing = BrowserStandardEasing,
                                         ),
                                     ),
                                     exit = slideOutHorizontally(
                                         animationSpec = tween(
                                             durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                                            easing = BrowserSpatialEaseOut,
+                                            easing = BrowserStandardEasing,
                                         ),
-                                    ) { fullWidth -> if (fromLeft) -fullWidth / 2 else fullWidth / 2 } + fadeOut(
+                                    ) { fullWidth -> if (fromLeft) -fullWidth / 3 else fullWidth / 3 } + fadeOut(
                                         animationSpec = tween(
-                                            durationMillis = 180,
-                                            easing = BrowserSpatialEaseOut,
+                                            durationMillis = 130,
+                                            easing = BrowserStandardEasing,
                                         ),
                                     ),
                                 )
@@ -343,20 +363,27 @@ internal fun TabsSheetScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(top = statusBarTopPadding)
                                 .zIndex(cardZIndex)
                                 .then(directionalEnterExitModifier)
                                 .graphicsLayer {
                                     val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                                         .absoluteValue
                                         .coerceIn(0f, 1f)
-                                    val restingScale = 1f - 0.06f * pageOffset
-                                    val restingAlpha = 1f - 0.25f * pageOffset
+                                    val restingScale = 1f - 0.05f * pageOffset
+                                    val restingAlpha = 1f - 0.18f * pageOffset
+                                    val reflowShift = if (reflowFromLeft || page >= reflowStartPage) {
+                                        closingReflowOffsetX.value
+                                    } else {
+                                        0f
+                                    }
                                     if (isAnchorCard) {
                                         val s = lerp(restingScale, 1.07f, gatherProgress)
                                         scaleX = s
                                         scaleY = s
+                                        translationX = reflowShift
                                         translationY = currentDragY
-                                        alpha = 1f - ((-currentDragY) / (availableHeightPx * 0.9f)).coerceIn(0f, 0.7f)
+                                        alpha = 1f
                                     } else {
                                         val s = lerp(
                                             restingScale,
@@ -365,7 +392,8 @@ internal fun TabsSheetScreen(
                                         )
                                         scaleX = s
                                         scaleY = s
-                                        translationX = -relativePage * slotStridePx * 0.92f * gatherProgress
+                                        translationX = reflowShift -
+                                            relativePage * slotStridePx * 0.92f * gatherProgress
                                         translationY = currentDragY * (1f - 0.06f * distance).coerceAtLeast(0.5f)
                                         alpha = lerp(
                                             restingAlpha,
@@ -378,16 +406,40 @@ internal fun TabsSheetScreen(
                         ) {
                             TabPreviewCard(
                                 tab = tab,
-                                isSelected = tab.id == readyState.selectedTabId,
+                                isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
                                 headerAlpha = if (isGathered) 1f - gatherProgress else 1f,
+                                isPagerScrolling = pagerState.isScrollInProgress,
                                 onClick = {
                                     if (gatherState is TabGatherGestureState.Resting) {
                                         frozenTabsDuringExit = displayTabs
+                                        frozenSelectedTabIdDuringExit = tab.id
                                         onTabClick(tab.id)
                                     }
                                 },
-                                onClose = { onCloseTab(tab.id) },
+                                onClose = {
+                                    val totalBefore = displayTabs.size
+                                    if (totalBefore > 1) {
+                                        val closedWasLast = page == totalBefore - 1
+                                        val startOffsetX = if (closedWasLast) -slotStridePx else slotStridePx
+                                        reflowFromLeft = closedWasLast
+                                        reflowStartPage = page
+                                        suppressSelectionSnap = true
+                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                            closingReflowOffsetX.snapTo(startOffsetX)
+                                            onCloseTab(tab.id)
+                                            closingReflowOffsetX.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = tween(
+                                                    durationMillis = 180,
+                                                    easing = BrowserStandardEasing,
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        onCloseTab(tab.id)
+                                    }
+                                },
                                 onGatherStart = {
                                     scope.launch { gatherReleaseAnimY.snapTo(0f) }
                                     gatherState = TabGatherGestureState.Gathered(
@@ -409,10 +461,10 @@ internal fun TabsSheetScreen(
                                             if (shouldClearAll) {
                                                 gatherState = TabGatherGestureState.ClearingAll
                                                 gatherReleaseAnimY.animateTo(
-                                                    targetValue = -availableHeightPx * 1.25f,
+                                                    targetValue = -availableHeightPx * 1.1f,
                                                     animationSpec = tween(
-                                                        durationMillis = 240,
-                                                        easing = BrowserSpatialEaseOut,
+                                                        durationMillis = 180,
+                                                        easing = BrowserStandardEasing,
                                                     ),
                                                 )
                                                 onClearAllTabs()
@@ -422,7 +474,7 @@ internal fun TabsSheetScreen(
                                                     targetValue = 0f,
                                                     animationSpec = spring(
                                                         dampingRatio = 0.85f,
-                                                        stiffness = Spring.StiffnessMediumLow,
+                                                        stiffness = Spring.StiffnessMedium,
                                                     ),
                                                 )
                                             }
@@ -435,10 +487,10 @@ internal fun TabsSheetScreen(
 
                     androidx.compose.animation.AnimatedVisibility(
                         visible = gatherState is TabGatherGestureState.Gathered,
-                        enter = fadeIn(tween(180, easing = BrowserSpatialEaseOut)) +
-                            slideInVertically(tween(220, easing = BrowserSpatialEaseOut)) { it / 2 },
-                        exit = fadeOut(tween(140)) +
-                            slideOutVertically(tween(140)) { it / 2 },
+                        enter = fadeIn(tween(150, easing = BrowserStandardEasing)) +
+                            slideInVertically(tween(180, easing = BrowserStandardEasing)) { it / 2 },
+                        exit = fadeOut(tween(110)) +
+                            slideOutVertically(tween(110)) { it / 2 },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 16.dp),
