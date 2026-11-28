@@ -100,7 +100,7 @@ internal fun BookmarksScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            painter = painterResource(LoreIcons.ArrowBack),
+                            painter = painterResource(LoreIcons.Add),
                             contentDescription = stringResource(R.string.feature_history_impl_navigate_back),
                         )
                     }

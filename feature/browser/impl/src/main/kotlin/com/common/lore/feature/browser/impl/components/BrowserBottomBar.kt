@@ -181,7 +181,7 @@ fun PersistentBrowserBottomChrome(
                     BottomBarWideIconButton(
                         onClick = onOpenSettings,
                         enabled = state.isTabSwitcherOpen,
-                        iconRes = LoreIcons.Settings,
+                        iconRes = LoreIcons.SettingsFilled,
                         contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -338,15 +338,14 @@ private fun BrowserSlidingBarContainer(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (tabPreviews.isNotEmpty()) {
-                    StackedTabPreviewsButton(
-                        tabPreviews = tabPreviews,
-                        totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
-                        isPrivate = isPrivate,
-                        contentColor = contentColor,
-                        onClick = onOpenTabs,
-                    )
-                }
+                StackedTabPreviewsButton(
+                    tabPreviews = tabPreviews,
+                    totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
+                    isPrivate = isPrivate,
+                    barContainerColor = containerColor,
+                    contentColor = contentColor,
+                    onClick = onOpenTabs,
+                )
             }
 
             Spacer(modifier = Modifier.width(BottomBarPillWidth))
@@ -357,7 +356,7 @@ private fun BrowserSlidingBarContainer(
             ) {
                 BottomBarWideIconButton(
                     onClick = onOpenPageOptions,
-                    iconRes = LoreIcons.KeyboardArrowUp,
+                    iconRes = LoreIcons.ChevronUp,
                     contentDescription = stringResource(R.string.feature_browser_impl_page_options_button),
                     tint = contentColor,
                 )
@@ -428,6 +427,7 @@ private fun StackedTabPreviewsButton(
     tabPreviews: List<TabSummary>,
     totalCount: Int,
     isPrivate: Boolean,
+    barContainerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -439,58 +439,51 @@ private fun StackedTabPreviewsButton(
         contentColor = contentColor,
         contentDescription = description,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            if (tabPreviews.size == 1) {
-                val cardHeight = (maxHeight * 0.80f).coerceIn(18.dp, 34.dp)
-                val cardWidth = cardHeight * 0.78f
-                MiniTabPreviewCard(
-                    tab = tabPreviews.first(),
-                    isFront = true,
-                    isPrivate = isPrivate,
-                    cardWidth = cardWidth,
-                    cardHeight = cardHeight,
-                    modifier = Modifier.graphicsLayer { rotationZ = 6f },
-                )
-            } else {
-                val cardHeight = (maxHeight * 0.74f).coerceIn(16.dp, 32.dp)
-                val cardWidth = cardHeight * 0.78f
-                val offsetX = cardWidth * 0.24f
-                val offsetY = cardHeight * 0.08f
-                MiniTabPreviewCard(
-                    tab = tabPreviews[0],
-                    isFront = false,
-                    isPrivate = isPrivate,
-                    cardWidth = cardWidth,
-                    cardHeight = cardHeight,
-                    modifier = Modifier
-                        .offset(x = -offsetX, y = offsetY)
-                        .graphicsLayer { rotationZ = -14f },
-                )
-                MiniTabPreviewCard(
-                    tab = tabPreviews[1],
-                    isFront = true,
-                    isPrivate = isPrivate,
-                    cardWidth = cardWidth,
-                    cardHeight = cardHeight,
-                    modifier = Modifier
-                        .offset(x = offsetX, y = -offsetY)
-                        .graphicsLayer { rotationZ = 10f },
-                )
-            }
+            val cardHeight = (maxHeight * 0.72f).coerceIn(18.dp, 31.dp)
+            val cardWidth = (cardHeight * 0.88f).coerceIn(16.dp, 27.dp)
+            val offsetX = cardWidth * 0.22f
+            val offsetY = cardHeight * 0.08f
+            val backTab = if (tabPreviews.size >= 2) tabPreviews[0] else null
+            val frontTab = tabPreviews.lastOrNull()
+
+            MiniTabPreviewCard(
+                tab = backTab,
+                isFront = false,
+                isPrivate = isPrivate,
+                barContainerColor = barContainerColor,
+                cardWidth = cardWidth,
+                cardHeight = cardHeight,
+                modifier = Modifier
+                    .offset(x = -offsetX, y = offsetY)
+                    .graphicsLayer { rotationZ = -14f },
+            )
+            MiniTabPreviewCard(
+                tab = frontTab,
+                isFront = true,
+                isPrivate = isPrivate,
+                barContainerColor = barContainerColor,
+                cardWidth = cardWidth,
+                cardHeight = cardHeight,
+                modifier = Modifier
+                    .offset(x = offsetX, y = -offsetY)
+                    .graphicsLayer { rotationZ = 10f },
+            )
         }
     }
 }
 
 @Composable
 private fun MiniTabPreviewCard(
-    tab: TabSummary,
+    tab: TabSummary?,
     isFront: Boolean,
     isPrivate: Boolean,
+    barContainerColor: Color,
     cardWidth: Dp,
     cardHeight: Dp,
     modifier: Modifier = Modifier,
@@ -499,63 +492,60 @@ private fun MiniTabPreviewCard(
     val fallbackContainer = when {
         isFront && isPrivate -> cs.tertiary
         isFront -> cs.primary
-        isPrivate -> cs.tertiaryContainer
+        isPrivate -> cs.tertiary.copy(alpha = 0.55f)
         else -> cs.surfaceContainerHighest
     }
     val fallbackContent = when {
         isFront && isPrivate -> cs.onTertiary
         isFront -> cs.onPrimary
-        isPrivate -> cs.onTertiaryContainer
+        isPrivate -> cs.onTertiary
         else -> cs.onSurfaceVariant
-    }
-    val borderColor = if (isFront) {
-        cs.outlineVariant.copy(alpha = 0.55f)
-    } else {
-        cs.outlineVariant.copy(alpha = 0.35f)
     }
 
     Surface(
         modifier = modifier.size(width = cardWidth, height = cardHeight),
         shape = MaterialTheme.shapes.extraSmall,
         color = fallbackContainer,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.5.dp, barContainerColor),
         shadowElevation = if (isFront) 4.dp else 1.dp,
     ) {
-        val thumbPath = tab.thumbnailPath
-        if (!thumbPath.isNullOrBlank()) {
-            val context = LocalContext.current
-            val request = remember(thumbPath) {
-                ImageRequest.Builder(context)
-                    .data(File(thumbPath))
-                    .build()
+        if (tab != null) {
+            val thumbPath = tab.thumbnailPath
+            if (!thumbPath.isNullOrBlank()) {
+                val context = LocalContext.current
+                val request = remember(thumbPath) {
+                    ImageRequest.Builder(context)
+                        .data(File(thumbPath))
+                        .build()
+                }
+                SubcomposeAsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
+                    loading = {
+                        MiniTabFallbackContent(
+                            url = tab.url,
+                            containerColor = fallbackContainer,
+                            contentColor = fallbackContent,
+                        )
+                    },
+                    error = {
+                        MiniTabFallbackContent(
+                            url = tab.url,
+                            containerColor = fallbackContainer,
+                            contentColor = fallbackContent,
+                        )
+                    },
+                )
+            } else {
+                MiniTabFallbackContent(
+                    url = tab.url,
+                    containerColor = fallbackContainer,
+                    contentColor = fallbackContent,
+                )
             }
-            SubcomposeAsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize(),
-                loading = {
-                    MiniTabFallbackContent(
-                        url = tab.url,
-                        containerColor = fallbackContainer,
-                        contentColor = fallbackContent,
-                    )
-                },
-                error = {
-                    MiniTabFallbackContent(
-                        url = tab.url,
-                        containerColor = fallbackContainer,
-                        contentColor = fallbackContent,
-                    )
-                },
-            )
-        } else {
-            MiniTabFallbackContent(
-                url = tab.url,
-                containerColor = fallbackContainer,
-                contentColor = fallbackContent,
-            )
         }
     }
 }

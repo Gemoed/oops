@@ -64,7 +64,7 @@ internal fun BookmarkListItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                painter = painterResource(LoreIcons.Bookmark),
+                painter = painterResource(LoreIcons.Add),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )

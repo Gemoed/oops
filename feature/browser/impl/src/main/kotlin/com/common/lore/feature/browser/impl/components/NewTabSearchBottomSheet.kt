@@ -195,7 +195,7 @@ internal fun NewTabSearchBottomSheet(
                 state.clipboardLink?.let { copied ->
                     item(key = "clipboard-link") {
                         SheetActionRow(
-                            icon = LoreIcons.Link,
+                            icon = LoreIcons.Add,
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
                             subtitle = copied.url,
@@ -226,14 +226,14 @@ internal fun NewTabSearchBottomSheet(
                 if (state.isPrivate) {
                     item(key = "private-empty-hint") {
                         SheetEmptyState(
-                            icon = LoreIcons.VisibilityOff,
+                            icon = LoreIcons.Add,
                             message = stringResource(R.string.feature_browser_impl_private_sheet_hint),
                         )
                     }
                 } else if (state.historyItems.isEmpty() && state.recentSearches.isEmpty()) {
                     item(key = "empty-history") {
                         SheetEmptyState(
-                            icon = LoreIcons.History,
+                            icon = LoreIcons.Add,
                             message = stringResource(R.string.feature_browser_impl_empty_history),
                         )
                     }
@@ -289,7 +289,7 @@ internal fun NewTabSearchBottomSheet(
                         key = { "suggest:${it.query}" },
                     ) { suggestion ->
                         SheetActionRow(
-                            icon = LoreIcons.Search,
+                            icon = LoreIcons.Add,
                             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             title = suggestion.query,
                             subtitle = state.searchEngineName,
@@ -304,7 +304,7 @@ internal fun NewTabSearchBottomSheet(
                         key = { "bm:${it.id}" },
                     ) { bookmark ->
                         SheetActionRow(
-                            icon = LoreIcons.Bookmark,
+                            icon = LoreIcons.Add,
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = bookmark.title.ifBlank { bookmark.url },
                             subtitle = bookmark.url,
@@ -328,7 +328,7 @@ internal fun NewTabSearchBottomSheet(
 
                 item(key = "search-engine-action") {
                     SheetActionRow(
-                        icon = if (state.isPrivate) LoreIcons.VisibilityOff else LoreIcons.Search,
+                        icon = LoreIcons.Add,
                         iconTint = if (state.isPrivate) {
                             MaterialTheme.colorScheme.tertiary
                         } else {
@@ -388,7 +388,7 @@ private fun SearchSheetInputPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(if (isPrivate) LoreIcons.VisibilityOff else LoreIcons.Search),
+                painter = painterResource(LoreIcons.Add),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = hintColor,
@@ -446,7 +446,7 @@ private fun SearchSheetInputPill(
             if (fieldValue.text.isNotEmpty()) {
                 IconButton(onClick = onClearQuery) {
                     Icon(
-                        painter = painterResource(LoreIcons.Close),
+                        painter = painterResource(LoreIcons.Add),
                         contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
                         tint = hintColor,
                     )
@@ -479,7 +479,7 @@ private fun SearchSheetInputPill(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painter = painterResource(LoreIcons.VisibilityOff),
+                            painter = painterResource(LoreIcons.Add),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = if (isPrivate) {
@@ -514,7 +514,7 @@ private fun RecentSearchRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(LoreIcons.History),
+                painter = painterResource(LoreIcons.Add),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -529,7 +529,7 @@ private fun RecentSearchRow(
             )
             IconButton(onClick = onDelete) {
                 Icon(
-                    painter = painterResource(LoreIcons.Close),
+                    painter = painterResource(LoreIcons.Add),
                     contentDescription = stringResource(R.string.feature_browser_impl_delete_recent_search),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -574,7 +574,7 @@ private fun SwipeableSheetHistoryRow(
         },
     ) {
         SheetActionRow(
-            icon = LoreIcons.History,
+            icon = LoreIcons.Add,
             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
             title = entry.title.ifBlank { stringResource(R.string.feature_browser_impl_untitled_page) },
             subtitle = entry.url,

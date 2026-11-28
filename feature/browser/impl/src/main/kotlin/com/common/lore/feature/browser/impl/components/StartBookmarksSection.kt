@@ -80,7 +80,7 @@ internal fun StartBookmarksSection(
                     },
                     leadingIcon = {
                         Icon(
-                            painter = painterResource(LoreIcons.Bookmark),
+                            painter = painterResource(LoreIcons.Add),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )

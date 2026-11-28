@@ -211,7 +211,7 @@ private fun SearchEngineId.iconRes(): Int = when (this) {
     SearchEngineId.KAGI -> LoreIcons.LogoKagi
     SearchEngineId.BRAVE -> LoreIcons.LogoBrave
     SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
-    SearchEngineId.CUSTOM -> LoreIcons.Search
+    SearchEngineId.CUSTOM -> LoreIcons.Add
 }
 
 private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {

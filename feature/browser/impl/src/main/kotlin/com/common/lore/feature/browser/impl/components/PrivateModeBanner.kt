@@ -56,7 +56,7 @@ internal fun PrivateModeBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                painter = painterResource(LoreIcons.VisibilityOff),
+                painter = painterResource(LoreIcons.Add),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
