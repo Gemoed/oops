@@ -34,8 +34,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -76,6 +76,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.core.ui.RoundedScrollingLazyColumn
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
@@ -218,19 +219,21 @@ internal fun NewTabSearchBottomSheet(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        val listState = rememberLazyListState()
+
         val listBottomPadding = WindowInsets.navigationBars
             .union(WindowInsets.ime)
             .asPaddingValues()
             .calculateBottomPadding() + 16.dp
 
-        LazyColumn(
+        RoundedScrollingLazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(
-                start = 16.dp,
                 top = 8.dp,
-                end = 16.dp,
                 bottom = listBottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
