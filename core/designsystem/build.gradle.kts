@@ -37,6 +37,7 @@ dependencies {
     api(libs.androidx.compose.ui.util)
     api(libs.materialKolor.material3)
 
+    implementation(libs.androidx.compose.ui.text.google.fonts)
     implementation(libs.coil.kt.compose)
 
     testImplementation(libs.androidx.compose.ui.test.junit4)
