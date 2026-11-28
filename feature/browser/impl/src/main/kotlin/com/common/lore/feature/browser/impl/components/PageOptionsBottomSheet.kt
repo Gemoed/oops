@@ -16,29 +16,63 @@
 package com.common.lore.feature.browser.impl.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -47,16 +81,24 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserSessionState
+import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.ui.BrowserExitEasing
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.SearchSheetState
+import com.common.lore.feature.browser.impl.SearchSheetTarget
 import java.net.URI
 
 /**
  * Page Options Bottom Sheet opened via the bottom bar's right Arrow button or upward swipe.
- * Provides a top URL header (Back, Forward, security lock + editable URL, Copy Link, Reload/Stop),
- * direct page actions (Bookmark, Find in Page, Share, Desktop Site), and browser shortcuts
- * (New Private Tab, History, Bookmarks, Settings).
+ * Displays an interactive [SearchInputPill] (with Back, Forward, centered URL, Copy Link, and
+ * Reload/Stop) that morphs in place into live URL/search suggestions when tapped, above direct
+ * page actions (Bookmark, Find in Page, Share, Desktop Site) and browser shortcuts.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PageOptionsBottomSheet(
     session: BrowserSessionState,
@@ -72,11 +114,24 @@ internal fun PageOptionsBottomSheet(
     onFindInPage: () -> Unit,
     onShareLink: () -> Unit,
     onToggleDesktopMode: () -> Unit,
-    onNewPrivateTab: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenBookmarks: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onNewPrivateTab: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
+    onResetZoom: () -> Unit = {},
+    editSheetState: SearchSheetState? = null,
+    onQueryChanged: (String) -> Unit = {},
+    onClearQuery: () -> Unit = {},
+    onSubmitUrlOrSearch: (String) -> Unit = {},
+    onHistoryItemClick: (HistoryEntry) -> Unit = {},
+    onDeleteHistoryItem: (HistoryEntry) -> Unit = {},
+    onBookmarkClick: (BookmarkItem) -> Unit = {},
+    onSelectSearchSuggestion: (String) -> Unit = onSubmitUrlOrSearch,
+    onDeleteRecentSearch: (String) -> Unit = {},
+    onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
 ) {
     val containerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceDim
@@ -84,250 +139,328 @@ internal fun PageOptionsBottomSheet(
         MaterialTheme.colorScheme.surfaceContainerLow
     }
 
+    val isEditing = editSheetState != null
+    val displayUrl = remember(hasActivePage, session.currentUrl) {
+        if (hasActivePage) formatUrlForHeader(session.currentUrl) else ""
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isInspectionMode = LocalInspectionMode.current
+
+    val inputController = rememberSearchInputController(
+        sessionKey = "page-options",
+        initialQuery = if (isEditing) editSheetState.query else displayUrl,
+        selectAllOnInit = isEditing,
+        syncedQuery = editSheetState?.query ?: displayUrl,
+        urlAutocomplete = editSheetState?.urlAutocomplete,
+        enabled = isEditing,
+        onQueryChanged = onQueryChanged,
+        onClearQuery = onClearQuery,
+    )
+
+    LaunchedEffect(isEditing) {
+        if (isEditing) {
+            inputController.resetText(editSheetState.query, selectAll = true)
+            if (!isInspectionMode) {
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            }
+        }
+    }
+
+    LaunchedEffect(isEditing, displayUrl) {
+        if (!isEditing) {
+            inputController.resetText(displayUrl, selectAll = false)
+        }
+    }
+
+    var lastEditSheetState by remember { mutableStateOf(editSheetState) }
+    if (editSheetState != null) {
+        lastEditSheetState = editSheetState
+    }
+
+    val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val pillPinScale = remember { Animatable(1f) }
+    var previousBookmarked by remember { mutableStateOf(isCurrentPageBookmarked) }
+
+    LaunchedEffect(isCurrentPageBookmarked) {
+        if (isCurrentPageBookmarked && !previousBookmarked) {
+            pillPinScale.animateTo(
+                targetValue = 1.045f,
+                animationSpec = tween(durationMillis = 90, easing = BrowserStandardEasing),
+            )
+            pillPinScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+        previousBookmarked = isCurrentPageBookmarked
+    }
+
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = containerColor,
+        fillMaxHeightFraction = if (isEditing) 0.7f else null,
         modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            PageOptionsUrlHeader(
-                session = session,
-                hasActivePage = hasActivePage,
+        SearchInputPill(
+            state = inputController.textFieldState,
+            isPrivate = session.isPrivate,
+            canTogglePrivate = false,
+            focusRequester = focusRequester,
+            onClearQuery = inputController::clear,
+            onTogglePrivateMode = {},
+            onSubmit = { onSubmitUrlOrSearch(inputController.textFieldState.text.toString()) },
+            isEditing = isEditing,
+            pageActions = PageOptionsPillActions(
+                canGoBack = hasActivePage && session.canGoBack,
+                canGoForward = hasActivePage && session.canGoForward,
+                canCopyAndReload = hasActivePage,
+                isLoading = session.isLoading,
                 onGoBack = onGoBack,
                 onGoForward = onGoForward,
-                onEditCurrentUrl = onEditCurrentUrl,
                 onCopyLink = onCopyLink,
                 onReloadOrStop = onReloadOrStop,
-            )
+                onEnterEditMode = onEditCurrentUrl,
+            ),
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .graphicsLayer {
+                    scaleX = pillPinScale.value
+                    scaleY = pillPinScale.value
+                },
+        )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PageActionTile(
-                    icon = LoreIcons.Add,
-                    label = stringResource(
-                        if (isCurrentPageBookmarked) {
-                            R.string.feature_browser_impl_menu_remove_bookmark
-                        } else {
-                            R.string.feature_browser_impl_menu_bookmark
-                        },
-                    ),
-                    enabled = hasActivePage,
-                    selected = isCurrentPageBookmarked,
-                    onClick = onToggleBookmark,
-                    modifier = Modifier.weight(1f),
-                )
-                PageActionTile(
-                    icon = LoreIcons.Add,
-                    label = stringResource(R.string.feature_browser_impl_menu_find_in_page),
-                    enabled = hasActivePage,
-                    selected = session.findInPage.isActive,
-                    onClick = onFindInPage,
-                    modifier = Modifier.weight(1f),
-                )
-                PageActionTile(
-                    icon = LoreIcons.Add,
-                    label = stringResource(R.string.feature_browser_impl_menu_share),
-                    enabled = hasActivePage,
-                    selected = false,
-                    onClick = onShareLink,
-                    modifier = Modifier.weight(1f),
-                )
-                PageActionTile(
-                    icon = LoreIcons.Add,
-                    label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
-                    enabled = hasActivePage,
-                    selected = session.isDesktopMode,
-                    onClick = onToggleDesktopMode,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.feature_browser_impl_browser_shortcuts_header),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        AnimatedContent(
+            targetState = isEditing,
+            modifier = if (isEditing) {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            } else {
+                Modifier.fillMaxWidth()
+            },
+            transitionSpec = {
+                (
+                    slideInVertically(
+                        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+                    ) { slideOffsetPx } +
+                        fadeIn(
+                            animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
+                        ) +
+                        scaleIn(
+                            initialScale = 0.94f,
+                            transformOrigin = TransformOrigin.Center,
+                            animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+                        )
+                    ).togetherWith(
+                    slideOutVertically(
+                        animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                    ) { slideOffsetPx } +
+                        fadeOut(
+                            animationSpec = tween(durationMillis = 140, easing = BrowserExitEasing),
+                        ) +
+                        scaleOut(
+                            targetScale = 0.94f,
+                            transformOrigin = TransformOrigin.Center,
+                            animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                        ),
+                ).using(SizeTransform(clip = false))
+            },
+            label = "PageOptionsMorphContent",
+        ) { showSuggestions ->
+            val resolvedSheetState = editSheetState ?: lastEditSheetState
+            if (showSuggestions && resolvedSheetState != null) {
+                SearchSheetSuggestionsContent(
+                    state = resolvedSheetState,
+                    textFieldTextProvider = { inputController.textFieldState.text.toString() },
+                    onSubmit = onSubmitUrlOrSearch,
+                    onHistoryItemClick = onHistoryItemClick,
+                    onDeleteHistoryItem = onDeleteHistoryItem,
+                    onBookmarkClick = onBookmarkClick,
+                    onSelectSearchSuggestion = onSelectSearchSuggestion,
+                    onDeleteRecentSearch = onDeleteRecentSearch,
+                    onOpenClipboardLink = onOpenClipboardLink,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
+            } else {
+                val tileColors = ListItemDefaults.segmentedColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                )
+                val rowItemColors = ListItemDefaults.segmentedColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        ShortcutListRow(
-                            icon = LoreIcons.Add,
-                            label = stringResource(R.string.feature_browser_impl_menu_new_private_tab),
-                            onClick = onNewPrivateTab,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    ) {
+                        HorizontalSegmentedActionItem(
+                            icon = if (isCurrentPageBookmarked) LoreIcons.PinFilled else LoreIcons.Pin,
+                            label = stringResource(
+                                if (isCurrentPageBookmarked) {
+                                    R.string.feature_browser_impl_action_pinned
+                                } else {
+                                    R.string.feature_browser_impl_action_pin
+                                },
+                            ),
+                            index = 0,
+                            count = 3,
+                            enabled = hasActivePage,
+                            selected = isCurrentPageBookmarked,
+                            colors = tileColors,
+                            onClick = onToggleBookmark,
+                            modifier = Modifier.weight(1f),
                         )
-                        ShortcutListRow(
-                            icon = LoreIcons.Add,
-                            label = stringResource(R.string.feature_browser_impl_menu_history),
-                            onClick = onOpenHistory,
+                        HorizontalSegmentedActionItem(
+                            icon = LoreIcons.ScreenSearch,
+                            label = stringResource(R.string.feature_browser_impl_action_find),
+                            index = 1,
+                            count = 3,
+                            enabled = hasActivePage,
+                            selected = session.findInPage.isActive,
+                            colors = tileColors,
+                            onClick = onFindInPage,
+                            modifier = Modifier.weight(1f),
                         )
-                        ShortcutListRow(
-                            icon = LoreIcons.Add,
-                            label = stringResource(R.string.feature_browser_impl_menu_bookmarks),
-                            onClick = onOpenBookmarks,
-                        )
-                        ShortcutListRow(
-                            icon = LoreIcons.SettingsFilled,
-                            label = stringResource(R.string.feature_browser_impl_menu_settings),
-                            onClick = onOpenSettings,
+                        HorizontalSegmentedActionItem(
+                            icon = LoreIcons.ShareAndroid,
+                            label = stringResource(R.string.feature_browser_impl_action_share),
+                            index = 2,
+                            count = 3,
+                            enabled = hasActivePage,
+                            selected = false,
+                            colors = tileColors,
+                            onClick = onShareLink,
+                            modifier = Modifier.weight(1f),
                         )
                     }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    ) {
+                        SegmentedShortcutRow(
+                            icon = LoreIcons.ZoomFit,
+                            label = stringResource(R.string.feature_browser_impl_menu_zoom),
+                            index = 0,
+                            count = 2,
+                            colors = rowItemColors,
+                            enabled = hasActivePage,
+                            selected = session.zoomPercent != 100,
+                            supportingContent = {
+                                Text(
+                                    text = stringResource(
+                                        R.string.feature_browser_impl_zoom_percent,
+                                        session.zoomPercent,
+                                    ),
+                                )
+                            },
+                            trailingContent = {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ZoomControlIconButton(
+                                        icon = LoreIcons.Subtract,
+                                        contentDescription = stringResource(R.string.feature_browser_impl_zoom_out),
+                                        enabled = hasActivePage && session.zoomPercent > 30,
+                                        onClick = onZoomOut,
+                                    )
+                                    ZoomControlIconButton(
+                                        icon = LoreIcons.Add,
+                                        contentDescription = stringResource(R.string.feature_browser_impl_zoom_in),
+                                        enabled = hasActivePage && session.zoomPercent < 300,
+                                        onClick = onZoomIn,
+                                    )
+                                }
+                            },
+                            onClick = onResetZoom,
+                        )
+                        SegmentedShortcutRow(
+                            icon = LoreIcons.Desktop,
+                            label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
+                            index = 1,
+                            count = 2,
+                            colors = rowItemColors,
+                            enabled = hasActivePage,
+                            selected = session.isDesktopMode,
+                            trailingContent = {
+                                Switch(
+                                    checked = session.isDesktopMode,
+                                    onCheckedChange = null,
+                                    enabled = hasActivePage,
+                                    thumbContent = {
+                                        Icon(
+                                            painter = painterResource(
+                                                if (session.isDesktopMode) LoreIcons.Check else LoreIcons.Dismiss,
+                                            ),
+                                            contentDescription = null,
+                                            tint = if (session.isDesktopMode) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                LocalContentColor.current
+                                            },
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            },
+                            onClick = onToggleDesktopMode,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp + navBarBottomPadding))
                 }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-private fun PageOptionsUrlHeader(
-    session: BrowserSessionState,
-    hasActivePage: Boolean,
-    onGoBack: () -> Unit,
-    onGoForward: () -> Unit,
-    onEditCurrentUrl: () -> Unit,
-    onCopyLink: () -> Unit,
-    onReloadOrStop: () -> Unit,
-) {
-    val editUrlDescription = stringResource(R.string.feature_browser_impl_edit_url)
-    val urlDisplayText = if (hasActivePage) {
-        formatUrlForHeader(session.currentUrl)
-    } else {
-        stringResource(R.string.feature_browser_impl_page_options_empty_url)
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onGoBack,
-                enabled = hasActivePage && session.canGoBack,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(R.string.feature_browser_impl_back),
-                )
-            }
-            IconButton(
-                onClick = onGoForward,
-                enabled = hasActivePage && session.canGoForward,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(R.string.feature_browser_impl_forward),
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClick = onEditCurrentUrl)
-                    .semantics { contentDescription = editUrlDescription }
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (hasActivePage && session.isSecure) {
-                    Icon(
-                        painter = painterResource(LoreIcons.Add),
-                        contentDescription = stringResource(R.string.feature_browser_impl_secure_connection),
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Text(
-                    text = urlDisplayText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (hasActivePage) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            IconButton(
-                onClick = onCopyLink,
-                enabled = hasActivePage,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(R.string.feature_browser_impl_menu_copy_link),
-                )
-            }
-
-            IconButton(
-                onClick = onReloadOrStop,
-                enabled = hasActivePage,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(
-                        if (session.isLoading) {
-                            R.string.feature_browser_impl_stop
-                        } else {
-                            R.string.feature_browser_impl_reload
-                        },
-                    ),
-                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PageActionTile(
+private fun HorizontalSegmentedActionItem(
     @DrawableRes icon: Int,
     label: String,
+    index: Int,
+    count: Int,
     enabled: Boolean,
     selected: Boolean,
+    colors: ListItemColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = when {
-        !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
-        selected -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val contentColor = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-        selected -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-
-    Surface(
+    SegmentedListItem(
+        selected = selected,
         onClick = onClick,
+        shapes = horizontalSegmentedShapes(index = index, count = count),
+        modifier = modifier,
         enabled = enabled,
-        modifier = modifier.alpha(if (enabled) 1f else 0.45f),
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        contentColor = contentColor,
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -338,35 +471,110 @@ private fun PageActionTile(
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShortcutListRow(
+private fun horizontalSegmentedShapes(
+    index: Int,
+    count: Int,
+): ListItemShapes {
+    val defaultShapes = ListItemDefaults.shapes()
+    val outerRadius = 16.dp
+    val innerRadius = 4.dp
+    val baseShape = when {
+        count <= 1 -> RoundedCornerShape(outerRadius)
+
+        index == 0 -> RoundedCornerShape(
+            topStart = outerRadius,
+            bottomStart = outerRadius,
+            topEnd = innerRadius,
+            bottomEnd = innerRadius,
+        )
+
+        index == count - 1 -> RoundedCornerShape(
+            topStart = innerRadius,
+            bottomStart = innerRadius,
+            topEnd = outerRadius,
+            bottomEnd = outerRadius,
+        )
+
+        else -> RoundedCornerShape(innerRadius)
+    }
+    val activeShape = RoundedCornerShape(12.dp)
+    return defaultShapes.copy(
+        shape = baseShape,
+        selectedShape = activeShape,
+        pressedShape = activeShape,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ZoomControlIconButton(
     @DrawableRes icon: Int,
-    label: String,
+    contentDescription: String,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        shapes = IconButtonDefaults.shapes(
+            shape = IconButtonDefaults.smallRoundShape,
+            pressedShape = IconButtonDefaults.smallPressedShape,
+        ),
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .minimumInteractiveComponentSize()
+            .size(IconButtonDefaults.smallContainerSize()),
     ) {
         Icon(
             painter = painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SegmentedShortcutRow(
+    @DrawableRes icon: Int,
+    label: String,
+    index: Int,
+    count: Int,
+    colors: ListItemColors,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    supportingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    SegmentedListItem(
+        selected = selected,
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        leadingContent = {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+        supportingContent = supportingContent,
+        trailingContent = trailingContent,
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
@@ -383,6 +591,7 @@ internal data class PageOptionsPreviewData(
     val session: BrowserSessionState,
     val hasActivePage: Boolean,
     val isCurrentPageBookmarked: Boolean,
+    val editSheetState: SearchSheetState? = null,
 )
 
 internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<PageOptionsPreviewData> {
@@ -431,6 +640,27 @@ internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<Pa
             hasActivePage = false,
             isCurrentPageBookmarked = false,
         ),
+        PageOptionsPreviewData(
+            session = BrowserSessionState(
+                currentUrl = "https://developer.android.com/jetpack/compose",
+                title = "Jetpack Compose",
+                isLoading = false,
+                canGoBack = true,
+                canGoForward = false,
+                isSecure = true,
+            ),
+            hasActivePage = true,
+            isCurrentPageBookmarked = false,
+            editSheetState = SearchSheetState(
+                target = SearchSheetTarget.EDIT_CURRENT_TAB,
+                query = "https://developer.android.com/jetpack/compose",
+                isPrivate = false,
+                canTogglePrivate = false,
+                historyItems = LorePreviewParameterData.sampleHistoryEntries,
+                directNavigationUrl = "https://developer.android.com/jetpack/compose",
+                searchEngineName = "Google",
+            ),
+        ),
     )
 }
 
@@ -459,6 +689,7 @@ private fun PageOptionsBottomSheetPreview(
             onOpenHistory = {},
             onOpenBookmarks = {},
             onOpenSettings = {},
+            editSheetState = data.editSheetState,
         )
     }
 }

@@ -15,22 +15,41 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -43,11 +62,13 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.FindInPageState
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.R
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Compact Find-in-Page bar showing query input, `current/total` match counter, next/prev controls,
- * and close button.
+ * Floating expressive Find-in-Page bar with a circular outlined search field, trailing match
+ * navigation buttons, and a medium dismiss button.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FindInPageBar(
     state: FindInPageState,
@@ -57,68 +78,124 @@ internal fun FindInPageBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.isActive) return
+    val textFieldState = rememberTextFieldState(initialText = state.query)
+    val focusRequester = remember { FocusRequester() }
+    val isImeVisible = WindowInsets.isImeVisible
+    var hasShownIme by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQueryChanged,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                shape = RoundedCornerShape(20.dp),
-                placeholder = {
-                    Text(text = stringResource(R.string.feature_browser_impl_find_placeholder))
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onFindNext() }),
-                textStyle = MaterialTheme.typography.bodyMedium,
-            )
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
 
-            Text(
-                text = "${state.currentMatch}/${state.totalMatches}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-
-            IconButton(
-                onClick = onFindPrevious,
-                enabled = state.totalMatches > 0,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.ExpandLess),
-                    contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
-                )
-            }
-
-            IconButton(
-                onClick = onFindNext,
-                enabled = state.totalMatches > 0,
-            ) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(R.string.feature_browser_impl_find_next),
-                )
-            }
-
-            IconButton(onClick = onClose) {
-                Icon(
-                    painter = painterResource(LoreIcons.Add),
-                    contentDescription = stringResource(R.string.feature_browser_impl_find_close),
-                )
-            }
+    LaunchedEffect(isImeVisible) {
+        if (isImeVisible) {
+            hasShownIme = true
+        } else if (hasShownIme) {
+            onClose()
         }
+    }
+
+    LaunchedEffect(state.query) {
+        if (textFieldState.text.toString() != state.query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(state.query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collect { query ->
+                if (query != state.query) {
+                    onQueryChanged(query)
+                }
+            }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            state = textFieldState,
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.tonalColors(),
+            labelPosition = TextFieldLabelPosition.Inside(),
+            placeholder = {
+                Text(text = stringResource(R.string.feature_browser_impl_find_placeholder))
+            },
+            trailingIcon = {
+                Row(
+                    modifier = Modifier.padding(end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FindNavigationIconButton(
+                        icon = LoreIcons.ChevronUp,
+                        contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
+                        enabled = state.totalMatches > 0,
+                        onClick = onFindPrevious,
+                    )
+                    FindNavigationIconButton(
+                        icon = LoreIcons.ChevronDown,
+                        contentDescription = stringResource(R.string.feature_browser_impl_find_next),
+                        enabled = state.totalMatches > 0,
+                        onClick = onFindNext,
+                    )
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = { onFindNext() },
+            textStyle = MaterialTheme.typography.bodyLarge,
+        )
+
+        FilledIconButton (
+            onClick = onClose,
+            modifier = Modifier.size(
+                IconButtonDefaults.mediumContainerSize(
+                    IconButtonDefaults.IconButtonWidthOption.Uniform,
+                ),
+            ),
+            shape = IconButtonDefaults.mediumRoundShape,
+        ) {
+            Icon(
+                painter = painterResource(LoreIcons.Dismiss),
+                contentDescription = stringResource(R.string.feature_browser_impl_find_close),
+                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FindNavigationIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(
+            IconButtonDefaults.extraSmallContainerSize(
+                IconButtonDefaults.IconButtonWidthOption.Uniform,
+            ),
+        ),
+        shape = IconButtonDefaults.smallRoundShape,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+        )
     }
 }
 

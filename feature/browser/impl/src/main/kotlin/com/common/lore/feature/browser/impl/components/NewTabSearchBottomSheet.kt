@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.browser.UrlAutocompleteResult
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
@@ -101,53 +103,54 @@ import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
 import java.net.URI
 
-/**
- * New Tab / Search Bottom Sheet opened from the bottom bar `+` button (or URL edit tap in Page Options).
- * Displays a search/URL pill with an optional right-side Private Mode toggle and a swipe-to-delete
- * browsing history list directly beneath it.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Stable
+internal class SearchInputController(
+    val textFieldState: TextFieldState,
+    private val onResetText: (text: String, selectAll: Boolean) -> Unit,
+    private val onClearAction: () -> Unit,
+) {
+    fun resetText(text: String, selectAll: Boolean) = onResetText(text, selectAll)
+    fun clear() = onClearAction()
+}
+
 @Composable
-internal fun NewTabSearchBottomSheet(
-    state: SearchSheetState,
-    onDismiss: () -> Unit,
+internal fun rememberSearchInputController(
+    sessionKey: Any,
+    initialQuery: String,
+    selectAllOnInit: Boolean,
+    syncedQuery: String,
+    urlAutocomplete: UrlAutocompleteResult?,
+    enabled: Boolean,
     onQueryChanged: (String) -> Unit,
     onClearQuery: () -> Unit,
-    onTogglePrivateMode: () -> Unit,
-    onSubmit: (String) -> Unit,
-    onHistoryItemClick: (HistoryEntry) -> Unit,
-    onDeleteHistoryItem: (HistoryEntry) -> Unit,
-    onBookmarkClick: (BookmarkItem) -> Unit,
-    onSelectSearchSuggestion: (String) -> Unit = onSubmit,
-    onDeleteRecentSearch: (String) -> Unit = {},
-    onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val isInspectionMode = LocalInspectionMode.current
-
-    val initialSelection = remember(state.target) {
-        if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
-            TextRange(0, state.query.length)
+): SearchInputController {
+    val initialSelection = remember(sessionKey) {
+        if (selectAllOnInit) {
+            TextRange(0, initialQuery.length)
         } else {
-            TextRange(state.query.length)
+            TextRange(initialQuery.length)
         }
     }
-    val textFieldState = remember(state.target) {
-        TextFieldState(initialText = state.query, initialSelection = initialSelection)
+    val textFieldState = remember(sessionKey) {
+        TextFieldState(initialText = initialQuery, initialSelection = initialSelection)
     }
-    var lastUserTypedLength by remember(state.target) { mutableIntStateOf(state.query.length) }
-    var isDeleting by remember(state.target) { mutableStateOf(false) }
-    var programmaticText by remember(state.target) { mutableStateOf<String?>(state.query) }
-    var programmaticSelection by remember(state.target) { mutableStateOf<TextRange?>(initialSelection) }
-    val latestQuery by rememberUpdatedState(state.query)
+    var lastUserTypedLength by remember(sessionKey) { mutableIntStateOf(initialQuery.length) }
+    var isDeleting by remember(sessionKey) { mutableStateOf(false) }
+    var programmaticText by remember(sessionKey) { mutableStateOf<String?>(initialQuery) }
+    var programmaticSelection by remember(sessionKey) { mutableStateOf<TextRange?>(initialSelection) }
+    val latestQuery by rememberUpdatedState(syncedQuery)
+    val latestEnabled by rememberUpdatedState(enabled)
 
-    LaunchedEffect(state.target) {
-        var previousText = state.query
+    LaunchedEffect(sessionKey) {
+        var previousText = initialQuery
         var previousSelection = initialSelection
         snapshotFlow { textFieldState.text.toString() to textFieldState.selection }
             .collect { (text, selection) ->
+                if (!latestEnabled) {
+                    previousText = text
+                    previousSelection = selection
+                    return@collect
+                }
                 if (text == programmaticText && selection == programmaticSelection) {
                     programmaticText = null
                     programmaticSelection = null
@@ -171,14 +174,15 @@ internal fun NewTabSearchBottomSheet(
             }
     }
 
-    LaunchedEffect(state.query, state.urlAutocomplete) {
-        val autocomplete = state.urlAutocomplete
+    LaunchedEffect(enabled, syncedQuery, urlAutocomplete) {
+        if (!enabled) return@LaunchedEffect
+        val autocomplete = urlAutocomplete
         val currentText = textFieldState.text.toString()
         val currentSelection = textFieldState.selection
         if (!isDeleting &&
             autocomplete != null &&
-            autocomplete.input == state.query &&
-            state.query.isNotEmpty()
+            autocomplete.input == syncedQuery &&
+            syncedQuery.isNotEmpty()
         ) {
             val fullText = autocomplete.input + autocomplete.completionSuffix
             val targetSelection = TextRange(autocomplete.input.length, fullText.length)
@@ -190,16 +194,78 @@ internal fun NewTabSearchBottomSheet(
                     selection = targetSelection
                 }
             }
-        } else if (currentText != state.query && !currentText.startsWith(state.query)) {
-            val targetSelection = TextRange(state.query.length)
-            programmaticText = state.query
+        } else if (currentText != syncedQuery && !currentText.startsWith(syncedQuery)) {
+            val targetSelection = TextRange(syncedQuery.length)
+            programmaticText = syncedQuery
             programmaticSelection = targetSelection
             textFieldState.edit {
-                replace(0, length, state.query)
+                replace(0, length, syncedQuery)
                 selection = targetSelection
             }
         }
     }
+
+    return remember(sessionKey, textFieldState) {
+        SearchInputController(
+            textFieldState = textFieldState,
+            onResetText = { text, selectAll ->
+                isDeleting = false
+                lastUserTypedLength = text.length
+                val targetSelection = if (selectAll) TextRange(0, text.length) else TextRange(text.length)
+                programmaticText = text
+                programmaticSelection = targetSelection
+                textFieldState.edit {
+                    replace(0, length, text)
+                    selection = targetSelection
+                }
+            },
+            onClearAction = {
+                isDeleting = false
+                lastUserTypedLength = 0
+                programmaticText = ""
+                programmaticSelection = TextRange.Zero
+                textFieldState.clearText()
+                onClearQuery()
+            },
+        )
+    }
+}
+
+/**
+ * New Tab / Search Bottom Sheet opened from the bottom bar `+` button (or URL edit tap in Page Options).
+ * Displays a search/URL pill with an optional right-side Private Mode toggle and a swipe-to-delete
+ * browsing history list directly beneath it.
+ */
+@Composable
+internal fun NewTabSearchBottomSheet(
+    state: SearchSheetState,
+    onDismiss: () -> Unit,
+    onQueryChanged: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onTogglePrivateMode: () -> Unit,
+    onSubmit: (String) -> Unit,
+    onHistoryItemClick: (HistoryEntry) -> Unit,
+    onDeleteHistoryItem: (HistoryEntry) -> Unit,
+    onBookmarkClick: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit = onSubmit,
+    onDeleteRecentSearch: (String) -> Unit = {},
+    onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isInspectionMode = LocalInspectionMode.current
+
+    val inputController = rememberSearchInputController(
+        sessionKey = state.target,
+        initialQuery = state.query,
+        selectAllOnInit = state.target == SearchSheetTarget.EDIT_CURRENT_TAB,
+        syncedQuery = state.query,
+        urlAutocomplete = state.urlAutocomplete,
+        enabled = true,
+        onQueryChanged = onQueryChanged,
+        onClearQuery = onClearQuery,
+    )
 
     LaunchedEffect(Unit) {
         if (!isInspectionMode) {
@@ -224,385 +290,406 @@ internal fun NewTabSearchBottomSheet(
         modifier = modifier,
     ) {
         SearchInputPill(
-            state = textFieldState,
+            state = inputController.textFieldState,
             isPrivate = state.isPrivate,
             canTogglePrivate = state.canTogglePrivate,
             focusRequester = focusRequester,
-            onClearQuery = {
-                isDeleting = false
-                lastUserTypedLength = 0
-                programmaticText = ""
-                programmaticSelection = TextRange.Zero
-                textFieldState.clearText()
-                onClearQuery()
-            },
+            onClearQuery = inputController::clear,
             onTogglePrivateMode = onTogglePrivateMode,
-            onSubmit = { onSubmit(textFieldState.text.toString()) },
+            onSubmit = { onSubmit(inputController.textFieldState.text.toString()) },
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        val listState = rememberLazyListState()
-        var userScrolledAway by remember { mutableStateOf(false) }
-
-        LaunchedEffect(listState) {
-            snapshotFlow {
-                listState.isScrollInProgress to
-                    (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
-            }.collect { (scrolling, offsetFromTop) ->
-                if (scrolling && offsetFromTop) {
-                    userScrolledAway = true
-                } else if (!offsetFromTop) {
-                    userScrolledAway = false
-                }
-            }
-        }
-
-        LaunchedEffect(state.query) {
-            userScrolledAway = false
-            listState.scrollToItem(0)
-        }
-
-        LaunchedEffect(
-            state.directNavigationUrl,
-            state.recentSearches,
-            state.searchSuggestions,
-            state.bookmarkMatches,
-            state.historyItems,
-        ) {
-            if (!userScrolledAway) {
-                listState.scrollToItem(0)
-            }
-        }
-
-        val visibleBottomPadding = WindowInsets.navigationBars
-            .union(WindowInsets.ime)
-            .asPaddingValues()
-            .calculateBottomPadding()
-        val listBottomPadding = visibleBottomPadding + 16.dp
-        val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
-        val isIncognitoEmpty = state.isPrivate && state.query.isBlank()
-        var lastNormalSheetState by remember { mutableStateOf(state) }
-        if (!isIncognitoEmpty) {
-            lastNormalSheetState = state
-        }
-
-        AnimatedContent(
-            targetState = isIncognitoEmpty,
+        SearchSheetSuggestionsContent(
+            state = state,
+            textFieldTextProvider = { inputController.textFieldState.text.toString() },
+            onSubmit = onSubmit,
+            onHistoryItemClick = onHistoryItemClick,
+            onDeleteHistoryItem = onDeleteHistoryItem,
+            onBookmarkClick = onBookmarkClick,
+            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onDeleteRecentSearch = onDeleteRecentSearch,
+            onOpenClipboardLink = onOpenClipboardLink,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            transitionSpec = {
-                (
-                    slideInVertically(
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SearchSheetSuggestionsContent(
+    state: SearchSheetState,
+    textFieldTextProvider: () -> String,
+    onSubmit: (String) -> Unit,
+    onHistoryItemClick: (HistoryEntry) -> Unit,
+    onDeleteHistoryItem: (HistoryEntry) -> Unit,
+    onBookmarkClick: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit,
+    onDeleteRecentSearch: (String) -> Unit,
+    onOpenClipboardLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    var userScrolledAway by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.isScrollInProgress to
+                (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
+        }.collect { (scrolling, offsetFromTop) ->
+            if (scrolling && offsetFromTop) {
+                userScrolledAway = true
+            } else if (!offsetFromTop) {
+                userScrolledAway = false
+            }
+        }
+    }
+
+    LaunchedEffect(state.query) {
+        userScrolledAway = false
+        listState.scrollToItem(0)
+    }
+
+    LaunchedEffect(
+        state.directNavigationUrl,
+        state.recentSearches,
+        state.searchSuggestions,
+        state.bookmarkMatches,
+        state.historyItems,
+    ) {
+        if (!userScrolledAway) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    val visibleBottomPadding = WindowInsets.navigationBars
+        .union(WindowInsets.ime)
+        .asPaddingValues()
+        .calculateBottomPadding()
+    val listBottomPadding = visibleBottomPadding + 16.dp
+    val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
+    val isIncognitoEmpty = state.isPrivate && state.query.isBlank()
+    var lastNormalSheetState by remember { mutableStateOf(state) }
+    if (!isIncognitoEmpty) {
+        lastNormalSheetState = state
+    }
+
+    AnimatedContent(
+        targetState = isIncognitoEmpty,
+        modifier = modifier,
+        transitionSpec = {
+            (
+                slideInVertically(
+                    animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+                ) { slideOffsetPx } +
+                    fadeIn(
+                        animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
+                    ) +
+                    scaleIn(
+                        initialScale = 0.90f,
+                        transformOrigin = TransformOrigin.Center,
                         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-                    ) { slideOffsetPx } +
-                        fadeIn(
-                            animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
-                        ) +
-                        scaleIn(
-                            initialScale = 0.90f,
-                            transformOrigin = TransformOrigin.Center,
-                            animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-                        )
-                    ).togetherWith(
-                    slideOutVertically(
-                        animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
-                    ) { slideOffsetPx } +
-                        fadeOut(
-                            animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
-                        ) +
-                        scaleOut(
-                            targetScale = 0.90f,
-                            transformOrigin = TransformOrigin.Center,
-                            animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
-                        ),
-                ).using(SizeTransform(clip = false))
-            },
-            label = "SearchSheetIncognitoContent",
-        ) { showIncognitoEmpty ->
-            if (showIncognitoEmpty) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = visibleBottomPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.feature_browser_impl_gone_incognito_title),
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
                     )
-                }
-            } else {
-                val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
-                RoundedScrollingLazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = 8.dp,
-                        bottom = listBottomPadding,
+                ).togetherWith(
+                slideOutVertically(
+                    animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
+                ) { slideOffsetPx } +
+                    fadeOut(
+                        animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                    ) +
+                    scaleOut(
+                        targetScale = 0.90f,
+                        transformOrigin = TransformOrigin.Center,
+                        animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
                     ),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    var hasPreviousSection = false
+            ).using(SizeTransform(clip = false))
+        },
+        label = "SearchSheetIncognitoContent",
+    ) { showIncognitoEmpty ->
+        if (showIncognitoEmpty) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = visibleBottomPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.feature_browser_impl_gone_incognito_title),
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
+            RoundedScrollingLazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = listBottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                var hasPreviousSection = false
 
-                    if (contentState.query.isBlank()) {
-                        contentState.clipboardLink?.let { copied ->
-                            item(key = "clipboard-link") {
-                                SearchSheetListItem(
-                                    title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
-                                    subtitle = copied.url,
-                                    index = 0,
-                                    count = 1,
-                                    leadingContent = {
-                                        LeadingDrawableIcon(
-                                            icon = LoreIcons.Link,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    onClick = { onOpenClipboardLink(copied.url) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-                        if (contentState.recentSearches.isNotEmpty()) {
-                            val topGap = if (hasPreviousSection) 12.dp else 0.dp
-                            item(key = "recent-searches-header") {
-                                Text(
-                                    text = stringResource(R.string.feature_browser_impl_recent_searches_header),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(
-                                        start = 20.dp,
-                                        end = 20.dp,
-                                        top = topGap + 2.dp,
-                                        bottom = 4.dp,
-                                    ),
-                                )
-                            }
-                            itemsIndexed(
-                                items = contentState.recentSearches,
-                                key = { _, recent -> "recent:${recent.query}" },
-                            ) { index, recent ->
-                                SwipeableSearchSheetListItem(
-                                    title = recent.query,
-                                    subtitle = null,
-                                    index = index,
-                                    count = contentState.recentSearches.size,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = contentState.searchEngineFaviconUrl,
-                                            fallbackIcon = LoreIcons.Search,
-                                        )
-                                    },
-                                    onClick = { onSelectSearchSuggestion(recent.query) },
-                                    onDelete = { onDeleteRecentSearch(recent.query) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-                        if (contentState.historyItems.isNotEmpty()) {
-                            val topGap = if (hasPreviousSection) 12.dp else 0.dp
-                            item(key = "recent-history-header") {
-                                Text(
-                                    text = stringResource(R.string.feature_browser_impl_recent_history_header),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(
-                                        start = 20.dp,
-                                        end = 20.dp,
-                                        top = topGap + 2.dp,
-                                        bottom = 4.dp,
-                                    ),
-                                )
-                            }
-                            itemsIndexed(
-                                items = contentState.historyItems,
-                                key = { _, entry -> entry.id },
-                            ) { index, entry ->
-                                SwipeableSearchSheetListItem(
-                                    title = entry.title.ifBlank {
-                                        stringResource(R.string.feature_browser_impl_untitled_page)
-                                    },
-                                    subtitle = entry.url,
-                                    index = index,
-                                    count = contentState.historyItems.size,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = deriveFaviconUrl(entry.url),
-                                            fallbackIcon = LoreIcons.GlobeFilled,
-                                        )
-                                    },
-                                    onClick = { onHistoryItemClick(entry) },
-                                    onDelete = { onDeleteHistoryItem(entry) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                        }
-                    } else {
-                        contentState.directNavigationUrl?.let { directUrl ->
-                            item(key = "direct-url") {
-                                SearchSheetListItem(
-                                    title = stringResource(R.string.feature_browser_impl_go_to_url, directUrl),
-                                    subtitle = directUrl,
-                                    index = 0,
-                                    count = 1,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = deriveFaviconUrl(directUrl),
-                                            fallbackIcon = LoreIcons.GlobeFilled,
-                                            fallbackTint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    onClick = { onSubmit(textFieldState.text.toString()) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-
-                        if (contentState.recentSearches.isNotEmpty()) {
-                            val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                            itemsIndexed(
-                                items = contentState.recentSearches,
-                                key = { _, recent -> "recent-match:${recent.query}" },
-                            ) { index, recent ->
-                                SwipeableSearchSheetListItem(
-                                    title = recent.query,
-                                    subtitle = null,
-                                    index = index,
-                                    count = contentState.recentSearches.size,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = contentState.searchEngineFaviconUrl,
-                                            fallbackIcon = LoreIcons.Search,
-                                        )
-                                    },
-                                    onClick = { onSelectSearchSuggestion(recent.query) },
-                                    onDelete = { onDeleteRecentSearch(recent.query) },
-                                    modifier = Modifier
-                                        .padding(top = if (index == 0) sectionGap else 0.dp)
-                                        .animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-
-                        if (contentState.searchSuggestions.isNotEmpty()) {
-                            val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                            itemsIndexed(
-                                items = contentState.searchSuggestions,
-                                key = { _, suggestion -> "suggest:${suggestion.query}" },
-                            ) { index, suggestion ->
-                                SearchSheetListItem(
-                                    title = suggestion.query,
-                                    subtitle = null,
-                                    index = index,
-                                    count = contentState.searchSuggestions.size,
-                                    leadingContent = {
-                                        LeadingDrawableIcon(
-                                            icon = LoreIcons.Search,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    onClick = { onSelectSearchSuggestion(suggestion.query) },
-                                    modifier = Modifier
-                                        .padding(top = if (index == 0) sectionGap else 0.dp)
-                                        .animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-
-                        if (contentState.bookmarkMatches.isNotEmpty()) {
-                            val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                            itemsIndexed(
-                                items = contentState.bookmarkMatches,
-                                key = { _, bookmark -> "bm:${bookmark.id}" },
-                            ) { index, bookmark ->
-                                SearchSheetListItem(
-                                    title = bookmark.title.ifBlank { bookmark.url },
-                                    subtitle = bookmark.url,
-                                    index = index,
-                                    count = contentState.bookmarkMatches.size,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = deriveFaviconUrl(bookmark.url),
-                                            fallbackIcon = LoreIcons.GlobeFilled,
-                                            fallbackTint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    onClick = { onBookmarkClick(bookmark) },
-                                    modifier = Modifier
-                                        .padding(top = if (index == 0) sectionGap else 0.dp)
-                                        .animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-
-                        if (contentState.historyItems.isNotEmpty()) {
-                            val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                            itemsIndexed(
-                                items = contentState.historyItems,
-                                key = { _, entry -> "hist:${entry.id}" },
-                            ) { index, entry ->
-                                SwipeableSearchSheetListItem(
-                                    title = entry.title.ifBlank {
-                                        stringResource(R.string.feature_browser_impl_untitled_page)
-                                    },
-                                    subtitle = entry.url,
-                                    index = index,
-                                    count = contentState.historyItems.size,
-                                    leadingContent = {
-                                        FaviconLeadingIcon(
-                                            faviconUrl = deriveFaviconUrl(entry.url),
-                                            fallbackIcon = LoreIcons.GlobeFilled,
-                                        )
-                                    },
-                                    onClick = { onHistoryItemClick(entry) },
-                                    onDelete = { onDeleteHistoryItem(entry) },
-                                    modifier = Modifier
-                                        .padding(top = if (index == 0) sectionGap else 0.dp)
-                                        .animateItem(),
-                                )
-                            }
-                            hasPreviousSection = true
-                        }
-
-                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                        item(key = "search-engine-action") {
+                if (contentState.query.isBlank()) {
+                    contentState.clipboardLink?.let { copied ->
+                        item(key = "clipboard-link") {
                             SearchSheetListItem(
-                                title = stringResource(
-                                    R.string.feature_browser_impl_search_with_engine,
-                                    contentState.searchEngineName,
-                                ),
-                                subtitle = contentState.query.trim(),
+                                title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
+                                subtitle = copied.url,
                                 index = 0,
                                 count = 1,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = LoreIcons.Search,
-                                        tint = if (contentState.isPrivate) {
-                                            MaterialTheme.colorScheme.tertiary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
+                                        icon = LoreIcons.Link,
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
-                                onClick = { onSubmit(contentState.query) },
+                                onClick = { onOpenClipboardLink(copied.url) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+                    if (contentState.recentSearches.isNotEmpty()) {
+                        val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                        item(key = "recent-searches-header") {
+                            Text(
+                                text = stringResource(R.string.feature_browser_impl_recent_searches_header),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = topGap + 2.dp,
+                                    bottom = 4.dp,
+                                ),
+                            )
+                        }
+                        itemsIndexed(
+                            items = contentState.recentSearches,
+                            key = { _, recent -> "recent:${recent.query}" },
+                        ) { index, recent ->
+                            SwipeableSearchSheetListItem(
+                                title = recent.query,
+                                subtitle = null,
+                                index = index,
+                                count = contentState.recentSearches.size,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = contentState.searchEngineFaviconUrl,
+                                        fallbackIcon = LoreIcons.Search,
+                                    )
+                                },
+                                onClick = { onSelectSearchSuggestion(recent.query) },
+                                onDelete = { onDeleteRecentSearch(recent.query) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+                    if (contentState.historyItems.isNotEmpty()) {
+                        val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                        item(key = "recent-history-header") {
+                            Text(
+                                text = stringResource(R.string.feature_browser_impl_recent_history_header),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = topGap + 2.dp,
+                                    bottom = 4.dp,
+                                ),
+                            )
+                        }
+                        itemsIndexed(
+                            items = contentState.historyItems,
+                            key = { _, entry -> entry.id },
+                        ) { index, entry ->
+                            SwipeableSearchSheetListItem(
+                                title = entry.title.ifBlank {
+                                    stringResource(R.string.feature_browser_impl_untitled_page)
+                                },
+                                subtitle = entry.url,
+                                index = index,
+                                count = contentState.historyItems.size,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = deriveFaviconUrl(entry.url),
+                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                    )
+                                },
+                                onClick = { onHistoryItemClick(entry) },
+                                onDelete = { onDeleteHistoryItem(entry) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                } else {
+                    contentState.directNavigationUrl?.let { directUrl ->
+                        item(key = "direct-url") {
+                            SearchSheetListItem(
+                                title = stringResource(R.string.feature_browser_impl_go_to_url, directUrl),
+                                subtitle = directUrl,
+                                index = 0,
+                                count = 1,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = deriveFaviconUrl(directUrl),
+                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackTint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = { onSubmit(textFieldTextProvider()) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+
+                    if (contentState.recentSearches.isNotEmpty()) {
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                        itemsIndexed(
+                            items = contentState.recentSearches,
+                            key = { _, recent -> "recent-match:${recent.query}" },
+                        ) { index, recent ->
+                            SwipeableSearchSheetListItem(
+                                title = recent.query,
+                                subtitle = null,
+                                index = index,
+                                count = contentState.recentSearches.size,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = contentState.searchEngineFaviconUrl,
+                                        fallbackIcon = LoreIcons.Search,
+                                    )
+                                },
+                                onClick = { onSelectSearchSuggestion(recent.query) },
+                                onDelete = { onDeleteRecentSearch(recent.query) },
                                 modifier = Modifier
-                                    .padding(top = sectionGap)
+                                    .padding(top = if (index == 0) sectionGap else 0.dp)
                                     .animateItem(),
                             )
                         }
+                        hasPreviousSection = true
+                    }
+
+                    if (contentState.searchSuggestions.isNotEmpty()) {
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                        itemsIndexed(
+                            items = contentState.searchSuggestions,
+                            key = { _, suggestion -> "suggest:${suggestion.query}" },
+                        ) { index, suggestion ->
+                            SearchSheetListItem(
+                                title = suggestion.query,
+                                subtitle = null,
+                                index = index,
+                                count = contentState.searchSuggestions.size,
+                                leadingContent = {
+                                    LeadingDrawableIcon(
+                                        icon = LoreIcons.Search,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                onClick = { onSelectSearchSuggestion(suggestion.query) },
+                                modifier = Modifier
+                                    .padding(top = if (index == 0) sectionGap else 0.dp)
+                                    .animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+
+                    if (contentState.bookmarkMatches.isNotEmpty()) {
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                        itemsIndexed(
+                            items = contentState.bookmarkMatches,
+                            key = { _, bookmark -> "bm:${bookmark.id}" },
+                        ) { index, bookmark ->
+                            SearchSheetListItem(
+                                title = bookmark.title.ifBlank { bookmark.url },
+                                subtitle = bookmark.url,
+                                index = index,
+                                count = contentState.bookmarkMatches.size,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = deriveFaviconUrl(bookmark.url),
+                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackTint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = { onBookmarkClick(bookmark) },
+                                modifier = Modifier
+                                    .padding(top = if (index == 0) sectionGap else 0.dp)
+                                    .animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+
+                    if (contentState.historyItems.isNotEmpty()) {
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                        itemsIndexed(
+                            items = contentState.historyItems,
+                            key = { _, entry -> "hist:${entry.id}" },
+                        ) { index, entry ->
+                            SwipeableSearchSheetListItem(
+                                title = entry.title.ifBlank {
+                                    stringResource(R.string.feature_browser_impl_untitled_page)
+                                },
+                                subtitle = entry.url,
+                                index = index,
+                                count = contentState.historyItems.size,
+                                leadingContent = {
+                                    FaviconLeadingIcon(
+                                        faviconUrl = deriveFaviconUrl(entry.url),
+                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                    )
+                                },
+                                onClick = { onHistoryItemClick(entry) },
+                                onDelete = { onDeleteHistoryItem(entry) },
+                                modifier = Modifier
+                                    .padding(top = if (index == 0) sectionGap else 0.dp)
+                                    .animateItem(),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+
+                    val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                    item(key = "search-engine-action") {
+                        SearchSheetListItem(
+                            title = stringResource(
+                                R.string.feature_browser_impl_search_with_engine,
+                                contentState.searchEngineName,
+                            ),
+                            subtitle = contentState.query.trim(),
+                            index = 0,
+                            count = 1,
+                            leadingContent = {
+                                LeadingDrawableIcon(
+                                    icon = LoreIcons.Search,
+                                    tint = if (contentState.isPrivate) {
+                                        MaterialTheme.colorScheme.tertiary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            },
+                            onClick = { onSubmit(contentState.query) },
+                            modifier = Modifier
+                                .padding(top = sectionGap)
+                                .animateItem(),
+                        )
                     }
                 }
             }

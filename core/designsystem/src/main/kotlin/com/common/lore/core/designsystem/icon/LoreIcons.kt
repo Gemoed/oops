@@ -39,13 +39,22 @@ object LoreIcons {
     val ArchiveSettingsFilled = R.drawable.ic_archive_settings_filled
 
     @DrawableRes
+    val ArrowClockwise = R.drawable.ic_arrow_clockwise
+
+    @DrawableRes
     val BroomFilled = R.drawable.ic_broom_filled
 
     @DrawableRes
     val Check = R.drawable.ic_check
 
     @DrawableRes
+    val ChevronDown = R.drawable.ic_chevron_down
+
+    @DrawableRes
     val ChevronLeft = R.drawable.ic_chevron_left
+
+    @DrawableRes
+    val ChevronRight = R.drawable.ic_chevron_right
 
     @DrawableRes
     val ChevronUp = R.drawable.ic_chevron_up
@@ -61,6 +70,9 @@ object LoreIcons {
 
     @DrawableRes
     val CookieFilled = R.drawable.ic_cookie_filled
+
+    @DrawableRes
+    val Copy = R.drawable.ic_copy
 
     @DrawableRes
     val DatabaseFilled = R.drawable.ic_database_filled
@@ -144,6 +156,9 @@ object LoreIcons {
     val Pin = R.drawable.ic_pin
 
     @DrawableRes
+    val PinFilled = R.drawable.ic_pin_filled
+
+    @DrawableRes
     val PlayCircleFilled = R.drawable.ic_play_circle_filled
 
     @DrawableRes
@@ -198,6 +213,9 @@ object LoreIcons {
     val SpeakerOffFilled = R.drawable.ic_speaker_off_filled
 
     @DrawableRes
+    val Subtract = R.drawable.ic_subtract
+
+    @DrawableRes
     val TabDesktopFilled = R.drawable.ic_tab_desktop_filled
 
     @DrawableRes
@@ -223,4 +241,7 @@ object LoreIcons {
 
     @DrawableRes
     val WindowFilled = R.drawable.ic_window_filled
+
+    @DrawableRes
+    val ZoomFit = R.drawable.ic_zoom_fit
 }

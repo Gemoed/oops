@@ -15,6 +15,8 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import com.common.lore.core.ui.BrowserStandardEasing
 
 /**
  * Reusable IME-aware modal bottom sheet powered by Material 3's [ModalBottomSheet] with
@@ -54,12 +57,27 @@ internal fun LoreBottomSheet(
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
     handleBackPress: Boolean = true,
+    fillMaxHeightFraction: Float? = 0.7f,
     shape: Shape = MaterialTheme.shapes.extraLargeIncreased.copy(
         bottomStart = CornerSize(0.dp),
         bottomEnd = CornerSize(0.dp),
     ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val sheetColumnModifier = Modifier
+        .fillMaxWidth()
+        .animateContentSize(
+            animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+        )
+        .then(
+            if (fillMaxHeightFraction != null) {
+                Modifier.fillMaxHeight(fillMaxHeightFraction)
+            } else {
+                Modifier
+            },
+        )
+        .padding(top = 16.dp)
+
     if (LocalInspectionMode.current) {
         Box(
             modifier = modifier
@@ -68,18 +86,14 @@ internal fun LoreBottomSheet(
             contentAlignment = Alignment.BottomCenter,
         ) {
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.7f),
+                modifier = Modifier.fillMaxWidth(),
                 shape = shape,
                 color = containerColor,
                 contentColor = contentColor,
                 tonalElevation = 2.dp,
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
+                    modifier = sheetColumnModifier,
                     content = content,
                 )
             }
@@ -104,10 +118,7 @@ internal fun LoreBottomSheet(
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = handleBackPress),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.7f)
-                .padding(top = 16.dp),
+            modifier = sheetColumnModifier,
             content = content,
         )
     }

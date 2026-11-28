@@ -380,6 +380,39 @@ class BrowserViewModelTest {
     }
 
     @Test
+    fun `onStartPageOptionsUrlEdit keeps page options open for inline morph and clears on dismiss or submit`() = runTest {
+        controller.state.value = BrowserSessionState(
+            currentUrl = "https://example.org",
+            isPrivate = false,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenPageOptions()
+        viewModel.onStartPageOptionsUrlEdit()
+        val morphed = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertTrue(morphed.isPageOptionsOpen)
+        val editSheet = assertNotNull(morphed.searchSheet)
+        assertEquals(SearchSheetTarget.EDIT_CURRENT_TAB, editSheet.target)
+        assertEquals("https://example.org", editSheet.query)
+
+        viewModel.onDismissPageOptions()
+        val dismissed = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertFalse(dismissed.isPageOptionsOpen)
+        assertNull(dismissed.searchSheet)
+
+        viewModel.onOpenPageOptions()
+        viewModel.onStartPageOptionsUrlEdit()
+        viewModel.onSearchQueryChanged("kotlinlang.org")
+        viewModel.onSubmitSearchInput()
+        val submitted = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertFalse(submitted.isPageOptionsOpen)
+        assertNull(submitted.searchSheet)
+        assertEquals(listOf("https://kotlinlang.org"), controller.openedInActiveOrNew)
+    }
+
+    @Test
     fun `onToggleDesktopMode toggles desktop site on controller and closes page options`() = runTest {
         controller.state.value = BrowserSessionState(
             currentUrl = "https://example.org",
@@ -447,6 +480,25 @@ class BrowserViewModelTest {
         assertEquals(FakeNewTabCall(url = null, isPrivate = true), controller.newTabCalls.last())
     }
 
+    @Test
+    fun `zoom in, zoom out, and reset zoom update session zoomPercent within bounds`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+
+        viewModel.onZoomIn()
+        assertEquals(110, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+
+        viewModel.onZoomOut()
+        viewModel.onZoomOut()
+        assertEquals(90, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+
+        viewModel.onResetZoom()
+        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+    }
+
     private data class FakeNewTabCall(
         val url: String?,
         val isPrivate: Boolean,
@@ -511,6 +563,10 @@ class BrowserViewModelTest {
         override fun setDesktopMode(enabled: Boolean) {
             desktopModeCalls += enabled
             state.update { it.copy(isDesktopMode = enabled) }
+        }
+
+        override fun setZoomPercent(zoomPercent: Int) {
+            state.update { it.copy(zoomPercent = zoomPercent) }
         }
 
         override suspend fun processBackPressed(): Boolean = false

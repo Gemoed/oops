@@ -47,6 +47,10 @@
     <string name="feature_browser_impl_private_mode_subtitle">History and tabs will not be saved</string>
     <string name="feature_browser_impl_menu_bookmark">Bookmark page</string>
     <string name="feature_browser_impl_menu_remove_bookmark">Remove bookmark</string>
+    <string name="feature_browser_impl_action_pin">Pin</string>
+    <string name="feature_browser_impl_action_pinned">Pinned</string>
+    <string name="feature_browser_impl_action_find">Find</string>
+    <string name="feature_browser_impl_action_share">Share</string>
     <string name="feature_browser_impl_menu_find_in_page">Find in page</string>
     <string name="feature_browser_impl_menu_share">Share link</string>
     <string name="feature_browser_impl_menu_new_private_tab">New private tab</string>
@@ -54,7 +58,7 @@
     <string name="feature_browser_impl_menu_bookmarks">Bookmarks</string>
     <string name="feature_browser_impl_menu_settings">Settings</string>
     <string name="feature_browser_impl_copied_url">URL copied to clipboard</string>
-    <string name="feature_browser_impl_find_placeholder">Find in page</string>
+    <string name="feature_browser_impl_find_placeholder">Find on page...</string>
     <string name="feature_browser_impl_find_previous">Previous match</string>
     <string name="feature_browser_impl_find_next">Next match</string>
     <string name="feature_browser_impl_find_close">Close find in page</string>
@@ -75,6 +79,10 @@
     <string name="feature_browser_impl_edit_url">Edit address</string>
     <string name="feature_browser_impl_secure_connection">Secure connection</string>
     <string name="feature_browser_impl_menu_desktop_site">Desktop site</string>
+    <string name="feature_browser_impl_menu_zoom">Zoom</string>
+    <string name="feature_browser_impl_zoom_in">Zoom in</string>
+    <string name="feature_browser_impl_zoom_out">Zoom out</string>
+    <string name="feature_browser_impl_zoom_percent">%1$d%%</string>
     <string name="feature_browser_impl_menu_copy_link">Copy link</string>
     <string name="feature_browser_impl_browser_shortcuts_header">Shortcuts</string>
     <string name="feature_browser_impl_recent_searches_header">Recent searches</string>
