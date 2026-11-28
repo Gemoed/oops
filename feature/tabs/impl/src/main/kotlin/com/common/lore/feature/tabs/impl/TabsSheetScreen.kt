@@ -464,8 +464,8 @@ internal fun TabsSheetScreen(
                                                 gatherReleaseAnimY.animateTo(
                                                     targetValue = 0f,
                                                     animationSpec = spring(
-                                                        dampingRatio = 0.88f,
-                                                        stiffness = 700f,
+                                                        dampingRatio = 0.64f,
+                                                        stiffness = 580f,
                                                     ),
                                                 )
                                             }
