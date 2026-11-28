@@ -16,8 +16,7 @@
 -->
 <resources>
     <string name="feature_browser_impl_address_bar_placeholder">Search or enter address</string>
-    <string name="feature_browser_impl_empty_title">Lore</string>
-    <string name="feature_browser_impl_empty_subtitle">Enter a web address or search query below</string>
+    <string name="feature_browser_impl_lore_emblem_description">Lore logo</string>
     <string name="feature_browser_impl_clear_input">Clear input</string>
     <string name="feature_browser_impl_back">Back</string>
     <string name="feature_browser_impl_forward">Forward</string>
@@ -62,7 +61,6 @@
     <string name="feature_browser_impl_find_previous">Previous match</string>
     <string name="feature_browser_impl_find_next">Next match</string>
     <string name="feature_browser_impl_find_close">Close find in page</string>
-    <string name="feature_browser_impl_bookmarks_section">Bookmarks</string>
     <string name="feature_browser_impl_new_tab_search_button">New tab or search</string>
     <string name="feature_browser_impl_page_options_button">Page options</string>
     <string name="feature_browser_impl_private_toggle_on">Private mode on</string>

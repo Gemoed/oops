@@ -97,9 +97,9 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun `initial state is empty start with zero active tabs and closed sheets`() = runTest {
+    fun `initial state has no open tabs with zero active tabs and closed sheets`() = runTest {
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
-        assertTrue(active.isEmptyStart)
+        assertFalse(active.hasOpenTabs)
         assertFalse(active.hasActivePage)
         assertEquals(0, active.activeTabCount)
         assertTrue(active.tabPreviews.isEmpty())
@@ -142,8 +142,16 @@ class BrowserViewModelTest {
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(2, active.activeTabCount)
         assertEquals(listOf("active-2", "active-1"), active.tabPreviews.map { it.id })
-        assertFalse(active.isEmptyStart)
+        assertTrue(active.hasOpenTabs)
         assertTrue(active.hasActivePage)
+
+        // Closing the last unarchived tab returns cleanly to hasOpenTabs = false
+        controller.tabs.value = BrowserTabsSnapshot(tabs = emptyList(), selectedTabId = null)
+        controller.state.value = BrowserSessionState()
+        val zeroTabsState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertFalse(zeroTabsState.hasOpenTabs)
+        assertFalse(zeroTabsState.hasActivePage)
+        assertEquals(0, zeroTabsState.activeTabCount)
     }
 
     @Test

@@ -165,6 +165,7 @@ internal fun TabsSheetScreen(
     var gatherState by remember { mutableStateOf(initialGatherState) }
     var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
     var frozenSelectedTabIdDuringExit by remember { mutableStateOf<String?>(null) }
+    var suppressEmptyPlaceholderOnClose by remember { mutableStateOf(false) }
     val displayTabs = frozenTabsDuringExit ?: readyState.tabs
     val activeTransitionTabId = frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
 
@@ -173,6 +174,13 @@ internal fun TabsSheetScreen(
             gatherState = TabGatherGestureState.Resting
             frozenTabsDuringExit = null
             frozenSelectedTabIdDuringExit = null
+            suppressEmptyPlaceholderOnClose = false
+        }
+    }
+
+    LaunchedEffect(displayTabs.isNotEmpty()) {
+        if (displayTabs.isNotEmpty()) {
+            suppressEmptyPlaceholderOnClose = true
         }
     }
 
@@ -239,8 +247,10 @@ internal fun TabsSheetScreen(
                 val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
 
                 if (displayTabs.isEmpty()) {
-                    Box(modifier = Modifier.padding(top = statusBarTopPadding)) {
-                        EmptyTabsPlaceholder()
+                    if (!suppressEmptyPlaceholderOnClose) {
+                        Box(modifier = Modifier.padding(top = statusBarTopPadding)) {
+                            EmptyTabsPlaceholder()
+                        }
                     }
                 } else {
                     val selectedIndex = remember(displayTabs, activeTransitionTabId) {

@@ -117,9 +117,8 @@ internal object BrowserPreviewData {
     val emptyStartState = BrowserUiState.Active(
         session = BrowserSessionState(),
         activeInteraction = null,
-        isEmptyStart = true,
+        hasOpenTabs = false,
         hasActivePage = false,
-        startBookmarks = LorePreviewParameterData.sampleBookmarks,
     )
 
     val loadingState = BrowserUiState.Active(
@@ -133,7 +132,7 @@ internal object BrowserPreviewData {
             isSecure = true,
         ),
         activeInteraction = null,
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         activeTabCount = 2,
         tabPreviews = sampleNormalTabs,
@@ -150,7 +149,7 @@ internal object BrowserPreviewData {
             isSecure = true,
         ),
         activeInteraction = null,
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         activeTabCount = 2,
         tabPreviews = sampleNormalTabs,
@@ -174,7 +173,7 @@ internal object BrowserPreviewData {
             ),
         ),
         activeInteraction = null,
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         activeTabCount = 1,
         tabPreviews = listOf(
@@ -195,7 +194,7 @@ internal object BrowserPreviewData {
             title = "Example Domain",
             isSecure = true,
         ),
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         activeTabCount = 2,
         tabPreviews = sampleNormalTabs,
@@ -219,7 +218,7 @@ internal object BrowserPreviewData {
             isSecure = true,
             isDesktopMode = true,
         ),
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         isCurrentPageBookmarked = true,
         activeTabCount = 2,
@@ -241,7 +240,7 @@ internal object BrowserPreviewData {
             error = sampleError,
         ),
         activeInteraction = null,
-        isEmptyStart = false,
+        hasOpenTabs = true,
         hasActivePage = true,
         activeTabCount = 1,
     )

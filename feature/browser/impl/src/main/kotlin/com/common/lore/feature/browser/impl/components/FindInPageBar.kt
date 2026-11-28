@@ -155,7 +155,7 @@ internal fun FindInPageBar(
             textStyle = MaterialTheme.typography.bodyLarge,
         )
 
-        FilledIconButton (
+        FilledIconButton(
             onClick = onClose,
             modifier = Modifier.size(
                 IconButtonDefaults.mediumContainerSize(
