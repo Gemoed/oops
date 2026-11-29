@@ -35,17 +35,25 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 
 private val DeepMidnightIndigo = Color(0xFF1A133A)
 private val UpperLeftIndigoAnchor = Color(0xFF161036)
-private val MidTwilightViolet = Color(0xFF29244B)
-private val LowerSlateBlue = Color(0xFF36415F)
-private val UpperRightWarmBurgundy = Color(0xFF5C2C37)
+private val MidTwilightViolet = Color(0xFF2B264E)
+private val LowerSlateBlue = Color(0xFF3A4665)
+private val UpperRightWarmBurgundy = Color(0xFF5E2F3B)
 private val UpperRightPlumCore = Color(0xFF520C36)
-private val FrostedVeilTint = Color(0xFFF0EBFA)
+private val FrostedVeilTint = Color(0xFFEDEAF8)
 
 private const val ATMOSPHERIC_GRAIN_AGSL = """
+float hash12(float2 p) {
+    float3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 half4 main(float2 fragCoord) {
-    float n = fract(sin(dot(floor(fragCoord), float2(12.9898, 78.233))) * 43758.5453);
-    float shade = n > 0.5 ? 1.0 : 0.0;
-    float a = abs(n - 0.5) * 0.036;
+    float2 p1 = floor(fragCoord);
+    float2 p2 = floor(fragCoord * 0.5);
+    float n = mix(hash12(p1), hash12(p2 + 19.7), 0.42);
+    float centered = n - 0.5;
+    float shade = centered > 0.0 ? 1.0 : 0.0;
+    float a = abs(centered) * 0.14;
     return half4(half3(shade * a), half(a));
 }
 """
@@ -119,18 +127,30 @@ fun LoreAtmosphericBackdrop(
             ),
         )
 
-        // 4. Soft translucent frosted wash fading gently toward the lower third.
+        // 4. Frosted milky glass haze + subtle center diffusion softening gradient transitions.
+        drawRect(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to FrostedVeilTint.copy(alpha = 0.12f),
+                    0.55f to FrostedVeilTint.copy(alpha = 0.07f),
+                    1.00f to Color.Transparent,
+                ),
+                center = Offset(width * 0.48f, height * 0.62f),
+                radius = maxOf(width, height) * 0.78f,
+            ),
+        )
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.00f to FrostedVeilTint.copy(alpha = 0.06f),
-                    0.45f to FrostedVeilTint.copy(alpha = 0.03f),
-                    1.00f to Color.Transparent,
+                    0.00f to FrostedVeilTint.copy(alpha = 0.09f),
+                    0.48f to FrostedVeilTint.copy(alpha = 0.07f),
+                    0.82f to FrostedVeilTint.copy(alpha = 0.10f),
+                    1.00f to FrostedVeilTint.copy(alpha = 0.06f),
                 ),
             ),
         )
 
-        // 5. Optional API 33+ micro-grain overlay to eliminate gradient banding.
+        // 5. Optional API 33+ frosted micro-grain overlay to give tactile frosted glass depth.
         if (grainBrush != null) {
             drawRect(brush = grainBrush)
         }
