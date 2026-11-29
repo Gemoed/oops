@@ -107,7 +107,7 @@ internal fun HistoryListItem(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.Plus),
+                    painter = painterResource(LoreIcons.History),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
