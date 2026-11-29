@@ -29,7 +29,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface TabsUiState {
@@ -55,6 +58,15 @@ class TabsViewModel @Inject constructor(
     private val _events = MutableSharedFlow<TabsEvent>(extraBufferCapacity = 16)
     val events: Flow<TabsEvent> = _events.asSharedFlow()
 
+    val activeLoadingTabId: StateFlow<String?> = controller.activeProgressState
+        .map { if (it.isLoading) it.tabId else null }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
     val uiState: StateFlow<TabsUiState> = combine(
         controller.tabsState,
         userDataRepository.userData,
@@ -64,9 +76,6 @@ class TabsViewModel @Inject constructor(
             snapshot = snapshot,
             autoArchiveDuration = userData.autoArchiveDuration,
         )
-        if (partitioned.expiredTabIds.isNotEmpty()) {
-            controller.purgeExpiredTabs(partitioned.expiredTabIds)
-        }
         val archivedIds = partitioned.archivedTabs.mapTo(hashSetOf()) { it.id }
         val openTabs = snapshot.tabs.filterNot {
             it.id in archivedIds || it.id in partitioned.expiredTabIds
@@ -87,6 +96,26 @@ class TabsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TabsUiState.Ready(),
     )
+
+    init {
+        viewModelScope.launch {
+            combine(
+                controller.tabsState,
+                userDataRepository.userData,
+            ) { snapshot, userData ->
+                getPartitionedTabs(
+                    snapshot = snapshot,
+                    autoArchiveDuration = userData.autoArchiveDuration,
+                ).expiredTabIds
+            }
+                .distinctUntilChanged()
+                .collect { expiredIds ->
+                    if (expiredIds.isNotEmpty()) {
+                        controller.purgeExpiredTabs(expiredIds)
+                    }
+                }
+        }
+    }
 
     fun onTabClick(tabId: String) {
         controller.selectTab(tabId)

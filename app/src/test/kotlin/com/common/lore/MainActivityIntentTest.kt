@@ -19,17 +19,19 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.data.browser.TabSessionSynchronizer
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
-import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
+import com.common.lore.feature.browser.api.PostSplashEntryMode
 import com.common.lore.ui.resolveColdLaunchEntryMode
 import com.common.lore.util.ExternalIntentHandler
 import kotlinx.coroutines.flow.Flow
@@ -139,7 +141,13 @@ class MainActivityIntentTest {
     private class FakeIntentBrowserController(
         private val events: MutableList<String>,
     ) : BrowserController {
-        override val sessionState: StateFlow<BrowserSessionState> = MutableStateFlow(BrowserSessionState())
+        override val activeProgressState: StateFlow<ActiveTabProgressState> =
+            MutableStateFlow(ActiveTabProgressState())
+        override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+            MutableStateFlow(ActiveTabNavigationState())
+        override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+            override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
+        }
         override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(BrowserTabsSnapshot())
         override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
         override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()

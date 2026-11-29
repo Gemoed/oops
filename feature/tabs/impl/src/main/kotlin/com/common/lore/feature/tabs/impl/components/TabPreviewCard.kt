@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,36 +84,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImagePainter
-import coil.compose.SubcomposeAsyncImage
-import coil.compose.rememberAsyncImagePainter
+import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.common.lore.core.browser.TabPreviewBitmapCache
-import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.icon.LoreIcons
-import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserAccelerateEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.OverviewTabCardMetrics
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
+import com.common.lore.core.ui.collectSliceWithLifecycle
+import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.tabs.impl.R
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.net.URI
-import kotlin.math.abs
-import kotlin.math.hypot
-
-private enum class CardGestureMode {
-    Pending,
-    HorizontalPager,
-    SingleSwipeUp,
-    Gathered,
-}
 
 /**
  * Minimal overview preview card for an open tab:
@@ -131,6 +120,8 @@ internal fun TabPreviewCard(
     onClick: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    activeLoadingTabId: StateFlow<String?>? = null,
     headerAlpha: () -> Float = { 1f },
     isPagerScrolling: () -> Boolean = { false },
     onGatherStart: () -> Unit = {},
@@ -143,10 +134,20 @@ internal fun TabPreviewCard(
     val viewConfiguration = LocalViewConfiguration.current
     val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
     val singleDragOffsetY = remember(tab.id) { Animatable(0f) }
+    var rawSingleDragY by remember(tab.id) { mutableFloatStateOf(0f) }
+    var isActivelySingleDragging by remember(tab.id) { mutableStateOf(false) }
     var isSingleSwipingUp by remember(tab.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val host = remember(tab.url) { extractDisplayHost(tab.url) }
+    val host = remember(tab.url) { LoreUrlUtils.extractDisplayHost(tab.url) }
     val closeTabLabel = stringResource(R.string.feature_tabs_impl_close_tab)
+    val a11yCustomActions = remember(closeTabLabel, onClose) {
+        listOf(
+            CustomAccessibilityAction(label = closeTabLabel) {
+                onClose()
+                true
+            },
+        )
+    }
 
     val singleCloseThresholdPx = with(density) { 140.dp.toPx() }
     val clearAllThresholdPx = with(density) { 155.dp.toPx() }
@@ -154,7 +155,7 @@ internal fun TabPreviewCard(
     val flingTargetPx = with(density) { (metrics.viewportHeight * 1.08f).toPx() }
     val flingVelocityThresholdPx = -1250f
 
-    val dragHeaderAlpha by animateFloatAsState(
+    val dragHeaderAlphaState = animateFloatAsState(
         targetValue = if (isSingleSwipingUp) 0f else 1f,
         animationSpec = tween(durationMillis = 85, easing = BrowserStandardEasing),
         label = "tabCardHeaderAlpha",
@@ -164,174 +165,72 @@ internal fun TabPreviewCard(
     Box(
         modifier = modifier
             .width(metrics.cardWidth)
-            .pointerInput(tab.id, metrics.viewportHeight) {
-                val touchSlop = viewConfiguration.touchSlop
-                val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var totalDx = 0f
-                    var totalDy = 0f
-                    var trackedY = 0f
-                    var mode = CardGestureMode.Pending
-                    val velocityTracker = VelocityTracker()
-                    velocityTracker.addPosition(down.uptimeMillis, Offset.Zero)
-                    val startTimeMs = System.currentTimeMillis()
-
-                    while (mode == CardGestureMode.Pending) {
-                        val elapsedMs = System.currentTimeMillis() - startTimeMs
-                        val remainingMs = (longPressTimeoutMs - elapsedMs).coerceAtLeast(1L)
-                        val event = withTimeoutOrNull(remainingMs) {
-                            awaitPointerEvent()
-                        }
-                        if (event == null) {
-                            if (isPagerScrolling() || abs(totalDx) > touchSlop * 0.45f) {
-                                mode = CardGestureMode.HorizontalPager
-                                return@awaitEachGesture
-                            }
-                            mode = CardGestureMode.Gathered
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onGatherStart()
-                            break
-                        }
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                            ?: event.changes.firstOrNull()
-                        if (change == null || !change.pressed) {
-                            if (change != null && !change.isConsumed && !isPagerScrolling()) {
-                                onClick()
-                            }
-                            return@awaitEachGesture
-                        }
-                        if (change.isConsumed) {
-                            mode = CardGestureMode.HorizontalPager
-                            return@awaitEachGesture
-                        }
-                        val delta = change.positionChange()
-                        totalDx += delta.x
-                        totalDy += delta.y
-                        if (abs(totalDx) > touchSlop * 0.55f && abs(totalDx) >= abs(totalDy)) {
-                            mode = CardGestureMode.HorizontalPager
-                            return@awaitEachGesture
-                        }
-                        if (hypot(totalDx, totalDy) > touchSlop) {
-                            if (totalDy < 0f && abs(totalDy) > abs(totalDx) * 1.25f && !isPagerScrolling()) {
-                                mode = CardGestureMode.SingleSwipeUp
-                                isSingleSwipingUp = true
-                                change.consume()
-                                trackedY = totalDy.coerceAtMost(24f)
-                                velocityTracker.addPosition(change.uptimeMillis, Offset(0f, trackedY))
-                                scope.launch { singleDragOffsetY.snapTo(trackedY) }
-                            } else {
-                                return@awaitEachGesture
-                            }
-                        }
-                    }
-
-                    var gatherDragY = 0f
-                    while (mode == CardGestureMode.SingleSwipeUp || mode == CardGestureMode.Gathered) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                            ?: event.changes.firstOrNull()
-                        if (change == null || !change.pressed) {
-                            break
-                        }
-                        val delta = change.positionChange()
-                        change.consume()
-                        if (mode == CardGestureMode.SingleSwipeUp) {
-                            trackedY = (trackedY + delta.y).coerceAtMost(36f)
-                            velocityTracker.addPosition(change.uptimeMillis, Offset(0f, trackedY))
-                            scope.launch { singleDragOffsetY.snapTo(trackedY) }
+            .tabCardPointerGestures(
+                tabId = tab.id,
+                viewportHeightKey = metrics.viewportHeight,
+                viewConfiguration = viewConfiguration,
+                haptic = haptic,
+                singleCloseThresholdPx = singleCloseThresholdPx,
+                clearAllThresholdPx = clearAllThresholdPx,
+                flingMinDragPx = flingMinDragPx,
+                flingVelocityThresholdPx = flingVelocityThresholdPx,
+                isPagerScrolling = isPagerScrolling,
+                onClick = onClick,
+                onSingleSwipeStart = {
+                    isSingleSwipingUp = true
+                    isActivelySingleDragging = true
+                },
+                onSingleSwipeDrag = { dragY ->
+                    rawSingleDragY = dragY
+                },
+                onSingleSwipeRelease = { releaseOffsetY, shouldDismiss ->
+                    scope.launch {
+                        singleDragOffsetY.snapTo(releaseOffsetY)
+                        isActivelySingleDragging = false
+                        if (shouldDismiss) {
+                            singleDragOffsetY.animateTo(
+                                targetValue = -flingTargetPx,
+                                animationSpec = tween(
+                                    durationMillis = 115,
+                                    easing = BrowserAccelerateEasing,
+                                ),
+                            )
+                            onClose()
                         } else {
-                            gatherDragY = (gatherDragY + delta.y).coerceAtMost(48f)
-                            onGatherDrag(gatherDragY)
+                            isSingleSwipingUp = false
+                            singleDragOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = 0.60f,
+                                    stiffness = 560f,
+                                ),
+                            )
                         }
                     }
-
-                    if (mode == CardGestureMode.SingleSwipeUp) {
-                        val velocityY = velocityTracker.calculateVelocity().y
-                        val shouldDismiss = singleDragOffsetY.value < -singleCloseThresholdPx ||
-                            (velocityY < flingVelocityThresholdPx && singleDragOffsetY.value < -flingMinDragPx)
-                        scope.launch {
-                            if (shouldDismiss) {
-                                singleDragOffsetY.animateTo(
-                                    targetValue = -flingTargetPx,
-                                    animationSpec = tween(
-                                        durationMillis = 115,
-                                        easing = BrowserAccelerateEasing,
-                                    ),
-                                )
-                                onClose()
-                            } else {
-                                isSingleSwipingUp = false
-                                singleDragOffsetY.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.60f,
-                                        stiffness = 560f,
-                                    ),
-                                )
-                            }
-                        }
-                    } else if (mode == CardGestureMode.Gathered) {
-                        onGatherRelease(gatherDragY < -clearAllThresholdPx)
-                    }
-                }
-            },
+                },
+                onGatherStart = onGatherStart,
+                onGatherDrag = onGatherDrag,
+                onGatherRelease = onGatherRelease,
+            ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    translationY = singleDragOffsetY.value
+                    translationY = if (isActivelySingleDragging) {
+                        rawSingleDragY
+                    } else {
+                        singleDragOffsetY.value
+                    }
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val headerSlideModifier = if (navVisibilityScope != null) {
-                with(navVisibilityScope) {
-                    Modifier.animateEnterExit(
-                        enter = slideInVertically(
-                            animationSpec = tween(durationMillis = 130, easing = BrowserStandardEasing),
-                        ) { -it / 2 } + fadeIn(
-                            animationSpec = tween(
-                                durationMillis = 110,
-                                delayMillis = 20,
-                                easing = BrowserStandardEasing,
-                            ),
-                        ),
-                        exit = fadeOut(
-                            animationSpec = tween(durationMillis = 80, easing = BrowserStandardEasing),
-                        ),
-                    )
-                }
-            } else {
-                Modifier
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(headerSlideModifier)
-                    .graphicsLayer { alpha = dragHeaderAlpha * headerAlpha() }
-                    .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TabFaviconBadge(
-                    faviconUrl = tab.faviconUrl,
-                    host = host,
-                    isPrivate = tab.isPrivate,
-                    size = 22.dp,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = tab.displayTitleOrNull()
-                        ?: stringResource(R.string.feature_tabs_impl_untitled_tab),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White.copy(alpha = 0.92f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
+            TabPreviewCardHeader(
+                tab = tab,
+                host = host,
+                navVisibilityScope = navVisibilityScope,
+                alphaProvider = { dragHeaderAlphaState.value * headerAlpha() },
+            )
 
             val animatedCornerRadius = if (navVisibilityScope != null && isSelected) {
                 val radius by navVisibilityScope.transition.animateDp(
@@ -374,12 +273,7 @@ internal fun TabPreviewCard(
                             onClick()
                             true
                         }
-                        customActions = listOf(
-                            CustomAccessibilityAction(label = closeTabLabel) {
-                                onClose()
-                                true
-                            },
-                        )
+                        customActions = a11yCustomActions
                     },
                 shape = shape,
                 color = if (tab.isPrivate) Color.Black else cs.surfaceContainerHigh,
@@ -390,9 +284,12 @@ internal fun TabPreviewCard(
                     if (tab.isPrivate) {
                         PrivateTabCardContent(cardWidth = metrics.cardWidth)
                     } else {
-                        val cachedBitmap = TabPreviewBitmapCache.rememberBitmap(
+                        val thumbnailFlow = remember(tab.id) { TabPreviewBitmapCache.observeThumbnail(tab.id) }
+                        val cachedBitmap = rememberTabThumbnail(
                             tabId = tab.id,
                             thumbnailPath = tab.thumbnailPath,
+                            thumbnailFlow = thumbnailFlow,
+                            onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
                         )
                         if (cachedBitmap != null) {
                             Image(
@@ -411,26 +308,29 @@ internal fun TabPreviewCard(
                                         .data(File(thumbPath))
                                         .build()
                                 }
-                                SubcomposeAsyncImage(
-                                    model = request,
-                                    contentDescription = tab.displayTitleOrNull(),
-                                    contentScale = ContentScale.FillWidth,
-                                    alignment = Alignment.TopCenter,
-                                    modifier = Modifier.fillMaxSize(),
-                                    loading = {
+                                var loadFailed by remember(thumbPath) { mutableStateOf(false) }
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    if (loadFailed) {
+                                        TabPreviewFallback(
+                                            tab = tab,
+                                            host = host,
+                                        )
+                                    } else {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .background(cs.surfaceContainerHigh),
                                         )
-                                    },
-                                    error = {
-                                        TabPreviewFallback(
-                                            tab = tab,
-                                            host = host,
-                                        )
-                                    },
-                                )
+                                    }
+                                    AsyncImage(
+                                        model = request,
+                                        contentDescription = tab.displayTitleOrNull(),
+                                        contentScale = ContentScale.FillWidth,
+                                        alignment = Alignment.TopCenter,
+                                        onError = { loadFailed = true },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             } else {
                                 TabPreviewFallback(
                                     tab = tab,
@@ -440,19 +340,42 @@ internal fun TabPreviewCard(
                         }
                     }
 
-                    if (tab.isLoading) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .align(Alignment.TopCenter),
-                            color = if (tab.isPrivate) cs.tertiary else cs.primary,
-                            trackColor = Color.Transparent,
-                        )
-                    }
+                    TabCardLoadingIndicator(
+                        tabId = tab.id,
+                        isPrivate = tab.isPrivate,
+                        isLoading = isLoading,
+                        activeLoadingTabId = activeLoadingTabId,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .align(Alignment.TopCenter),
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabCardLoadingIndicator(
+    tabId: String,
+    isPrivate: Boolean,
+    isLoading: Boolean,
+    activeLoadingTabId: StateFlow<String?>?,
+    modifier: Modifier = Modifier,
+) {
+    val observedLoading by if (activeLoadingTabId != null) {
+        activeLoadingTabId.collectSliceWithLifecycle(key = tabId) { it == tabId }
+    } else {
+        remember { mutableStateOf(false) }
+    }
+    if (isLoading || observedLoading) {
+        val cs = MaterialTheme.colorScheme
+        LinearProgressIndicator(
+            modifier = modifier,
+            color = if (isPrivate) cs.tertiary else cs.primary,
+            trackColor = Color.Transparent,
+        )
     }
 }
 
@@ -509,122 +432,6 @@ private fun TabPreviewFallback(
                     textAlign = TextAlign.Center,
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun TabFaviconBadge(
-    faviconUrl: String?,
-    host: String,
-    isPrivate: Boolean,
-    size: Dp,
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(size / 3.2f),
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-) {
-    val cs = MaterialTheme.colorScheme
-    val letter = host.firstOrNull()?.uppercase() ?: if (isPrivate) "P" else "•"
-    val letterColor = if (isPrivate) cs.tertiary else cs.primary
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(containerColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!faviconUrl.isNullOrBlank()) {
-            val painter = rememberAsyncImagePainter(model = faviconUrl)
-            if (painter.state !is AsyncImagePainter.State.Success) {
-                FaviconInitialText(letter = letter, size = size, color = letterColor)
-            }
-            Image(
-                painter = painter,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(size * 0.62f)
-                    .clip(RoundedCornerShape(size / 8)),
-            )
-        } else {
-            FaviconInitialText(letter = letter, size = size, color = letterColor)
-        }
-    }
-}
-
-@Composable
-private fun FaviconInitialText(
-    letter: String,
-    size: Dp,
-    color: Color,
-) {
-    Text(
-        text = letter,
-        color = color,
-        fontWeight = FontWeight.Bold,
-        fontSize = (size.value * 0.42f).sp,
-    )
-}
-
-private fun extractDisplayHost(rawUrl: String): String = runCatching { URI(rawUrl).host }.getOrNull()?.removePrefix("www.").orEmpty()
-
-@ThemePreviews
-@Composable
-private fun TabPreviewCardNormalPreview() {
-    LoreTheme {
-        val metrics = calculateOverviewTabCardMetrics(
-            availableWidth = 412.dp,
-            availableHeight = 760.dp,
-            viewportWidth = 412.dp,
-            viewportHeight = 915.dp,
-        )
-        Box(modifier = Modifier.padding(24.dp)) {
-            LoreAtmosphericBackdrop(modifier = Modifier.matchParentSize())
-            TabPreviewCard(
-                tab = TabSummary(
-                    id = "1",
-                    url = "https://developer.android.com/jetpack/compose",
-                    title = "Jetpack Compose — Android Developers",
-                    createdAtEpochMs = 1_700_000_000_000L,
-                    lastAccessedAtEpochMs = 1_700_000_000_000L,
-                ),
-                isSelected = true,
-                metrics = metrics,
-                onClick = {},
-                onClose = {},
-            )
-        }
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun TabPreviewCardPrivatePreview() {
-    LoreTheme {
-        val metrics = calculateOverviewTabCardMetrics(
-            availableWidth = 412.dp,
-            availableHeight = 760.dp,
-            viewportWidth = 412.dp,
-            viewportHeight = 915.dp,
-        )
-        Box(modifier = Modifier.padding(24.dp)) {
-            LoreAtmosphericBackdrop(modifier = Modifier.matchParentSize())
-            TabPreviewCard(
-                tab = TabSummary(
-                    id = "p1",
-                    url = "https://duckduckgo.com",
-                    title = "DuckDuckGo Private",
-                    createdAtEpochMs = 1_700_000_000_000L,
-                    lastAccessedAtEpochMs = 1_700_000_000_000L,
-                    isPrivate = true,
-                    isLoading = true,
-                ),
-                isSelected = true,
-                metrics = metrics,
-                onClick = {},
-                onClose = {},
-            )
         }
     }
 }

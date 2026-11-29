@@ -50,32 +50,36 @@ class TabDaoTest {
     }
 
     @Test
-    fun `replaceAllTabs replaces snapshot atomically and preserves order`() = runTest {
+    fun `applyTabDiff upserts changed rows and deletes removed ids atomically`() = runTest {
         val initial = listOf(
             entity(id = "t2", orderIndex = 1, isSelected = false),
             entity(id = "t1", orderIndex = 0, isSelected = true),
         )
-        tabDao.replaceAllTabs(initial)
+        tabDao.applyTabDiff(upsert = initial, deleteIds = emptyList())
 
         val observed = tabDao.observeTabs().first()
         assertEquals(listOf("t1", "t2"), observed.map { it.id })
         assertEquals(listOf(true, false), observed.map { it.isSelected })
 
-        val replaced = listOf(
-            entity(id = "t3", orderIndex = 0, isSelected = true),
-        )
-        tabDao.replaceAllTabs(replaced)
-        assertEquals(listOf("t3"), tabDao.getAllTabsOnce().map { it.id })
+        val updatedT1 = entity(id = "t1", orderIndex = 0, isSelected = false).copy(title = "Updated")
+        val addedT3 = entity(id = "t3", orderIndex = 1, isSelected = true)
+        tabDao.applyTabDiff(upsert = listOf(updatedT1, addedT3), deleteIds = listOf("t2"))
+
+        val afterDiff = tabDao.getAllTabsOnce()
+        assertEquals(listOf("t1", "t3"), afterDiff.map { it.id })
+        assertEquals("Updated", afterDiff.first().title)
+        assertEquals(listOf(false, true), afterDiff.map { it.isSelected })
     }
 
     @Test
     fun `deleteTabsByIds removes only targeted tabs`() = runTest {
-        tabDao.replaceAllTabs(
-            listOf(
+        tabDao.applyTabDiff(
+            upsert = listOf(
                 entity(id = "a", orderIndex = 0, isSelected = true),
                 entity(id = "b", orderIndex = 1, isSelected = false),
                 entity(id = "c", orderIndex = 2, isSelected = false),
             ),
+            deleteIds = emptyList(),
         )
 
         tabDao.deleteTabsByIds(listOf("b"))

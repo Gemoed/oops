@@ -16,6 +16,9 @@
 package com.common.lore.core.browser
 
 import android.graphics.Bitmap
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 class TabPreviewBitmapCacheTest {
@@ -57,5 +61,40 @@ class TabPreviewBitmapCacheTest {
         assertNotSame(firstCached, secondCached)
         assertEquals(40, secondCached.width)
         assertEquals(60, secondCached.height)
+    }
+
+    @Test
+    fun `observeThumbnail emits updates only for the modified tabId slot`() = runTest {
+        val tabA = "isolated-tab-a"
+        val tabB = "isolated-tab-b"
+        createdTabIds += tabA
+        createdTabIds += tabB
+
+        val emissionsA = mutableListOf<Bitmap?>()
+        val emissionsB = mutableListOf<Bitmap?>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val jobA = backgroundScope.launch(dispatcher) {
+            TabPreviewBitmapCache.observeThumbnail(tabA).collect { emissionsA.add(it) }
+        }
+        val jobB = backgroundScope.launch(dispatcher) {
+            TabPreviewBitmapCache.observeThumbnail(tabB).collect { emissionsB.add(it) }
+        }
+
+        assertEquals(1, emissionsA.size)
+        assertNull(emissionsA.single())
+        assertEquals(1, emissionsB.size)
+        assertNull(emissionsB.single())
+
+        val bitmapA1 = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+        TabPreviewBitmapCache.putPreallocated(tabA, bitmapA1)
+        val bitmapA2 = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        TabPreviewBitmapCache.putPreallocated(tabA, bitmapA2)
+
+        assertEquals(3, emissionsA.size)
+        assertNotNull(emissionsA.last())
+        assertEquals(1, emissionsB.size)
+
+        jobA.cancel()
+        jobB.cancel()
     }
 }

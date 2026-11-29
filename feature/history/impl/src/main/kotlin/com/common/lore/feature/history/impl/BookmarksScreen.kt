@@ -148,6 +148,7 @@ internal fun BookmarksScreen(
                         items(
                             items = uiState.bookmarks,
                             key = { it.id },
+                            contentType = { "bookmark_item" },
                         ) { bookmark ->
                             BookmarkListItem(
                                 bookmark = bookmark,

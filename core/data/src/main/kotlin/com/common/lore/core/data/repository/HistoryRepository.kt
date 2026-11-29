@@ -22,9 +22,19 @@ import kotlinx.coroutines.flow.Flow
  * Persists and queries normal-mode browsing history consolidated per `(url, visit_day)`.
  */
 interface HistoryRepository {
-    fun observeHistory(query: String = ""): Flow<List<HistoryEntry>>
+    fun observeHistory(
+        query: String = "",
+        limit: Int = DEFAULT_QUERY_LIMIT,
+    ): Flow<List<HistoryEntry>>
+
+    fun observeHistoryCount(): Flow<Int>
+
     suspend fun recordVisit(url: String, title: String, visitedAtEpochMs: Long)
     suspend fun deleteEntry(id: String)
     suspend fun restoreEntry(entry: HistoryEntry)
     suspend fun clearAll()
+
+    companion object {
+        const val DEFAULT_QUERY_LIMIT = 500
+    }
 }

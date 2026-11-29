@@ -16,6 +16,7 @@
 package com.common.lore.feature.settings.api
 
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.core.navigation.Navigator
 import kotlinx.serialization.Serializable
 
 /**
@@ -129,3 +130,8 @@ data class SitePermissionDetailNavKey(
  */
 @Serializable
 data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigates to the root browser settings destination.
+ */
+fun Navigator.navigateToSettings() = navigate(SettingsNavKey)

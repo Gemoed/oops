@@ -37,3 +37,10 @@ data class BookmarkEntity(
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
 )
+
+fun BookmarkEntity.asExternalModel() = com.common.lore.core.model.browser.BookmarkItem(
+    id = id,
+    url = url,
+    title = title,
+    createdAtEpochMs = createdAtEpochMs,
+)

@@ -63,8 +63,6 @@ import kotlin.math.hypot
 internal const val EMBLEM_REST_SCALE = 1.0f
 internal const val EMBLEM_PRESS_SCALE = 1.40f
 internal const val EMBLEM_REDUCED_MOTION_PRESS_SCALE = 1.12f
-internal const val MAX_FLING_SPEED_PX_PER_SEC = 5500f
-internal const val ROTATION_DETENT_STEP_DEG = 18f
 
 /**
  * Transient physics state for [InteractiveLoreEmblem] tracking translation, scale, continuous
@@ -330,59 +328,6 @@ fun InteractiveLoreEmblem(
         )
     }
 }
-
-/**
- * Proportionally clamps a 2D fling velocity vector so its speed never exceeds [maxSpeedPxPerSec]
- * while preserving the exact release trajectory direction.
- */
-internal fun clampFlingVelocity(
-    velocityX: Float,
-    velocityY: Float,
-    maxSpeedPxPerSec: Float = MAX_FLING_SPEED_PX_PER_SEC,
-): Offset {
-    if (!velocityX.isFinite() || !velocityY.isFinite() || maxSpeedPxPerSec <= 0f) {
-        return Offset.Zero
-    }
-    val speed = hypot(velocityX, velocityY)
-    if (speed <= maxSpeedPxPerSec || speed == 0f) {
-        return Offset(velocityX, velocityY)
-    }
-    val factor = maxSpeedPxPerSec / speed
-    return Offset(velocityX * factor, velocityY * factor)
-}
-
-/**
- * Computes how many [detentStepDeg] angular increments were crossed from [previousDetentAngle]
- * to [currentAngle] and returns `(ticksCrossed, updatedDetentAngle)`.
- */
-internal fun computeDetentTicksCrossed(
-    previousDetentAngle: Float,
-    currentAngle: Float,
-    detentStepDeg: Float = ROTATION_DETENT_STEP_DEG,
-): Pair<Int, Float> {
-    if (!previousDetentAngle.isFinite() || !currentAngle.isFinite() || detentStepDeg <= 0f) {
-        return 0 to previousDetentAngle
-    }
-    val signedSteps = ((currentAngle - previousDetentAngle) / detentStepDeg).toInt()
-    if (signedSteps == 0) {
-        return 0 to previousDetentAngle
-    }
-    return abs(signedSteps) to (previousDetentAngle + signedSteps * detentStepDeg)
-}
-
-internal fun shouldTriggerReleaseHaptic(
-    offsetX: Float,
-    offsetY: Float,
-    rotationDeg: Float,
-    velocityX: Float,
-    velocityY: Float,
-): Boolean = hypot(offsetX, offsetY) > 24f ||
-    abs(rotationDeg) > 12f ||
-    hypot(velocityX, velocityY) > 600f
-
-private fun Context.isReducedMotionEnabled(): Boolean = runCatching {
-    Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-}.getOrDefault(false)
 
 @ThemePreviews
 @Composable

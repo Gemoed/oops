@@ -85,7 +85,7 @@ class OfflineFirstHistoryRepositoryTest {
     private class FakeHistoryDao : HistoryDao {
         private val entries = MutableStateFlow<List<HistoryEntity>>(emptyList())
 
-        override fun observeHistory(query: String): Flow<List<HistoryEntity>> = entries.map { list ->
+        override fun observeHistory(query: String, limit: Int): Flow<List<HistoryEntity>> = entries.map { list ->
             val lowered = query.lowercase()
             list
                 .filter {
@@ -94,7 +94,10 @@ class OfflineFirstHistoryRepositoryTest {
                         it.url.lowercase().contains(lowered)
                 }
                 .sortedByDescending { it.lastVisitedEpochMs }
+                .take(limit)
         }
+
+        override fun observeHistoryCount(): Flow<Int> = entries.map { it.size }
 
         override suspend fun findByUrlAndDay(url: String, visitDayEpochDay: Long): HistoryEntity? = entries.value.firstOrNull { it.url == url && it.visitDayEpochDay == visitDayEpochDay }
 

@@ -229,6 +229,7 @@ internal fun HistoryScreen(
                             items(
                                 items = uiState.entries,
                                 key = { it.id },
+                                contentType = { "history_item" },
                             ) { entry ->
                                 HistoryListItem(
                                     entry = entry,

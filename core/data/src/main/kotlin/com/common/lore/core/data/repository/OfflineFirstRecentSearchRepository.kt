@@ -18,6 +18,7 @@ package com.common.lore.core.data.repository
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.database.dao.RecentSearchDao
+import com.common.lore.core.database.model.asExternalModel
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -30,12 +31,7 @@ internal class OfflineFirstRecentSearchRepository @Inject constructor(
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : RecentSearchRepository {
     override fun observeRecentSearches(limit: Int): Flow<List<AddressBarSuggestion.RecentSearch>> = recentSearchDao.observeRecentSearches(limit).map { entities ->
-        entities.map { entity ->
-            AddressBarSuggestion.RecentSearch(
-                query = entity.query,
-                timestampMs = entity.lastSearchedAtMs,
-            )
-        }
+        entities.map { it.asExternalModel() }
     }
 
     override suspend fun recordSearch(

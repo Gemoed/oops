@@ -15,9 +15,12 @@
  */
 package com.common.lore.core.browser
 
+import android.content.Context
+import android.view.View
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.VisitedPageEvent
@@ -29,13 +32,27 @@ import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
+interface BrowserSurfaceHost {
+    fun createView(context: Context): View = View(context)
+
+    fun applyFirstPaintCover(view: View, colorArgb: Int) = Unit
+
+    fun attachView(view: View, selectedTabId: String?)
+
+    fun releaseView(view: View) = Unit
+}
+
 /**
  * Public engine-agnostic contract for controlling multi-tab browser sessions, memory trimming,
  * privacy/tracking policy, find-in-page, and opaque session snapshot persistence.
  */
 interface BrowserController {
-    val sessionState: StateFlow<BrowserSessionState>
     val tabsState: StateFlow<BrowserTabsSnapshot>
+    val activeProgressState: StateFlow<ActiveTabProgressState>
+    val activeNavigationState: StateFlow<ActiveTabNavigationState>
+
+    val surfaceHost: BrowserSurfaceHost
+
     val persistedSnapshot: Flow<List<PersistedTab>>
     val visitedPages: Flow<VisitedPageEvent>
     val interactionRequest: StateFlow<BrowserInteractionRequest?>

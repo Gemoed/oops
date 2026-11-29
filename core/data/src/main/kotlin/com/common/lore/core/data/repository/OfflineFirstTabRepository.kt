@@ -21,9 +21,15 @@ import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.database.dao.TabDao
 import com.common.lore.core.database.model.TabEntity
+import com.common.lore.core.database.model.toEntity
+import com.common.lore.core.database.model.toPersistedTab
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.TabPersistenceDiff
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -55,9 +61,14 @@ internal class OfflineFirstTabRepository internal constructor(
 
     override suspend fun loadSnapshot(): List<PersistedTab> = withContext(ioDispatcher) {
         val loaded = tabDao.getAllTabsOnce()
-        val readable = loaded.filterNot { entity ->
-            entity.url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true) &&
-                !isContentUriReadable(entity.url)
+        val readable = coroutineScope {
+            loaded.map { entity ->
+                async(ioDispatcher) {
+                    val keep = !entity.url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true) ||
+                        isContentUriReadable(entity.url)
+                    if (keep) entity else null
+                }
+            }.awaitAll().filterNotNull()
         }
         val selectedId = readable.firstOrNull { it.isSelected }?.id
         readable.mapIndexed { index, entity ->
@@ -70,13 +81,30 @@ internal class OfflineFirstTabRepository internal constructor(
 
     override suspend fun saveSnapshot(tabs: List<PersistedTab>) = withContext(ioDispatcher) {
         val selectedId = tabs.firstOrNull { it.isSelected }?.id
-        val entities = tabs.mapIndexed { index, tab ->
+        val normalizedEntities = tabs.mapIndexed { index, tab ->
             tab.toEntity(
                 orderIndex = index,
                 isSelected = tab.id == selectedId,
             )
         }
-        tabDao.replaceAllTabs(entities)
+        val existingById = tabDao.getAllTabsOnce().associateBy { it.id }
+        val desiredIds = normalizedEntities.mapTo(HashSet(normalizedEntities.size)) { it.id }
+        val changedOrAdded = normalizedEntities.filter { existingById[it.id] != it }
+        val removedIds = existingById.keys.filter { it !in desiredIds }
+        if (changedOrAdded.isNotEmpty() || removedIds.isNotEmpty()) {
+            tabDao.applyTabDiff(upsert = changedOrAdded, deleteIds = removedIds)
+        }
+    }
+
+    override suspend fun applyDiff(diff: TabPersistenceDiff) = withContext(ioDispatcher) {
+        if (diff.changedOrAdded.isEmpty() && diff.removedIds.isEmpty()) return@withContext
+        val upsertEntities = diff.changedOrAdded.map { tab ->
+            tab.toEntity(
+                orderIndex = tab.orderIndex,
+                isSelected = tab.isSelected,
+            )
+        }
+        tabDao.applyTabDiff(upsert = upsertEntities, deleteIds = diff.removedIds)
     }
 
     override suspend fun deleteTabs(tabIds: Set<String>) = withContext(ioDispatcher) {
@@ -93,31 +121,3 @@ internal class OfflineFirstTabRepository internal constructor(
         }.getOrDefault(false)
     }
 }
-
-private fun TabEntity.toPersistedTab(): PersistedTab = PersistedTab(
-    id = id,
-    orderIndex = orderIndex,
-    url = url,
-    title = title,
-    createdAtEpochMs = createdAtEpochMs,
-    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
-    parentTabId = parentTabId,
-    faviconUrl = faviconUrl,
-    thumbnailPath = thumbnailPath,
-    serializedSessionState = serializedSessionState,
-    isSelected = isSelected,
-)
-
-private fun PersistedTab.toEntity(orderIndex: Int, isSelected: Boolean): TabEntity = TabEntity(
-    id = id,
-    orderIndex = orderIndex,
-    url = url,
-    title = title,
-    createdAtEpochMs = createdAtEpochMs,
-    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
-    parentTabId = parentTabId,
-    faviconUrl = faviconUrl,
-    thumbnailPath = thumbnailPath,
-    serializedSessionState = serializedSessionState,
-    isSelected = isSelected,
-)

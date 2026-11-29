@@ -15,13 +15,16 @@
  */
 package com.common.lore.feature.browser.impl
 
+import android.view.View
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.FindInPageState
 import com.common.lore.core.model.browser.PersistedTab
@@ -40,8 +43,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 internal object PreviewBrowserController : BrowserController {
-    override val sessionState: StateFlow<BrowserSessionState> =
-        MutableStateFlow(BrowserSessionState())
+    override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+        MutableStateFlow(ActiveTabNavigationState())
+
+    override val activeProgressState: StateFlow<ActiveTabProgressState> =
+        MutableStateFlow(ActiveTabProgressState())
+
+    override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+        override fun attachView(view: View, selectedTabId: String?) {
+        }
+    }
+
     override val tabsState: StateFlow<BrowserTabsSnapshot> =
         MutableStateFlow(BrowserTabsSnapshot())
     override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
@@ -115,18 +127,16 @@ internal object BrowserPreviewData {
     )
 
     val emptyStartState = BrowserUiState.Active(
-        session = BrowserSessionState(),
+        session = ActiveTabNavigationState(),
         activeInteraction = null,
         hasOpenTabs = false,
         hasActivePage = false,
     )
 
     val loadingState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://developer.android.com/compose",
+        session = ActiveTabNavigationState(
+            url = "https://developer.android.com/compose",
             title = "Jetpack Compose",
-            isLoading = true,
-            progress = 48,
             canGoBack = true,
             canGoForward = false,
             isSecure = true,
@@ -139,11 +149,9 @@ internal object BrowserPreviewData {
     )
 
     val loadedState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://example.org",
+        session = ActiveTabNavigationState(
+            url = "https://example.org",
             title = "Example Domain",
-            isLoading = false,
-            progress = 100,
             canGoBack = true,
             canGoForward = true,
             isSecure = true,
@@ -156,11 +164,9 @@ internal object BrowserPreviewData {
     )
 
     val privateLoadedState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://duckduckgo.com",
+        session = ActiveTabNavigationState(
+            url = "https://duckduckgo.com",
             title = "DuckDuckGo",
-            isLoading = false,
-            progress = 100,
             canGoBack = false,
             canGoForward = false,
             isSecure = true,
@@ -189,8 +195,8 @@ internal object BrowserPreviewData {
     )
 
     val searchSheetOpenState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://example.org",
+        session = ActiveTabNavigationState(
+            url = "https://example.org",
             title = "Example Domain",
             isSecure = true,
         ),
@@ -209,10 +215,9 @@ internal object BrowserPreviewData {
     )
 
     val pageOptionsOpenState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://developer.android.com/compose",
+        session = ActiveTabNavigationState(
+            url = "https://developer.android.com/compose",
             title = "Jetpack Compose",
-            isLoading = false,
             canGoBack = true,
             canGoForward = false,
             isSecure = true,
@@ -233,9 +238,8 @@ internal object BrowserPreviewData {
     )
 
     val errorState = BrowserUiState.Active(
-        session = BrowserSessionState(
-            currentUrl = "https://example.org",
-            isLoading = false,
+        session = ActiveTabNavigationState(
+            url = "https://example.org",
             canGoBack = true,
             error = sampleError,
         ),

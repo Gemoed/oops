@@ -194,23 +194,6 @@ private fun AppIconPreviewTile(
     }
 }
 
-@Composable
-private fun adaptiveIconPainterResource(@DrawableRes id: Int): Painter {
-    val context = LocalContext.current
-    val res = context.resources
-    val theme = context.theme
-    val drawable = remember(id, res, theme) {
-        ResourcesCompat.getDrawable(res, id, theme)
-    }
-    return if (drawable is AdaptiveIconDrawable) {
-        remember(drawable) {
-            BitmapPainter(drawable.toBitmap().asImageBitmap())
-        }
-    } else {
-        painterResource(id)
-    }
-}
-
 @ThemePreviews
 @Composable
 private fun AppIconSettingsScreenPreview() {

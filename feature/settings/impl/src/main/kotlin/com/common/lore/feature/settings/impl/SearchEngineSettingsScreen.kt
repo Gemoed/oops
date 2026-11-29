@@ -51,14 +51,6 @@ import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 
-private val PRESET_ENGINES = listOf(
-    SearchEngineId.GOOGLE,
-    SearchEngineId.DUCKDUCKGO,
-    SearchEngineId.KAGI,
-    SearchEngineId.BRAVE,
-    SearchEngineId.PERPLEXITY,
-)
-
 @Composable
 internal fun SearchEngineSettingsRoute(
     onNavigateBack: () -> Unit,
@@ -203,27 +195,6 @@ internal fun SearchEngineSettingsScreen(
             }
         }
     }
-}
-
-private fun SearchEngineId.iconRes(): Int = when (this) {
-    SearchEngineId.GOOGLE -> LoreIcons.LogoGoogle
-    SearchEngineId.DUCKDUCKGO -> LoreIcons.LogoDuckDuckGo
-    SearchEngineId.KAGI -> LoreIcons.LogoKagi
-    SearchEngineId.BRAVE -> LoreIcons.LogoBrave
-    SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
-    SearchEngineId.CUSTOM -> LoreIcons.Plus
-}
-
-private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {
-    SearchEngineId.GOOGLE,
-    SearchEngineId.DUCKDUCKGO,
-    SearchEngineId.KAGI,
-    SearchEngineId.BRAVE,
-    SearchEngineId.PERPLEXITY,
-    -> true
-
-    SearchEngineId.CUSTOM,
-    -> false
 }
 
 @ThemePreviews

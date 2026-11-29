@@ -44,3 +44,31 @@ data class TabEntity(
     @ColumnInfo(name = "is_selected")
     val isSelected: Boolean,
 )
+
+fun TabEntity.toPersistedTab() = com.common.lore.core.model.browser.PersistedTab(
+    id = id,
+    orderIndex = orderIndex,
+    url = url,
+    title = title,
+    createdAtEpochMs = createdAtEpochMs,
+    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+    parentTabId = parentTabId,
+    faviconUrl = faviconUrl,
+    thumbnailPath = thumbnailPath,
+    serializedSessionState = serializedSessionState,
+    isSelected = isSelected,
+)
+
+fun com.common.lore.core.model.browser.PersistedTab.toEntity(orderIndex: Int, isSelected: Boolean) = TabEntity(
+    id = id,
+    orderIndex = orderIndex,
+    url = url,
+    title = title,
+    createdAtEpochMs = createdAtEpochMs,
+    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+    parentTabId = parentTabId,
+    faviconUrl = faviconUrl,
+    thumbnailPath = thumbnailPath,
+    serializedSessionState = serializedSessionState,
+    isSelected = isSelected,
+)

@@ -36,9 +36,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.model.browser.BrowserSessionState
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Determines the exit choreography of [LoreBottomSheet].
@@ -112,7 +115,8 @@ internal class SearchCommitTransitionCoordinator {
 
     fun onSessionUpdated(
         selectedTabId: String?,
-        session: BrowserSessionState,
+        session: ActiveTabNavigationState,
+        progressState: ActiveTabProgressState,
     ) {
         val current = state as? SearchCommitTransitionState.Committing ?: return
         val effectivePrivate = session.isPrivate
@@ -127,10 +131,10 @@ internal class SearchCommitTransitionCoordinator {
 
         val ready = if (updated.isNewTabCommit) {
             val switchedToCreatedTab = selectedTabId != null && selectedTabId != updated.previousSelectedTabId
-            switchedToCreatedTab && (session.pagePaintSequence > 0 || session.error != null)
+            switchedToCreatedTab && (progressState.pagePaintSequence > 0 || session.error != null)
         } else {
             val sameOrCreated = updated.targetTabId == null || selectedTabId == updated.targetTabId
-            sameOrCreated && (session.pagePaintSequence > updated.paintSeqBaseline || session.error != null)
+            sameOrCreated && (progressState.pagePaintSequence > updated.paintSeqBaseline || session.error != null)
         }
         if (ready) {
             markPageReady()
@@ -208,14 +212,20 @@ internal fun <T> rememberCommittedSheetExitState(): CommittedSheetExitState<T> =
 internal fun SearchCommitTransitionEffect(
     coordinator: SearchCommitTransitionCoordinator,
     selectedTabId: String?,
-    session: BrowserSessionState,
+    session: ActiveTabNavigationState,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
 ) {
     val state = coordinator.state
     val isCommitting = state is SearchCommitTransitionState.Committing
 
-    LaunchedEffect(isCommitting, selectedTabId, session.pagePaintSequence, session.error, session.isPrivate) {
-        if (isCommitting) {
-            coordinator.onSessionUpdated(selectedTabId = selectedTabId, session = session)
+    LaunchedEffect(isCommitting, selectedTabId, session.error, session.isPrivate, progressStateFlow) {
+        if (!isCommitting) return@LaunchedEffect
+        progressStateFlow.collect { progressState ->
+            coordinator.onSessionUpdated(
+                selectedTabId = selectedTabId,
+                session = session,
+                progressState = progressState,
+            )
         }
     }
 

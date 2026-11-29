@@ -19,6 +19,7 @@ import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.database.dao.BookmarkDao
 import com.common.lore.core.database.model.BookmarkEntity
+import com.common.lore.core.database.model.asExternalModel
 import com.common.lore.core.model.browser.BookmarkItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +51,18 @@ internal class OfflineFirstBookmarkRepository internal constructor(
         entities.map { it.asExternalModel() }
     }
 
+    override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkItem>> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return flowOf(emptyList())
+        val escaped = trimmed
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        return bookmarkDao.searchBookmarks(escaped, limit).map { entities ->
+            entities.map { it.asExternalModel() }
+        }
+    }
+
     override fun isBookmarked(url: String): Flow<Boolean> {
         val normalizedUrl = url.trim()
         if (normalizedUrl.isEmpty()) return flowOf(false)
@@ -75,10 +88,3 @@ internal class OfflineFirstBookmarkRepository internal constructor(
         }
     }
 }
-
-private fun BookmarkEntity.asExternalModel(): BookmarkItem = BookmarkItem(
-    id = id,
-    url = url,
-    title = title,
-    createdAtEpochMs = createdAtEpochMs,
-)

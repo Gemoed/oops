@@ -29,12 +29,23 @@ interface HistoryDao {
         """
         SELECT * FROM history
         WHERE (:query = ''
-            OR INSTR(LOWER(title), LOWER(:query)) > 0
-            OR INSTR(LOWER(url), LOWER(:query)) > 0)
+            OR title LIKE '%' || :query || '%' COLLATE NOCASE ESCAPE '\'
+            OR url LIKE '%' || :query || '%' COLLATE NOCASE ESCAPE '\')
         ORDER BY last_visited_epoch_ms DESC
+        LIMIT :limit
         """,
     )
-    fun observeHistory(query: String): Flow<List<HistoryEntity>>
+    fun observeHistory(
+        query: String,
+        limit: Int = DEFAULT_QUERY_LIMIT,
+    ): Flow<List<HistoryEntity>>
+
+    @Query("SELECT COUNT(*) FROM history")
+    fun observeHistoryCount(): Flow<Int>
+
+    private companion object {
+        const val DEFAULT_QUERY_LIMIT = 500
+    }
 
     @Query(
         """

@@ -115,5 +115,20 @@ class HistoryDaoTest {
 
         historyDao.clearAll()
         assertEquals(emptyList(), historyDao.observeHistory("").first())
+        assertEquals(0, historyDao.observeHistoryCount().first())
+    }
+
+    @Test
+    fun `observeHistoryCount tracks daily consolidation and observeHistory respects SQL limit`() = runTest {
+        historyDao.upsertDailyVisit("1", "https://one.test", "One", 20_000L, 1_000L)
+        historyDao.upsertDailyVisit("1-dup", "https://one.test", "One Again", 20_000L, 2_000L)
+        assertEquals(1, historyDao.observeHistoryCount().first())
+
+        historyDao.upsertDailyVisit("2", "https://two.test", "Two", 20_001L, 3_000L)
+        historyDao.upsertDailyVisit("3", "https://three.test", "Three", 20_002L, 4_000L)
+        assertEquals(3, historyDao.observeHistoryCount().first())
+
+        val limited = historyDao.observeHistory(query = "", limit = 2).first()
+        assertEquals(listOf("3", "2"), limited.map { it.id })
     }
 }

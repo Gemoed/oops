@@ -31,6 +31,21 @@ class TestBookmarkRepository @Inject constructor() : BookmarkRepository {
 
     override fun observeBookmarks(): Flow<List<BookmarkItem>> = bookmarks.map { list -> list.sortedByDescending { it.createdAtEpochMs } }
 
+    override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkItem>> {
+        val trimmed = query.trim().lowercase()
+        if (trimmed.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyList())
+        return bookmarks.map { list ->
+            list.asSequence()
+                .filter {
+                    it.title.lowercase().contains(trimmed) ||
+                        it.url.lowercase().contains(trimmed)
+                }
+                .sortedByDescending { it.createdAtEpochMs }
+                .take(limit)
+                .toList()
+        }
+    }
+
     override fun isBookmarked(url: String): Flow<Boolean> {
         val normalized = url.trim()
         return bookmarks.map { list -> list.any { it.url == normalized } }

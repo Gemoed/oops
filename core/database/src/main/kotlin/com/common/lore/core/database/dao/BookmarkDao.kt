@@ -28,6 +28,24 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmarks ORDER BY created_at_epoch_ms DESC")
     fun observeBookmarks(): Flow<List<BookmarkEntity>>
 
+    @Query(
+        """
+        SELECT * FROM bookmarks
+        WHERE title LIKE '%' || :query || '%' COLLATE NOCASE ESCAPE '\'
+           OR url LIKE '%' || :query || '%' COLLATE NOCASE ESCAPE '\'
+        ORDER BY created_at_epoch_ms DESC
+        LIMIT :limit
+        """,
+    )
+    fun searchBookmarks(
+        query: String,
+        limit: Int = DEFAULT_SEARCH_LIMIT,
+    ): Flow<List<BookmarkEntity>>
+
+    private companion object {
+        const val DEFAULT_SEARCH_LIMIT = 20
+    }
+
     @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE url = :url)")
     fun observeIsBookmarked(url: String): Flow<Boolean>
 

@@ -19,8 +19,6 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
@@ -40,7 +38,6 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -86,13 +83,9 @@ class LoreApplication :
 
         setStrictModePolicy()
         tabSessionSynchronizer.startObserving()
-        appScope.launch(ioDispatcher) {
-            runCatching { userDataRepository.userData.first() }
-        }
-        Handler(Looper.getMainLooper()).post {
-            browserController.warmUp()
-        }
+
         visualCompletenessQueue.runIfReadyOrQueue {
+            browserController.warmUp()
             Sync.initialize(context = this)
             profileVerifierLogger()
         }

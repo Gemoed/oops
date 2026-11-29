@@ -15,31 +15,27 @@
  */
 package com.common.lore.core.domain
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.model.data.BrowsingDataCategory
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 /**
  * Coordinates erasing selected [BrowsingDataCategory] items across Room browsing history and
- * GeckoView storage.
+ * GeckoView storage via [BrowsingDataCleanupPort].
  */
 class ClearBrowsingDataUseCase @Inject constructor(
     private val historyRepository: HistoryRepository,
-    private val browserController: BrowserController,
+    private val cleanupPort: BrowsingDataCleanupPort,
 ) {
-    fun observeOpenTabCount(): Flow<Int> = browserController.tabsState.map { it.tabs.size }
+    fun observeOpenTabCount(): Flow<Int> = cleanupPort.observeOpenTabCount()
 
-    fun observeHistoryCount(): Flow<Int> = historyRepository.observeHistory().map { it.size }
+    fun observeHistoryCount(): Flow<Int> = historyRepository.observeHistoryCount()
     suspend operator fun invoke(categories: Set<BrowsingDataCategory>): Result<Unit> {
         if (categories.isEmpty()) return Result.success(Unit)
         if (BrowsingDataCategory.OPEN_TABS in categories) {
-            val openTabIds = browserController.tabsState.value.tabs.mapTo(mutableSetOf()) { it.id }
-            if (openTabIds.isNotEmpty()) {
-                browserController.closeTabs(openTabIds)
-            }
+            cleanupPort.closeAllOpenTabs()
         }
         val historyResult = if (BrowsingDataCategory.HISTORY in categories) {
             runCatching { historyRepository.clearAll() }
@@ -48,7 +44,7 @@ class ClearBrowsingDataUseCase @Inject constructor(
         }
         val engineCategories = categories - BrowsingDataCategory.HISTORY - BrowsingDataCategory.OPEN_TABS
         val engineResult = if (engineCategories.isNotEmpty()) {
-            browserController.clearEngineData(engineCategories)
+            cleanupPort.clearEngineData(engineCategories)
         } else {
             Result.success(Unit)
         }

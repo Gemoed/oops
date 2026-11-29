@@ -39,3 +39,19 @@ data class HistoryEntity(
     @ColumnInfo(name = "last_visited_epoch_ms")
     val lastVisitedEpochMs: Long,
 )
+
+fun HistoryEntity.asExternalModel() = com.common.lore.core.model.browser.HistoryEntry(
+    id = id,
+    url = url,
+    title = title,
+    visitDayEpochDay = visitDayEpochDay,
+    lastVisitedEpochMs = lastVisitedEpochMs,
+)
+
+fun com.common.lore.core.model.browser.HistoryEntry.asEntity() = HistoryEntity(
+    id = id,
+    url = url,
+    title = title,
+    visitDayEpochDay = visitDayEpochDay,
+    lastVisitedEpochMs = lastVisitedEpochMs,
+)

@@ -16,6 +16,7 @@
 package com.common.lore.feature.tabs.api
 
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.core.navigation.Navigator
 import kotlinx.serialization.Serializable
 
 /**
@@ -23,3 +24,8 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data object TabsNavKey : NavKey
+
+/**
+ * Navigates to the multi-tab switcher destination.
+ */
+fun Navigator.navigateToTabs() = navigate(TabsNavKey)

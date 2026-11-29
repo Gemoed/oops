@@ -16,16 +16,33 @@
 package com.common.lore.core.data
 
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.repository.TabRepository
+import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.TabPersistenceDiff
 import com.common.lore.core.model.browser.VisitedPageEvent
+import com.common.lore.core.model.data.AppIconVariant
+import com.common.lore.core.model.data.AutoArchiveDuration
+import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.DarkThemeConfig
+import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.GlobalPermissionPolicy
+import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.OpenLinksInAppsMode
+import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.TrackingProtectionLevel
+import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -210,11 +227,93 @@ class DefaultTabSessionSynchronizerTest {
         }
     }
 
+    @Test
+    fun `startObserving uses diff persistence and applies only changed user data settings`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val repository = FakeTabRepository()
+            val controller = FakeSyncBrowserController()
+            val userDataFlow = MutableStateFlow(UserData())
+            val userDataRepo = object : UserDataRepository {
+                override val userData: Flow<UserData> = userDataFlow.asStateFlow()
+                override suspend fun setThemeBrand(themeBrand: ThemeBrand) = Unit
+                override suspend fun setDarkThemeConfig(darkThemeConfig: DarkThemeConfig) = Unit
+                override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) = Unit
+                override suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
+                override suspend fun setSearchEngine(searchEngineId: SearchEngineId, customUrlTemplate: String?, customName: String?) = Unit
+                override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) = Unit
+                override suspend fun setShowSearchSuggestions(enabled: Boolean) = Unit
+                override suspend fun setShowRecentSearches(enabled: Boolean) = Unit
+                override suspend fun setSearchBrowsingHistory(enabled: Boolean) = Unit
+                override suspend fun setSearchBookmarks(enabled: Boolean) = Unit
+                override suspend fun setShowClipboardSuggestions(enabled: Boolean) = Unit
+                override suspend fun setAutocompleteUrls(enabled: Boolean) = Unit
+                override suspend fun setAutoOpenKeyboardOnLaunch(enabled: Boolean) = Unit
+                override suspend fun setAppIcon(variant: AppIconVariant) = Unit
+                override suspend fun setPullToRefreshEnabled(enabled: Boolean) = Unit
+                override suspend fun setScrollToHideToolbarEnabled(enabled: Boolean) = Unit
+                override suspend fun setSwipeAddressBarToSwitchTabsEnabled(enabled: Boolean) = Unit
+                override suspend fun setHttpsOnlyMode(mode: HttpsOnlyMode) = Unit
+                override suspend fun setDohProtectionLevel(level: DohProtectionLevel) = Unit
+                override suspend fun setDohProvider(providerId: DohProviderId, customUrl: String) = Unit
+                override suspend fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
+                override suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode) = Unit
+                override suspend fun setAutoplayPolicy(policy: AutoplayPolicy) = Unit
+                override suspend fun setSitePermissionPolicy(permission: ConfigurableSitePermission, policy: GlobalPermissionPolicy) = Unit
+            }
+            val synchronizer = DefaultTabSessionSynchronizer(
+                browserController = controller,
+                tabRepository = repository,
+                userDataRepository = userDataRepo,
+                historyRepository = null,
+                appScope = scope,
+                ioDispatcher = dispatcher,
+                autoSaveDebounceMs = 500L,
+                clock = { 1_000L },
+            )
+
+            synchronizer.startObserving()
+            advanceUntilIdle()
+            val baselineTracking = controller.trackingCalls
+            val baselineHttps = controller.httpsOnlyCalls
+
+            // Unrelated UI preference must not re-apply tracking protection or HTTPS-only mode
+            userDataFlow.value = userDataFlow.value.copy(useDynamicColor = false)
+            advanceUntilIdle()
+            assertEquals(baselineTracking, controller.trackingCalls)
+            assertEquals(baselineHttps, controller.httpsOnlyCalls)
+
+            // Changing HTTPS-only mode only triggers HTTPS-only setter
+            userDataFlow.value = userDataFlow.value.copy(httpsOnlyMode = HttpsOnlyMode.PRIVATE_TABS)
+            advanceUntilIdle()
+            assertEquals(baselineTracking, controller.trackingCalls)
+            assertEquals(baselineHttps + 1, controller.httpsOnlyCalls)
+
+            // Diff persistence only uploads the changed tab
+            val tabA = PersistedTab("a", 0, "https://a.test", title = "A", createdAtEpochMs = 1L, lastAccessedAtEpochMs = 1L, isSelected = true)
+            val tabB = PersistedTab("b", 1, "https://b.test", title = "B", createdAtEpochMs = 2L, lastAccessedAtEpochMs = 2L, isSelected = false)
+            controller.emitSnapshot(listOf(tabA, tabB))
+            advanceUntilIdle()
+
+            val updatedTabB = tabB.copy(title = "B Updated")
+            controller.emitSnapshot(listOf(tabA, updatedTabB))
+            advanceTimeBy(600L)
+            advanceUntilIdle()
+
+            assertEquals(listOf("b"), repository.diffCalls.last().changedOrAdded.map { it.id })
+            assertTrue(repository.diffCalls.last().removedIds.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private class FakeTabRepository(
         initial: List<PersistedTab> = emptyList(),
     ) : TabRepository {
         var savedTabs: List<PersistedTab> = initial
         val saveCalls = mutableListOf<List<PersistedTab>>()
+        val diffCalls = mutableListOf<TabPersistenceDiff>()
         val deletedBatches = mutableListOf<Set<String>>()
 
         override val tabs: Flow<List<PersistedTab>> = MutableStateFlow(initial)
@@ -226,6 +325,21 @@ class DefaultTabSessionSynchronizerTest {
             saveCalls += tabs
         }
 
+        override suspend fun applyDiff(diff: TabPersistenceDiff) {
+            diffCalls += diff
+            val removed = diff.removedIds.toSet()
+            val updatedById = savedTabs
+                .filterNot { it.id in removed }
+                .associateBy { it.id }
+                .toMutableMap()
+            for (tab in diff.changedOrAdded) {
+                updatedById[tab.id] = tab
+            }
+            val next = updatedById.values.sortedWith(compareBy({ it.orderIndex }, { it.createdAtEpochMs }))
+            savedTabs = next
+            saveCalls += next
+        }
+
         override suspend fun deleteTabs(tabIds: Set<String>) {
             deletedBatches += tabIds
             savedTabs = savedTabs.filterNot { it.id in tabIds }
@@ -233,8 +347,13 @@ class DefaultTabSessionSynchronizerTest {
     }
 
     private class FakeSyncBrowserController : BrowserController {
-        private val _sessionState = MutableStateFlow(BrowserSessionState())
-        override val sessionState: StateFlow<BrowserSessionState> = _sessionState.asStateFlow()
+        override val activeProgressState: StateFlow<ActiveTabProgressState> =
+            MutableStateFlow(ActiveTabProgressState())
+        override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+            MutableStateFlow(ActiveTabNavigationState())
+        override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+            override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
+        }
 
         private val _tabsState = MutableStateFlow(BrowserTabsSnapshot())
         override val tabsState: StateFlow<BrowserTabsSnapshot> = _tabsState.asStateFlow()
@@ -261,6 +380,8 @@ class DefaultTabSessionSynchronizerTest {
         var currentSnapshot: List<PersistedTab> = emptyList()
         var flushCount = 0
         var captureThumbnailCount = 0
+        var trackingCalls = 0
+        var httpsOnlyCalls = 0
 
         fun emitSnapshot(tabs: List<PersistedTab>) {
             currentSnapshot = tabs
@@ -302,8 +423,12 @@ class DefaultTabSessionSynchronizerTest {
         override fun closeTabs(tabIds: Set<String>): Int = 0
         override fun undoCloseTabs(): Boolean = false
         override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
-        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
-        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) = Unit
+        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) {
+            trackingCalls++
+        }
+        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) {
+            httpsOnlyCalls++
+        }
         override fun setDohSettings(
             level: com.common.lore.core.model.data.DohProtectionLevel,
             providerUri: String,

@@ -1,0 +1,200 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.browser.impl.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.BottomAppBarScrollBehavior
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.lore.feature.browser.impl.BrowserUiState
+import com.common.lore.feature.browser.impl.BrowserViewModel
+import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
+import kotlinx.coroutines.launch
+
+/**
+ * Root-level persistent bottom chrome, [SearchCommitTransitionVeil], [NewTabSearchBottomSheet],
+ * and [PageOptionsBottomSheet] host shared across `BrowserNavKey` and `TabsNavKey`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BrowserPersistentChromeHost(
+    viewModel: BrowserViewModel,
+    isBrowserRoute: Boolean,
+    isTabSwitcherOpen: Boolean,
+    scrollBehavior: BottomAppBarScrollBehavior?,
+    onOpenTabs: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismissTabSwitcherIfOpen: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onShowSnackbar: suspend (String) -> Unit = {},
+    isColdLaunchSearchGlowActive: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeState = uiState as? BrowserUiState.Active ?: return
+    val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
+    var isPreparingTabsTransition by remember { mutableStateOf(false) }
+
+    val commitCoordinator = rememberSearchCommitTransitionCoordinator()
+    SearchCommitTransitionEffect(
+        coordinator = commitCoordinator,
+        selectedTabId = activeState.selectedTabId,
+        session = activeState.session,
+        progressStateFlow = viewModel.activeProgressState,
+    )
+
+    LaunchedEffect(isTabSwitcherOpen) {
+        if (!isTabSwitcherOpen) {
+            isPreparingTabsTransition = false
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        PersistentBrowserBottomChrome(
+            state = BrowserChromeVisibilityState(
+                isVisible = isChromeVisible,
+                hasOpenTabs = activeState.hasOpenTabs,
+                isTabSwitcherOpen = isTabSwitcherOpen,
+                isPrivate = activeState.session.isPrivate,
+                activeTabCount = activeState.activeTabCount,
+                tabPreviews = activeState.tabPreviews,
+                isCommitRevealPending = commitCoordinator.isCommitRevealPending,
+            ),
+            onOpenTabs = {
+                if (!isPreparingTabsTransition && !isTabSwitcherOpen) {
+                    isPreparingTabsTransition = true
+                    scope.launch {
+                        try {
+                            viewModel.prepareTabsTransition()
+                            onOpenTabs()
+                        } finally {
+                            isPreparingTabsTransition = false
+                        }
+                    }
+                }
+            },
+            onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
+            onOpenPageOptions = viewModel::onOpenPageOptions,
+            onOpenSettings = onOpenSettings,
+            onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                viewModel::onSwitchToAdjacentTab
+            } else {
+                null
+            },
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+
+        SearchCommitOverlayLayer(
+            activeState = activeState,
+            progressStateFlow = viewModel.activeProgressState,
+            commitCoordinator = commitCoordinator,
+            scrimColor = if (isColdLaunchSearchGlowActive) {
+                Color.Black.copy(alpha = 0.20f)
+            } else {
+                BottomSheetDefaults.ScrimColor
+            },
+            startExpanded = isColdLaunchSearchGlowActive,
+            onDismissSearchSheet = viewModel::onDismissSearchSheet,
+            onSearchQueryChanged = viewModel::onSearchQueryChanged,
+            onClearSearchQuery = viewModel::onClearSearchQuery,
+            onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
+            onSubmitSearchInput = { rawInput ->
+                viewModel.onSubmitSearchInput(rawInput)
+                if (rawInput.isNotBlank()) {
+                    onDismissTabSwitcherIfOpen()
+                }
+            },
+            onOpenHistoryItemFromSheet = { entry ->
+                viewModel.onOpenHistoryItemFromSheet(entry)
+                onDismissTabSwitcherIfOpen()
+            },
+            onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
+            onOpenBookmarkFromSheet = { bookmark ->
+                viewModel.onOpenBookmarkFromSheet(bookmark)
+                onDismissTabSwitcherIfOpen()
+            },
+            onSelectSearchSuggestion = { query ->
+                viewModel.onSelectSearchSuggestion(query)
+                if (query.isNotBlank()) {
+                    onDismissTabSwitcherIfOpen()
+                }
+            },
+            onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
+            onOpenClipboardLink = { url ->
+                viewModel.onOpenClipboardLink(url)
+                if (url.isNotBlank()) {
+                    onDismissTabSwitcherIfOpen()
+                }
+            },
+            onDismissPageOptions = viewModel::onDismissPageOptions,
+            onGoBack = viewModel::onGoBack,
+            onGoForward = viewModel::onGoForward,
+            onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
+            onCopyLink = {
+                if (viewModel.onCopyCurrentUrl()) {
+                    scope.launch { onShowSnackbar(copiedUrlMessage) }
+                }
+            },
+            onReloadOrStop = viewModel::onReloadOrStop,
+            onToggleBookmark = viewModel::onToggleBookmark,
+            onFindInPage = viewModel::onStartFindInPage,
+            onShareLink = {
+                viewModel.onDismissPageOptions()
+                val session = activeState.session
+                if (session.url.isNotBlank()) {
+                    sharePageLink(context, session.title, session.url)
+                }
+            },
+            onToggleDesktopMode = viewModel::onToggleDesktopMode,
+            onNewPrivateTab = viewModel::onNewPrivateTab,
+            onOpenHistory = {
+                viewModel.onDismissPageOptions()
+                onOpenHistory()
+            },
+            onOpenBookmarks = {
+                viewModel.onDismissPageOptions()
+                onOpenBookmarks()
+            },
+            onOpenSettings = {
+                viewModel.onDismissPageOptions()
+                onOpenSettings()
+            },
+            onZoomIn = viewModel::onZoomIn,
+            onZoomOut = viewModel::onZoomOut,
+            onResetZoom = viewModel::onResetZoom,
+        )
+    }
+}

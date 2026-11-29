@@ -32,7 +32,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.kt.compose)
 
-    testImplementation(projects.core.browser)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)

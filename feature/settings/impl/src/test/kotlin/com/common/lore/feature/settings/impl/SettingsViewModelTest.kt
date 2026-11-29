@@ -17,31 +17,20 @@ package com.common.lore.feature.settings.impl
 
 import android.content.Intent
 import app.cash.turbine.test
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.ClearBrowsingDataUseCase
-import com.common.lore.core.model.browser.BrowserExternalUriEvent
-import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
-import com.common.lore.core.model.browser.BrowserTabsSnapshot
-import com.common.lore.core.model.browser.PersistedTab
-import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.SearchEngineId
-import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -61,7 +50,7 @@ class SettingsViewModelTest {
 
     private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var historyRepository: TestHistoryRepository
-    private lateinit var controller: FakeSettingsBrowserController
+    private lateinit var cleanupPort: TestBrowsingDataCleanupPort
     private lateinit var defaultBrowserChecker: FakeDefaultBrowserChecker
     private lateinit var viewModel: SettingsViewModel
 
@@ -69,12 +58,12 @@ class SettingsViewModelTest {
     fun setup() {
         userDataRepository = TestUserDataRepository()
         historyRepository = TestHistoryRepository()
-        controller = FakeSettingsBrowserController()
+        cleanupPort = TestBrowsingDataCleanupPort()
         defaultBrowserChecker = FakeDefaultBrowserChecker()
         viewModel = SettingsViewModel(
             userDataRepository = userDataRepository,
             recentSearchRepository = TestRecentSearchRepository(),
-            clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, controller),
+            clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, cleanupPort),
             defaultBrowserChecker = defaultBrowserChecker,
         )
     }
@@ -151,7 +140,7 @@ class SettingsViewModelTest {
             assertEquals(SettingsEvent.ShowClearDataResult(success = true), awaitItem())
             assertFalse(assertIs<SettingsUiState.Success>(viewModel.uiState.value).isClearDataDialogOpen)
             assertEquals(1, historyRepository.clearAllCallCount)
-            assertEquals(listOf(setOf(BrowsingDataCategory.CACHE)), controller.clearedCategories)
+            assertEquals(listOf(setOf(BrowsingDataCategory.CACHE)), cleanupPort.clearedBatches)
         }
     }
 
@@ -232,59 +221,4 @@ private class FakeDefaultBrowserChecker : DefaultBrowserStatusChecker {
     override fun isDefaultBrowser(): Boolean = isDefault
     override fun supportsDynamicColor(): Boolean = true
     override fun createRequestDefaultBrowserIntent(): Intent = Intent()
-}
-
-private class FakeSettingsBrowserController : BrowserController {
-    val clearedCategories = mutableListOf<Set<BrowsingDataCategory>>()
-
-    override val sessionState: StateFlow<BrowserSessionState> = MutableStateFlow(BrowserSessionState())
-    override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(BrowserTabsSnapshot())
-    override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
-    override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()
-    override val interactionRequest: StateFlow<BrowserInteractionRequest?> = MutableStateFlow(null)
-    override val externalUriEvents: Flow<BrowserExternalUriEvent> = emptyFlow()
-    override val userMessages: Flow<String> = emptyFlow()
-
-    override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> {
-        clearedCategories += categories
-        return Result.success(Unit)
-    }
-
-    override fun loadUrl(url: String) = Unit
-    override fun reload() = Unit
-    override fun stopLoading() = Unit
-    override fun goBack() = Unit
-    override fun goForward() = Unit
-    override fun exitFullscreen() = Unit
-    override fun setDesktopMode(enabled: Boolean) = Unit
-    override suspend fun processBackPressed(): Boolean = false
-    override fun openNewTab(url: String?, parentTabId: String?, select: Boolean, isPrivate: Boolean): String = "t"
-    override fun openUrlInActiveOrNewTab(url: String) = Unit
-    override fun selectTab(tabId: String) = Unit
-    override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
-    override fun closeTabs(tabIds: Set<String>): Int = 0
-    override fun undoCloseTabs(): Boolean = false
-    override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
-    override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
-    override fun setHttpsOnlyMode(mode: HttpsOnlyMode) = Unit
-    override fun setDohSettings(level: DohProtectionLevel, providerUri: String) = Unit
-    override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
-    override fun setSitePermissionSettings(settings: SitePermissionSettings) = Unit
-    override fun allowHttpsOnlyBypassAndReload() = Unit
-    override fun startFindInPage() = Unit
-    override fun findInPage(query: String) = Unit
-    override fun findNextInPage(forward: Boolean) = Unit
-    override fun clearFindInPage() = Unit
-    override fun trimMemory(level: Int) = Unit
-    override fun flushActiveSessionState() = Unit
-    override fun captureActiveThumbnail() = Unit
-    override fun restorePersistedSnapshot(tabs: List<PersistedTab>) = Unit
-    override fun currentPersistedSnapshot(): List<PersistedTab> = emptyList()
-    override fun dismissScriptPrompt(requestId: String) = Unit
-    override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit
-    override fun submitScriptPrompt(requestId: String, value: String?) = Unit
-    override fun resolveFileUpload(requestId: String, uriStrings: List<String>) = Unit
-    override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = Unit
-    override fun resolveSitePermission(requestId: String, allow: Boolean) = Unit
-    override fun resolveDownload(requestId: String, confirmed: Boolean) = Unit
 }

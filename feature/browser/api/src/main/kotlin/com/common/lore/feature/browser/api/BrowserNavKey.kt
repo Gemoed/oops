@@ -16,10 +16,46 @@
 package com.common.lore.feature.browser.api
 
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.core.navigation.Navigator
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
+
+/**
+ * Default height in dp of the persistent bottom browser bar for snackbar inset clearance.
+ */
+const val BROWSER_BOTTOM_BAR_HEIGHT_DP = 64
 
 /**
  * Navigation 3 destination key for the single-session browser screen.
  */
 @Serializable
 data object BrowserNavKey : NavKey
+
+/**
+ * Navigates to the single-session browser destination.
+ */
+fun Navigator.navigateToBrowser() = navigate(BrowserNavKey)
+
+/**
+ * Post-splash atmospheric entry transition mode selected on cold launch.
+ */
+enum class PostSplashEntryMode {
+    NONE,
+    AUTO_OPEN_SEARCH,
+    DIRECT_LANDING,
+}
+
+/**
+ * Narrow UI bridge contract allowing `:app` to observe persistent browser chrome visibility flags
+ * and trigger one-shot cold-launch/external-intent search sheet actions without depending on
+ * `:feature:browser:impl` ViewModels or UI state classes.
+ */
+interface BrowserChromeBridge {
+    val isFullscreen: Flow<Boolean>
+    val scrollToHideToolbarEnabled: Flow<Boolean>
+    val isSearchSheetOpen: Flow<Boolean>
+
+    fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean)
+
+    fun dismissSearchSheet()
+}
