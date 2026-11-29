@@ -246,7 +246,7 @@ fun PersistentBrowserBottomChrome(
                             }
                         },
                         enabled = isSettingsVisibleAndInteractive,
-                        iconRes = LoreIcons.SettingsFilled,
+                        iconRes = LoreIcons.SettingsGearFilled,
                         contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
                         tint = if (isAtmosphericBackdropChrome) {
                             Color.White
@@ -748,7 +748,7 @@ private fun NewTabSearchPillButton(
         modifier = modifier,
     ) {
         Icon(
-            painter = painterResource(LoreIcons.Add),
+            painter = painterResource(LoreIcons.Plus),
             contentDescription = null,
             modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)),
         )

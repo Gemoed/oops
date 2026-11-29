@@ -178,7 +178,7 @@ internal fun SearchInputPill(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PillActionIconButton(
-                            icon = LoreIcons.ChevronLeft,
+                            icon = LoreIcons.Plus,
                             contentDescription = stringResource(R.string.feature_browser_impl_back),
                             enabled = pageActions.canGoBack,
                             onClick = pageActions.onGoBack,
@@ -214,7 +214,7 @@ internal fun SearchInputPill(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 PillActionIconButton(
-                                    icon = LoreIcons.Copy,
+                                    icon = LoreIcons.ChainLink,
                                     contentDescription = stringResource(
                                         R.string.feature_browser_impl_menu_copy_link,
                                     ),
@@ -223,9 +223,9 @@ internal fun SearchInputPill(
                                 )
                                 PillActionIconButton(
                                     icon = if (pageActions.isLoading) {
-                                        LoreIcons.Dismiss
+                                        LoreIcons.Cross
                                     } else {
-                                        LoreIcons.ArrowClockwise
+                                        LoreIcons.ArrowRotateClockwise
                                     },
                                     contentDescription = stringResource(
                                         if (pageActions.isLoading) {
@@ -246,14 +246,14 @@ internal fun SearchInputPill(
                                 modifier = Modifier.padding(end = 4.dp),
                             ) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.DismissCircleFilled),
+                                    painter = painterResource(LoreIcons.CircleX),
                                     contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
                                 )
                             }
                         }
 
                         PillTrailingMode.PRIVATE_TOGGLE -> {
-                            val toggleIcon = if (isPrivate) LoreIcons.IncognitoFilled else LoreIcons.Incognito
+                            val toggleIcon = if (isPrivate) LoreIcons.AnonymousFilled else LoreIcons.Anonymous
                             val toggleDescription = stringResource(
                                 if (isPrivate) {
                                     R.string.feature_browser_impl_private_toggle_on

@@ -373,7 +373,7 @@ internal fun PageOptionsBottomSheet(
                             modifier = Modifier.weight(1f),
                         )
                         HorizontalSegmentedActionItem(
-                            icon = LoreIcons.ScreenSearch,
+                            icon = LoreIcons.PageSearch,
                             label = stringResource(R.string.feature_browser_impl_action_find),
                             index = 1,
                             count = 3,
@@ -401,7 +401,7 @@ internal fun PageOptionsBottomSheet(
                         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     ) {
                         SegmentedShortcutRow(
-                            icon = LoreIcons.ZoomFit,
+                            icon = LoreIcons.ArrowsZoom,
                             label = stringResource(R.string.feature_browser_impl_menu_zoom),
                             index = 0,
                             count = 2,
@@ -422,13 +422,13 @@ internal fun PageOptionsBottomSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     ZoomControlIconButton(
-                                        icon = LoreIcons.Subtract,
+                                        icon = LoreIcons.Minus,
                                         contentDescription = stringResource(R.string.feature_browser_impl_zoom_out),
                                         enabled = hasActivePage && session.zoomPercent > 30,
                                         onClick = onZoomOut,
                                     )
                                     ZoomControlIconButton(
-                                        icon = LoreIcons.Add,
+                                        icon = LoreIcons.Plus,
                                         contentDescription = stringResource(R.string.feature_browser_impl_zoom_in),
                                         enabled = hasActivePage && session.zoomPercent < 300,
                                         onClick = onZoomIn,
@@ -438,7 +438,7 @@ internal fun PageOptionsBottomSheet(
                             onClick = onResetZoom,
                         )
                         SegmentedShortcutRow(
-                            icon = LoreIcons.Desktop,
+                            icon = LoreIcons.StudioDisplay,
                             label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
                             index = 1,
                             count = 2,
@@ -453,7 +453,7 @@ internal fun PageOptionsBottomSheet(
                                     thumbContent = {
                                         Icon(
                                             painter = painterResource(
-                                                if (session.isDesktopMode) LoreIcons.Check else LoreIcons.Dismiss,
+                                                if (session.isDesktopMode) LoreIcons.Checkmark else LoreIcons.Cross,
                                             ),
                                             contentDescription = null,
                                             tint = if (session.isDesktopMode) {

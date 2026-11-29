@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.29289 2.29297C2.68342 1.90248 3.31644 1.90246 3.70696 2.29297L21.707 20.293C22.0974 20.6835 22.0974 21.3165 21.707 21.707C21.3164 22.0975 20.6834 22.0975 20.2929 21.707L16.7363 18.1504C15.6282 18.8379 14.3604 19.2928 12.9999 19.4434V21C12.9999 21.552 12.5518 21.9996 11.9999 22C11.4476 22 10.9999 21.5523 10.9999 21V19.4434C8.03595 19.1153 5.50665 17.3489 4.1259 14.8604C3.85807 14.3775 4.03191 13.769 4.51457 13.501C4.9973 13.2336 5.60604 13.4072 5.87395 13.8896C7.06945 16.0445 9.36651 17.5 12.0009 17.5C13.1828 17.4998 14.2944 17.2033 15.2704 16.6846L13.7636 15.1777C13.2152 15.3853 12.6211 15.4999 11.9999 15.5C9.2385 15.5 6.99993 13.2614 6.99992 10.5V8.41406L2.29289 3.70703C1.90237 3.31651 1.90237 2.68349 2.29289 2.29297Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.9999 2C14.761 2.00044 16.9999 4.23885 16.9999 7V10.5C16.9999 11.1678 16.8664 11.8043 16.6288 12.3867L8.10539 3.86328C9.02193 2.72693 10.4263 2 11.9999 2Z" />
+</vector>

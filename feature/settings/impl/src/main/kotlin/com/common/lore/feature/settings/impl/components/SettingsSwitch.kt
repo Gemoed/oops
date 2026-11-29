@@ -46,7 +46,7 @@ internal fun SettingsSwitch(
         thumbContent = {
             Icon(
                 painter = painterResource(
-                    if (checked) LoreIcons.Check else LoreIcons.Dismiss,
+                    if (checked) LoreIcons.Checkmark else LoreIcons.Cross,
                 ),
                 contentDescription = null,
                 tint = if (checked) {

@@ -184,7 +184,7 @@ internal fun SearchEngineSettingsScreen(
 
                             contentPadding = SettingsSegmentedContentPadding,
                             leadingContent = {
-                                SettingsIconBadge(iconRes = LoreIcons.Add)
+                                SettingsIconBadge(iconRes = LoreIcons.Plus)
                             },
                         ) {
                             Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))
@@ -211,7 +211,7 @@ private fun SearchEngineId.iconRes(): Int = when (this) {
     SearchEngineId.KAGI -> LoreIcons.LogoKagi
     SearchEngineId.BRAVE -> LoreIcons.LogoBrave
     SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
-    SearchEngineId.CUSTOM -> LoreIcons.Add
+    SearchEngineId.CUSTOM -> LoreIcons.Plus
 }
 
 private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {

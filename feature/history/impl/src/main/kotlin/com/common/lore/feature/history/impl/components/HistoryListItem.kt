@@ -86,7 +86,7 @@ internal fun HistoryListItem(
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.Delete),
+                    painter = painterResource(LoreIcons.TrashCan),
                     contentDescription = stringResource(R.string.feature_history_impl_delete),
                     tint = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -107,7 +107,7 @@ internal fun HistoryListItem(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.Add),
+                    painter = painterResource(LoreIcons.Plus),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -138,7 +138,7 @@ internal fun HistoryListItem(
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
-                        painter = painterResource(LoreIcons.Delete),
+                        painter = painterResource(LoreIcons.TrashCan),
                         contentDescription = stringResource(R.string.feature_history_impl_delete),
                     )
                 }

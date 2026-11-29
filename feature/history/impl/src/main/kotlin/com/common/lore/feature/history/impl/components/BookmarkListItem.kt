@@ -64,7 +64,7 @@ internal fun BookmarkListItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                painter = painterResource(LoreIcons.Add),
+                painter = painterResource(LoreIcons.Plus),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -88,7 +88,7 @@ internal fun BookmarkListItem(
             }
             IconButton(onClick = onDelete) {
                 Icon(
-                    painter = painterResource(LoreIcons.Delete),
+                    painter = painterResource(LoreIcons.TrashCan),
                     contentDescription = stringResource(R.string.feature_history_impl_delete),
                 )
             }

@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -116,7 +117,7 @@ internal fun ClearBrowsingDataSettingsScreen(
         bottomBar = {
             if (uiState is SettingsUiState.Success) {
                 BottomAppBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = Color.Unspecified,
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     Button(
@@ -213,11 +214,11 @@ internal fun ClearBrowsingDataSettingsScreen(
 }
 
 private fun BrowsingDataCategory.iconRes(): Int = when (this) {
-    BrowsingDataCategory.OPEN_TABS -> LoreIcons.TabDesktopFilled
-    BrowsingDataCategory.HISTORY -> LoreIcons.ClockFilled
-    BrowsingDataCategory.COOKIES_AND_SITE_DATA -> LoreIcons.CookieFilled
-    BrowsingDataCategory.CACHE -> LoreIcons.ImageShadowFilled
-    BrowsingDataCategory.SITE_PERMISSIONS -> LoreIcons.ContentSettingsFilled
+    BrowsingDataCategory.OPEN_TABS -> LoreIcons.BrowserTabsFilled
+    BrowsingDataCategory.HISTORY -> LoreIcons.HourglassFilled
+    BrowsingDataCategory.COOKIES_AND_SITE_DATA -> LoreIcons.CookiesFilled
+    BrowsingDataCategory.CACHE -> LoreIcons.ImagesFilled
+    BrowsingDataCategory.SITE_PERMISSIONS -> LoreIcons.SettingsSliderHorFilled
 }
 
 @Composable

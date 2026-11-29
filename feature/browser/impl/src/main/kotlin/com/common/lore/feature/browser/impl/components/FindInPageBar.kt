@@ -165,7 +165,7 @@ internal fun FindInPageBar(
             shape = IconButtonDefaults.mediumRoundShape,
         ) {
             Icon(
-                painter = painterResource(LoreIcons.Dismiss),
+                painter = painterResource(LoreIcons.Cross),
                 contentDescription = stringResource(R.string.feature_browser_impl_find_close),
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )

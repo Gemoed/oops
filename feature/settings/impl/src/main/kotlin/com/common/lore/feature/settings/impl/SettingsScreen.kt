@@ -141,7 +141,7 @@ internal fun SettingsScreen(
                             contentPadding = SettingsSegmentedContentPadding,
                             leadingContent = {
                                 SettingsIconBadge(
-                                    iconRes = LoreIcons.WindowFilled,
+                                    iconRes = LoreIcons.Window,
                                     seedColor = SettingsBadgeSeeds.DefaultBrowser,
                                 )
                             },
@@ -159,7 +159,7 @@ internal fun SettingsScreen(
                             trailingContent = if (uiState.isDefaultBrowser) {
                                 {
                                     Icon(
-                                        painter = painterResource(LoreIcons.Check),
+                                        painter = painterResource(LoreIcons.Checkmark),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
@@ -184,7 +184,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.SearchSparkleFilled,
+                                        iconRes = LoreIcons.SearchIntelligence,
                                         seedColor = SettingsBadgeSeeds.Search,
                                     )
                                 },
@@ -209,7 +209,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.ColorFilled,
+                                        iconRes = LoreIcons.PaintBrushFilled,
                                         seedColor = SettingsBadgeSeeds.Appearance,
                                     )
                                 },
@@ -233,7 +233,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.ShapesFilled,
+                                        iconRes = LoreIcons.FormsCircleSquareFilled,
                                         seedColor = SettingsBadgeSeeds.AppIcon,
                                     )
                                 },
@@ -252,7 +252,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.HandDrawFilled,
+                                        iconRes = LoreIcons.PointerFilled,
                                         seedColor = SettingsBadgeSeeds.Gestures,
                                     )
                                 },
@@ -296,7 +296,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.ShieldLockFilled,
+                                        iconRes = LoreIcons.ShieldCheckFilled,
                                         seedColor = SettingsBadgeSeeds.HttpsOnly,
                                     )
                                 },
@@ -334,7 +334,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.ContentSettingsFilled,
+                                        iconRes = LoreIcons.SettingsSliderHorFilled,
                                         seedColor = SettingsBadgeSeeds.SiteSettings,
                                     )
                                 },
@@ -378,7 +378,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.ArchiveSettingsFilled,
+                                        iconRes = LoreIcons.BroomSparkleFilled,
                                         seedColor = SettingsBadgeSeeds.AutoArchive,
                                     )
                                 },
@@ -421,7 +421,7 @@ internal fun SettingsScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     SettingsIconBadge(
-                                        iconRes = LoreIcons.OpenFilled,
+                                        iconRes = LoreIcons.SquareArrowTopRight,
                                         seedColor = SettingsBadgeSeeds.OpenLinksInApps,
                                     )
                                 },

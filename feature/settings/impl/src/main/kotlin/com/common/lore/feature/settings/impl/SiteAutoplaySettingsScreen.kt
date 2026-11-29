@@ -113,8 +113,8 @@ internal fun SiteAutoplaySettingsScreen(
                                 val iconRes = when (policy) {
                                     AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> LoreIcons.PlayCircleFilled
                                     AutoplayPolicy.BLOCK_ON_CELLULAR -> LoreIcons.PlayCircleHintHalfFilled
-                                    AutoplayPolicy.ALLOW_AUDIO_ONLY -> LoreIcons.Speaker2Filled
-                                    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> LoreIcons.SpeakerOffFilled
+                                    AutoplayPolicy.ALLOW_AUDIO_ONLY -> LoreIcons.VolumeFullFilled
+                                    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> LoreIcons.MuteFilled
                                 }
                                 val supportingRes = policy.supportingDescRes()
                                 SegmentedListItem(
