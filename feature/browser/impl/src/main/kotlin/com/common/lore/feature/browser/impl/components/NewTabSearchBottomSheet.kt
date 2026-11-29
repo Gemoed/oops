@@ -572,7 +572,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(entry.url),
-                                        fallbackIcon = LoreIcons.Window,
+                                        fallbackIcon = LoreIcons.History,
                                     )
                                 },
                                 onClick = { onHistoryItemClick(entry) },
@@ -592,7 +592,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(directUrl),
-                                        fallbackIcon = LoreIcons.Window,
+                                        fallbackIcon = LoreIcons.History,
                                         fallbackTint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -699,7 +699,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(entry.url),
-                                        fallbackIcon = LoreIcons.Window,
+                                        fallbackIcon = LoreIcons.History,
                                     )
                                 },
                                 onClick = { onHistoryItemClick(entry) },

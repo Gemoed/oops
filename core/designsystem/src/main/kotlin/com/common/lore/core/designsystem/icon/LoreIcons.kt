@@ -99,6 +99,9 @@ object LoreIcons {
     val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
 
     @DrawableRes
+    val History = R.drawable.core_designsystem_ic_history
+
+    @DrawableRes
     val ImagesFilled = R.drawable.core_designsystem_ic_images_filled
 
     @DrawableRes

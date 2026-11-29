@@ -263,7 +263,7 @@ internal fun SearchInputPill(
                                 },
                             )
 
-                            IconToggleButton (
+                            IconToggleButton(
                                 checked = isPrivate,
                                 onCheckedChange = { onTogglePrivateMode() },
                                 modifier = Modifier.padding(end = 4.dp),
