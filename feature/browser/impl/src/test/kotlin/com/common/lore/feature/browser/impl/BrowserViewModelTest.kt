@@ -570,6 +570,38 @@ class BrowserViewModelTest {
         assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
     }
 
+    @Test
+    fun `search sheet open and private toggle warm speculative session and dismiss clears it`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+        assertEquals(listOf(false), controller.speculativePrepareCalls)
+        assertEquals(0, controller.speculativeClearCount)
+
+        viewModel.onToggleSearchPrivateMode()
+        assertEquals(listOf(false, true), controller.speculativePrepareCalls)
+
+        viewModel.onDismissSearchSheet()
+        assertEquals(1, controller.speculativeClearCount)
+
+        // Submitting a search in NEW_TAB dispatches openNewTab without clearing the warmed session
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("kotlin")
+        viewModel.onSubmitSearchInput()
+        assertEquals(1, controller.speculativeClearCount)
+        assertEquals(1, controller.newTabCalls.size)
+
+        // Editing an existing tab clears unused speculative session and loads in active tab
+        viewModel.onOpenNewTabSearch()
+        viewModel.onEditCurrentUrl()
+        viewModel.onSearchQueryChanged("example.org")
+        viewModel.onSubmitSearchInput()
+        assertEquals(2, controller.speculativeClearCount)
+        assertEquals(listOf("https://example.org"), controller.openedInActiveOrNew)
+    }
+
     private data class FakeNewTabCall(
         val url: String?,
         val isPrivate: Boolean,
@@ -600,6 +632,8 @@ class BrowserViewModelTest {
         val newTabCalls = mutableListOf<FakeNewTabCall>()
         val openedInActiveOrNew = mutableListOf<String>()
         val desktopModeCalls = mutableListOf<Boolean>()
+        val speculativePrepareCalls = mutableListOf<Boolean>()
+        var speculativeClearCount = 0
         var reloadCount = 0
         var stopCount = 0
         var goBackCount = 0
@@ -695,6 +729,12 @@ class BrowserViewModelTest {
             findClearCount++
         }
         override fun trimMemory(level: Int) = Unit
+        override fun prepareSpeculativeSession(isPrivate: Boolean) {
+            speculativePrepareCalls += isPrivate
+        }
+        override fun clearSpeculativeSession() {
+            speculativeClearCount++
+        }
         override fun flushActiveSessionState() = Unit
         override fun captureActiveThumbnail() = Unit
         override fun restorePersistedSnapshot(tabs: List<PersistedTab>) = Unit

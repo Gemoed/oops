@@ -17,6 +17,7 @@ package com.common.lore.feature.browser.impl.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -61,12 +63,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,8 +87,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -113,6 +121,7 @@ data class BrowserChromeVisibilityState(
     val isPrivate: Boolean = false,
     val activeTabCount: Int = 0,
     val tabPreviews: List<TabSummary> = emptyList(),
+    val isCommitRevealPending: Boolean = false,
 )
 
 /**
@@ -139,8 +148,28 @@ fun PersistentBrowserBottomChrome(
     modifier: Modifier = Modifier,
 ) {
     val isBarContainerHidden = state.isTabSwitcherOpen || !state.hasOpenTabs
-    val isSettingsVisibleAndInteractive = isBarContainerHidden
+    val isSettingsVisibleAndInteractive = isBarContainerHidden && !state.isCommitRevealPending
     val isAtmosphericBackdropChrome = isBarContainerHidden
+    val animationsEnabled = rememberAreAnimationsEnabled()
+    val commitRevealAlpha = remember {
+        Animatable(if (state.isCommitRevealPending) 0f else 1f)
+    }
+
+    LaunchedEffect(state.isCommitRevealPending, animationsEnabled) {
+        if (state.isCommitRevealPending) {
+            commitRevealAlpha.snapTo(0f)
+        } else if (!animationsEnabled) {
+            commitRevealAlpha.snapTo(1f)
+        } else if (commitRevealAlpha.value < 1f) {
+            commitRevealAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = REVEAL_FADE_DURATION_MS,
+                    easing = BrowserStandardEasing,
+                ),
+            )
+        }
+    }
 
     LaunchedEffect(isBarContainerHidden, scrollBehavior) {
         if (isBarContainerHidden) {
@@ -173,7 +202,15 @@ fun PersistentBrowserBottomChrome(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barContainerHeight)
-                .clipToBounds(),
+                .clipToBounds()
+                .graphicsLayer { alpha = commitRevealAlpha.value }
+                .then(
+                    if (state.isCommitRevealPending) {
+                        Modifier.clearAndSetSemantics {}
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.BottomCenter,
         ) {
             // Base layer: stationary bottom-right Settings button always present beneath the bar,
@@ -285,13 +322,35 @@ internal fun BrowserBottomBar(
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
+    isCommitRevealPending: Boolean = false,
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
+    val animationsEnabled = rememberAreAnimationsEnabled()
+    val commitRevealAlpha = remember {
+        Animatable(if (isCommitRevealPending) 0f else 1f)
+    }
+    LaunchedEffect(isCommitRevealPending, animationsEnabled) {
+        if (isCommitRevealPending) {
+            commitRevealAlpha.snapTo(0f)
+        } else if (!animationsEnabled) {
+            commitRevealAlpha.snapTo(1f)
+        } else if (commitRevealAlpha.value < 1f) {
+            commitRevealAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = REVEAL_FADE_DURATION_MS,
+                    easing = BrowserStandardEasing,
+                ),
+            )
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(BrowserBottomBarHeight),
+            .height(BrowserBottomBarHeight)
+            .graphicsLayer { alpha = commitRevealAlpha.value },
         contentAlignment = Alignment.Center,
     ) {
         BrowserSlidingBarContainer(
@@ -570,41 +629,63 @@ private fun MiniTabPreviewCard(
         shadowElevation = if (isFront) 4.dp else 1.dp,
     ) {
         if (tab != null) {
-            val thumbPath = tab.thumbnailPath
-            if (!thumbPath.isNullOrBlank()) {
-                val context = LocalContext.current
-                val request = remember(thumbPath) {
-                    ImageRequest.Builder(context)
-                        .data(File(thumbPath))
-                        .build()
-                }
-                SubcomposeAsyncImage(
-                    model = request,
+            val cachedBitmap = TabPreviewBitmapCache.rememberBitmap(
+                tabId = tab.id,
+                thumbnailPath = tab.thumbnailPath,
+            )
+            var lastRenderedBitmap by remember(tab.id) { mutableStateOf<ImageBitmap?>(null) }
+            if (cachedBitmap != null) {
+                lastRenderedBitmap = cachedBitmap
+            }
+            val retainedBitmap = cachedBitmap ?: lastRenderedBitmap
+            if (retainedBitmap != null) {
+                Image(
+                    bitmap = retainedBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize(),
-                    loading = {
-                        MiniTabFallbackContent(
-                            url = tab.url,
-                            containerColor = fallbackContainer,
-                            contentColor = fallbackContent,
-                        )
-                    },
-                    error = {
-                        MiniTabFallbackContent(
-                            url = tab.url,
-                            containerColor = fallbackContainer,
-                            contentColor = fallbackContent,
-                        )
-                    },
                 )
             } else {
-                MiniTabFallbackContent(
-                    url = tab.url,
-                    containerColor = fallbackContainer,
-                    contentColor = fallbackContent,
-                )
+                val thumbPath = tab.thumbnailPath
+                if (!thumbPath.isNullOrBlank()) {
+                    val context = LocalContext.current
+                    val request = remember(thumbPath) {
+                        ImageRequest.Builder(context)
+                            .data(File(thumbPath))
+                            .build()
+                    }
+                    SubcomposeAsyncImage(
+                        model = request,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize(),
+                        onSuccess = { success ->
+                            lastRenderedBitmap = success.result.drawable.toBitmap().asImageBitmap()
+                        },
+                        loading = {
+                            MiniTabFallbackContent(
+                                url = tab.url,
+                                containerColor = fallbackContainer,
+                                contentColor = fallbackContent,
+                            )
+                        },
+                        error = {
+                            MiniTabFallbackContent(
+                                url = tab.url,
+                                containerColor = fallbackContainer,
+                                contentColor = fallbackContent,
+                            )
+                        },
+                    )
+                } else {
+                    MiniTabFallbackContent(
+                        url = tab.url,
+                        containerColor = fallbackContainer,
+                        contentColor = fallbackContent,
+                    )
+                }
             }
         }
     }
@@ -826,6 +907,35 @@ private fun BrowserBottomBarNoOpenTabsPreview() {
                     isTabSwitcherOpen = false,
                     isPrivate = false,
                     activeTabCount = 0,
+                ),
+                onOpenTabs = {},
+                onOpenNewTabSearch = {},
+                onOpenPageOptions = {},
+                onOpenSettings = {},
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun PersistentBrowserBottomChromeCommitRevealPendingPreview() {
+    LoreTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            PersistentBrowserBottomChrome(
+                state = BrowserChromeVisibilityState(
+                    isVisible = true,
+                    hasOpenTabs = true,
+                    isTabSwitcherOpen = false,
+                    isPrivate = false,
+                    activeTabCount = 1,
+                    isCommitRevealPending = true,
                 ),
                 onOpenTabs = {},
                 onOpenNewTabSearch = {},

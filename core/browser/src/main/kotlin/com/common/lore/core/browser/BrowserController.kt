@@ -94,6 +94,8 @@ interface BrowserController {
 
     // Memory & lifecycle hooks (Phase 2)
     fun warmUp() = Unit
+    fun prepareSpeculativeSession(isPrivate: Boolean = false) = Unit
+    fun clearSpeculativeSession() = Unit
     fun trimMemory(level: Int)
     fun flushActiveSessionState()
     fun captureActiveThumbnail()

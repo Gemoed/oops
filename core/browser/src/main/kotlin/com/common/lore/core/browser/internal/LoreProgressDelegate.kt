@@ -55,6 +55,7 @@ internal class LoreProgressDelegate(
             )
         }
         if (success) {
+            controller.markFirstFramePainted(tabId)
             val currentUrl = controller.currentUrlForTab(tabId)
             val currentTitle = controller.currentTitleForTab(tabId)
             if (currentUrl.isNotBlank()) {

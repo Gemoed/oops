@@ -18,7 +18,6 @@ package com.common.lore.feature.browser.impl
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +51,7 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
+import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
@@ -65,13 +65,25 @@ import com.common.lore.feature.browser.impl.components.PageOptionsBottomSheet
 import com.common.lore.feature.browser.impl.components.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
 import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
+import com.common.lore.feature.browser.impl.components.SearchCommitTransitionCoordinator
+import com.common.lore.feature.browser.impl.components.SearchCommitTransitionEffect
+import com.common.lore.feature.browser.impl.components.SearchCommitTransitionVeil
 import com.common.lore.feature.browser.impl.components.copyTextToClipboard
+import com.common.lore.feature.browser.impl.components.rememberCommittedSheetExitState
+import com.common.lore.feature.browser.impl.components.rememberSearchCommitTransitionCoordinator
 import com.common.lore.feature.browser.impl.components.sharePageLink
 import kotlinx.coroutines.launch
 
+private data class PageOptionsSnapshot(
+    val session: BrowserSessionState,
+    val hasActivePage: Boolean,
+    val isCurrentPageBookmarked: Boolean,
+    val editSheetState: SearchSheetState?,
+)
+
 /**
- * Root-level persistent bottom chrome and [NewTabSearchBottomSheet] host shared across
- * `BrowserNavKey` and `TabsNavKey`.
+ * Root-level persistent bottom chrome, [SearchCommitTransitionVeil], [NewTabSearchBottomSheet],
+ * and [PageOptionsBottomSheet] host shared across `BrowserNavKey` and `TabsNavKey`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +95,9 @@ fun BrowserPersistentChromeHost(
     onOpenTabs: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissTabSwitcherIfOpen: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onShowSnackbar: suspend (String) -> Unit = {},
     isColdLaunchSearchGlowActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -90,16 +105,21 @@ fun BrowserPersistentChromeHost(
     val activeState = uiState as? BrowserUiState.Active ?: return
     val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
+
+    val commitCoordinator = rememberSearchCommitTransitionCoordinator()
+    SearchCommitTransitionEffect(
+        coordinator = commitCoordinator,
+        selectedTabId = activeState.selectedTabId,
+        session = activeState.session,
+    )
 
     LaunchedEffect(isTabSwitcherOpen) {
         if (!isTabSwitcherOpen) {
             isPreparingTabsTransition = false
         }
-    }
-
-    if (activeState.searchSheet != null && isTabSwitcherOpen) {
-        BackHandler(onBack = viewModel::onDismissSearchSheet)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -111,6 +131,7 @@ fun BrowserPersistentChromeHost(
                 isPrivate = activeState.session.isPrivate,
                 activeTabCount = activeState.activeTabCount,
                 tabPreviews = activeState.tabPreviews,
+                isCommitRevealPending = commitCoordinator.isCommitRevealPending,
             ),
             onOpenTabs = {
                 if (!isPreparingTabsTransition && !isTabSwitcherOpen) {
@@ -137,49 +158,226 @@ fun BrowserPersistentChromeHost(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
-        activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }?.let { sheetState ->
-            NewTabSearchBottomSheet(
-                state = sheetState,
-                onDismiss = viewModel::onDismissSearchSheet,
-                onQueryChanged = viewModel::onSearchQueryChanged,
-                onClearQuery = viewModel::onClearSearchQuery,
-                onTogglePrivateMode = viewModel::onToggleSearchPrivateMode,
-                onSubmit = { rawInput ->
-                    viewModel.onSubmitSearchInput(rawInput)
-                    if (rawInput.isNotBlank()) {
-                        onDismissTabSwitcherIfOpen()
-                    }
-                },
-                onHistoryItemClick = { entry ->
-                    viewModel.onOpenHistoryItemFromSheet(entry)
+        SearchCommitOverlayLayer(
+            activeState = activeState,
+            commitCoordinator = commitCoordinator,
+            scrimColor = if (isColdLaunchSearchGlowActive) {
+                Color.Black.copy(alpha = 0.20f)
+            } else {
+                BottomSheetDefaults.ScrimColor
+            },
+            startExpanded = isColdLaunchSearchGlowActive,
+            onDismissSearchSheet = viewModel::onDismissSearchSheet,
+            onSearchQueryChanged = viewModel::onSearchQueryChanged,
+            onClearSearchQuery = viewModel::onClearSearchQuery,
+            onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
+            onSubmitSearchInput = { rawInput ->
+                viewModel.onSubmitSearchInput(rawInput)
+                if (rawInput.isNotBlank()) {
                     onDismissTabSwitcherIfOpen()
-                },
-                onDeleteHistoryItem = viewModel::onDeleteHistoryItemFromSheet,
-                onBookmarkClick = { bookmark ->
-                    viewModel.onOpenBookmarkFromSheet(bookmark)
+                }
+            },
+            onOpenHistoryItemFromSheet = { entry ->
+                viewModel.onOpenHistoryItemFromSheet(entry)
+                onDismissTabSwitcherIfOpen()
+            },
+            onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
+            onOpenBookmarkFromSheet = { bookmark ->
+                viewModel.onOpenBookmarkFromSheet(bookmark)
+                onDismissTabSwitcherIfOpen()
+            },
+            onSelectSearchSuggestion = { query ->
+                viewModel.onSelectSearchSuggestion(query)
+                if (query.isNotBlank()) {
                     onDismissTabSwitcherIfOpen()
-                },
-                onSelectSearchSuggestion = { query ->
-                    viewModel.onSelectSearchSuggestion(query)
-                    if (query.isNotBlank()) {
-                        onDismissTabSwitcherIfOpen()
-                    }
-                },
-                onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
-                onOpenClipboardLink = { url ->
-                    viewModel.onOpenClipboardLink(url)
-                    if (url.isNotBlank()) {
-                        onDismissTabSwitcherIfOpen()
-                    }
-                },
-                scrimColor = if (isColdLaunchSearchGlowActive) {
-                    Color.Black.copy(alpha = 0.20f)
-                } else {
-                    BottomSheetDefaults.ScrimColor
-                },
-                startExpanded = isColdLaunchSearchGlowActive,
-            )
-        }
+                }
+            },
+            onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
+            onOpenClipboardLink = { url ->
+                viewModel.onOpenClipboardLink(url)
+                if (url.isNotBlank()) {
+                    onDismissTabSwitcherIfOpen()
+                }
+            },
+            onDismissPageOptions = viewModel::onDismissPageOptions,
+            onGoBack = viewModel::onGoBack,
+            onGoForward = viewModel::onGoForward,
+            onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
+            onCopyLink = {
+                viewModel.onDismissPageOptions()
+                val url = activeState.session.currentUrl
+                if (url.isNotBlank()) {
+                    copyTextToClipboard(context, url)
+                    scope.launch { onShowSnackbar(copiedUrlMessage) }
+                }
+            },
+            onReloadOrStop = viewModel::onReloadOrStop,
+            onToggleBookmark = viewModel::onToggleBookmark,
+            onFindInPage = viewModel::onStartFindInPage,
+            onShareLink = {
+                viewModel.onDismissPageOptions()
+                val session = activeState.session
+                if (session.currentUrl.isNotBlank()) {
+                    sharePageLink(context, session.title, session.currentUrl)
+                }
+            },
+            onToggleDesktopMode = viewModel::onToggleDesktopMode,
+            onNewPrivateTab = viewModel::onNewPrivateTab,
+            onOpenHistory = {
+                viewModel.onDismissPageOptions()
+                onOpenHistory()
+            },
+            onOpenBookmarks = {
+                viewModel.onDismissPageOptions()
+                onOpenBookmarks()
+            },
+            onOpenSettings = {
+                viewModel.onDismissPageOptions()
+                onOpenSettings()
+            },
+            onZoomIn = viewModel::onZoomIn,
+            onZoomOut = viewModel::onZoomOut,
+            onResetZoom = viewModel::onResetZoom,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchCommitOverlayLayer(
+    activeState: BrowserUiState.Active,
+    commitCoordinator: SearchCommitTransitionCoordinator,
+    scrimColor: Color,
+    startExpanded: Boolean,
+    onDismissSearchSheet: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onClearSearchQuery: () -> Unit,
+    onToggleSearchPrivateMode: () -> Unit,
+    onSubmitSearchInput: (String) -> Unit,
+    onOpenHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onDeleteHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit,
+    onDeleteRecentSearch: (String) -> Unit,
+    onOpenClipboardLink: (String) -> Unit,
+    onDismissPageOptions: () -> Unit,
+    onGoBack: () -> Unit,
+    onGoForward: () -> Unit,
+    onEditCurrentUrl: () -> Unit,
+    onCopyLink: () -> Unit,
+    onReloadOrStop: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onFindInPage: () -> Unit,
+    onShareLink: () -> Unit,
+    onToggleDesktopMode: () -> Unit,
+    onNewPrivateTab: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onResetZoom: () -> Unit,
+) {
+    val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
+    val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
+
+    val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
+    val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
+
+    val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
+        PageOptionsSnapshot(
+            session = activeState.session,
+            hasActivePage = activeState.hasActivePage,
+            isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
+            editSheetState = activeState.searchSheet,
+        )
+    } else {
+        null
+    }
+    val displayedPageOptions = pageOptionsExitState.resolveDisplayed(currentPageOptions)
+
+    SearchCommitTransitionVeil(coordinator = commitCoordinator)
+
+    displayedSearchSheet?.let { sheetState ->
+        NewTabSearchBottomSheet(
+            state = sheetState,
+            onDismiss = onDismissSearchSheet,
+            onQueryChanged = onSearchQueryChanged,
+            onClearQuery = onClearSearchQuery,
+            onTogglePrivateMode = onToggleSearchPrivateMode,
+            onSubmit = onSubmitSearchInput,
+            onHistoryItemClick = onOpenHistoryItemFromSheet,
+            onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+            onBookmarkClick = onOpenBookmarkFromSheet,
+            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onDeleteRecentSearch = onDeleteRecentSearch,
+            onOpenClipboardLink = onOpenClipboardLink,
+            scrimColor = scrimColor,
+            startExpanded = startExpanded,
+            exitMode = searchExitState.exitMode,
+            onExitAnimationFinished = {
+                searchExitState.finishCommitExit()
+                commitCoordinator.markSheetExitCompleted()
+            },
+            onCommitNavigation = {
+                commitCoordinator.beginCommit(
+                    isNewTabCommit = sheetState.target == SearchSheetTarget.NEW_TAB,
+                    currentSelectedTabId = activeState.selectedTabId,
+                    currentPaintSequence = activeState.session.pagePaintSequence,
+                    isPrivate = sheetState.isPrivate,
+                )
+                searchExitState.triggerCommitExit(sheetState)
+            },
+        )
+    }
+
+    displayedPageOptions?.let { snapshot ->
+        PageOptionsBottomSheet(
+            session = snapshot.session,
+            hasActivePage = snapshot.hasActivePage,
+            isCurrentPageBookmarked = snapshot.isCurrentPageBookmarked,
+            onDismiss = onDismissPageOptions,
+            onGoBack = onGoBack,
+            onGoForward = onGoForward,
+            onEditCurrentUrl = onEditCurrentUrl,
+            onCopyLink = onCopyLink,
+            onReloadOrStop = onReloadOrStop,
+            onToggleBookmark = onToggleBookmark,
+            onFindInPage = onFindInPage,
+            onShareLink = onShareLink,
+            onToggleDesktopMode = onToggleDesktopMode,
+            onNewPrivateTab = onNewPrivateTab,
+            onOpenHistory = onOpenHistory,
+            onOpenBookmarks = onOpenBookmarks,
+            onOpenSettings = onOpenSettings,
+            onZoomIn = onZoomIn,
+            onZoomOut = onZoomOut,
+            onResetZoom = onResetZoom,
+            editSheetState = snapshot.editSheetState,
+            onQueryChanged = onSearchQueryChanged,
+            onClearQuery = onClearSearchQuery,
+            onSubmitUrlOrSearch = onSubmitSearchInput,
+            onHistoryItemClick = onOpenHistoryItemFromSheet,
+            onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+            onBookmarkClick = onOpenBookmarkFromSheet,
+            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onDeleteRecentSearch = onDeleteRecentSearch,
+            onOpenClipboardLink = onOpenClipboardLink,
+            exitMode = pageOptionsExitState.exitMode,
+            onExitAnimationFinished = {
+                pageOptionsExitState.finishCommitExit()
+                commitCoordinator.markSheetExitCompleted()
+            },
+            onCommitNavigation = {
+                commitCoordinator.beginCommit(
+                    isNewTabCommit = false,
+                    currentSelectedTabId = activeState.selectedTabId,
+                    currentPaintSequence = activeState.session.pagePaintSequence,
+                    isPrivate = snapshot.session.isPrivate,
+                )
+                pageOptionsExitState.triggerCommitExit(snapshot)
+            },
+        )
     }
 }
 
@@ -456,6 +654,19 @@ internal fun BrowserScreen(
         }
     }
 
+    val localCommitCoordinator = if (!useExternalBottomChrome) {
+        rememberSearchCommitTransitionCoordinator()
+    } else {
+        null
+    }
+    if (localCommitCoordinator != null) {
+        SearchCommitTransitionEffect(
+            coordinator = localCommitCoordinator,
+            selectedTabId = activeState.selectedTabId,
+            session = activeState.session,
+        )
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         if (!activeState.hasOpenTabs) {
             NoOpenTabsScreen(
@@ -472,6 +683,7 @@ internal fun BrowserScreen(
                         isPrivate = false,
                         activeTabCount = 0,
                         tabPreviews = emptyList(),
+                        isCommitRevealPending = localCommitCoordinator?.isCommitRevealPending == true,
                     ),
                     onOpenTabs = onOpenTabs,
                     onOpenNewTabSearch = onOpenNewTabSearch,
@@ -495,34 +707,28 @@ internal fun BrowserScreen(
                 onClearFindInPage = onClearFindInPage,
                 onRetryLoad = onRetryLoad,
                 onContinueToHttpSite = onContinueToHttpSite,
+                isCommitRevealPending = localCommitCoordinator?.isCommitRevealPending == true,
             )
         }
 
-        if (!useExternalBottomChrome) {
-            activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }?.let { sheetState ->
-                NewTabSearchBottomSheet(
-                    state = sheetState,
-                    onDismiss = onDismissSearchSheet,
-                    onQueryChanged = onSearchQueryChanged,
-                    onClearQuery = onClearSearchQuery,
-                    onTogglePrivateMode = onToggleSearchPrivateMode,
-                    onSubmit = onSubmitSearchInput,
-                    onHistoryItemClick = onOpenHistoryItemFromSheet,
-                    onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
-                    onBookmarkClick = onOpenBookmarkFromSheet,
-                    onSelectSearchSuggestion = onSelectSearchSuggestion,
-                    onDeleteRecentSearch = onDeleteRecentSearch,
-                    onOpenClipboardLink = onOpenClipboardLink,
-                )
-            }
-        }
-
-        if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
-            PageOptionsBottomSheet(
-                session = session,
-                hasActivePage = activeState.hasActivePage,
-                isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
-                onDismiss = onDismissPageOptions,
+        if (!useExternalBottomChrome && localCommitCoordinator != null) {
+            SearchCommitOverlayLayer(
+                activeState = activeState,
+                commitCoordinator = localCommitCoordinator,
+                scrimColor = BottomSheetDefaults.ScrimColor,
+                startExpanded = false,
+                onDismissSearchSheet = onDismissSearchSheet,
+                onSearchQueryChanged = onSearchQueryChanged,
+                onClearSearchQuery = onClearSearchQuery,
+                onToggleSearchPrivateMode = onToggleSearchPrivateMode,
+                onSubmitSearchInput = onSubmitSearchInput,
+                onOpenHistoryItemFromSheet = onOpenHistoryItemFromSheet,
+                onDeleteHistoryItemFromSheet = onDeleteHistoryItemFromSheet,
+                onOpenBookmarkFromSheet = onOpenBookmarkFromSheet,
+                onSelectSearchSuggestion = onSelectSearchSuggestion,
+                onDeleteRecentSearch = onDeleteRecentSearch,
+                onOpenClipboardLink = onOpenClipboardLink,
+                onDismissPageOptions = onDismissPageOptions,
                 onGoBack = onGoBack,
                 onGoForward = onGoForward,
                 onEditCurrentUrl = onEditCurrentUrl,
@@ -539,16 +745,6 @@ internal fun BrowserScreen(
                 onZoomIn = onZoomIn,
                 onZoomOut = onZoomOut,
                 onResetZoom = onResetZoom,
-                editSheetState = activeState.searchSheet,
-                onQueryChanged = onSearchQueryChanged,
-                onClearQuery = onClearSearchQuery,
-                onSubmitUrlOrSearch = onSubmitSearchInput,
-                onHistoryItemClick = onOpenHistoryItemFromSheet,
-                onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
-                onBookmarkClick = onOpenBookmarkFromSheet,
-                onSelectSearchSuggestion = onSelectSearchSuggestion,
-                onDeleteRecentSearch = onDeleteRecentSearch,
-                onOpenClipboardLink = onOpenClipboardLink,
             )
         }
 

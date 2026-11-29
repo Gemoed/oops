@@ -69,6 +69,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -132,6 +133,9 @@ internal fun PageOptionsBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmitUrlOrSearch,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    exitMode: SheetExitMode? = null,
+    onExitAnimationFinished: () -> Unit = {},
+    onCommitNavigation: (() -> Unit)? = null,
 ) {
     val containerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceDim
@@ -139,27 +143,33 @@ internal fun PageOptionsBottomSheet(
         MaterialTheme.colorScheme.surfaceContainerLow
     }
 
-    val isEditing = editSheetState != null
+    var lastEditSheetState by remember { mutableStateOf(editSheetState) }
+    if (editSheetState != null) {
+        lastEditSheetState = editSheetState
+    }
+    val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT_UP && lastEditSheetState != null)
+    val activeEditSheet = editSheetState ?: lastEditSheetState
     val displayUrl = remember(hasActivePage, session.currentUrl) {
         if (hasActivePage) formatUrlForHeader(session.currentUrl) else ""
     }
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val isInspectionMode = LocalInspectionMode.current
 
     val inputController = rememberSearchInputController(
         sessionKey = "page-options",
-        initialQuery = if (isEditing) editSheetState.query else displayUrl,
+        initialQuery = if (isEditing && activeEditSheet != null) activeEditSheet.query else displayUrl,
         selectAllOnInit = isEditing,
-        syncedQuery = editSheetState?.query ?: displayUrl,
-        urlAutocomplete = editSheetState?.urlAutocomplete,
-        enabled = isEditing,
+        syncedQuery = activeEditSheet?.query ?: displayUrl,
+        urlAutocomplete = activeEditSheet?.urlAutocomplete,
+        enabled = isEditing && exitMode == null,
         onQueryChanged = onQueryChanged,
         onClearQuery = onClearQuery,
     )
 
-    LaunchedEffect(isEditing) {
-        if (isEditing) {
+    LaunchedEffect(isEditing, exitMode) {
+        if (editSheetState != null && exitMode == null) {
             inputController.resetText(editSheetState.query, selectAll = true)
             if (!isInspectionMode) {
                 focusRequester.requestFocus()
@@ -168,15 +178,17 @@ internal fun PageOptionsBottomSheet(
         }
     }
 
-    LaunchedEffect(isEditing, displayUrl) {
-        if (!isEditing) {
+    LaunchedEffect(isEditing, displayUrl, exitMode) {
+        if (!isEditing && exitMode == null) {
             inputController.resetText(displayUrl, selectAll = false)
         }
     }
 
-    var lastEditSheetState by remember { mutableStateOf(editSheetState) }
-    if (editSheetState != null) {
-        lastEditSheetState = editSheetState
+    val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        onCommitNavigation?.invoke()
+        action()
     }
 
     val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
@@ -205,6 +217,9 @@ internal fun PageOptionsBottomSheet(
         onDismiss = onDismiss,
         containerColor = containerColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
+        handleBackPress = exitMode == null,
+        exitMode = exitMode,
+        onExitAnimationFinished = onExitAnimationFinished,
         modifier = modifier,
     ) {
         SearchInputPill(
@@ -214,7 +229,12 @@ internal fun PageOptionsBottomSheet(
             focusRequester = focusRequester,
             onClearQuery = inputController::clear,
             onTogglePrivateMode = {},
-            onSubmit = { onSubmitUrlOrSearch(inputController.textFieldState.text.toString()) },
+            onSubmit = {
+                val raw = inputController.textFieldState.text.toString()
+                if (raw.isNotBlank()) {
+                    dispatchCommit { onSubmitUrlOrSearch(raw) }
+                }
+            },
             isEditing = isEditing,
             pageActions = PageOptionsPillActions(
                 canGoBack = hasActivePage && session.canGoBack,
@@ -280,13 +300,33 @@ internal fun PageOptionsBottomSheet(
                 SearchSheetSuggestionsContent(
                     state = resolvedSheetState,
                     textFieldTextProvider = { inputController.textFieldState.text.toString() },
-                    onSubmit = onSubmitUrlOrSearch,
-                    onHistoryItemClick = onHistoryItemClick,
+                    onSubmit = { raw ->
+                        if (raw.isNotBlank()) {
+                            dispatchCommit { onSubmitUrlOrSearch(raw) }
+                        }
+                    },
+                    onHistoryItemClick = { entry ->
+                        if (entry.url.isNotBlank()) {
+                            dispatchCommit { onHistoryItemClick(entry) }
+                        }
+                    },
                     onDeleteHistoryItem = onDeleteHistoryItem,
-                    onBookmarkClick = onBookmarkClick,
-                    onSelectSearchSuggestion = onSelectSearchSuggestion,
+                    onBookmarkClick = { bookmark ->
+                        if (bookmark.url.isNotBlank()) {
+                            dispatchCommit { onBookmarkClick(bookmark) }
+                        }
+                    },
+                    onSelectSearchSuggestion = { query ->
+                        if (query.isNotBlank()) {
+                            dispatchCommit { onSelectSearchSuggestion(query) }
+                        }
+                    },
                     onDeleteRecentSearch = onDeleteRecentSearch,
-                    onOpenClipboardLink = onOpenClipboardLink,
+                    onOpenClipboardLink = { url ->
+                        if (url.isNotBlank()) {
+                            dispatchCommit { onOpenClipboardLink(url) }
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
