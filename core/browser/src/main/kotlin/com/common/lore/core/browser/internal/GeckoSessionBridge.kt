@@ -49,14 +49,10 @@ internal class GeckoSessionBridge(
     private var zoomExtensionRequested = false
     private val pendingZoomAttachments = mutableListOf<(WebExtension) -> Unit>()
 
-    fun createSessionWithDelegates(
-        tabId: String,
-        controller: GeckoBrowserController,
+    fun createSession(
         isPrivate: Boolean,
         isDesktopMode: Boolean,
         trackingProtectionLevel: TrackingProtectionLevel,
-        sitePermissionSettings: SitePermissionSettings,
-        onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
     ): GeckoSession = GeckoSession(
         GeckoSessionSettings.Builder()
             .usePrivateMode(isPrivate)
@@ -76,6 +72,17 @@ internal class GeckoSessionBridge(
             )
             .build(),
     ).apply {
+        TrackingProtectionMapper.applyToSession(trackingProtectionLevel, this)
+    }
+
+    fun attachDelegates(
+        session: GeckoSession,
+        tabId: String,
+        controller: GeckoBrowserController,
+        trackingProtectionLevel: TrackingProtectionLevel,
+        sitePermissionSettings: SitePermissionSettings,
+        onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
+    ): GeckoSession = session.apply {
         TrackingProtectionMapper.applyToSession(trackingProtectionLevel, this)
         navigationDelegate = LoreNavigationDelegate(
             tabId = tabId,
@@ -109,6 +116,27 @@ internal class GeckoSessionBridge(
             this.sitePermissionSettings = sitePermissionSettings
         }
     }
+
+    fun createSessionWithDelegates(
+        tabId: String,
+        controller: GeckoBrowserController,
+        isPrivate: Boolean,
+        isDesktopMode: Boolean,
+        trackingProtectionLevel: TrackingProtectionLevel,
+        sitePermissionSettings: SitePermissionSettings,
+        onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
+    ): GeckoSession = attachDelegates(
+        session = createSession(
+            isPrivate = isPrivate,
+            isDesktopMode = isDesktopMode,
+            trackingProtectionLevel = trackingProtectionLevel,
+        ),
+        tabId = tabId,
+        controller = controller,
+        trackingProtectionLevel = trackingProtectionLevel,
+        sitePermissionSettings = sitePermissionSettings,
+        onReopenSession = onReopenSession,
+    )
 
     fun attachZoomExtension(
         session: GeckoSession,

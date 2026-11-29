@@ -274,12 +274,14 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun onOpenNewTabSearch() {
+        val isPrivate = controller.sessionState.value.isPrivate
         isPageOptionsOpen.value = false
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.NEW_TAB,
             query = "",
-            isPrivate = controller.sessionState.value.isPrivate,
+            isPrivate = isPrivate,
         )
+        controller.prepareSpeculativeSession(isPrivate = isPrivate)
     }
 
     fun onEditCurrentUrl() {
@@ -303,6 +305,7 @@ class BrowserViewModel @Inject constructor(
 
     fun onDismissSearchSheet() {
         searchDraft.value = null
+        controller.clearSpeculativeSession()
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -318,39 +321,42 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun onToggleSearchPrivateMode() {
+        var nextPrivate: Boolean? = null
         searchDraft.update { current ->
             if (current == null || current.target != SearchSheetTarget.NEW_TAB) {
                 current
             } else {
-                current.copy(isPrivate = !current.isPrivate)
+                val toggled = !current.isPrivate
+                nextPrivate = toggled
+                current.copy(isPrivate = toggled)
             }
+        }
+        nextPrivate?.let { isPrivate ->
+            controller.prepareSpeculativeSession(isPrivate = isPrivate)
         }
     }
 
     fun onSubmitSearchInput(rawInput: String = searchDraft.value?.query.orEmpty()) {
         val draft = searchDraft.value ?: return
-        val resolvedUrl = when (
-            val resolved = resolveNavigationInput(
-                rawInput = rawInput,
-                searchEngineId = latestUserData.searchEngineId,
-                customSearchUrl = latestUserData.customSearchEngineUrl,
-            )
-        ) {
+        val resolved = resolveNavigationInput(
+            rawInput = rawInput,
+            searchEngineId = latestUserData.searchEngineId,
+            customSearchUrl = latestUserData.customSearchEngineUrl,
+        )
+        val resolvedUrl = when (resolved) {
             is NavigationInput.Url -> resolved.normalizedUrl
-
-            is NavigationInput.Search -> {
-                viewModelScope.launch {
-                    recentSearchRepository.recordSearch(
-                        query = resolved.query,
-                        isPrivate = draft.isPrivate,
-                    )
-                }
-                resolved.searchUrl
-            }
-
+            is NavigationInput.Search -> resolved.searchUrl
             NavigationInput.Empty -> return
         }
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
+        if (resolved is NavigationInput.Search) {
+            viewModelScope.launch {
+                recentSearchRepository.recordSearch(
+                    query = resolved.query,
+                    isPrivate = draft.isPrivate,
+                )
+            }
+        }
     }
 
     fun onSelectSearchSuggestion(query: String) {
@@ -385,12 +391,18 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun onOpenPageOptions() {
+        if (searchDraft.value != null) {
+            controller.clearSpeculativeSession()
+        }
         searchDraft.value = null
         isPageOptionsOpen.value = true
     }
 
     fun onDismissPageOptions() {
         isPageOptionsOpen.value = false
+        if (searchDraft.value != null) {
+            controller.clearSpeculativeSession()
+        }
         searchDraft.value = null
     }
 
@@ -449,12 +461,18 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun onOpenTabsRequested() {
+        if (searchDraft.value != null) {
+            controller.clearSpeculativeSession()
+        }
         searchDraft.value = null
         isPageOptionsOpen.value = false
         controller.captureActiveThumbnail()
     }
 
     suspend fun prepareTabsTransition() {
+        if (searchDraft.value != null) {
+            controller.clearSpeculativeSession()
+        }
         searchDraft.value = null
         isPageOptionsOpen.value = false
         controller.captureActiveThumbnailBeforeTransition()
@@ -580,6 +598,7 @@ class BrowserViewModel @Inject constructor(
             }
 
             SearchSheetTarget.EDIT_CURRENT_TAB -> {
+                controller.clearSpeculativeSession()
                 controller.openUrlInActiveOrNewTab(resolvedUrl)
             }
         }

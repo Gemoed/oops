@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -255,9 +256,13 @@ internal fun NewTabSearchBottomSheet(
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
     startExpanded: Boolean = false,
+    exitMode: SheetExitMode? = null,
+    onExitAnimationFinished: () -> Unit = {},
+    onCommitNavigation: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val isInspectionMode = LocalInspectionMode.current
 
@@ -267,16 +272,23 @@ internal fun NewTabSearchBottomSheet(
         selectAllOnInit = state.target == SearchSheetTarget.EDIT_CURRENT_TAB,
         syncedQuery = state.query,
         urlAutocomplete = state.urlAutocomplete,
-        enabled = true,
+        enabled = exitMode == null,
         onQueryChanged = onQueryChanged,
         onClearQuery = onClearQuery,
     )
 
-    LaunchedEffect(focusRequester) {
-        if (!isInspectionMode) {
+    LaunchedEffect(focusRequester, exitMode) {
+        if (!isInspectionMode && exitMode == null) {
             focusRequester.requestFocus()
             keyboardController?.show()
         }
+    }
+
+    val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        onCommitNavigation?.invoke()
+        action()
     }
 
     val sheetContainerColor by animateColorAsState(
@@ -294,6 +306,9 @@ internal fun NewTabSearchBottomSheet(
         containerColor = sheetContainerColor,
         scrimColor = scrimColor,
         startExpanded = startExpanded,
+        handleBackPress = exitMode == null,
+        exitMode = exitMode,
+        onExitAnimationFinished = onExitAnimationFinished,
         modifier = modifier,
     ) {
         SearchInputPill(
@@ -303,7 +318,12 @@ internal fun NewTabSearchBottomSheet(
             focusRequester = focusRequester,
             onClearQuery = inputController::clear,
             onTogglePrivateMode = onTogglePrivateMode,
-            onSubmit = { onSubmit(inputController.textFieldState.text.toString()) },
+            onSubmit = {
+                val raw = inputController.textFieldState.text.toString()
+                if (raw.isNotBlank()) {
+                    dispatchCommit { onSubmit(raw) }
+                }
+            },
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         )
@@ -313,13 +333,33 @@ internal fun NewTabSearchBottomSheet(
         SearchSheetSuggestionsContent(
             state = state,
             textFieldTextProvider = { inputController.textFieldState.text.toString() },
-            onSubmit = onSubmit,
-            onHistoryItemClick = onHistoryItemClick,
+            onSubmit = { raw ->
+                if (raw.isNotBlank()) {
+                    dispatchCommit { onSubmit(raw) }
+                }
+            },
+            onHistoryItemClick = { entry ->
+                if (entry.url.isNotBlank()) {
+                    dispatchCommit { onHistoryItemClick(entry) }
+                }
+            },
             onDeleteHistoryItem = onDeleteHistoryItem,
-            onBookmarkClick = onBookmarkClick,
-            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onBookmarkClick = { bookmark ->
+                if (bookmark.url.isNotBlank()) {
+                    dispatchCommit { onBookmarkClick(bookmark) }
+                }
+            },
+            onSelectSearchSuggestion = { query ->
+                if (query.isNotBlank()) {
+                    dispatchCommit { onSelectSearchSuggestion(query) }
+                }
+            },
             onDeleteRecentSearch = onDeleteRecentSearch,
-            onOpenClipboardLink = onOpenClipboardLink,
+            onOpenClipboardLink = { url ->
+                if (url.isNotBlank()) {
+                    dispatchCommit { onOpenClipboardLink(url) }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),

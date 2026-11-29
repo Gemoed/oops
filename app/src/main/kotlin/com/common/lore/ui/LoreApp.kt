@@ -329,6 +329,9 @@ fun LoreApp(
                                     appState.navigator.goBack()
                                 }
                             },
+                            onOpenHistory = { appState.navigator.navigate(HistoryNavKey) },
+                            onOpenBookmarks = { appState.navigator.navigate(BookmarksNavKey) },
+                            onShowSnackbar = { message -> showSnackbar(message, null) },
                             isColdLaunchSearchGlowActive = postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
                         )
 

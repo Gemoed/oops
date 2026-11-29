@@ -119,11 +119,17 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     tab.copy(orderIndex = index)
                 }
                 val selected = normalized.firstOrNull { it.isSelected }
+                val mostRecentBackground = normalized
+                    .asSequence()
+                    .filter { it.id != selected?.id && !it.thumbnailPath.isNullOrBlank() }
+                    .maxByOrNull { maxOf(it.lastAccessedAtEpochMs, it.createdAtEpochMs) }
+                val previewTabsToPrewarm = listOfNotNull(selected, mostRecentBackground)
+                    .filter { !it.thumbnailPath.isNullOrBlank() }
                 lastSavedSnapshot = normalized
                 coroutineScope {
-                    if (selected != null && !selected.thumbnailPath.isNullOrBlank()) {
+                    for (previewTab in previewTabsToPrewarm) {
                         launch {
-                            prewarmThumbnail(selected.id, selected.thumbnailPath)
+                            prewarmThumbnail(previewTab.id, previewTab.thumbnailPath)
                         }
                     }
                     launch {

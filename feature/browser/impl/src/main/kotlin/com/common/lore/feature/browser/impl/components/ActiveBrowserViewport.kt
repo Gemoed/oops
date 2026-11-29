@@ -95,6 +95,7 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
+    isCommitRevealPending: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -317,6 +318,7 @@ internal fun ActiveBrowserViewport(
                     } else {
                         null
                     },
+                    isCommitRevealPending = isCommitRevealPending,
                     scrollBehavior = bottomBarScrollBehavior,
                     modifier = Modifier.windowInsetsPadding(navBottomInsets),
                 )

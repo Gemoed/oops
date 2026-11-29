@@ -92,14 +92,23 @@ class DefaultTabSessionSynchronizerTest {
     }
 
     @Test
-    fun `ensureRestored prewarms selected tab thumbnail concurrently with snapshot restoration`() = runTest {
+    fun `ensureRestored prewarms top two bottom-bar preview tabs concurrently with snapshot restoration`() = runTest {
         val now = 10_000_000_000L
         val dispatcher = StandardTestDispatcher(testScheduler)
         val repository = FakeTabRepository(
             initial = listOf(
                 PersistedTab(
-                    id = "bg",
+                    id = "older-bg",
                     orderIndex = 0,
+                    url = "https://older.test",
+                    thumbnailPath = "/tmp/older.jpg",
+                    createdAtEpochMs = now - 20_000L,
+                    lastAccessedAtEpochMs = now - 20_000L,
+                    isSelected = false,
+                ),
+                PersistedTab(
+                    id = "bg",
+                    orderIndex = 1,
                     url = "https://bg.test",
                     thumbnailPath = "/tmp/bg.jpg",
                     createdAtEpochMs = now - 5_000L,
@@ -108,7 +117,7 @@ class DefaultTabSessionSynchronizerTest {
                 ),
                 PersistedTab(
                     id = "sel",
-                    orderIndex = 1,
+                    orderIndex = 2,
                     url = "https://sel.test",
                     thumbnailPath = "/tmp/sel.jpg",
                     createdAtEpochMs = now - 1_000L,
@@ -134,8 +143,12 @@ class DefaultTabSessionSynchronizerTest {
         synchronizer.ensureRestored()
 
         assertTrue(synchronizer.isRestored.value)
-        assertEquals(listOf<Pair<String, String?>>("sel" to "/tmp/sel.jpg"), prewarmed)
-        assertEquals(listOf("bg", "sel"), controller.restoredTabs.map { it.id })
+        assertEquals(
+            setOf("sel" to "/tmp/sel.jpg", "bg" to "/tmp/bg.jpg"),
+            prewarmed.toSet(),
+        )
+        assertEquals(2, prewarmed.size)
+        assertEquals(listOf("older-bg", "bg", "sel"), controller.restoredTabs.map { it.id })
     }
 
     @Test
