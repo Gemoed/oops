@@ -89,6 +89,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.common.lore.core.browser.TabPreviewBitmapCache
+import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -325,7 +326,7 @@ internal fun TabPreviewCard(
                     text = tab.displayTitleOrNull()
                         ?: stringResource(R.string.feature_tabs_impl_untitled_tab),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                    color = cs.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.92f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -578,22 +579,21 @@ private fun TabPreviewCardNormalPreview() {
             viewportWidth = 412.dp,
             viewportHeight = 915.dp,
         )
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            Box(modifier = Modifier.padding(24.dp)) {
-                TabPreviewCard(
-                    tab = TabSummary(
-                        id = "1",
-                        url = "https://developer.android.com/jetpack/compose",
-                        title = "Jetpack Compose — Android Developers",
-                        createdAtEpochMs = 1_700_000_000_000L,
-                        lastAccessedAtEpochMs = 1_700_000_000_000L,
-                    ),
-                    isSelected = true,
-                    metrics = metrics,
-                    onClick = {},
-                    onClose = {},
-                )
-            }
+        Box(modifier = Modifier.padding(24.dp)) {
+            LoreAtmosphericBackdrop(modifier = Modifier.matchParentSize())
+            TabPreviewCard(
+                tab = TabSummary(
+                    id = "1",
+                    url = "https://developer.android.com/jetpack/compose",
+                    title = "Jetpack Compose — Android Developers",
+                    createdAtEpochMs = 1_700_000_000_000L,
+                    lastAccessedAtEpochMs = 1_700_000_000_000L,
+                ),
+                isSelected = true,
+                metrics = metrics,
+                onClick = {},
+                onClose = {},
+            )
         }
     }
 }
@@ -608,24 +608,23 @@ private fun TabPreviewCardPrivatePreview() {
             viewportWidth = 412.dp,
             viewportHeight = 915.dp,
         )
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            Box(modifier = Modifier.padding(24.dp)) {
-                TabPreviewCard(
-                    tab = TabSummary(
-                        id = "p1",
-                        url = "https://duckduckgo.com",
-                        title = "DuckDuckGo Private",
-                        createdAtEpochMs = 1_700_000_000_000L,
-                        lastAccessedAtEpochMs = 1_700_000_000_000L,
-                        isPrivate = true,
-                        isLoading = true,
-                    ),
-                    isSelected = true,
-                    metrics = metrics,
-                    onClick = {},
-                    onClose = {},
-                )
-            }
+        Box(modifier = Modifier.padding(24.dp)) {
+            LoreAtmosphericBackdrop(modifier = Modifier.matchParentSize())
+            TabPreviewCard(
+                tab = TabSummary(
+                    id = "p1",
+                    url = "https://duckduckgo.com",
+                    title = "DuckDuckGo Private",
+                    createdAtEpochMs = 1_700_000_000_000L,
+                    lastAccessedAtEpochMs = 1_700_000_000_000L,
+                    isPrivate = true,
+                    isLoading = true,
+                ),
+                isSelected = true,
+                metrics = metrics,
+                onClick = {},
+                onClose = {},
+            )
         }
     }
 }

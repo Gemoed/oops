@@ -43,12 +43,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,11 +59,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -76,14 +72,16 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.designsystem.icon.LoreIcons
+import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.ui.AtmosphericSystemBarsEffect
 import com.common.lore.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
+import com.common.lore.core.ui.LoreNoOpenTabsStage
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
 import com.common.lore.feature.tabs.impl.components.TabPreviewCard
 import kotlinx.coroutines.CoroutineStart
@@ -160,7 +158,6 @@ internal fun TabsSheetScreen(
     initialGatherState: TabGatherGestureState = TabGatherGestureState.Resting,
 ) {
     val readyState = uiState as TabsUiState.Ready
-    val cs = MaterialTheme.colorScheme
     val backgroundInteraction = remember { MutableInteractionSource() }
     var gatherState by remember { mutableStateOf(initialGatherState) }
     var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
@@ -194,65 +191,66 @@ internal fun TabsSheetScreen(
         displayTabs.firstOrNull { it.id == activeTransitionTabId }?.isPrivate == true
     }
 
-    val gradientColors = if (isPrivateActive) {
-        listOf(
-            cs.tertiaryContainer.copy(alpha = 0.85f),
-            cs.surface,
-            cs.tertiaryContainer.copy(alpha = 0.45f),
-        )
-    } else {
-        listOf(
-            cs.primaryContainer.copy(alpha = 0.48f),
-            cs.surface,
-            cs.secondaryContainer.copy(alpha = 0.42f),
-        )
+    val isInspectionMode = LocalInspectionMode.current
+    if (!isInspectionMode) {
+        AtmosphericSystemBarsEffect()
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(cs.surface)
-            .background(Brush.verticalGradient(gradientColors))
             .clickable(
                 interactionSource = backgroundInteraction,
                 indication = null,
-                enabled = gatherState is TabGatherGestureState.Resting,
+                enabled = gatherState is TabGatherGestureState.Resting && displayTabs.isNotEmpty(),
                 onClick = onDismiss,
             ),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-        ) {
-            BoxWithConstraints(
+        LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
+        if (isPrivateActive) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val density = LocalDensity.current
-                val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val browserViewportHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp)
-                val metrics = remember(maxWidth, browserViewportHeight) {
-                    calculateOverviewTabCardMetrics(
-                        availableWidth = maxWidth,
-                        availableHeight = browserViewportHeight,
-                        viewportWidth = maxWidth,
-                        viewportHeight = browserViewportHeight,
-                        headerClearance = 56.dp,
-                    )
-                }
-                val availableHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-                val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
+                    .fillMaxSize()
+                    .background(Color(0xFF280D36).copy(alpha = 0.24f)),
+            )
+        }
 
-                if (displayTabs.isEmpty()) {
-                    if (!suppressEmptyPlaceholderOnClose) {
-                        Box(modifier = Modifier.padding(top = statusBarTopPadding)) {
-                            EmptyTabsPlaceholder()
-                        }
+        if (displayTabs.isEmpty()) {
+            if (!suppressEmptyPlaceholderOnClose) {
+                LoreNoOpenTabsStage(
+                    animateLogoEntry = false,
+                    emblemContentDescription = stringResource(R.string.feature_tabs_impl_lore_emblem_description),
+                    bottomChromeClearance = SwitcherBottomChromeClearance * 0.5f,
+                    renderBackdrop = false,
+                    applySystemBarsEffect = false,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val density = LocalDensity.current
+                    val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    val browserViewportHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp)
+                    val metrics = remember(maxWidth, browserViewportHeight) {
+                        calculateOverviewTabCardMetrics(
+                            availableWidth = maxWidth,
+                            availableHeight = browserViewportHeight,
+                            viewportWidth = maxWidth,
+                            viewportHeight = browserViewportHeight,
+                            headerClearance = 56.dp,
+                        )
                     }
-                } else {
+                    val availableHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+                    val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
                     val selectedIndex = remember(displayTabs, activeTransitionTabId) {
                         displayTabs.indexOfFirst { it.id == activeTransitionTabId }
                             .takeIf { it >= 0 }
@@ -508,53 +506,16 @@ internal fun TabsSheetScreen(
                         Text(
                             text = stringResource(R.string.feature_tabs_impl_swipe_up_clear_all),
                             style = MaterialTheme.typography.titleSmall,
-                            color = cs.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.82f),
                             textAlign = TextAlign.Center,
                         )
                     }
                 }
+
+                // Reserve space matching the persistent shared bottom chrome (+ and revealed Settings).
+                Spacer(modifier = Modifier.height(SwitcherBottomChromeClearance))
             }
-
-            // Reserve space matching the persistent shared bottom chrome (+ and revealed Settings).
-            Spacer(modifier = Modifier.height(SwitcherBottomChromeClearance))
         }
-    }
-}
-
-@Composable
-private fun EmptyTabsPlaceholder() {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(116.dp)
-                .clip(RoundedCornerShape(34.dp))
-                .background(cs.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(LoreIcons.Add),
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = cs.onPrimaryContainer,
-            )
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.feature_tabs_impl_empty_active),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.feature_tabs_impl_empty_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

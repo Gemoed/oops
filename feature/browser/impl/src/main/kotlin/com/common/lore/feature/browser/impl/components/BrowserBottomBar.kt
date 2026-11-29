@@ -140,7 +140,7 @@ fun PersistentBrowserBottomChrome(
 ) {
     val isBarContainerHidden = state.isTabSwitcherOpen || !state.hasOpenTabs
     val isSettingsVisibleAndInteractive = isBarContainerHidden
-    val isNoOpenTabsBackdropChrome = !state.hasOpenTabs && !state.isTabSwitcherOpen
+    val isAtmosphericBackdropChrome = isBarContainerHidden
 
     LaunchedEffect(isBarContainerHidden, scrollBehavior) {
         if (isBarContainerHidden) {
@@ -211,7 +211,7 @@ fun PersistentBrowserBottomChrome(
                         enabled = isSettingsVisibleAndInteractive,
                         iconRes = LoreIcons.SettingsFilled,
                         contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                        tint = if (isNoOpenTabsBackdropChrome) {
+                        tint = if (isAtmosphericBackdropChrome) {
                             Color.White
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -267,7 +267,7 @@ fun PersistentBrowserBottomChrome(
             ) {
                 NewTabSearchPillButton(
                     isPrivate = state.isPrivate,
-                    isNoOpenTabsBackdrop = isNoOpenTabsBackdropChrome,
+                    isNoOpenTabsBackdrop = isAtmosphericBackdropChrome,
                     onClick = onOpenNewTabSearch,
                 )
             }
@@ -783,7 +783,13 @@ private fun BrowserBottomBarPrivatePreview() {
 @Composable
 private fun PersistentBrowserBottomChromeTabSwitcherPreview() {
     LoreTheme {
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
             PersistentBrowserBottomChrome(
                 state = BrowserChromeVisibilityState(
                     isVisible = true,

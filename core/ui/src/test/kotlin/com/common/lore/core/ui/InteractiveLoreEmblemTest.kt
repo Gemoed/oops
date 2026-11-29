@@ -13,12 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.lore.feature.browser.impl
+package com.common.lore.core.ui
 
-import com.common.lore.feature.browser.impl.components.MAX_FLING_SPEED_PX_PER_SEC
-import com.common.lore.feature.browser.impl.components.clampFlingVelocity
-import com.common.lore.feature.browser.impl.components.computeDetentTicksCrossed
-import com.common.lore.feature.browser.impl.components.shouldTriggerReleaseHaptic
 import org.junit.Test
 import kotlin.math.hypot
 import kotlin.test.assertEquals
@@ -64,17 +60,14 @@ class InteractiveLoreEmblemTest {
         assertEquals(1, oneTick)
         assertEquals(18f, angle18, 0.001f)
 
-        // Full 360+ clockwise turn from 18° -> 400° crosses 21 steps (378°), updating anchor to 396°
         val (multiTicks, angle396) = computeDetentTicksCrossed(previousDetentAngle = 18f, currentAngle = 400f)
         assertEquals(21, multiTicks)
         assertEquals(396f, angle396, 0.001f)
 
-        // Counter-clockwise reverse crossing multiple negative detents
         val (reverseTicks, angle342) = computeDetentTicksCrossed(previousDetentAngle = 396f, currentAngle = 335f)
         assertEquals(3, reverseTicks)
         assertEquals(342f, angle342, 0.001f)
 
-        // Negative angles past -360°
         val (negTurnTicks, angleNeg396) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = -405f)
         assertEquals(22, negTurnTicks)
         assertEquals(-396f, angleNeg396, 0.001f)

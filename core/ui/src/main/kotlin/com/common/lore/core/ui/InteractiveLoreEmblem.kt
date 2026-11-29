@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.lore.feature.browser.impl.components
+package com.common.lore.core.ui
 
 import android.content.Context
 import android.provider.Settings
@@ -71,7 +71,7 @@ internal const val ROTATION_DETENT_STEP_DEG = 18f
  * multi-touch rotation, and angular haptic detent progress.
  */
 @Stable
-internal class InteractiveLoreEmblemState(
+class InteractiveLoreEmblemState(
     initialEntryOffsetPx: Float = 0f,
 ) {
     val offsetX = Animatable(0f)
@@ -79,10 +79,10 @@ internal class InteractiveLoreEmblemState(
     val scale = Animatable(EMBLEM_REST_SCALE)
     val rotationDeg = Animatable(0f)
     var lastDetentAngle by mutableFloatStateOf(0f)
-    var activeReturnJob: Job? = null
-    var activeScaleJob: Job? = null
+    internal var activeReturnJob: Job? = null
+    internal var activeScaleJob: Job? = null
 
-    fun cancelActiveAnimations() {
+    internal fun cancelActiveAnimations() {
         activeReturnJob?.cancel()
         activeReturnJob = null
         activeScaleJob?.cancel()
@@ -91,14 +91,14 @@ internal class InteractiveLoreEmblemState(
 }
 
 @Composable
-internal fun rememberInteractiveLoreEmblemState(
+fun rememberInteractiveLoreEmblemState(
     initialEntryOffsetPx: Float = 0f,
 ): InteractiveLoreEmblemState = remember {
     InteractiveLoreEmblemState(initialEntryOffsetPx = initialEntryOffsetPx)
 }
 
 /**
- * Interactive Physics-driven Lore foreground emblem:
+ * Interactive physics-driven Lore foreground emblem:
  * - Single-finger tap / press-and-hold smoothly enlarges to `1.40x` and springs back on release.
  * - Single-finger drag moves 1:1 freely across the viewport (unbounded) with `VelocityTracker`
  *   momentum handoff into an underdamped center-return spring (`dampingRatio = 0.58f`).
@@ -107,7 +107,7 @@ internal fun rememberInteractiveLoreEmblemState(
  * - Re-grabbing mid-spring interrupts active springs seamlessly from the current visual state.
  */
 @Composable
-internal fun InteractiveLoreEmblem(
+fun InteractiveLoreEmblem(
     emblemSize: Dp,
     animateLogoEntry: Boolean,
     entryOffsetPx: Float,
@@ -391,7 +391,7 @@ private fun InteractiveLoreEmblemPreview() {
         Box(modifier = Modifier.size(width = 240.dp, height = 360.dp)) {
             LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
             InteractiveLoreEmblem(
-                emblemSize = 148.dp,
+                emblemSize = 180.dp,
                 animateLogoEntry = false,
                 entryOffsetPx = 0f,
                 contentDescriptionText = "Lore logo",
