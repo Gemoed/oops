@@ -33,7 +33,7 @@ class TestHistoryRepository @Inject constructor() : HistoryRepository {
     var clearAllCallCount = 0
         private set
 
-    override fun observeHistory(query: String): Flow<List<HistoryEntry>> {
+    override fun observeHistory(query: String, limit: Int): Flow<List<HistoryEntry>> {
         val trimmed = query.trim().lowercase()
         return entries.map { list ->
             list
@@ -43,8 +43,11 @@ class TestHistoryRepository @Inject constructor() : HistoryRepository {
                         entry.url.lowercase().contains(trimmed)
                 }
                 .sortedByDescending { it.lastVisitedEpochMs }
+                .take(limit)
         }
     }
+
+    override fun observeHistoryCount(): Flow<Int> = entries.map { it.size }
 
     override suspend fun recordVisit(url: String, title: String, visitedAtEpochMs: Long) {
         val normalizedUrl = url.trim()

@@ -54,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -67,21 +66,23 @@ import com.common.lore.core.navigation.toKeyedEntries
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
+import com.common.lore.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.lore.feature.browser.api.BrowserNavKey
-import com.common.lore.feature.browser.impl.BrowserPersistentChromeHost
-import com.common.lore.feature.browser.impl.BrowserUiState
-import com.common.lore.feature.browser.impl.BrowserViewModel
-import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
-import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
-import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
+import com.common.lore.feature.browser.api.PostSplashEntryMode
+import com.common.lore.feature.browser.api.navigateToBrowser
+import com.common.lore.feature.browser.impl.navigation.BrowserChromeOverlay
 import com.common.lore.feature.browser.impl.navigation.browserEntry
+import com.common.lore.feature.browser.impl.navigation.rememberBrowserChromeBridge
 import com.common.lore.feature.history.api.BookmarksNavKey
 import com.common.lore.feature.history.api.HistoryNavKey
+import com.common.lore.feature.history.api.navigateToBookmarks
+import com.common.lore.feature.history.api.navigateToHistory
 import com.common.lore.feature.history.impl.navigation.historyEntries
 import com.common.lore.feature.settings.api.SettingsDestinationNavKey
-import com.common.lore.feature.settings.api.SettingsNavKey
+import com.common.lore.feature.settings.api.navigateToSettings
 import com.common.lore.feature.settings.impl.navigation.settingsEntries
 import com.common.lore.feature.tabs.api.TabsNavKey
+import com.common.lore.feature.tabs.api.navigateToTabs
 import com.common.lore.feature.tabs.impl.navigation.tabsEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -119,25 +120,27 @@ fun LoreApp(
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val notConnectedMessage = stringResource(R.string.not_connected)
-        val browserViewModel: BrowserViewModel = hiltViewModel()
+        val chromeBridge = rememberBrowserChromeBridge()
 
         var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
         var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
-        val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
-            hasConsumedColdLaunch = hasConsumedColdLaunch,
-            hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
-            startupUserData = startupUserData,
-        )
-        if (resolvedColdLaunchMode != null) {
-            hasConsumedColdLaunch = true
-            postSplashEntryMode = resolvedColdLaunchMode
-            browserViewModel.prepareColdLaunchSearchSheetIfNeeded(
-                shouldAutoOpen = resolvedColdLaunchMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
+        LaunchedEffect(startupUserData, hasExternalViewIntentOnLaunch, hasConsumedColdLaunch) {
+            val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = hasConsumedColdLaunch,
+                hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
+                startupUserData = startupUserData,
             )
+            if (resolvedColdLaunchMode != null) {
+                hasConsumedColdLaunch = true
+                postSplashEntryMode = resolvedColdLaunchMode
+                chromeBridge.prepareColdLaunchSearchSheetIfNeeded(
+                    shouldAutoOpen = resolvedColdLaunchMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
+                )
+            }
         }
 
-        val browserUiState by browserViewModel.uiState.collectAsStateWithLifecycle()
-        val browserActiveState = browserUiState as? BrowserUiState.Active
+        val isFullscreen by chromeBridge.isFullscreen.collectAsStateWithLifecycle(initialValue = false)
+        val scrollToHideEnabled by chromeBridge.scrollToHideToolbarEnabled.collectAsStateWithLifecycle(initialValue = true)
         val currentKey = appState.navigationState.currentKey
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val nonSettingsCurrentKey = appState.navigationState.currentSubStack
@@ -145,30 +148,30 @@ fun LoreApp(
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
-        val isFullscreen = browserActiveState?.session?.isFullscreen == true
-        val scrollToHideEnabled = browserActiveState?.scrollToHideToolbarEnabled == true
         val bottomBarScrollBehavior = if (scrollToHideEnabled) {
             BottomAppBarDefaults.exitAlwaysScrollBehavior()
         } else {
             null
         }
 
-        LaunchedEffect(postSplashEntryMode, browserActiveState?.searchSheet) {
-            if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH &&
-                browserActiveState?.searchSheet == null
-            ) {
-                postSplashEntryMode = PostSplashEntryMode.NONE
+        LaunchedEffect(postSplashEntryMode, chromeBridge) {
+            if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
+                chromeBridge.isSearchSheetOpen.collect { isSearchSheetOpen ->
+                    if (!isSearchSheetOpen) {
+                        postSplashEntryMode = PostSplashEntryMode.NONE
+                    }
+                }
             }
         }
 
-        LaunchedEffect(externalLinkOpenedEvents, appState) {
+        LaunchedEffect(externalLinkOpenedEvents, appState, chromeBridge) {
             externalLinkOpenedEvents.collect {
-                browserViewModel.onDismissSearchSheet()
+                chromeBridge.dismissSearchSheet()
                 if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
                     postSplashEntryMode = PostSplashEntryMode.NONE
                 }
                 if (appState.navigationState.currentKey != BrowserNavKey) {
-                    appState.navigator.navigate(BrowserNavKey)
+                    appState.navigator.navigateToBrowser()
                 }
             }
         }
@@ -188,7 +191,7 @@ fun LoreApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
                 val bottomClearance = if ((isBrowserRoute || isTabSwitcherRoute) && !isSettingsKey && !isFullscreen) {
-                    BrowserBottomBarHeight
+                    BROWSER_BOTTOM_BAR_HEIGHT_DP.dp
                 } else {
                     0.dp
                 }
@@ -209,70 +212,81 @@ fun LoreApp(
                     LocalBrowserSharedTransitionScope provides this,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        val showSnackbar: suspend (String, String?) -> Boolean = { message, actionLabel ->
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(
-                                message = message,
-                                actionLabel = actionLabel,
-                                withDismissAction = actionLabel != null,
-                                duration = SnackbarDuration.Short,
-                            ) == SnackbarResult.ActionPerformed
+                        val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {
+                            { message, actionLabel ->
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    message = message,
+                                    actionLabel = actionLabel,
+                                    withDismissAction = actionLabel != null,
+                                    duration = SnackbarDuration.Short,
+                                ) == SnackbarResult.ActionPerformed
+                            }
                         }
-                        val entryProvider = entryProvider<NavKey> {
-                            browserEntry(
-                                onOpenTabs = { appState.navigator.navigate(TabsNavKey) },
-                                onOpenHistory = { appState.navigator.navigate(HistoryNavKey) },
-                                onOpenBookmarks = { appState.navigator.navigate(BookmarksNavKey) },
-                                onOpenSettings = { appState.navigator.navigate(SettingsNavKey) },
-                                onShowSnackbar = showSnackbar,
-                                useExternalBottomChrome = true,
-                                bottomBarScrollBehavior = bottomBarScrollBehavior,
-                                postSplashEntryMode = if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
-                                    PostSplashEntryMode.DIRECT_LANDING
-                                } else {
-                                    PostSplashEntryMode.NONE
-                                },
-                                onPostSplashEntryFinished = {
-                                    if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
-                                        postSplashEntryMode = PostSplashEntryMode.NONE
-                                    }
-                                },
-                                sharedViewModel = browserViewModel,
-                            )
-                            tabsEntry(
-                                onDismiss = {
-                                    if (appState.navigationState.currentKey == TabsNavKey) {
-                                        appState.navigator.goBack()
-                                    }
-                                },
-                                onShowUndoSnackbar = { message, actionLabel ->
-                                    showSnackbar(message, actionLabel)
-                                },
-                            )
-                            historyEntries(
-                                onNavigateBack = {
-                                    if (appState.navigationState.currentKey == HistoryNavKey ||
-                                        appState.navigationState.currentKey == BookmarksNavKey
-                                    ) {
-                                        appState.navigator.goBack()
-                                    }
-                                },
-                                onOpenUrl = {
-                                    if (appState.navigationState.currentKey != BrowserNavKey) {
-                                        appState.navigator.goBack()
-                                    }
-                                },
-                                onShowSnackbar = showSnackbar,
-                            )
-                            settingsEntries(
-                                onNavigateTo = appState.navigator::navigate,
-                                onNavigateBack = {
-                                    if (appState.navigationState.currentKey != BrowserNavKey) {
-                                        appState.navigator.goBack()
-                                    }
-                                },
-                                onShowSnackbar = showSnackbar,
-                            )
+                        val isDirectLanding = postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING
+                        val entryProvider = remember(
+                            appState,
+                            showSnackbar,
+                            bottomBarScrollBehavior,
+                            isDirectLanding,
+                            chromeBridge,
+                        ) {
+                            entryProvider<NavKey> {
+                                browserEntry(
+                                    onOpenTabs = { appState.navigator.navigateToTabs() },
+                                    onOpenHistory = { appState.navigator.navigateToHistory() },
+                                    onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
+                                    onOpenSettings = { appState.navigator.navigateToSettings() },
+                                    onShowSnackbar = showSnackbar,
+                                    useExternalBottomChrome = true,
+                                    bottomBarScrollBehavior = bottomBarScrollBehavior,
+                                    postSplashEntryMode = if (isDirectLanding) {
+                                        PostSplashEntryMode.DIRECT_LANDING
+                                    } else {
+                                        PostSplashEntryMode.NONE
+                                    },
+                                    onPostSplashEntryFinished = {
+                                        if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
+                                            postSplashEntryMode = PostSplashEntryMode.NONE
+                                        }
+                                    },
+                                    chromeBridge = chromeBridge,
+                                )
+                                tabsEntry(
+                                    onDismiss = {
+                                        if (appState.navigationState.currentKey == TabsNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onShowUndoSnackbar = { message, actionLabel ->
+                                        showSnackbar(message, actionLabel)
+                                    },
+                                )
+                                historyEntries(
+                                    onNavigateBack = {
+                                        if (appState.navigationState.currentKey == HistoryNavKey ||
+                                            appState.navigationState.currentKey == BookmarksNavKey
+                                        ) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onOpenUrl = {
+                                        if (appState.navigationState.currentKey != BrowserNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onShowSnackbar = showSnackbar,
+                                )
+                                settingsEntries(
+                                    onNavigateTo = appState.navigator::navigate,
+                                    onNavigateBack = {
+                                        if (appState.navigationState.currentKey != BrowserNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onShowSnackbar = showSnackbar,
+                                )
+                            }
                         }
 
                         val keyedEntries = appState.navigationState.toKeyedEntries(entryProvider)
@@ -292,8 +306,10 @@ fun LoreApp(
                         var exitSettingsEntries by remember {
                             mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
                         }
-                        if (isSettingsOpen) {
-                            exitSettingsEntries = settingsEntries.toList()
+                        LaunchedEffect(isSettingsOpen, keyedEntries) {
+                            if (isSettingsOpen) {
+                                exitSettingsEntries = settingsEntries.toList()
+                            }
                         }
                         val displayedSettingsEntries = if (isSettingsOpen) {
                             settingsEntries
@@ -310,29 +326,22 @@ fun LoreApp(
                             },
                         )
 
-                        if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
-                            PostSplashEntryOverlay(
-                                mode = PostSplashEntryMode.AUTO_OPEN_SEARCH,
-                                onDirectLandingFinished = {},
-                            )
-                        }
-
-                        BrowserPersistentChromeHost(
-                            viewModel = browserViewModel,
+                        BrowserChromeOverlay(
+                            chromeBridge = chromeBridge,
+                            postSplashEntryMode = postSplashEntryMode,
                             isBrowserRoute = isBrowserRoute,
                             isTabSwitcherOpen = isTabSwitcherRoute,
                             scrollBehavior = bottomBarScrollBehavior,
-                            onOpenTabs = { appState.navigator.navigate(TabsNavKey) },
-                            onOpenSettings = { appState.navigator.navigate(SettingsNavKey) },
+                            onOpenTabs = { appState.navigator.navigateToTabs() },
+                            onOpenSettings = { appState.navigator.navigateToSettings() },
                             onDismissTabSwitcherIfOpen = {
                                 if (appState.navigationState.currentKey == TabsNavKey) {
                                     appState.navigator.goBack()
                                 }
                             },
-                            onOpenHistory = { appState.navigator.navigate(HistoryNavKey) },
-                            onOpenBookmarks = { appState.navigator.navigate(BookmarksNavKey) },
+                            onOpenHistory = { appState.navigator.navigateToHistory() },
+                            onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
                             onShowSnackbar = { message -> showSnackbar(message, null) },
-                            isColdLaunchSearchGlowActive = postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
                         )
 
                         AnimatedVisibility(

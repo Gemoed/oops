@@ -16,15 +16,8 @@
 package com.common.lore.feature.browser.impl.components
 
 import android.Manifest
-import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +35,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.common.lore.core.model.browser.BrowserInteractionRequest
+import com.common.lore.core.ui.findActivityOrNull
 import kotlinx.coroutines.launch
 
 @Composable
@@ -172,7 +166,7 @@ private fun FullscreenSystemBarsEffect(isFullscreen: Boolean) {
     val view = LocalView.current
 
     DisposableEffect(isFullscreen, view) {
-        val window = context.findActivity()?.window
+        val window = context.findActivityOrNull()?.window
         if (window == null || !isFullscreen) {
             onDispose {}
         } else {
@@ -202,49 +196,4 @@ private fun FullscreenSystemBarsEffect(isFullscreen: Boolean) {
             }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-internal fun sharePageLink(context: Context, title: String, url: String) {
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        if (title.isNotBlank()) {
-            putExtra(Intent.EXTRA_SUBJECT, title)
-        }
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    val chooser = Intent.createChooser(shareIntent, null).apply {
-        if (context !is Activity) {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    }
-    runCatching { context.startActivity(chooser) }
-}
-
-internal fun copyTextToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("URL", text))
-}
-
-private fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {
-    if (rawTypes.isEmpty()) return arrayOf("*/*")
-    val resolved = rawTypes.mapNotNull { entry ->
-        val trimmed = entry.trim()
-        when {
-            trimmed.isEmpty() -> null
-
-            '/' in trimmed -> trimmed
-
-            trimmed.startsWith(".") ->
-                MimeTypeMap.getSingleton().getMimeTypeFromExtension(trimmed.removePrefix("."))
-
-            else -> null
-        }
-    }
-    return if (resolved.isEmpty()) arrayOf("*/*") else resolved.toTypedArray()
 }

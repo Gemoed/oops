@@ -17,10 +17,12 @@ package com.common.lore.feature.history.impl
 
 import app.cash.turbine.test
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.data.test.repository.TestHistoryRepository
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.PersistedTab
@@ -109,7 +111,13 @@ class HistoryViewModelTest {
 internal class FakeHistoryBrowserController : BrowserController {
     val openedUrls = mutableListOf<String>()
 
-    override val sessionState: StateFlow<BrowserSessionState> = MutableStateFlow(BrowserSessionState())
+    override val activeProgressState: StateFlow<ActiveTabProgressState> =
+        MutableStateFlow(ActiveTabProgressState())
+    override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+        MutableStateFlow(ActiveTabNavigationState())
+    override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+        override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
+    }
     override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(BrowserTabsSnapshot())
     override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
     override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()

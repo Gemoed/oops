@@ -18,6 +18,7 @@ package com.common.lore.util
 import android.content.Intent
 import android.net.Uri
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import java.util.Locale
 
@@ -35,12 +36,7 @@ object ExternalIntentHandler {
 
     fun sanitizeWebUri(uri: Uri?): String? {
         if (uri == null) return null
-        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        val host = uri.host?.trim()
-        if (host.isNullOrEmpty()) return null
-        val rebuilt = uri.buildUpon().scheme(scheme).build().toString().trim()
-        return rebuilt.takeIf { it.isNotEmpty() }
+        return LoreUrlUtils.sanitizeWebUrl(uri.toString(), allowImplicitHttps = false)
     }
 
     suspend fun handleViewIntent(

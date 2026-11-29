@@ -15,27 +15,33 @@
  */
 package com.common.lore.core.data.repository
 
+import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.util.Patterns
 import androidx.core.content.getSystemService
+import com.common.lore.core.common.network.Dispatcher
+import com.common.lore.core.common.network.LoreDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 internal class AndroidClipboardRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : ClipboardRepository {
 
-    override fun getCopiedUrl(): String? {
-        val clipboard = context.getSystemService<ClipboardManager>() ?: return null
-        if (!clipboard.hasPrimaryClip()) return null
-        val description = clipboard.primaryClipDescription ?: return null
+    override suspend fun getCopiedUrl(): String? = withContext(ioDispatcher) {
+        val clipboard = context.getSystemService<ClipboardManager>() ?: return@withContext null
+        if (!clipboard.hasPrimaryClip()) return@withContext null
+        val description = clipboard.primaryClipDescription ?: return@withContext null
         val hasText = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
             description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
-        if (!hasText) return null
+        if (!hasText) return@withContext null
 
         val rawText = clipboard.primaryClip
             ?.takeIf { it.itemCount > 0 }
@@ -44,17 +50,22 @@ internal class AndroidClipboardRepository @Inject constructor(
             ?.toString()
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-            ?: return null
+            ?: return@withContext null
 
         val matcher = Patterns.WEB_URL.matcher(rawText)
-        if (!matcher.find()) return null
+        if (!matcher.find()) return@withContext null
         val matched = matcher.group().trim()
-        return if (matched.startsWith("http://", ignoreCase = true) ||
+        if (matched.startsWith("http://", ignoreCase = true) ||
             matched.startsWith("https://", ignoreCase = true)
         ) {
             matched
         } else {
             "https://$matched"
         }
+    }
+
+    override suspend fun copyText(label: String, text: String) = withContext(ioDispatcher) {
+        val clipboard = context.getSystemService<ClipboardManager>() ?: return@withContext
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 }

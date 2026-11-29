@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.domain
 
+import com.common.lore.core.model.browser.TabLifecycleRules
 import com.common.lore.core.model.browser.TabSummary
 
 /**
@@ -31,10 +32,10 @@ enum class TabLifecycleCategory {
  * `TabSessionState.isActive` and `BrowserState.partitionNormalTabsByActiveTime`.
  */
 object TabLifecyclePolicy {
-    const val ARCHIVE_INACTIVITY_MS: Long = 86_400_000L // 24 hours
-    const val ARCHIVED_EXPIRATION_MS: Long = 2_592_000_000L // 30 days
+    const val ARCHIVE_INACTIVITY_MS: Long = TabLifecycleRules.ARCHIVE_INACTIVITY_MS
+    const val ARCHIVED_EXPIRATION_MS: Long = TabLifecycleRules.ARCHIVED_EXPIRATION_MS
 
-    fun lastActiveTime(createdAtEpochMs: Long, lastAccessedAtEpochMs: Long): Long = maxOf(lastAccessedAtEpochMs, createdAtEpochMs)
+    fun lastActiveTime(createdAtEpochMs: Long, lastAccessedAtEpochMs: Long): Long = TabLifecycleRules.lastActiveTime(createdAtEpochMs, lastAccessedAtEpochMs)
 
     fun classify(
         tab: TabSummary,
@@ -72,8 +73,10 @@ object TabLifecyclePolicy {
         lastAccessedAtEpochMs: Long,
         isSelected: Boolean,
         nowEpochMs: Long,
-    ): Boolean {
-        if (isSelected) return false
-        return nowEpochMs - lastActiveTime(createdAtEpochMs, lastAccessedAtEpochMs) > ARCHIVED_EXPIRATION_MS
-    }
+    ): Boolean = TabLifecycleRules.isExpired(
+        createdAtEpochMs = createdAtEpochMs,
+        lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+        isSelected = isSelected,
+        nowEpochMs = nowEpochMs,
+    )
 }

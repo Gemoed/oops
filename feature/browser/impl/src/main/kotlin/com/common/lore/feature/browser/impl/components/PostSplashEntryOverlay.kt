@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -40,25 +39,9 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.rememberAreAnimationsEnabled
+import com.common.lore.feature.browser.api.PostSplashEntryMode
 import kotlinx.coroutines.delay
-
-enum class PostSplashEntryMode {
-    NONE,
-    AUTO_OPEN_SEARCH,
-    DIRECT_LANDING,
-}
-
-@Composable
-internal fun rememberAreAnimationsEnabled(): Boolean {
-    val isInspectionMode = LocalInspectionMode.current
-    return remember(isInspectionMode) {
-        if (isInspectionMode) {
-            false
-        } else {
-            runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
-        }
-    }
-}
 
 /**
  * Post-splash atmospheric entry overlay rendered immediately after the system splash dismisses:

@@ -24,17 +24,19 @@ import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.TabLifecycleRules
+import com.common.lore.core.model.browser.TabPersistenceDiff
 import com.common.lore.core.model.data.DohProviderId
+import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,9 +46,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Coordinates cold-start Room restoration (including 30-day expired tab cleanup), debounced
- * snapshot auto-save, background lifecycle flushing, memory-trim forwarding, ETP policy sync,
- * and normal-mode browsing history recording.
+ * Coordinates cold-start Room restoration (including 30-day expired tab cleanup), Fenix-style
+ * coalesced diff-based `AutoSave`, background lifecycle flushing, memory-trim forwarding,
+ * consolidated policy sync, and normal-mode browsing history recording.
  */
 @Singleton
 internal class DefaultTabSessionSynchronizer internal constructor(
@@ -77,7 +79,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         historyRepository = historyRepository,
         appScope = appScope,
         ioDispatcher = ioDispatcher,
-        autoSaveDebounceMs = DEFAULT_AUTOSAVE_DEBOUNCE_MS,
+        autoSaveDebounceMs = DEFAULT_AUTOSAVE_MIN_INTERVAL_MS,
         clock = System::currentTimeMillis,
     )
 
@@ -86,10 +88,19 @@ internal class DefaultTabSessionSynchronizer internal constructor(
 
     private val restoreMutex = Mutex()
     private val saveMutex = Mutex()
+    private val saveSchedulingLock = Any()
     private val observingStarted = AtomicBoolean(false)
 
     @Volatile
     private var lastSavedSnapshot: List<PersistedTab>? = null
+
+    @Volatile
+    private var lastSavedById: Map<String, PersistedTab> = emptyMap()
+
+    @Volatile
+    private var pendingSnapshot: List<PersistedTab>? = null
+
+    private var pendingSaveJob: Job? = null
 
     override suspend fun ensureRestored() {
         if (_isRestored.value) return
@@ -102,8 +113,12 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                 val surviving = mutableListOf<PersistedTab>()
 
                 for (tab in loaded) {
-                    val lastActive = maxOf(tab.lastAccessedAtEpochMs, tab.createdAtEpochMs)
-                    val isExpired = !tab.isSelected && now - lastActive > ARCHIVED_EXPIRATION_MS
+                    val isExpired = TabLifecycleRules.isExpired(
+                        createdAtEpochMs = tab.createdAtEpochMs,
+                        lastAccessedAtEpochMs = tab.lastAccessedAtEpochMs,
+                        isSelected = tab.isSelected,
+                        nowEpochMs = now,
+                    )
                     if (isExpired) {
                         expiredIds += tab.id
                     } else {
@@ -115,17 +130,16 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     runCatching { tabRepository.deleteTabs(expiredIds) }
                 }
 
-                val normalized = surviving.mapIndexed { index, tab ->
-                    tab.copy(orderIndex = index)
-                }
+                val normalized = normalizeSnapshot(surviving)
                 val selected = normalized.firstOrNull { it.isSelected }
                 val mostRecentBackground = normalized
                     .asSequence()
                     .filter { it.id != selected?.id && !it.thumbnailPath.isNullOrBlank() }
-                    .maxByOrNull { maxOf(it.lastAccessedAtEpochMs, it.createdAtEpochMs) }
+                    .maxByOrNull { TabLifecycleRules.lastActiveTime(it.createdAtEpochMs, it.lastAccessedAtEpochMs) }
                 val previewTabsToPrewarm = listOfNotNull(selected, mostRecentBackground)
                     .filter { !it.thumbnailPath.isNullOrBlank() }
                 lastSavedSnapshot = normalized
+                lastSavedById = normalized.associateBy { it.id }
                 coroutineScope {
                     for (previewTab in previewTabsToPrewarm) {
                         launch {
@@ -141,71 +155,43 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         }
     }
 
-    @OptIn(FlowPreview::class)
     override fun startObserving() {
         if (!observingStarted.compareAndSet(false, true)) return
         appScope.launch {
             ensureRestored()
             browserController.persistedSnapshot
                 .distinctUntilChanged()
-                .debounce { snapshot ->
-                    if (hasStructuralChange(lastSavedSnapshot, snapshot)) {
-                        0L
-                    } else {
-                        autoSaveDebounceMs
-                    }
-                }
                 .collect { snapshot ->
-                    persistSnapshot(snapshot)
+                    scheduleAutoSave(snapshot)
                 }
         }
         userDataRepository?.let { repo ->
             appScope.launch {
-                repo.userData
-                    .map { it.trackingProtectionLevel }
-                    .distinctUntilChanged()
-                    .collect { level ->
-                        browserController.setTrackingProtectionLevel(level)
+                var previous: UserData? = null
+                repo.userData.collect { userData ->
+                    val prev = previous
+                    if (prev == null || prev.trackingProtectionLevel != userData.trackingProtectionLevel) {
+                        browserController.setTrackingProtectionLevel(userData.trackingProtectionLevel)
                     }
-            }
-            appScope.launch {
-                repo.userData
-                    .map { it.httpsOnlyMode }
-                    .distinctUntilChanged()
-                    .collect { mode ->
-                        browserController.setHttpsOnlyMode(mode)
+                    if (prev == null || prev.httpsOnlyMode != userData.httpsOnlyMode) {
+                        browserController.setHttpsOnlyMode(userData.httpsOnlyMode)
                     }
-            }
-            appScope.launch {
-                repo.userData
-                    .map { userData ->
-                        val uri = if (userData.dohProviderId == DohProviderId.CUSTOM) {
-                            userData.dohCustomProviderUrl
-                        } else {
-                            userData.dohProviderId.defaultUri
-                        }
-                        userData.dohProtectionLevel to uri
+                    val dohUri = dohUriFor(userData)
+                    val prevDohUri = prev?.let(::dohUriFor)
+                    if (prev == null ||
+                        prev.dohProtectionLevel != userData.dohProtectionLevel ||
+                        prevDohUri != dohUri
+                    ) {
+                        browserController.setDohSettings(userData.dohProtectionLevel, dohUri)
                     }
-                    .distinctUntilChanged()
-                    .collect { (level, uri) ->
-                        browserController.setDohSettings(level, uri)
+                    if (prev == null || prev.globalPrivacyControlEnabled != userData.globalPrivacyControlEnabled) {
+                        browserController.setGlobalPrivacyControlEnabled(userData.globalPrivacyControlEnabled)
                     }
-            }
-            appScope.launch {
-                repo.userData
-                    .map { it.globalPrivacyControlEnabled }
-                    .distinctUntilChanged()
-                    .collect { enabled ->
-                        browserController.setGlobalPrivacyControlEnabled(enabled)
+                    if (prev == null || prev.sitePermissions != userData.sitePermissions) {
+                        browserController.setSitePermissionSettings(userData.sitePermissions)
                     }
-            }
-            appScope.launch {
-                repo.userData
-                    .map { it.sitePermissions }
-                    .distinctUntilChanged()
-                    .collect { settings ->
-                        browserController.setSitePermissionSettings(settings)
-                    }
+                    previous = userData
+                }
             }
         }
         historyRepository?.let { repo ->
@@ -226,6 +212,10 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     override fun onAppBackgrounded() {
         browserController.flushActiveSessionState()
         browserController.captureActiveThumbnail()
+        synchronized(saveSchedulingLock) {
+            pendingSaveJob?.cancel()
+            pendingSaveJob = null
+        }
         appScope.launch(ioDispatcher) {
             ensureRestored()
             val snapshot = browserController.currentPersistedSnapshot()
@@ -237,16 +227,79 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         browserController.trimMemory(level)
     }
 
-    private suspend fun persistSnapshot(snapshot: List<PersistedTab>) {
-        saveMutex.withLock {
-            if (lastSavedSnapshot == snapshot) return
-            withContext(ioDispatcher) {
-                runCatching {
-                    tabRepository.saveSnapshot(snapshot)
-                    lastSavedSnapshot = snapshot
+    private fun scheduleAutoSave(snapshot: List<PersistedTab>) {
+        val isStructural = hasStructuralChange(lastSavedSnapshot, snapshot)
+        synchronized(saveSchedulingLock) {
+            pendingSnapshot = snapshot
+            if (isStructural) {
+                pendingSaveJob?.cancel()
+                pendingSaveJob = appScope.launch {
+                    val latest = synchronized(saveSchedulingLock) { pendingSnapshot } ?: return@launch
+                    persistSnapshot(latest)
+                }
+            } else if (pendingSaveJob?.isActive != true) {
+                pendingSaveJob = appScope.launch {
+                    delay(autoSaveDebounceMs)
+                    val latest = synchronized(saveSchedulingLock) { pendingSnapshot } ?: return@launch
+                    persistSnapshot(latest)
                 }
             }
         }
+    }
+
+    private suspend fun persistSnapshot(snapshot: List<PersistedTab>) {
+        saveMutex.withLock {
+            val normalized = normalizeSnapshot(snapshot)
+            val diff = computeDiff(lastSavedById, normalized)
+            if (diff.changedOrAdded.isEmpty() && diff.removedIds.isEmpty()) {
+                lastSavedSnapshot = normalized
+                return
+            }
+            withContext(ioDispatcher) {
+                runCatching {
+                    tabRepository.applyDiff(diff)
+                    lastSavedSnapshot = normalized
+                    lastSavedById = normalized.associateBy { it.id }
+                }
+            }
+        }
+    }
+
+    private fun normalizeSnapshot(tabs: List<PersistedTab>): List<PersistedTab> {
+        val selectedId = tabs.firstOrNull { it.isSelected }?.id
+        return tabs.mapIndexed { index, tab ->
+            val targetSelected = tab.id == selectedId
+            if (tab.orderIndex == index && tab.isSelected == targetSelected) {
+                tab
+            } else {
+                tab.copy(orderIndex = index, isSelected = targetSelected)
+            }
+        }
+    }
+
+    private fun computeDiff(
+        previousById: Map<String, PersistedTab>,
+        current: List<PersistedTab>,
+    ): TabPersistenceDiff {
+        val currentIds = HashSet<String>(current.size)
+        val changedOrAdded = mutableListOf<PersistedTab>()
+        for (tab in current) {
+            currentIds += tab.id
+            if (previousById[tab.id] != tab) {
+                changedOrAdded += tab
+            }
+        }
+        val removedIds = previousById.keys.filter { it !in currentIds }
+        return TabPersistenceDiff(
+            changedOrAdded = changedOrAdded,
+            removedIds = removedIds,
+        )
+    }
+
+    private fun dohUriFor(userData: UserData): String = if (userData.dohProviderId == DohProviderId.CUSTOM) {
+        userData.dohCustomProviderUrl
+    } else {
+        userData.dohProviderId.defaultUri
     }
 
     private fun hasStructuralChange(
@@ -267,7 +320,6 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     }
 
     private companion object {
-        const val DEFAULT_AUTOSAVE_DEBOUNCE_MS = 1_000L
-        const val ARCHIVED_EXPIRATION_MS = 2_592_000_000L
+        const val DEFAULT_AUTOSAVE_MIN_INTERVAL_MS = 2_000L
     }
 }

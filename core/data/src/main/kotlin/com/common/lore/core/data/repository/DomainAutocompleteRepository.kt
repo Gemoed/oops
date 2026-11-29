@@ -15,16 +15,78 @@
  */
 package com.common.lore.core.data.repository
 
+import com.common.lore.core.common.network.Dispatcher
+import com.common.lore.core.common.network.LoreDispatchers
+import com.common.lore.core.common.network.di.ApplicationScope
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.model.browser.UrlAutocompleteResult
-import java.net.URI
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Resolves inline domain autocompletion from visited history URLs and bundled top domains.
+ * Resolves inline domain autocompletion from pre-indexed visited history domains and bundled
+ * top domains without running `URI(url)` across all history rows on each keystroke.
  */
 @Singleton
-class DomainAutocompleteRepository @Inject constructor() {
+class DomainAutocompleteRepository private constructor(
+    historyRepository: HistoryRepository?,
+    ioDispatcher: CoroutineDispatcher?,
+    appScope: CoroutineScope?,
+    preindexEnabled: Boolean,
+) {
+    private data class IndexedDomain(
+        val rawHost: String,
+        val strippedWww: String = rawHost.removePrefix("www."),
+    )
+
+    @Inject
+    constructor(
+        historyRepository: HistoryRepository,
+        @Dispatcher(LoreDispatchers.IO) ioDispatcher: CoroutineDispatcher,
+        @ApplicationScope appScope: CoroutineScope,
+    ) : this(
+        historyRepository = historyRepository,
+        ioDispatcher = ioDispatcher,
+        appScope = appScope,
+        preindexEnabled = true,
+    )
+
+    constructor() : this(
+        historyRepository = null,
+        ioDispatcher = null,
+        appScope = null,
+        preindexEnabled = false,
+    )
+
+    @Volatile
+    private var preindexedHistoryDomains: List<IndexedDomain> = emptyList()
+
+    @Volatile
+    private var cachedHistoryUrlsInput: List<String>? = null
+
+    @Volatile
+    private var cachedHistoryUrlDomains: List<IndexedDomain> = emptyList()
+
+    init {
+        if (historyRepository != null && ioDispatcher != null && appScope != null) {
+            appScope.launch {
+                historyRepository.observeHistory(query = "", limit = PREINDEX_HISTORY_LIMIT)
+                    .map { entries ->
+                        indexUrls(entries.asSequence().map { it.url })
+                    }
+                    .flowOn(ioDispatcher)
+                    .collect { indexed ->
+                        preindexedHistoryDomains = indexed
+                    }
+            }
+        }
+    }
+
     fun autocomplete(
         input: String,
         historyUrls: List<String> = emptyList(),
@@ -38,17 +100,17 @@ class DomainAutocompleteRepository @Inject constructor() {
             .let { if (hasWwwPrefix) it else it.removePrefix("www.") }
         if (normalized.length < 2 || normalized.contains('/')) return null
 
-        val historyDomains = historyUrls.asSequence()
-            .mapNotNull(::extractHost)
-            .distinct()
+        val historyDomains = if (historyUrls.isNotEmpty()) {
+            resolveCachedDomains(historyUrls)
+        } else {
+            preindexedHistoryDomains
+        }
 
-        val candidate = (historyDomains + TOP_DOMAINS.asSequence())
-            .firstOrNull { domain ->
-                val comparable = if (hasWwwPrefix) domain else domain.removePrefix("www.")
-                comparable.startsWith(normalized) && comparable.length > normalized.length
-            } ?: return null
+        val candidate = findFirstMatch(historyDomains, normalized, hasWwwPrefix)
+            ?: findFirstMatch(INDEXED_TOP_DOMAINS, normalized, hasWwwPrefix)
+            ?: return null
 
-        val comparableCandidate = if (hasWwwPrefix) candidate else candidate.removePrefix("www.")
+        val comparableCandidate = if (hasWwwPrefix) candidate.rawHost else candidate.strippedWww
         val suffix = comparableCandidate.removePrefix(normalized) + "/"
         return UrlAutocompleteResult(
             input = input,
@@ -57,11 +119,40 @@ class DomainAutocompleteRepository @Inject constructor() {
         )
     }
 
-    private fun extractHost(url: String): String? = runCatching {
-        URI(url).host?.lowercase()?.takeIf { it.isNotBlank() }
-    }.getOrNull()
+    private fun resolveCachedDomains(historyUrls: List<String>): List<IndexedDomain> {
+        if (historyUrls == cachedHistoryUrlsInput) {
+            return cachedHistoryUrlDomains
+        }
+        val indexed = indexUrls(historyUrls.asSequence())
+        cachedHistoryUrlsInput = historyUrls
+        cachedHistoryUrlDomains = indexed
+        return indexed
+    }
+
+    private fun indexUrls(urls: Sequence<String>): List<IndexedDomain> = urls
+        .mapNotNull(LoreUrlUtils::extractHost)
+        .map { it.lowercase() }
+        .distinct()
+        .map { IndexedDomain(it) }
+        .toList()
+
+    private fun findFirstMatch(
+        domains: List<IndexedDomain>,
+        normalized: String,
+        hasWwwPrefix: Boolean,
+    ): IndexedDomain? {
+        for (entry in domains) {
+            val comparable = if (hasWwwPrefix) entry.rawHost else entry.strippedWww
+            if (comparable.startsWith(normalized) && comparable.length > normalized.length) {
+                return entry
+            }
+        }
+        return null
+    }
 
     private companion object {
+        const val PREINDEX_HISTORY_LIMIT = 200
+
         val TOP_DOMAINS = listOf(
             "google.com",
             "youtube.com",
@@ -83,5 +174,7 @@ class DomainAutocompleteRepository @Inject constructor() {
             "proton.me",
             "signal.org",
         )
+
+        val INDEXED_TOP_DOMAINS = TOP_DOMAINS.map { IndexedDomain(it) }
     }
 }

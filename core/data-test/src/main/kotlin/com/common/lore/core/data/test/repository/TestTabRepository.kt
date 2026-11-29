@@ -17,6 +17,7 @@ package com.common.lore.core.data.test.repository
 
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.TabPersistenceDiff
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,18 @@ class TestTabRepository @Inject constructor() : TabRepository {
 
     override suspend fun saveSnapshot(tabs: List<PersistedTab>) {
         _tabs.value = tabs
+    }
+
+    override suspend fun applyDiff(diff: TabPersistenceDiff) {
+        val removed = diff.removedIds.toSet()
+        val updatedById = _tabs.value
+            .filterNot { it.id in removed }
+            .associateBy { it.id }
+            .toMutableMap()
+        for (tab in diff.changedOrAdded) {
+            updatedById[tab.id] = tab
+        }
+        _tabs.value = updatedById.values.sortedWith(compareBy({ it.orderIndex }, { it.createdAtEpochMs }))
     }
 
     override suspend fun deleteTabs(tabIds: Set<String>) {

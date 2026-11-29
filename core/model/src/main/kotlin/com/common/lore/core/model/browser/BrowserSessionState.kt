@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.model.browser
 
+// Legacy monolithic state. Remove this once Phase 3 controller is refactored!
 data class BrowserSessionState(
     val currentUrl: String = "",
     val title: String = "",
@@ -31,4 +32,27 @@ data class BrowserSessionState(
     val findInPage: FindInPageState = FindInPageState(),
     val hasPaintedFirstFrame: Boolean = true,
     val pagePaintSequence: Int = 0,
+)
+
+data class ActiveTabProgressState(
+    val tabId: String? = null,
+    val isLoading: Boolean = false,
+    val progress: Int = 0,
+    val hasPaintedFirstFrame: Boolean = true,
+    val pagePaintSequence: Int = 0,
+)
+
+data class ActiveTabNavigationState(
+    val tabId: String? = null,
+    val url: String = "",
+    val title: String = "",
+    val isPrivate: Boolean = false,
+    val canGoBack: Boolean = false,
+    val canGoForward: Boolean = false,
+    val isSecure: Boolean = false,
+    val isDesktopMode: Boolean = false,
+    val zoomLevel: Int = 100,
+    val isFullscreen: Boolean = false,
+    val findInPage: FindInPageState = FindInPageState(),
+    val error: BrowserError? = null,
 )

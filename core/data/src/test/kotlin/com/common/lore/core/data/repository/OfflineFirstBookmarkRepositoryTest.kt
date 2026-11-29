@@ -77,6 +77,18 @@ class OfflineFirstBookmarkRepositoryTest {
 
         override fun observeBookmarks(): Flow<List<BookmarkEntity>> = items.map { list -> list.sortedByDescending { it.createdAtEpochMs } }
 
+        override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkEntity>> = items.map { list ->
+            val lowered = query.lowercase()
+            list.asSequence()
+                .filter {
+                    it.title.lowercase().contains(lowered) ||
+                        it.url.lowercase().contains(lowered)
+                }
+                .sortedByDescending { it.createdAtEpochMs }
+                .take(limit)
+                .toList()
+        }
+
         override fun observeIsBookmarked(url: String): Flow<Boolean> = items.map { list -> list.any { it.url == url } }
 
         override suspend fun findByUrl(url: String): BookmarkEntity? = items.value.firstOrNull { it.url == url }

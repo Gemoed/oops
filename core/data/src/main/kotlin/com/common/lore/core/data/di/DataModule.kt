@@ -15,18 +15,22 @@
  */
 package com.common.lore.core.data.di
 
+import com.common.lore.core.data.browser.BrowserBrowsingDataCleanupPort
+import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.repository.AndroidClipboardRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.HistoryRepository
+import com.common.lore.core.data.repository.NetworkSearchSuggestionsRepository
 import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
 import com.common.lore.core.data.repository.OfflineFirstHistoryRepository
 import com.common.lore.core.data.repository.OfflineFirstRecentSearchRepository
 import com.common.lore.core.data.repository.OfflineFirstTabRepository
 import com.common.lore.core.data.repository.OfflineFirstUserDataRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
+import com.common.lore.core.data.repository.SearchSuggestionsRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.util.ConnectivityManagerNetworkMonitor
@@ -78,4 +82,14 @@ abstract class DataModule {
     internal abstract fun bindsTabSessionSynchronizer(
         tabSessionSynchronizer: DefaultTabSessionSynchronizer,
     ): TabSessionSynchronizer
+
+    @Binds
+    internal abstract fun bindsSearchSuggestionsRepository(
+        searchSuggestionsRepository: NetworkSearchSuggestionsRepository,
+    ): SearchSuggestionsRepository
+
+    @Binds
+    internal abstract fun bindsBrowsingDataCleanupPort(
+        browsingDataCleanupPort: BrowserBrowsingDataCleanupPort,
+    ): BrowsingDataCleanupPort
 }

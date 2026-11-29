@@ -33,17 +33,25 @@ interface TabDao {
     @Upsert
     suspend fun upsertTabs(tabs: List<TabEntity>)
 
-    @Query("DELETE FROM tabs")
-    suspend fun deleteAllTabs()
-
     @Query("DELETE FROM tabs WHERE id IN (:ids)")
     suspend fun deleteTabsByIds(ids: List<String>)
 
     @Transaction
-    suspend fun replaceAllTabs(tabs: List<TabEntity>) {
-        deleteAllTabs()
-        if (tabs.isNotEmpty()) {
-            upsertTabs(tabs)
+    suspend fun applyTabDiff(
+        upsert: List<TabEntity>,
+        deleteIds: List<String>,
+    ) {
+        if (deleteIds.isNotEmpty()) {
+            deleteIds.chunked(MAX_SQLITE_BIND_PARAMS).forEach { chunk ->
+                deleteTabsByIds(chunk)
+            }
         }
+        if (upsert.isNotEmpty()) {
+            upsertTabs(upsert)
+        }
+    }
+
+    private companion object {
+        const val MAX_SQLITE_BIND_PARAMS = 500
     }
 }

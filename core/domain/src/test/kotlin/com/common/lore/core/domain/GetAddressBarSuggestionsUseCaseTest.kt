@@ -15,12 +15,15 @@
  */
 package com.common.lore.core.domain
 
+import app.cash.turbine.test
+import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestClipboardRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.model.data.UserData
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -126,7 +129,8 @@ class GetAddressBarSuggestionsUseCaseTest {
             clipboardRepository = clipboardRepo,
         )
 
-        val blankWithClipboard = useCase("", isPrivate = false, userData = UserData()).first()
+        val blankWithClipboard = useCase("", isPrivate = false, userData = UserData())
+            .first { it.clipboardLink != null }
         assertEquals("https://mozilla.org/", blankWithClipboard.clipboardLink?.url)
 
         val blankNoClipboard = useCase(
@@ -145,5 +149,72 @@ class GetAddressBarSuggestionsUseCaseTest {
             userData = UserData(searchBookmarks = false),
         ).first()
         assertTrue(queryNoBookmark.bookmarkMatches.isEmpty())
+    }
+
+    @Test
+    fun `backspacing skips autocomplete, local suggestions emit before delayed remote, and clipboard suspends cleanly`() = runTest {
+        val recentRepo = TestRecentSearchRepository().apply {
+            recordSearch("mozilla", isPrivate = false, timestampMs = 1_000L)
+        }
+        val historyRepo = TestHistoryRepository().apply {
+            recordVisit("https://mozilla.org/", "Mozilla", 1_000L)
+        }
+        var clipboardCalls = 0
+        val slowClipboardRepo = object : ClipboardRepository {
+            override suspend fun getCopiedUrl(): String {
+                clipboardCalls++
+                delay(50L)
+                return "https://example.org/copied"
+            }
+
+            override suspend fun copyText(label: String, text: String) = Unit
+        }
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = recentRepo,
+            historyRepository = historyRepo,
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = TestBookmarkRepository(),
+            clipboardRepository = slowClipboardRepo,
+            fetchRemoteSuggestions = { query, _ ->
+                delay(500L)
+                listOf("$query remote-hit")
+            },
+        )
+
+        val forwardTyped = useCase(
+            query = "moz",
+            isPrivate = false,
+            userData = UserData(),
+            previousQuery = "mo",
+        ).first()
+        assertNotNull(forwardTyped.urlAutocomplete)
+
+        val backspaced = useCase(
+            query = "mo",
+            isPrivate = false,
+            userData = UserData(),
+            previousQuery = "moz",
+        ).first()
+        assertNull(backspaced.urlAutocomplete)
+
+        useCase(
+            query = "moz",
+            isPrivate = false,
+            userData = UserData(searchBrowsingHistory = true),
+            previousQuery = "mo",
+        ).test {
+            val localOnly = awaitItem()
+            assertTrue(localOnly.searchSuggestions.isEmpty())
+            assertTrue(localOnly.historyMatches.isNotEmpty())
+
+            val withRemote = awaitItem()
+            assertEquals(listOf("moz remote-hit"), withRemote.searchSuggestions.map { it.query })
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val blankClipboard = useCase("", isPrivate = false, userData = UserData())
+            .first { it.clipboardLink != null }
+        assertEquals(1, clipboardCalls)
+        assertEquals("https://example.org/copied", blankClipboard.clipboardLink?.url)
     }
 }

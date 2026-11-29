@@ -1,0 +1,177 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.browser.impl.components
+
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.model.browser.BookmarkItem
+import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.feature.browser.impl.BrowserUiState
+import com.common.lore.feature.browser.impl.SearchSheetState
+import com.common.lore.feature.browser.impl.SearchSheetTarget
+import kotlinx.coroutines.flow.StateFlow
+
+internal data class PageOptionsSnapshot(
+    val session: ActiveTabNavigationState,
+    val hasActivePage: Boolean,
+    val isCurrentPageBookmarked: Boolean,
+    val editSheetState: SearchSheetState?,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SearchCommitOverlayLayer(
+    activeState: BrowserUiState.Active,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
+    commitCoordinator: SearchCommitTransitionCoordinator,
+    startExpanded: Boolean,
+    onDismissSearchSheet: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onClearSearchQuery: () -> Unit,
+    onToggleSearchPrivateMode: () -> Unit,
+    onSubmitSearchInput: (String) -> Unit,
+    onOpenHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onDeleteHistoryItemFromSheet: (HistoryEntry) -> Unit,
+    onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
+    onSelectSearchSuggestion: (String) -> Unit,
+    onDeleteRecentSearch: (String) -> Unit,
+    onOpenClipboardLink: (String) -> Unit,
+    onDismissPageOptions: () -> Unit,
+    onGoBack: () -> Unit,
+    onGoForward: () -> Unit,
+    onEditCurrentUrl: () -> Unit,
+    onCopyLink: () -> Unit,
+    onReloadOrStop: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onFindInPage: () -> Unit,
+    onShareLink: () -> Unit,
+    onToggleDesktopMode: () -> Unit,
+    onNewPrivateTab: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onResetZoom: () -> Unit,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+) {
+    val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
+    val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
+
+    val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
+    val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
+
+    val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
+        PageOptionsSnapshot(
+            session = activeState.session,
+            hasActivePage = activeState.hasActivePage,
+            isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
+            editSheetState = activeState.searchSheet,
+        )
+    } else {
+        null
+    }
+    val displayedPageOptions = pageOptionsExitState.resolveDisplayed(currentPageOptions)
+
+    SearchCommitTransitionVeil(coordinator = commitCoordinator)
+
+    displayedSearchSheet?.let { sheetState ->
+        NewTabSearchBottomSheet(
+            state = sheetState,
+            onDismiss = onDismissSearchSheet,
+            onQueryChanged = onSearchQueryChanged,
+            onClearQuery = onClearSearchQuery,
+            onTogglePrivateMode = onToggleSearchPrivateMode,
+            onSubmit = onSubmitSearchInput,
+            onHistoryItemClick = onOpenHistoryItemFromSheet,
+            onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+            onBookmarkClick = onOpenBookmarkFromSheet,
+            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onDeleteRecentSearch = onDeleteRecentSearch,
+            onOpenClipboardLink = onOpenClipboardLink,
+            scrimColor = scrimColor,
+            startExpanded = startExpanded,
+            exitMode = searchExitState.exitMode,
+            onExitAnimationFinished = {
+                searchExitState.finishCommitExit()
+                commitCoordinator.markSheetExitCompleted()
+            },
+            onCommitNavigation = {
+                commitCoordinator.beginCommit(
+                    isNewTabCommit = sheetState.target == SearchSheetTarget.NEW_TAB,
+                    currentSelectedTabId = activeState.selectedTabId,
+                    currentPaintSequence = progressStateFlow.value.pagePaintSequence,
+                    isPrivate = sheetState.isPrivate,
+                )
+                searchExitState.triggerCommitExit(sheetState)
+            },
+        )
+    }
+
+    displayedPageOptions?.let { snapshot ->
+        PageOptionsBottomSheet(
+            session = snapshot.session,
+            progressStateFlow = progressStateFlow,
+            hasActivePage = snapshot.hasActivePage,
+            isCurrentPageBookmarked = snapshot.isCurrentPageBookmarked,
+            onDismiss = onDismissPageOptions,
+            onGoBack = onGoBack,
+            onGoForward = onGoForward,
+            onEditCurrentUrl = onEditCurrentUrl,
+            onCopyLink = onCopyLink,
+            onReloadOrStop = onReloadOrStop,
+            onToggleBookmark = onToggleBookmark,
+            onFindInPage = onFindInPage,
+            onShareLink = onShareLink,
+            onToggleDesktopMode = onToggleDesktopMode,
+            onNewPrivateTab = onNewPrivateTab,
+            onOpenHistory = onOpenHistory,
+            onOpenBookmarks = onOpenBookmarks,
+            onOpenSettings = onOpenSettings,
+            onZoomIn = onZoomIn,
+            onZoomOut = onZoomOut,
+            onResetZoom = onResetZoom,
+            editSheetState = snapshot.editSheetState,
+            onQueryChanged = onSearchQueryChanged,
+            onClearQuery = onClearSearchQuery,
+            onSubmitUrlOrSearch = onSubmitSearchInput,
+            onHistoryItemClick = onOpenHistoryItemFromSheet,
+            onDeleteHistoryItem = onDeleteHistoryItemFromSheet,
+            onBookmarkClick = onOpenBookmarkFromSheet,
+            onSelectSearchSuggestion = onSelectSearchSuggestion,
+            onDeleteRecentSearch = onDeleteRecentSearch,
+            onOpenClipboardLink = onOpenClipboardLink,
+            exitMode = pageOptionsExitState.exitMode,
+            onExitAnimationFinished = {
+                pageOptionsExitState.finishCommitExit()
+                commitCoordinator.markSheetExitCompleted()
+            },
+            onCommitNavigation = {
+                commitCoordinator.beginCommit(
+                    isNewTabCommit = false,
+                    currentSelectedTabId = activeState.selectedTabId,
+                    currentPaintSequence = progressStateFlow.value.pagePaintSequence,
+                    isPrivate = snapshot.session.isPrivate,
+                )
+                pageOptionsExitState.triggerCommitExit(snapshot)
+            },
+        )
+    }
+}

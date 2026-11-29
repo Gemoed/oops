@@ -26,6 +26,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LoreNoOpenTabsStage
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 
 /**
  * Full-bleed dark atmospheric screen displayed whenever Lore has zero open tabs.

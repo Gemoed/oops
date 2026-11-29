@@ -52,95 +52,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import coil.compose.SubcomposeAsyncImage
-import com.common.lore.core.data.repository.TabRepository
-import com.common.lore.core.data.repository.UserDataRepository
+import coil.compose.AsyncImage
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.domain.GetPartitionedTabsUseCase
-import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import java.net.URI
-import javax.inject.Inject
-
-sealed interface ArchiveSettingsUiState {
-    data object Loading : ArchiveSettingsUiState
-
-    data class Success(
-        val archivedTabs: List<TabSummary>,
-    ) : ArchiveSettingsUiState
-}
-
-@HiltViewModel
-class ArchiveSettingsViewModel @Inject constructor(
-    private val tabRepository: TabRepository,
-    userDataRepository: UserDataRepository,
-    private val getPartitionedTabs: GetPartitionedTabsUseCase,
-) : ViewModel() {
-    val uiState: StateFlow<ArchiveSettingsUiState> = combine(
-        tabRepository.tabs,
-        userDataRepository.userData,
-    ) { persistedTabs, userData ->
-        val summaries = persistedTabs.map { tab ->
-            TabSummary(
-                id = tab.id,
-                url = tab.url,
-                title = tab.title,
-                createdAtEpochMs = tab.createdAtEpochMs,
-                lastAccessedAtEpochMs = tab.lastAccessedAtEpochMs,
-                parentTabId = tab.parentTabId,
-                faviconUrl = tab.faviconUrl,
-                thumbnailPath = tab.thumbnailPath,
-            )
-        }
-        val snapshot = BrowserTabsSnapshot(
-            tabs = summaries,
-            selectedTabId = persistedTabs.firstOrNull { it.isSelected }?.id,
-        )
-        val partitioned = getPartitionedTabs(
-            snapshot = snapshot,
-            autoArchiveDuration = userData.autoArchiveDuration,
-        )
-        ArchiveSettingsUiState.Success(archivedTabs = partitioned.archivedTabs)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ArchiveSettingsUiState.Loading,
-    )
-
-    fun onDeleteArchivedTab(tabId: String) {
-        viewModelScope.launch {
-            tabRepository.deleteTabs(setOf(tabId))
-        }
-    }
-
-    fun onClearArchive() {
-        val archivedIds = (uiState.value as? ArchiveSettingsUiState.Success)
-            ?.archivedTabs
-            ?.map { it.id }
-            ?.toSet()
-            .orEmpty()
-        if (archivedIds.isEmpty()) return
-        viewModelScope.launch {
-            tabRepository.deleteTabs(archivedIds)
-        }
-    }
-}
 
 @Composable
 internal fun ArchiveSettingsRoute(
@@ -236,8 +159,9 @@ internal fun ArchiveSettingsScreen(
                         itemsIndexed(
                             items = uiState.archivedTabs,
                             key = { _, tab -> tab.id },
+                            contentType = { _, _ -> "archived_tab" },
                         ) { index, tab ->
-                            val domain = extractArchiveDomain(tab.url)
+                            val domain = remember(tab.url) { LoreUrlUtils.extractDisplayHost(tab.url) }
                             val title = tab.title.ifBlank {
                                 domain.ifBlank {
                                     stringResource(R.string.feature_settings_impl_archive_untitled)
@@ -329,16 +253,21 @@ private fun ArchivedTabFavicon(
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         if (!faviconUrl.isNullOrBlank()) {
-            SubcomposeAsyncImage(
-                model = faviconUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                error = { ArchivedTabFallbackIcon() },
-                loading = { ArchivedTabFallbackIcon() },
-            )
+            var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (!isLoaded) {
+                    ArchivedTabFallbackIcon()
+                }
+                AsyncImage(
+                    model = faviconUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { isLoaded = true },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
+                )
+            }
         } else {
             ArchivedTabFallbackIcon()
         }
@@ -357,14 +286,6 @@ private fun ArchivedTabFallbackIcon() {
             modifier = Modifier.size(20.dp),
         )
     }
-}
-
-private fun extractArchiveDomain(rawUrl: String): String {
-    val trimmed = rawUrl.trim()
-    if (trimmed.isEmpty()) return ""
-    return runCatching {
-        URI(trimmed).host?.removePrefix("www.").orEmpty().ifBlank { trimmed }
-    }.getOrDefault(trimmed)
 }
 
 @ThemePreviews

@@ -43,7 +43,6 @@ internal data class TabRecord(
         parentTabId = parentTabId,
         faviconUrl = faviconUrl,
         thumbnailPath = thumbnailPath,
-        isLoading = sessionState.isLoading,
         isEngineSessionLive = isEngineSessionLive,
         isPrivate = isPrivate,
     )

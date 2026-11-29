@@ -16,6 +16,7 @@
 package com.common.lore.core.data.repository
 
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.TabPersistenceDiff
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -25,5 +26,6 @@ interface TabRepository {
     val tabs: Flow<List<PersistedTab>>
     suspend fun loadSnapshot(): List<PersistedTab>
     suspend fun saveSnapshot(tabs: List<PersistedTab>)
+    suspend fun applyDiff(diff: TabPersistenceDiff)
     suspend fun deleteTabs(tabIds: Set<String>)
 }

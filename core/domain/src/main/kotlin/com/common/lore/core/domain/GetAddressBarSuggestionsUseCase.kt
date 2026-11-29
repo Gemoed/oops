@@ -20,21 +20,21 @@ import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
+import com.common.lore.core.data.repository.SearchSuggestionsRepository
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.UrlAutocompleteResult
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.UserData
-import com.common.lore.core.network.SearchSuggestionsNetworkDataSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 
 /**
@@ -76,7 +76,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         bookmarkRepository: BookmarkRepository,
         clipboardRepository: ClipboardRepository,
         domainAutocompleteRepository: DomainAutocompleteRepository,
-        searchSuggestionsNetworkDataSource: SearchSuggestionsNetworkDataSource,
+        searchSuggestionsRepository: SearchSuggestionsRepository,
     ) : this(
         recentSearchRepository = recentSearchRepository,
         historyRepository = historyRepository,
@@ -84,7 +84,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         clipboardRepository = clipboardRepository,
         domainAutocompleteRepository = domainAutocompleteRepository,
         remoteFetcher = RemoteSuggestionFetcher { query, engineId ->
-            searchSuggestionsNetworkDataSource.fetchSuggestions(
+            searchSuggestionsRepository.fetchSuggestions(
                 query = query,
                 searchEngineId = engineId,
             )
@@ -113,6 +113,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         query: String,
         isPrivate: Boolean,
         userData: UserData,
+        previousQuery: String = "",
     ): Flow<AddressBarSuggestionsResult> {
         val trimmed = query.trim()
 
@@ -123,25 +124,37 @@ class GetAddressBarSuggestionsUseCase private constructor(
         }
 
         val historyFlow = if (userData.searchBrowsingHistory && !(trimmed.isEmpty() && isPrivate)) {
-            historyRepository.observeHistory(trimmed)
+            historyRepository.observeHistory(trimmed, limit = SUGGESTION_HISTORY_LIMIT)
         } else {
             flowOf(emptyList())
         }
 
         val bookmarksFlow = if (userData.searchBookmarks && trimmed.isNotEmpty() && bookmarkRepository != null) {
-            bookmarkRepository.observeBookmarks()
+            bookmarkRepository.searchBookmarks(trimmed, limit = SUGGESTION_BOOKMARK_LIMIT)
         } else {
             flowOf(emptyList())
         }
+
+        val clipboardFlow: Flow<AddressBarSuggestion.ClipboardLink?> =
+            if (userData.showClipboardSuggestions && trimmed.isEmpty() && clipboardRepository != null) {
+                flow {
+                    emit(null)
+                    emit(clipboardRepository.getCopiedUrl()?.let { AddressBarSuggestion.ClipboardLink(it) })
+                }
+            } else {
+                flowOf(null)
+            }
 
         val remoteFlow: Flow<List<AddressBarSuggestion.SearchSuggestion>> =
             if (userData.showSearchSuggestions && trimmed.isNotEmpty()) {
                 flow {
                     emit(emptyList())
                     delay(SUGGESTION_DEBOUNCE_MS)
-                    val remote = coroutineScope {
+                    val remote = supervisorScope {
                         async {
-                            remoteFetcher.fetch(trimmed, userData.searchEngineId)
+                            runCatching {
+                                remoteFetcher.fetch(trimmed, userData.searchEngineId)
+                            }.getOrDefault(emptyList())
                         }.await()
                     }
                     emit(remote.map { AddressBarSuggestion.SearchSuggestion(it) })
@@ -150,46 +163,31 @@ class GetAddressBarSuggestionsUseCase private constructor(
                 flowOf(emptyList())
             }
 
-        val clipboardLink = if (userData.showClipboardSuggestions && trimmed.isEmpty()) {
-            clipboardRepository?.getCopiedUrl()?.let { AddressBarSuggestion.ClipboardLink(it) }
-        } else {
-            null
-        }
-
         return combine(
             recentFlow,
             historyFlow,
             bookmarksFlow,
+            clipboardFlow,
             remoteFlow,
-        ) { recent, history, bookmarks, remote ->
+        ) { recent, history, bookmarks, clipboardLink, remote ->
             val filteredRecent = if (trimmed.isEmpty()) {
                 if (isPrivate) emptyList() else recent
             } else {
                 val lowered = trimmed.lowercase()
                 recent.filter { it.query.lowercase().contains(lowered) }
             }
-            val filteredBookmarks = if (trimmed.isEmpty() || !userData.searchBookmarks) {
-                emptyList()
-            } else {
-                val lowered = trimmed.lowercase()
-                bookmarks.filter {
-                    it.title.lowercase().contains(lowered) ||
-                        it.url.lowercase().contains(lowered)
-                }
-            }
             val dedupedHistory = deduplicateHistory(history)
-            val autocomplete = if (userData.autocompleteUrls && trimmed.isNotEmpty()) {
-                domainAutocompleteRepository.autocomplete(
-                    input = query,
-                    historyUrls = dedupedHistory.map { it.url },
-                )
-            } else {
-                null
-            }
+            val autocomplete = DomainAutocompleteMatcher.match(
+                query = query,
+                previousQuery = previousQuery,
+                userData = userData,
+                dedupedHistory = dedupedHistory,
+                domainAutocompleteRepository = domainAutocompleteRepository,
+            )
             AddressBarSuggestionsResult(
                 recentSearches = filteredRecent,
                 historyMatches = dedupedHistory.map { AddressBarSuggestion.HistoryMatch(it) },
-                bookmarkMatches = filteredBookmarks,
+                bookmarkMatches = bookmarks,
                 clipboardLink = clipboardLink,
                 searchSuggestions = remote,
                 urlAutocomplete = autocomplete,
@@ -208,5 +206,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
 
     private companion object {
         const val SUGGESTION_DEBOUNCE_MS = 150L
+        const val SUGGESTION_HISTORY_LIMIT = 50
+        const val SUGGESTION_BOOKMARK_LIMIT = 20
     }
 }

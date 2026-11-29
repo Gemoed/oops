@@ -18,36 +18,55 @@ package com.common.lore.core.browser
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Process-wide bounded in-memory cache of tab preview bitmaps so browser <-> tab switcher
- * shared-element transitions render the live webpage snapshot synchronously on Frame 1
- * without placeholder flashes or blank SurfaceView flicker.
+ * Process-wide memory-bounded in-memory cache of tab preview bitmaps using per-tab [ThumbnailSlot]
+ * observable streams so updating one tab's thumbnail never invalidates unrelated tabs.
  */
 object TabPreviewBitmapCache {
 
-    private const val MAX_ENTRIES = 16
+    private const val MAX_THUMBNAIL_DECODE_WIDTH_PX = 540
+    private const val MIN_CACHE_KB = 8 * 1024
+    private const val MAX_CACHE_KB = 32 * 1024
+
+    private data class CacheEntry(
+        val bitmap: Bitmap,
+        val sizeKb: Int,
+    )
+
+    private class ThumbnailSlot(
+        val tabId: String,
+        @Volatile var path: String? = null,
+        val bitmapFlow: MutableStateFlow<Bitmap?> = MutableStateFlow(null),
+    )
 
     private val lock = Any()
-    private val cache = LruCache<String, ImageBitmap>(MAX_ENTRIES)
-    private var versionTick by mutableIntStateOf(0)
+    private val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024L / 16L)
+        .toInt()
+        .coerceIn(MIN_CACHE_KB, MAX_CACHE_KB)
 
-    fun get(tabId: String?): ImageBitmap? {
-        if (tabId.isNullOrBlank()) return null
-        return synchronized(lock) { cache.get(tabId) }
+    private val cache = object : LruCache<String, CacheEntry>(maxMemoryKb) {
+        override fun sizeOf(key: String, value: CacheEntry): Int = value.sizeKb
     }
+    private val slots = ConcurrentHashMap<String, ThumbnailSlot>()
+
+    private fun slotFor(tabId: String): ThumbnailSlot = slots.getOrPut(tabId) {
+        ThumbnailSlot(tabId = tabId)
+    }
+
+    fun get(tabId: String?): Bitmap? {
+        if (tabId.isNullOrBlank()) return null
+        return synchronized(lock) { cache.get(tabId)?.bitmap }
+    }
+
+    fun observeThumbnail(tabId: String): StateFlow<Bitmap?> = slotFor(tabId).bitmapFlow.asStateFlow()
 
     fun put(tabId: String, bitmap: Bitmap) {
         if (tabId.isBlank() || bitmap.isRecycled) return
@@ -63,43 +82,22 @@ object TabPreviewBitmapCache {
      */
     fun putPreallocated(tabId: String, bitmap: Bitmap) {
         if (tabId.isBlank() || bitmap.isRecycled) return
-        val imageBitmap = bitmap.asImageBitmap()
+        bitmap.prepareToDraw()
+        val sizeKb = (bitmap.allocationByteCount / 1024).coerceAtLeast(1)
         synchronized(lock) {
-            cache.put(tabId, imageBitmap)
+            cache.put(tabId, CacheEntry(bitmap = bitmap, sizeKb = sizeKb))
         }
-        versionTick++
+        slotFor(tabId).bitmapFlow.value = bitmap
     }
 
     fun removeAll(tabIds: Collection<String>) {
         if (tabIds.isEmpty()) return
-        var removed = false
         synchronized(lock) {
             for (tabId in tabIds) {
-                if (cache.remove(tabId) != null) {
-                    removed = true
-                }
+                cache.remove(tabId)
+                slots.remove(tabId)?.bitmapFlow?.value = null
             }
         }
-        if (removed) {
-            versionTick++
-        }
-    }
-
-    @Composable
-    fun rememberBitmap(tabId: String?, thumbnailPath: String?): ImageBitmap? {
-        val current by remember(tabId) {
-            derivedStateOf {
-                @Suppress("UNUSED_EXPRESSION")
-                versionTick
-                get(tabId)
-            }
-        }
-        LaunchedEffect(tabId, thumbnailPath, current == null) {
-            if (current == null && !tabId.isNullOrBlank() && !thumbnailPath.isNullOrBlank()) {
-                warmFromDisk(tabId, thumbnailPath)
-            }
-        }
-        return current
     }
 
     suspend fun prewarmFromDisk(tabId: String, thumbnailPath: String?) {
@@ -110,17 +108,54 @@ object TabPreviewBitmapCache {
     private suspend fun warmFromDisk(tabId: String, path: String) {
         if (get(tabId) != null) return
         val decoded = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(path)
-                if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-            }.getOrNull()
+            decodeSampledBitmap(path)
         } ?: return
-        val imageBitmap = decoded.asImageBitmap()
-        synchronized(lock) {
-            if (cache.get(tabId) == null) {
-                cache.put(tabId, imageBitmap)
+        val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
+        val slot = slotFor(tabId)
+        slot.path = path
+        val stored = synchronized(lock) {
+            val existing = cache.get(tabId)?.bitmap
+            if (existing == null) {
+                cache.put(tabId, CacheEntry(bitmap = decoded, sizeKb = sizeKb))
+                decoded
+            } else {
+                existing
             }
         }
-        versionTick++
+        slot.bitmapFlow.value = stored
+    }
+
+    private fun decodeSampledBitmap(path: String): Bitmap? = runCatching {
+        val file = File(path)
+        if (!file.exists()) return@runCatching null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val sampleSize = calculateInSampleSize(
+            rawWidth = bounds.outWidth,
+            rawHeight = bounds.outHeight,
+            targetWidth = MAX_THUMBNAIL_DECODE_WIDTH_PX,
+        )
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        BitmapFactory.decodeFile(file.absolutePath, decodeOptions)?.also { decoded ->
+            decoded.prepareToDraw()
+        }
+    }.getOrNull()
+
+    private fun calculateInSampleSize(
+        rawWidth: Int,
+        rawHeight: Int,
+        targetWidth: Int,
+    ): Int {
+        var inSampleSize = 1
+        if (rawWidth > targetWidth && rawHeight > 0) {
+            var halfWidth = rawWidth / 2
+            while (halfWidth / inSampleSize >= targetWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 }

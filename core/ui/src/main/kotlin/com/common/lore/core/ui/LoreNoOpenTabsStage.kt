@@ -115,12 +115,6 @@ fun AtmosphericSystemBarsEffect() {
     }
 }
 
-private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivityOrNull()
-    else -> null
-}
-
 @ThemePreviews
 @Composable
 private fun LoreNoOpenTabsStagePreview() {

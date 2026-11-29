@@ -26,3 +26,8 @@ data class RecentSearchEntity(
     @ColumnInfo(name = "last_searched_at_ms")
     val lastSearchedAtMs: Long,
 )
+
+fun RecentSearchEntity.asExternalModel() = com.common.lore.core.model.browser.AddressBarSuggestion.RecentSearch(
+    query = query,
+    timestampMs = lastSearchedAtMs,
+)

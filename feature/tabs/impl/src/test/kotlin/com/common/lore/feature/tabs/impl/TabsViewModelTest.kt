@@ -17,12 +17,14 @@ package com.common.lore.feature.tabs.impl
 
 import app.cash.turbine.test
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.TabLifecyclePolicy
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabSummary
@@ -116,6 +118,11 @@ class TabsViewModelTest {
         val ready = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
         assertEquals(listOf("p1", "n2", "n1"), ready.tabs.map { it.id })
         assertEquals("n1", ready.selectedTabId)
+
+        // Updating an unrelated display setting or re-collecting uiState must not re-purge the same batch
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.DAYS_7)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(setOf("expired")), controller.purgedBatches)
     }
 
     @Test
@@ -256,8 +263,13 @@ class TabsViewModelTest {
         val tabs = MutableStateFlow(BrowserTabsSnapshot())
         override val tabsState: StateFlow<BrowserTabsSnapshot> = tabs.asStateFlow()
 
-        private val _sessionState = MutableStateFlow(BrowserSessionState())
-        override val sessionState: StateFlow<BrowserSessionState> = _sessionState.asStateFlow()
+        override val activeProgressState: StateFlow<ActiveTabProgressState> =
+            MutableStateFlow(ActiveTabProgressState())
+        override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+            MutableStateFlow(ActiveTabNavigationState())
+        override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+            override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
+        }
 
         private val _persistedSnapshot = MutableSharedFlow<List<PersistedTab>>()
         override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()

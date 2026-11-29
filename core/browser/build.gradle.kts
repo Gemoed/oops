@@ -16,7 +16,6 @@
 
 plugins {
     alias(libs.plugins.lore.android.library)
-    alias(libs.plugins.lore.android.library.compose)
     alias(libs.plugins.lore.hilt)
 }
 
@@ -28,8 +27,6 @@ dependencies {
     implementation(projects.core.common)
     implementation(projects.core.model)
 
-    implementation(libs.androidx.compose.runtime)
-    implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.geckoview)
     implementation(libs.kotlinx.coroutines.android)

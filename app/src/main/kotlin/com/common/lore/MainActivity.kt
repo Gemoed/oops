@@ -24,12 +24,16 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.util.NetworkMonitor
@@ -38,6 +42,8 @@ import com.common.lore.ui.LoreApp
 import com.common.lore.ui.rememberLoreAppState
 import com.common.lore.util.ExternalIntentHandler
 import com.common.lore.util.VisualCompletenessQueue
+import com.common.lore.util.darkScrim
+import com.common.lore.util.lightScrim
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
@@ -76,46 +82,14 @@ class MainActivity : ComponentActivity() {
             handleIncomingIntent(intent)
         }
 
-        val initialUiState = viewModel.uiState.value
-        val initialSystemDark = resources.configuration.isSystemInDarkTheme()
-        var themeSettings by mutableStateOf(
-            ThemeSettings(
-                darkTheme = initialUiState.shouldUseDarkTheme(initialSystemDark),
-                androidTheme = initialUiState.shouldUseAndroidTheme,
-                disableDynamicTheming = initialUiState.shouldDisableDynamicTheming,
-            ),
-        )
+        var uiState: MainActivityUiState by mutableStateOf(MainActivityUiState.Loading)
 
         lifecycleScope.launch {
-            combine(
-                kotlinx.coroutines.flow.flowOf(initialSystemDark),
-                viewModel.uiState,
-            ) { systemDark, uiState ->
-                ThemeSettings(
-                    darkTheme = uiState.shouldUseDarkTheme(systemDark),
-                    androidTheme = uiState.shouldUseAndroidTheme,
-                    disableDynamicTheming = uiState.shouldDisableDynamicTheming,
-                )
-            }
-                .onEach { themeSettings = it }
-                .map { it.darkTheme }
-                .distinctUntilChanged()
-                .collect { darkTheme ->
-                    enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.auto(
-                            lightScrim = Color.TRANSPARENT,
-                            darkScrim = Color.TRANSPARENT,
-                        ) { darkTheme },
-                        navigationBarStyle = SystemBarStyle.auto(
-                            lightScrim = lightScrim,
-                            darkScrim = darkScrim,
-                        ) { darkTheme },
-                    )
-                }
+            viewModel.uiState.collect { uiState = it }
         }
 
         splashScreen.setKeepOnScreenCondition {
-            viewModel.uiState.value.shouldKeepSplashScreen()
+            uiState.shouldKeepSplashScreen()
         }
 
         window.decorView.post {
@@ -124,13 +98,29 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val appState = rememberLoreAppState(networkMonitor = networkMonitor)
-            val mainUiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val startupUserData = (mainUiState as? MainActivityUiState.Success)?.userData
+            val isSystemDark = isSystemInDarkTheme()
+            val darkTheme = uiState.shouldUseDarkTheme(isSystemDark)
+
+            DisposableEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(
+                        Color.TRANSPARENT,
+                        Color.TRANSPARENT,
+                    ) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(
+                        lightScrim,
+                        darkScrim,
+                    ) { darkTheme },
+                )
+                onDispose {}
+            }
+
+            val startupUserData = (uiState as? MainActivityUiState.Success)?.userData
 
             LoreTheme(
-                darkTheme = themeSettings.darkTheme,
-                androidTheme = themeSettings.androidTheme,
-                disableDynamicTheming = themeSettings.disableDynamicTheming,
+                darkTheme = darkTheme,
+                androidTheme = uiState.shouldUseAndroidTheme,
+                disableDynamicTheming = uiState.shouldDisableDynamicTheming,
             ) {
                 LoreApp(
                     appState = appState,
@@ -168,14 +158,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-private fun Configuration.isSystemInDarkTheme(): Boolean = (uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-
-private data class ThemeSettings(
-    val darkTheme: Boolean,
-    val androidTheme: Boolean,
-    val disableDynamicTheming: Boolean,
-)
-
-private val lightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
-private val darkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)

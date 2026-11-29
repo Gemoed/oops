@@ -19,5 +19,6 @@ package com.common.lore.core.data.repository
  * Provides safe, URL-filtered access to the device clipboard for address bar suggestions.
  */
 interface ClipboardRepository {
-    fun getCopiedUrl(): String?
+    suspend fun getCopiedUrl(): String?
+    suspend fun copyText(label: String, text: String)
 }

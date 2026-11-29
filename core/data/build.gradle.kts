@@ -26,11 +26,12 @@ android {
 
 dependencies {
     api(projects.core.common)
-    api(projects.core.database)
-    api(projects.core.datastore)
-    api(projects.core.network)
+    api(projects.core.model)
 
     implementation(projects.core.browser)
+    implementation(projects.core.database)
+    implementation(projects.core.datastore)
+    implementation(projects.core.network)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.kotlin.test)

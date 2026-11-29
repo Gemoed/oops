@@ -61,19 +61,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserSurface
 import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.BrowserSurface
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
+import com.common.lore.core.ui.collectSliceWithLifecycle
+import com.common.lore.core.ui.rememberAreAnimationsEnabled
+import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.BrowserUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -99,6 +106,9 @@ internal fun ActiveBrowserViewport(
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
+    val progressFlow = controller.activeProgressState
+    val isLoading by progressFlow.collectSliceWithLifecycle { it.isLoading }
+    val hasPaintedFirstFrame by progressFlow.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
     val animationsEnabled = rememberAreAnimationsEnabled()
     val viewportCoverColor = if (session.isPrivate) {
         Color.Black
@@ -107,19 +117,19 @@ internal fun ActiveBrowserViewport(
     }
 
     var isUserPullRefreshing by remember(activeState.selectedTabId) { mutableStateOf(false) }
-    LaunchedEffect(session.isLoading, session.error, activeState.selectedTabId) {
-        if (!session.isLoading || session.error != null) {
+    LaunchedEffect(isLoading, session.error, activeState.selectedTabId) {
+        if (!isLoading || session.error != null) {
             isUserPullRefreshing = false
         }
     }
 
     var isFirstFrameReady by remember(activeState.selectedTabId) {
-        mutableStateOf(session.hasPaintedFirstFrame || session.error != null)
+        mutableStateOf(hasPaintedFirstFrame || session.error != null)
     }
-    LaunchedEffect(activeState.selectedTabId, session.hasPaintedFirstFrame, session.error) {
+    LaunchedEffect(activeState.selectedTabId, hasPaintedFirstFrame, session.error) {
         if (session.error != null) {
             isFirstFrameReady = true
-        } else if (session.hasPaintedFirstFrame) {
+        } else if (hasPaintedFirstFrame) {
             if (!isFirstFrameReady) {
                 delay(FIRST_FRAME_SWAP_SETTLE_MS)
                 isFirstFrameReady = true
@@ -141,9 +151,15 @@ internal fun ActiveBrowserViewport(
             .firstOrNull { it.id == activeState.selectedTabId }
             ?.thumbnailPath
         val transitionBitmap = if (session.error == null) {
-            TabPreviewBitmapCache.rememberBitmap(
-                tabId = activeState.selectedTabId,
+            val selectedTabId = activeState.selectedTabId
+            val thumbnailFlow = remember(selectedTabId) {
+                selectedTabId?.takeIf { it.isNotBlank() }?.let(TabPreviewBitmapCache::observeThumbnail)
+            }
+            rememberTabThumbnail(
+                tabId = selectedTabId,
                 thumbnailPath = selectedThumbnailPath,
+                thumbnailFlow = thumbnailFlow,
+                onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
             )
         } else {
             null
@@ -217,7 +233,7 @@ internal fun ActiveBrowserViewport(
                     },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    BrowserSurface(
+                    ControllerBrowserSurface(
                         controller = controller,
                         modifier = Modifier.fillMaxSize(),
                         isContentVisible = isSurfaceVisible,
@@ -225,7 +241,7 @@ internal fun ActiveBrowserViewport(
                     )
                 }
             } else {
-                BrowserSurface(
+                ControllerBrowserSurface(
                     controller = controller,
                     modifier = Modifier.fillMaxSize(),
                     isContentVisible = isSurfaceVisible,
@@ -258,9 +274,8 @@ internal fun ActiveBrowserViewport(
             }
 
             if (!session.isFullscreen) {
-                BrowserLoadingBar(
-                    isLoading = session.isLoading,
-                    progress = session.progress,
+                ViewportBrowserLoadingBar(
+                    progressStateFlow = progressFlow,
                     isPrivate = session.isPrivate,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -295,14 +310,24 @@ internal fun ActiveBrowserViewport(
             if (useExternalBottomChrome) {
                 if (!isImeVisible) {
                     val density = LocalDensity.current
-                    val scrollOffsetDp = with(density) {
-                        (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
-                    }
-                    val reservedBarHeight = (BrowserBottomBarHeight + scrollOffsetDp).coerceAtLeast(0.dp)
+                    val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
                     Spacer(
                         modifier = Modifier
                             .windowInsetsPadding(navBottomInsets)
-                            .height(reservedBarHeight),
+                            .fillMaxWidth()
+                            .layout { measurable, constraints ->
+                                val offsetPx = (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).roundToInt()
+                                val targetHeight = (baseBarHeightPx + offsetPx).coerceAtLeast(0)
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minHeight = targetHeight,
+                                        maxHeight = targetHeight,
+                                    ),
+                                )
+                                layout(placeable.width, placeable.height) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            },
                     )
                 }
             } else {
@@ -327,88 +352,5 @@ internal fun ActiveBrowserViewport(
     }
 }
 
-@Composable
-internal fun ActiveTabColdStartCover(
-    visible: Boolean,
-    transitionBitmap: ImageBitmap?,
-    isPrivate: Boolean,
-    fallbackSurfaceColor: Color,
-    fadeOutDurationMs: Int = COLD_START_COVER_FADE_MS,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = EnterTransition.None,
-        exit = if (fadeOutDurationMs > 0) {
-            fadeOut(
-                animationSpec = tween(
-                    durationMillis = fadeOutDurationMs,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        } else {
-            ExitTransition.None
-        },
-        modifier = modifier,
-    ) {
-        when {
-            transitionBitmap != null && !isPrivate -> {
-                Image(
-                    bitmap = transitionBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillWidth,
-                    alignment = Alignment.TopCenter,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            isPrivate -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black),
-                )
-            }
-
-            else -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(fallbackSurfaceColor),
-                )
-            }
-        }
-    }
-}
-
 private const val FIRST_FRAME_SWAP_SETTLE_MS = 64L
 private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 10_000L
-private const val COLD_START_COVER_FADE_MS = 220
-
-@ThemePreviews
-@Composable
-private fun ActiveTabColdStartCoverSurfacePreview() {
-    LoreTheme {
-        ActiveTabColdStartCover(
-            visible = true,
-            transitionBitmap = null,
-            isPrivate = false,
-            fallbackSurfaceColor = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun ActiveTabColdStartCoverPrivatePreview() {
-    LoreTheme {
-        ActiveTabColdStartCover(
-            visible = true,
-            transitionBitmap = null,
-            isPrivate = true,
-            fallbackSurfaceColor = Color.Black,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}

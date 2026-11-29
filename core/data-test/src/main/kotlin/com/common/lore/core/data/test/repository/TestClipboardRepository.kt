@@ -22,6 +22,12 @@ import javax.inject.Singleton
 @Singleton
 class TestClipboardRepository @Inject constructor() : ClipboardRepository {
     var currentCopiedUrl: String? = null
+    var lastCopiedText: String? = null
 
-    override fun getCopiedUrl(): String? = currentCopiedUrl
+    override suspend fun getCopiedUrl(): String? = currentCopiedUrl
+
+    override suspend fun copyText(label: String, text: String) {
+        lastCopiedText = text
+        currentCopiedUrl = text
+    }
 }

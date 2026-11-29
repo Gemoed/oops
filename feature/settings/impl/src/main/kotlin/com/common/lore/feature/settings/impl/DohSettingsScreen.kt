@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.domain.DohUrlValidator
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
 import com.common.lore.core.ui.LorePreviewParameterData
@@ -285,7 +286,7 @@ private fun CustomDohProviderDialog(
             TextButton(
                 onClick = {
                     val trimmed = urlInput.trim()
-                    if (isValidHttpsDohUrl(trimmed)) {
+                    if (DohUrlValidator.isValidHttpsDohUrl(trimmed)) {
                         onConfirm(trimmed)
                     } else {
                         hasError = true
@@ -301,13 +302,6 @@ private fun CustomDohProviderDialog(
             }
         },
     )
-}
-
-internal fun isValidHttpsDohUrl(url: String): Boolean {
-    val trimmed = url.trim()
-    if (!trimmed.startsWith("https://", ignoreCase = true)) return false
-    val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
-    return !uri.host.isNullOrBlank()
 }
 
 @ThemePreviews

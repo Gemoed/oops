@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.feature.settings.impl.R
 import com.materialkolor.PaletteStyle
-import com.materialkolor.material3.rememberDynamicColorScheme
+import com.materialkolor.material3.dynamicColorScheme
 import java.util.concurrent.ConcurrentHashMap
 
 private val SettingsBadgeColorCache = ConcurrentHashMap<Pair<ULong, Boolean>, Pair<Color, Color>>()
@@ -103,7 +103,7 @@ internal fun SettingsIconBadge(
     val (resolvedContainerColor, resolvedContentColor) = if (seedColor != null) {
         val cacheKey = seedColor.value to isDark
         SettingsBadgeColorCache[cacheKey] ?: run {
-            val scheme = rememberDynamicColorScheme(
+            val scheme = dynamicColorScheme(
                 seedColor = seedColor,
                 isDark = isDark,
                 style = PaletteStyle.Vibrant,

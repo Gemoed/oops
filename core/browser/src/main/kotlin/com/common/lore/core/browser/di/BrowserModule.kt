@@ -15,20 +15,15 @@
  */
 package com.common.lore.core.browser.di
 
-import android.content.Context
-import android.os.StrictMode
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.internal.GeckoBrowserController
-import com.common.lore.core.browser.internal.TrackingProtectionMapper
-import com.common.lore.core.model.data.TrackingProtectionLevel
+import com.common.lore.core.browser.internal.GeckoRuntimeManager
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoRuntimeSettings
 import javax.inject.Singleton
 
 @Module
@@ -45,22 +40,7 @@ internal abstract class BrowserModule {
         @Provides
         @Singleton
         fun provideGeckoRuntime(
-            @ApplicationContext context: Context,
-        ): GeckoRuntime {
-            val settings = GeckoRuntimeSettings.Builder()
-                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
-                .build()
-            val previousPolicy = StrictMode.allowThreadDiskReads()
-            return try {
-                GeckoRuntime.create(context, settings).also { runtime ->
-                    TrackingProtectionMapper.applyToRuntime(
-                        level = TrackingProtectionLevel.STANDARD,
-                        contentBlocking = runtime.settings.contentBlocking,
-                    )
-                }
-            } finally {
-                StrictMode.setThreadPolicy(previousPolicy)
-            }
-        }
+            runtimeManager: GeckoRuntimeManager,
+        ): GeckoRuntime = runtimeManager.getOrCreateRuntimeSync()
     }
 }

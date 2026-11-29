@@ -24,12 +24,13 @@ import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.PersistedTab
@@ -88,6 +89,7 @@ class BrowserViewModelTest {
                 recentSearchRepository = recentSearchRepository,
                 historyRepository = historyRepository,
                 domainAutocompleteRepository = DomainAutocompleteRepository(),
+                bookmarkRepository = bookmarkRepository,
             ),
             bookmarkRepository = bookmarkRepository,
             historyRepository = historyRepository,
@@ -123,11 +125,11 @@ class BrowserViewModelTest {
                 ),
                 selectedTabId = "restored-1",
             )
-            state.value = BrowserSessionState(
-                currentUrl = "https://example.org",
+            state.value = ActiveTabNavigationState(
+                url = "https://example.org",
                 title = "Example",
-                hasPaintedFirstFrame = false,
             )
+            progressState.value = ActiveTabProgressState(hasPaintedFirstFrame = false)
         }
         val preRestoredVm = BrowserViewModel(
             controller = preRestoredController,
@@ -137,6 +139,7 @@ class BrowserViewModelTest {
                 recentSearchRepository = recentSearchRepository,
                 historyRepository = historyRepository,
                 domainAutocompleteRepository = DomainAutocompleteRepository(),
+                bookmarkRepository = bookmarkRepository,
             ),
             bookmarkRepository = bookmarkRepository,
             historyRepository = historyRepository,
@@ -149,12 +152,12 @@ class BrowserViewModelTest {
         assertTrue(frameOneState.hasActivePage)
         assertEquals("restored-1", frameOneState.selectedTabId)
         assertEquals(1, frameOneState.activeTabCount)
-        assertFalse(frameOneState.session.hasPaintedFirstFrame)
+        assertFalse(preRestoredVm.activeProgressState.value.hasPaintedFirstFrame)
     }
 
     @Test
     fun `prepareColdLaunchSearchSheetIfNeeded opens search sheet once and respects shouldAutoOpen`() = runTest {
-        controller.state.value = BrowserSessionState(currentUrl = "https://priv.test", isPrivate = true)
+        controller.state.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
 
         viewModel.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = true)
 
@@ -200,7 +203,7 @@ class BrowserViewModelTest {
             ),
             selectedTabId = "active-1",
         )
-        controller.state.value = BrowserSessionState(currentUrl = "https://one.test")
+        controller.state.value = ActiveTabNavigationState(url = "https://one.test")
 
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(2, active.activeTabCount)
@@ -210,7 +213,7 @@ class BrowserViewModelTest {
 
         // Closing the last unarchived tab returns cleanly to hasOpenTabs = false
         controller.tabs.value = BrowserTabsSnapshot(tabs = emptyList(), selectedTabId = null)
-        controller.state.value = BrowserSessionState()
+        controller.state.value = ActiveTabNavigationState()
         val zeroTabsState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertFalse(zeroTabsState.hasOpenTabs)
         assertFalse(zeroTabsState.hasActivePage)
@@ -254,13 +257,13 @@ class BrowserViewModelTest {
             ),
             selectedTabId = "n1",
         )
-        controller.state.value = BrowserSessionState(currentUrl = "https://one.test", isPrivate = false)
+        controller.state.value = ActiveTabNavigationState(url = "https://one.test", isPrivate = false)
 
         val normalState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("n3", "n1"), normalState.tabPreviews.map { it.id })
 
         controller.tabs.value = controller.tabs.value.copy(selectedTabId = "p1")
-        controller.state.value = BrowserSessionState(currentUrl = "https://priv.test", isPrivate = true)
+        controller.state.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
 
         val privateState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("p1"), privateState.tabPreviews.map { it.id })
@@ -299,7 +302,7 @@ class BrowserViewModelTest {
                 HistoryEntry("h2", "https://example.org", "Example", 20_000L, 1_000L),
             ),
         )
-        controller.state.value = BrowserSessionState(currentUrl = "https://duckduckgo.com", isPrivate = true)
+        controller.state.value = ActiveTabNavigationState(url = "https://duckduckgo.com", isPrivate = true)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -419,8 +422,8 @@ class BrowserViewModelTest {
 
     @Test
     fun `onOpenPageOptions and onEditCurrentUrl prefill url with locked private toggle and navigate active tab`() = runTest {
-        controller.state.value = BrowserSessionState(
-            currentUrl = "https://example.org",
+        controller.state.value = ActiveTabNavigationState(
+            url = "https://example.org",
             isPrivate = true,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -452,8 +455,8 @@ class BrowserViewModelTest {
 
     @Test
     fun `onStartPageOptionsUrlEdit keeps page options open for inline morph and clears on dismiss or submit`() = runTest {
-        controller.state.value = BrowserSessionState(
-            currentUrl = "https://example.org",
+        controller.state.value = ActiveTabNavigationState(
+            url = "https://example.org",
             isPrivate = false,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -485,8 +488,8 @@ class BrowserViewModelTest {
 
     @Test
     fun `onToggleDesktopMode toggles desktop site on controller and closes page options`() = runTest {
-        controller.state.value = BrowserSessionState(
-            currentUrl = "https://example.org",
+        controller.state.value = ActiveTabNavigationState(
+            url = "https://example.org",
             isDesktopMode = false,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -512,18 +515,18 @@ class BrowserViewModelTest {
             viewModel.uiState.collect()
         }
 
-        controller.state.value = BrowserSessionState(
-            currentUrl = "https://example.org",
+        controller.state.value = ActiveTabNavigationState(
+            url = "https://example.org",
             title = "Example",
-            isLoading = true,
         )
+        controller.progressState.value = ActiveTabProgressState(isLoading = true)
         viewModel.onReloadOrStop()
         assertEquals(1, controller.stopCount)
 
-        controller.state.value = BrowserSessionState(
-            currentUrl = "https://example.org",
+        controller.progressState.value = ActiveTabProgressState(isLoading = false)
+        controller.state.value = ActiveTabNavigationState(
+            url = "https://example.org",
             title = "Example",
-            isLoading = false,
             error = BrowserError("https://example.org", BrowserErrorType.OFFLINE),
         )
         viewModel.onReloadOrStop()
@@ -557,17 +560,17 @@ class BrowserViewModelTest {
             viewModel.uiState.collect()
         }
 
-        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomLevel)
 
         viewModel.onZoomIn()
-        assertEquals(110, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+        assertEquals(110, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomLevel)
 
         viewModel.onZoomOut()
         viewModel.onZoomOut()
-        assertEquals(90, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+        assertEquals(90, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomLevel)
 
         viewModel.onResetZoom()
-        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomPercent)
+        assertEquals(100, assertIs<BrowserUiState.Active>(viewModel.uiState.value).session.zoomLevel)
     }
 
     @Test
@@ -602,14 +605,64 @@ class BrowserViewModelTest {
         assertEquals(listOf("https://example.org"), controller.openedInActiveOrNew)
     }
 
+    @Test
+    fun `progress ticks update activeProgressState without re-emitting uiState`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "tab-1",
+                    title = "Example",
+                    url = "https://example.org",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+            ),
+            selectedTabId = "tab-1",
+        )
+        val uiStates = mutableListOf<Any>()
+        val progressValues = mutableListOf<Int>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val uiJob = backgroundScope.launch(dispatcher) {
+            viewModel.uiState.collect { uiStates.add(it) }
+        }
+        val progressJob = backgroundScope.launch(dispatcher) {
+            viewModel.activeProgressState.collect { progressValues.add(it.progress) }
+        }
+        testScheduler.advanceUntilIdle()
+        val baselineUiEmissions = uiStates.size
+        progressValues.clear()
+
+        for (tick in 1..100) {
+            controller.progressState.value = ActiveTabProgressState(
+                progress = tick,
+                isLoading = tick < 100,
+                pagePaintSequence = tick,
+            )
+            testScheduler.runCurrent()
+        }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(baselineUiEmissions, uiStates.size)
+        assertEquals((1..100).toList(), progressValues)
+        uiJob.cancel()
+        progressJob.cancel()
+    }
+
     private data class FakeNewTabCall(
         val url: String?,
         val isPrivate: Boolean,
     )
 
     private class FakeBrowserController : BrowserController {
-        val state = MutableStateFlow(BrowserSessionState())
-        override val sessionState: StateFlow<BrowserSessionState> = state.asStateFlow()
+        val state = MutableStateFlow(ActiveTabNavigationState())
+        override val activeNavigationState: StateFlow<ActiveTabNavigationState> = state.asStateFlow()
+
+        override val surfaceHost = object : com.common.lore.core.browser.BrowserSurfaceHost {
+            override fun attachView(view: android.view.View, selectedTabId: String?) {}
+        }
+        val progressState = MutableStateFlow(ActiveTabProgressState())
+        override val activeProgressState: StateFlow<ActiveTabProgressState> = progressState.asStateFlow()
 
         val tabs = MutableStateFlow(BrowserTabsSnapshot())
         override val tabsState: StateFlow<BrowserTabsSnapshot> = tabs.asStateFlow()
@@ -644,7 +697,7 @@ class BrowserViewModelTest {
         var findClearCount = 0
 
         override fun loadUrl(url: String) {
-            state.update { it.copy(currentUrl = url, error = null) }
+            state.update { it.copy(url = url, error = null) }
         }
 
         override fun reload() {
@@ -671,7 +724,7 @@ class BrowserViewModelTest {
         }
 
         override fun setZoomPercent(zoomPercent: Int) {
-            state.update { it.copy(zoomPercent = zoomPercent) }
+            state.update { it.copy(zoomLevel = zoomPercent) }
         }
 
         override suspend fun processBackPressed(): Boolean = false
@@ -685,8 +738,8 @@ class BrowserViewModelTest {
             newTabCalls += FakeNewTabCall(url = url, isPrivate = isPrivate)
             val id = "tab-${newTabCalls.size}"
             if (select) {
-                state.value = BrowserSessionState(
-                    currentUrl = url.orEmpty(),
+                state.value = ActiveTabNavigationState(
+                    url = url.orEmpty(),
                     isPrivate = isPrivate,
                     isDesktopMode = false,
                 )
@@ -696,7 +749,7 @@ class BrowserViewModelTest {
 
         override fun openUrlInActiveOrNewTab(url: String) {
             openedInActiveOrNew += url
-            state.update { it.copy(currentUrl = url, error = null) }
+            state.update { it.copy(url = url, error = null) }
         }
 
         override fun selectTab(tabId: String) = Unit

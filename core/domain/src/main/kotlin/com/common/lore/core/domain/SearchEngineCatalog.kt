@@ -103,13 +103,7 @@ object SearchEngineCatalog {
     ): String {
         val template = templateFor(searchEngineId, customSearchUrl)
         val probe = template.replace(SearchEngineValidator.QUERY_PLACEHOLDER, "test")
-        val uri = runCatching { URI(probe) }.getOrNull()
-        val scheme = uri?.scheme?.takeIf { it.isNotBlank() } ?: "https"
-        val authority = uri?.authority?.takeIf { it.isNotBlank() }
-        return if (authority != null) {
-            "$scheme://$authority/favicon.ico"
-        } else {
-            "https://www.google.com/favicon.ico"
-        }
+        return com.common.lore.core.common.url.LoreUrlUtils.deriveDefaultFaviconUrl(probe)
+            ?: "https://www.google.com/favicon.ico"
     }
 }

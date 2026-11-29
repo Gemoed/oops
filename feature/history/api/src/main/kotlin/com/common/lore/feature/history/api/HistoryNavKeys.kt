@@ -16,6 +16,7 @@
 package com.common.lore.feature.history.api
 
 import androidx.navigation3.runtime.NavKey
+import com.common.lore.core.navigation.Navigator
 import kotlinx.serialization.Serializable
 
 /**
@@ -29,3 +30,13 @@ data object HistoryNavKey : NavKey
  */
 @Serializable
 data object BookmarksNavKey : NavKey
+
+/**
+ * Navigates to the browsing history destination.
+ */
+fun Navigator.navigateToHistory() = navigate(HistoryNavKey)
+
+/**
+ * Navigates to the saved bookmarks destination.
+ */
+fun Navigator.navigateToBookmarks() = navigate(BookmarksNavKey)

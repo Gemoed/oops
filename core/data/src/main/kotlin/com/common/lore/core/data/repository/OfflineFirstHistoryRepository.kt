@@ -18,7 +18,8 @@ package com.common.lore.core.data.repository
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.database.dao.HistoryDao
-import com.common.lore.core.database.model.HistoryEntity
+import com.common.lore.core.database.model.asEntity
+import com.common.lore.core.database.model.asExternalModel
 import com.common.lore.core.model.browser.HistoryEntry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -47,9 +48,17 @@ internal class OfflineFirstHistoryRepository internal constructor(
         idGenerator = { UUID.randomUUID().toString() },
     )
 
-    override fun observeHistory(query: String): Flow<List<HistoryEntry>> = historyDao.observeHistory(query.trim()).map { entities ->
-        entities.map { it.asExternalModel() }
+    override fun observeHistory(
+        query: String,
+        limit: Int,
+    ): Flow<List<HistoryEntry>> {
+        val escapedQuery = escapeLikePattern(query.trim())
+        return historyDao.observeHistory(escapedQuery, limit).map { entities ->
+            entities.map { it.asExternalModel() }
+        }
     }
+
+    override fun observeHistoryCount(): Flow<Int> = historyDao.observeHistoryCount()
 
     override suspend fun recordVisit(
         url: String,
@@ -57,7 +66,7 @@ internal class OfflineFirstHistoryRepository internal constructor(
         visitedAtEpochMs: Long,
     ) {
         val normalizedUrl = url.trim()
-        if (!isRecordableHttpUrl(normalizedUrl)) return
+        if (!com.common.lore.core.common.url.LoreUrlUtils.isHttpOrHttpsUrl(normalizedUrl)) return
         val visitDay = epochDayFor(visitedAtEpochMs, zoneId)
         withContext(ioDispatcher) {
             historyDao.upsertDailyVisit(
@@ -89,27 +98,11 @@ internal class OfflineFirstHistoryRepository internal constructor(
     }
 
     private companion object {
-        fun isRecordableHttpUrl(url: String): Boolean {
-            val lower = url.lowercase()
-            return lower.startsWith("http://") || lower.startsWith("https://")
-        }
-
         fun epochDayFor(epochMs: Long, zoneId: ZoneId): Long = Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate().toEpochDay()
+
+        fun escapeLikePattern(raw: String): String = raw
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
     }
 }
-
-private fun HistoryEntity.asExternalModel(): HistoryEntry = HistoryEntry(
-    id = id,
-    url = url,
-    title = title,
-    visitDayEpochDay = visitDayEpochDay,
-    lastVisitedEpochMs = lastVisitedEpochMs,
-)
-
-private fun HistoryEntry.asEntity(): HistoryEntity = HistoryEntity(
-    id = id,
-    url = url,
-    title = title,
-    visitDayEpochDay = visitDayEpochDay,
-    lastVisitedEpochMs = lastVisitedEpochMs,
-)

@@ -71,6 +71,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -152,6 +153,8 @@ internal fun LoreBottomSheet(
         Animatable(if (startExpanded || !animationsEnabled) 1f else 0f)
     }
     val dragOffsetY = remember { Animatable(0f) }
+    var rawDragOffsetY by remember { mutableFloatStateOf(0f) }
+    var isActivelyDragging by remember { mutableStateOf(false) }
     val cancelDownFraction = remember { Animatable(0f) }
     val commitExitProgress = remember { Animatable(0f) }
     var measuredSheetHeightPx by remember { mutableFloatStateOf(with(density) { 420.dp.toPx() }) }
@@ -170,12 +173,19 @@ internal fun LoreBottomSheet(
 
     val settleVerticalDrag: (velocityY: Float) -> Unit = { velocityY ->
         if (!isExiting) {
-            val shouldDismiss = dragOffsetY.value > dismissThresholdPx ||
-                (velocityY > 850f && dragOffsetY.value > 24f)
+            val currentOffset = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
+            val shouldDismiss = currentOffset > dismissThresholdPx ||
+                (velocityY > 850f && currentOffset > 24f)
             if (shouldDismiss) {
-                requestCancelDown()
-            } else if (dragOffsetY.value > 0f) {
                 scope.launch {
+                    dragOffsetY.snapTo(currentOffset)
+                    isActivelyDragging = false
+                    requestCancelDown()
+                }
+            } else if (currentOffset > 0f) {
+                scope.launch {
+                    dragOffsetY.snapTo(currentOffset)
+                    isActivelyDragging = false
                     dragOffsetY.animateTo(
                         targetValue = 0f,
                         animationSpec = spring(
@@ -184,6 +194,9 @@ internal fun LoreBottomSheet(
                         ),
                     )
                 }
+            } else {
+                isActivelyDragging = false
+                rawDragOffsetY = 0f
             }
         }
     }
@@ -304,11 +317,12 @@ internal fun LoreBottomSheet(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (isExiting || source != NestedScrollSource.UserInput) return Offset.Zero
-                val current = dragOffsetY.value
+                val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
                 if (current > 0f && available.y < 0f) {
                     val newOffset = (current + available.y).coerceAtLeast(0f)
                     val consumed = newOffset - current
-                    scope.launch { dragOffsetY.snapTo(newOffset) }
+                    isActivelyDragging = newOffset > 0f
+                    rawDragOffsetY = newOffset
                     return Offset(0f, consumed)
                 }
                 return Offset.Zero
@@ -321,15 +335,17 @@ internal fun LoreBottomSheet(
             ): Offset {
                 if (isExiting || source != NestedScrollSource.UserInput) return Offset.Zero
                 if (available.y > 0f) {
-                    val newOffset = (dragOffsetY.value + available.y).coerceAtLeast(0f)
-                    scope.launch { dragOffsetY.snapTo(newOffset) }
+                    val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
+                    isActivelyDragging = true
+                    rawDragOffsetY = (current + available.y).coerceAtLeast(0f)
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (dragOffsetY.value > 0f && !isExiting) {
+                val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
+                if (current > 0f && !isExiting) {
                     settleVerticalDrag(available.y)
                     return available
                 }
@@ -340,8 +356,9 @@ internal fun LoreBottomSheet(
 
     val draggableState = rememberDraggableState { delta ->
         if (!isExiting) {
-            val next = (dragOffsetY.value + delta).coerceAtLeast(0f)
-            scope.launch { dragOffsetY.snapTo(next) }
+            val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
+            isActivelyDragging = true
+            rawDragOffsetY = (current + delta).coerceAtLeast(0f)
         }
     }
 
@@ -376,8 +393,9 @@ internal fun LoreBottomSheet(
                         .coerceAtLeast(upwardSlidePx * 0.65f)
                     val commitUpTranslation = -commitExitProgress.value * commitSlide
                     val cancelDownTranslation = cancelDownFraction.value * sheetHeight
+                    val activeDragTranslation = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
                     translationY = enterTranslation +
-                        dragOffsetY.value +
+                        activeDragTranslation +
                         commitUpTranslation +
                         cancelDownTranslation
                     alpha = (1f - commitExitProgress.value).coerceIn(0f, 1f)

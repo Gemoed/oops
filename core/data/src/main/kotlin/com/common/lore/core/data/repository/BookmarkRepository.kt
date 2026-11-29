@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.Flow
  */
 interface BookmarkRepository {
     fun observeBookmarks(): Flow<List<BookmarkItem>>
+    fun searchBookmarks(
+        query: String,
+        limit: Int = DEFAULT_SEARCH_LIMIT,
+    ): Flow<List<BookmarkItem>>
     fun isBookmarked(url: String): Flow<Boolean>
 
     /**
@@ -30,4 +34,8 @@ interface BookmarkRepository {
      */
     suspend fun toggleBookmark(url: String, title: String): Boolean
     suspend fun deleteBookmark(id: String)
+
+    companion object {
+        const val DEFAULT_SEARCH_LIMIT = 20
+    }
 }

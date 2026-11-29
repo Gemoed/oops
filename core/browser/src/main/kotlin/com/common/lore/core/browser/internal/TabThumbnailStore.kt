@@ -15,8 +15,10 @@
  */
 package com.common.lore.core.browser.internal
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.content.getSystemService
 import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
@@ -24,9 +26,12 @@ import com.common.lore.core.common.network.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,18 +39,30 @@ import kotlin.math.roundToInt
 
 /**
  * Captures and persists scaled JPEG tab previews under `cacheDir/tab_thumbnails/<tabId>_<seq>.jpg`,
- * using unique filenames per capture so StateFlow updates and Coil image requests never serve stale previews.
+ * dispatching scaling, copying, and JPEG compression off the main thread onto a bounded IO
+ * dispatcher and tracking per-tab file paths to avoid directory scans on save/delete.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 internal class TabThumbnailStore @Inject constructor(
     @ApplicationContext private val appContext: Context,
     @ApplicationScope private val appScope: CoroutineScope,
-    @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
+    @Dispatcher(LoreDispatchers.IO) ioDispatcher: CoroutineDispatcher,
 ) {
+    private val thumbnailDispatcher: CoroutineDispatcher = ioDispatcher.limitedParallelism(MAX_PARALLEL_IO)
     private val sequence = AtomicLong(0L)
+    private val indexInitialized = AtomicBoolean(false)
+    private val knownPathsByTab = ConcurrentHashMap<String, MutableSet<String>>()
     private val thumbnailDir: File by lazy {
         File(appContext.cacheDir, THUMBNAIL_DIR_NAME).apply { mkdirs() }
     }
+
+    fun isLowMemory(): Boolean = runCatching {
+        val am = appContext.getSystemService<ActivityManager>() ?: return@runCatching false
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        info.lowMemory
+    }.getOrDefault(false)
 
     fun captureThumbnail(
         view: LoreGeckoView,
@@ -53,6 +70,11 @@ internal class TabThumbnailStore @Inject constructor(
         onCapturedInMemory: (() -> Unit)? = null,
         onSaved: (String?) -> Unit,
     ) {
+        if (isLowMemory()) {
+            onCapturedInMemory?.invoke()
+            onSaved(null)
+            return
+        }
         view.capturePixels().accept(
             { bitmap ->
                 if (bitmap == null) {
@@ -60,17 +82,17 @@ internal class TabThumbnailStore @Inject constructor(
                     onSaved(null)
                     return@accept
                 }
-                val scaledForCache = scaleBitmapIfNeeded(bitmap).let { candidate ->
-                    if (candidate === bitmap) {
-                        val config = bitmap.config ?: Bitmap.Config.ARGB_8888
-                        bitmap.copy(config, false) ?: candidate
-                    } else {
-                        candidate
+                appScope.launch(thumbnailDispatcher) {
+                    val scaledForCache = scaleBitmapIfNeeded(bitmap).let { candidate ->
+                        if (candidate === bitmap) {
+                            val config = bitmap.config ?: Bitmap.Config.ARGB_8888
+                            bitmap.copy(config, false) ?: candidate
+                        } else {
+                            candidate
+                        }
                     }
-                }
-                TabPreviewBitmapCache.putPreallocated(tabId, scaledForCache)
-                onCapturedInMemory?.invoke()
-                appScope.launch(ioDispatcher) {
+                    TabPreviewBitmapCache.putPreallocated(tabId, scaledForCache)
+                    onCapturedInMemory?.invoke()
                     val savedPath = writeScaledBitmapJpeg(tabId, scaledForCache, bitmap)
                     onSaved(savedPath)
                 }
@@ -85,7 +107,8 @@ internal class TabThumbnailStore @Inject constructor(
     fun deleteThumbnails(tabIds: Collection<String>) {
         if (tabIds.isEmpty()) return
         TabPreviewBitmapCache.removeAll(tabIds)
-        appScope.launch(ioDispatcher) {
+        appScope.launch(thumbnailDispatcher) {
+            ensureExistingFilesIndexed()
             for (tabId in tabIds) {
                 deleteThumbnailsForTab(tabId, keepFile = null)
             }
@@ -93,6 +116,7 @@ internal class TabThumbnailStore @Inject constructor(
     }
 
     private fun writeScaledBitmapJpeg(tabId: String, scaled: Bitmap, source: Bitmap): String? = runCatching {
+        ensureExistingFilesIndexed()
         if (!thumbnailDir.exists()) {
             thumbnailDir.mkdirs()
         }
@@ -107,6 +131,8 @@ internal class TabThumbnailStore @Inject constructor(
                 tempFile.copyTo(targetFile, overwrite = true)
                 tempFile.delete()
             }
+            val paths = knownPathsByTab.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }
+            paths.add(targetFile.absolutePath)
             deleteThumbnailsForTab(tabId, keepFile = targetFile)
             targetFile.absolutePath
         } finally {
@@ -116,16 +142,47 @@ internal class TabThumbnailStore @Inject constructor(
         }
     }.getOrNull()
 
-    private fun deleteThumbnailsForTab(tabId: String, keepFile: File?) {
+    private fun ensureExistingFilesIndexed() {
+        if (!indexInitialized.compareAndSet(false, true)) return
         runCatching {
             val files = thumbnailDir.listFiles() ?: return@runCatching
-            val legacyName = "$tabId.jpg"
-            val prefix = "${tabId}_"
             for (file in files) {
-                if (keepFile != null && file.absolutePath == keepFile.absolutePath) continue
-                if (file.name == legacyName || (file.name.startsWith(prefix) && file.name.endsWith(".jpg"))) {
-                    file.delete()
+                if (!file.isFile || !file.name.endsWith(".jpg")) continue
+                val stem = file.name.removeSuffix(".jpg")
+                val separatorIdx = stem.lastIndexOf('_')
+                val tabId = if (separatorIdx > 0) {
+                    // Filenames are `<tabId>_<timestamp>_<seq>.jpg`; split before timestamp when present.
+                    val prefixBeforeSeq = stem.substring(0, separatorIdx)
+                    val timestampIdx = prefixBeforeSeq.lastIndexOf('_')
+                    if (timestampIdx > 0) prefixBeforeSeq.substring(0, timestampIdx) else stem
+                } else {
+                    stem
                 }
+                knownPathsByTab.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }
+                    .add(file.absolutePath)
+            }
+        }
+    }
+
+    private fun deleteThumbnailsForTab(tabId: String, keepFile: File?) {
+        runCatching {
+            val tracked = knownPathsByTab[tabId]
+            val keepPath = keepFile?.absolutePath
+            if (tracked != null) {
+                val iterator = tracked.iterator()
+                while (iterator.hasNext()) {
+                    val path = iterator.next()
+                    if (keepPath != null && path == keepPath) continue
+                    File(path).delete()
+                    iterator.remove()
+                }
+                if (tracked.isEmpty() && keepPath == null) {
+                    knownPathsByTab.remove(tabId)
+                }
+            }
+            val legacyFile = File(thumbnailDir, "$tabId.jpg")
+            if (keepPath != legacyFile.absolutePath && legacyFile.exists()) {
+                legacyFile.delete()
             }
         }
     }
@@ -143,5 +200,6 @@ internal class TabThumbnailStore @Inject constructor(
         const val THUMBNAIL_DIR_NAME = "tab_thumbnails"
         const val MAX_THUMBNAIL_WIDTH_PX = 540
         const val JPEG_QUALITY = 82
+        const val MAX_PARALLEL_IO = 3
     }
 }

@@ -135,7 +135,7 @@ internal fun SiteSettingsScreen(
                                     colors = itemColors,
                                     contentPadding = SettingsSegmentedContentPadding,
                                     leadingContent = {
-                                        SettingsIconBadge(iconRes = permission.iconRes())
+                                        SettingsIconBadge(iconRes = permission.allowIconRes())
                                     },
                                     supportingContent = {
                                         Text(text = stringResource(policy.labelRes()))
@@ -150,30 +150,6 @@ internal fun SiteSettingsScreen(
             }
         }
     }
-}
-
-private fun SitePermissionSettings.policyFor(
-    permission: ConfigurableSitePermission,
-): GlobalPermissionPolicy = when (permission) {
-    ConfigurableSitePermission.CAMERA -> camera
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> crossSiteCookies
-    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> localNetworkDevices
-    ConfigurableSitePermission.LOCATION -> location
-    ConfigurableSitePermission.MICROPHONE -> microphone
-    ConfigurableSitePermission.NOTIFICATIONS -> notifications
-    ConfigurableSitePermission.PERSISTENT_STORAGE -> persistentStorage
-    ConfigurableSitePermission.DRM_CONTENT -> drmContent
-}
-
-private fun ConfigurableSitePermission.iconRes(): Int = when (this) {
-    ConfigurableSitePermission.CAMERA -> LoreIcons.VideoFilled
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookiesFilled
-    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> LoreIcons.RouterFilled
-    ConfigurableSitePermission.LOCATION -> LoreIcons.LocationFilled
-    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicrophoneFilled
-    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.BellFilled
-    ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.DatabaseFilled
-    ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VideoClipFilled
 }
 
 @ThemePreviews
