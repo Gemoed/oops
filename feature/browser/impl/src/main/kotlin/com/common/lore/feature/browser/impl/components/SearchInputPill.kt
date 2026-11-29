@@ -114,10 +114,22 @@ internal fun SearchInputPill(
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
 ) {
-    val pillContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val pillContainerColor = if (isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
     val colors = TextFieldDefaults.tonalColors().copy(
         focusedContainerColor = pillContainerColor,
         unfocusedContainerColor = pillContainerColor,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
     val showPageActions = pageActions != null && !isEditing
@@ -271,6 +283,11 @@ internal fun SearchInputPill(
                                 Icon(
                                     painter = painterResource(toggleIcon),
                                     contentDescription = toggleDescription,
+                                    tint = if (isPrivate) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                         }

@@ -728,7 +728,7 @@ internal fun SearchSheetSuggestionsContent(
                                     tint = if (contentState.isPrivate) {
                                         MaterialTheme.colorScheme.tertiary
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.primary
                                     },
                                 )
                             },
@@ -797,7 +797,11 @@ private fun SearchSheetListItem(
             .padding(horizontal = 16.dp),
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         leadingContent = leadingContent,
         supportingContent = subtitle?.let { text ->
