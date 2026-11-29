@@ -217,11 +217,11 @@ private fun SearchEngineId.iconRes(): Int = when (this) {
 private fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {
     SearchEngineId.GOOGLE,
     SearchEngineId.DUCKDUCKGO,
+    SearchEngineId.KAGI,
     SearchEngineId.BRAVE,
     SearchEngineId.PERPLEXITY,
     -> true
 
-    SearchEngineId.KAGI,
     SearchEngineId.CUSTOM,
     -> false
 }
