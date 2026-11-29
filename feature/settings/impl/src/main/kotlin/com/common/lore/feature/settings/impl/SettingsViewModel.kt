@@ -249,6 +249,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onToggleAutoOpenKeyboardOnLaunch(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setAutoOpenKeyboardOnLaunch(enabled)
+        }
+    }
+
     fun onSelectAppIcon(variant: AppIconVariant) {
         viewModelScope.launch {
             userDataRepository.setAppIcon(variant)

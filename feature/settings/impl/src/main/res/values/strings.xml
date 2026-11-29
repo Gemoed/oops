@@ -143,6 +143,8 @@
     <string name="feature_settings_impl_show_clipboard_suggestions_subtitle">Suggest copied links when you open the address bar</string>
     <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
     <string name="feature_settings_impl_autocomplete_urls_subtitle">Automatically complete matching domains as you type</string>
+    <string name="feature_settings_impl_auto_open_keyboard">Auto-open keyboard</string>
+    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open search and keyboard automatically when launching Lore</string>
 
     <!-- Customize -->
     <string name="feature_settings_impl_section_customize">Customize</string>

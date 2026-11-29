@@ -83,6 +83,8 @@ interface UserDataRepository {
 
     suspend fun setAutocompleteUrls(enabled: Boolean)
 
+    suspend fun setAutoOpenKeyboardOnLaunch(enabled: Boolean)
+
     suspend fun setAppIcon(variant: AppIconVariant)
 
     suspend fun setPullToRefreshEnabled(enabled: Boolean)

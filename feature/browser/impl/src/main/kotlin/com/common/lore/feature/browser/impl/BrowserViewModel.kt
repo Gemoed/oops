@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -133,6 +134,7 @@ class BrowserViewModel @Inject constructor(
     private val searchDraft = MutableStateFlow<SearchDraft?>(null)
     private val isPageOptionsOpen = MutableStateFlow(false)
     private var latestUserData = UserData()
+    private var coldLaunchHandled = false
 
     val externalUriEvents: Flow<BrowserExternalUriEvent> = controller.externalUriEvents
     val userMessages: Flow<String> = controller.userMessages
@@ -141,10 +143,11 @@ class BrowserViewModel @Inject constructor(
         .map { it.currentUrl }
         .distinctUntilChanged()
         .flatMapLatest { url -> bookmarkRepository.isBookmarked(url) }
+        .onStart { emit(false) }
 
     private val sheetSuggestionsFlow: Flow<Pair<SearchDraft?, AddressBarSuggestionsResult>> = combine(
         searchDraft,
-        userDataRepository.userData,
+        userDataRepository.userData.onStart { emit(latestUserData) },
     ) { draft, userData ->
         draft to userData
     }.flatMapLatest { (draft, userData) ->
@@ -155,7 +158,9 @@ class BrowserViewModel @Inject constructor(
                 query = draft.query,
                 isPrivate = draft.isPrivate,
                 userData = userData,
-            ).map { suggestions -> draft to suggestions }
+            )
+                .map { suggestions -> draft to suggestions }
+                .onStart { emit(draft to AddressBarSuggestionsResult()) }
         }
     }
 
@@ -163,7 +168,7 @@ class BrowserViewModel @Inject constructor(
         controller.sessionState,
         controller.tabsState,
         controller.interactionRequest,
-        userDataRepository.userData,
+        userDataRepository.userData.onStart { emit(latestUserData) },
     ) { session, tabsSnapshot, interaction, userData ->
         latestUserData = userData
         BrowserCoreInputs(session, tabsSnapshot, interaction, userData)
@@ -173,7 +178,7 @@ class BrowserViewModel @Inject constructor(
         sheetSuggestionsFlow,
         isPageOptionsOpen,
         isCurrentPageBookmarkedFlow,
-        bookmarkRepository.observeBookmarks(),
+        bookmarkRepository.observeBookmarks().onStart { emit(emptyList()) },
     ) { (draft, suggestions), pageOptionsOpen, isBookmarked, bookmarks ->
         BrowserOverlayInputs(draft, pageOptionsOpen, isBookmarked, suggestions, bookmarks)
     }
@@ -223,9 +228,50 @@ class BrowserViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BrowserUiState.Active(),
+        started = SharingStarted.Eagerly,
+        initialValue = initialActiveStateFromController(),
     )
+
+    private fun initialActiveStateFromController(): BrowserUiState.Active {
+        val tabsSnapshot = controller.tabsState.value
+        val session = controller.sessionState.value
+        val userData = latestUserData
+        val partitioned = getPartitionedTabs(
+            snapshot = tabsSnapshot,
+            autoArchiveDuration = userData.autoArchiveDuration,
+        )
+        val hasOpenTabs = partitioned.activeTabs.isNotEmpty() || partitioned.privateTabs.isNotEmpty()
+        val currentModeTabs = if (session.isPrivate) {
+            partitioned.privateTabs
+        } else {
+            partitioned.activeTabs
+        }
+        val tabPreviews = selectBottomBarPreviews(
+            tabs = currentModeTabs,
+            selectedTabId = partitioned.selectedTabId,
+        )
+        return BrowserUiState.Active(
+            session = session,
+            selectedTabId = tabsSnapshot.selectedTabId,
+            activeInteraction = controller.interactionRequest.value,
+            hasOpenTabs = hasOpenTabs,
+            activeTabCount = currentModeTabs.size,
+            tabPreviews = tabPreviews,
+            hasActivePage = hasOpenTabs && session.currentUrl.isNotBlank(),
+            pullToRefreshEnabled = userData.pullToRefreshEnabled,
+            scrollToHideToolbarEnabled = userData.scrollToHideToolbarEnabled,
+            swipeAddressBarToSwitchTabsEnabled = userData.swipeAddressBarToSwitchTabsEnabled,
+            openLinksInAppsMode = userData.openLinksInAppsMode,
+        )
+    }
+
+    fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean) {
+        if (coldLaunchHandled) return
+        coldLaunchHandled = true
+        if (shouldAutoOpen && searchDraft.value == null) {
+            onOpenNewTabSearch()
+        }
+    }
 
     fun onOpenNewTabSearch() {
         isPageOptionsOpen.value = false

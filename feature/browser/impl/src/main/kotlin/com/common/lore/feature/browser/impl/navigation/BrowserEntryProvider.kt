@@ -25,6 +25,7 @@ import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.impl.BrowserRoute
 import com.common.lore.feature.browser.impl.BrowserViewModel
+import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
 
 /**
  * Registers the single-session browser screen in Navigation 3's [EntryProviderScope].
@@ -38,6 +39,8 @@ fun EntryProviderScope<NavKey>.browserEntry(
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
     useExternalBottomChrome: Boolean = false,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
+    postSplashEntryMode: PostSplashEntryMode = PostSplashEntryMode.NONE,
+    onPostSplashEntryFinished: () -> Unit = {},
     sharedViewModel: BrowserViewModel? = null,
 ) {
     entry<BrowserNavKey> {
@@ -53,6 +56,8 @@ fun EntryProviderScope<NavKey>.browserEntry(
                     onShowSnackbar = { message -> onShowSnackbar(message, null) },
                     useExternalBottomChrome = useExternalBottomChrome,
                     bottomBarScrollBehavior = bottomBarScrollBehavior,
+                    postSplashEntryMode = postSplashEntryMode,
+                    onPostSplashEntryFinished = onPostSplashEntryFinished,
                     viewModel = sharedViewModel,
                 )
             } else {
@@ -64,6 +69,8 @@ fun EntryProviderScope<NavKey>.browserEntry(
                     onShowSnackbar = { message -> onShowSnackbar(message, null) },
                     useExternalBottomChrome = useExternalBottomChrome,
                     bottomBarScrollBehavior = bottomBarScrollBehavior,
+                    postSplashEntryMode = postSplashEntryMode,
+                    onPostSplashEntryFinished = onPostSplashEntryFinished,
                 )
             }
         }

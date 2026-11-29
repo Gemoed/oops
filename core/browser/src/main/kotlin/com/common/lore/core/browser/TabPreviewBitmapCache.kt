@@ -102,6 +102,11 @@ object TabPreviewBitmapCache {
         return current
     }
 
+    suspend fun prewarmFromDisk(tabId: String, thumbnailPath: String?) {
+        if (tabId.isBlank() || thumbnailPath.isNullOrBlank()) return
+        warmFromDisk(tabId, thumbnailPath)
+    }
+
     private suspend fun warmFromDisk(tabId: String, path: String) {
         if (get(tabId) != null) return
         val decoded = withContext(Dispatchers.IO) {

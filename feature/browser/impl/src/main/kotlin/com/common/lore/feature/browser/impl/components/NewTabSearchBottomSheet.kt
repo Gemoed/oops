@@ -47,6 +47,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -236,6 +238,7 @@ internal fun rememberSearchInputController(
  * Displays a search/URL pill with an optional right-side Private Mode toggle and a swipe-to-delete
  * browsing history list directly beneath it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewTabSearchBottomSheet(
     state: SearchSheetState,
@@ -250,6 +253,8 @@ internal fun NewTabSearchBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmit,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    startExpanded: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -267,7 +272,7 @@ internal fun NewTabSearchBottomSheet(
         onClearQuery = onClearQuery,
     )
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(focusRequester) {
         if (!isInspectionMode) {
             focusRequester.requestFocus()
             keyboardController?.show()
@@ -287,6 +292,8 @@ internal fun NewTabSearchBottomSheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = sheetContainerColor,
+        scrimColor = scrimColor,
+        startExpanded = startExpanded,
         modifier = modifier,
     ) {
         SearchInputPill(

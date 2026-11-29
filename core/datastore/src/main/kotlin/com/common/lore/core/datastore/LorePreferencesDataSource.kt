@@ -115,6 +115,11 @@ class LorePreferencesDataSource @Inject constructor(
                 true
             },
             autocompleteUrls = if (it.hasAutocompleteUrls()) it.autocompleteUrls else true,
+            autoOpenKeyboardOnLaunch = if (it.hasAutoOpenKeyboardOnLaunch()) {
+                it.autoOpenKeyboardOnLaunch
+            } else {
+                true
+            },
             appIcon = when (it.appIcon) {
                 null,
                 AppIconProto.APP_ICON_UNSPECIFIED,
@@ -332,6 +337,12 @@ class LorePreferencesDataSource @Inject constructor(
     suspend fun setAutocompleteUrls(enabled: Boolean) {
         userPreferences.updateData {
             it.copy { autocompleteUrls = enabled }
+        }
+    }
+
+    suspend fun setAutoOpenKeyboardOnLaunch(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { autoOpenKeyboardOnLaunch = enabled }
         }
     }
 

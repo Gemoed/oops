@@ -28,6 +28,9 @@ import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.TrackingProtectionLevel
+import com.common.lore.core.model.data.UserData
+import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
+import com.common.lore.ui.resolveColdLaunchEntryMode
 import com.common.lore.util.ExternalIntentHandler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +98,42 @@ class MainActivityIntentTest {
 
         assertFalse(handled)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `resolveColdLaunchEntryMode honors autoOpenKeyboard, external ACTION_VIEW bypass, and single-shot guard`() {
+        assertEquals(
+            PostSplashEntryMode.AUTO_OPEN_SEARCH,
+            resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = false,
+                hasExternalViewIntentOnLaunch = false,
+                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+            ),
+        )
+        assertEquals(
+            PostSplashEntryMode.DIRECT_LANDING,
+            resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = false,
+                hasExternalViewIntentOnLaunch = true,
+                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+            ),
+        )
+        assertEquals(
+            PostSplashEntryMode.DIRECT_LANDING,
+            resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = false,
+                hasExternalViewIntentOnLaunch = false,
+                startupUserData = UserData(autoOpenKeyboardOnLaunch = false),
+            ),
+        )
+        assertEquals(
+            null,
+            resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = true,
+                hasExternalViewIntentOnLaunch = false,
+                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+            ),
+        )
     }
 
     private class FakeIntentBrowserController(

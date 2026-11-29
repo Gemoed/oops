@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.common.lore.R
 import com.common.lore.core.designsystem.theme.LoreBackground
+import com.common.lore.core.model.data.UserData
 import com.common.lore.core.navigation.toKeyedEntries
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -70,6 +72,8 @@ import com.common.lore.feature.browser.impl.BrowserPersistentChromeHost
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.BrowserViewModel
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
+import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
+import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
 import com.common.lore.feature.browser.impl.navigation.browserEntry
 import com.common.lore.feature.history.api.BookmarksNavKey
 import com.common.lore.feature.history.api.HistoryNavKey
@@ -83,6 +87,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
+ * Resolves the one-shot post-splash launch transition mode on cold start.
+ */
+internal fun resolveColdLaunchEntryMode(
+    hasConsumedColdLaunch: Boolean,
+    hasExternalViewIntentOnLaunch: Boolean,
+    startupUserData: UserData?,
+): PostSplashEntryMode? {
+    if (hasConsumedColdLaunch || startupUserData == null) return null
+    return when {
+        hasExternalViewIntentOnLaunch -> PostSplashEntryMode.DIRECT_LANDING
+        startupUserData.autoOpenKeyboardOnLaunch -> PostSplashEntryMode.AUTO_OPEN_SEARCH
+        else -> PostSplashEntryMode.DIRECT_LANDING
+    }
+}
+
+/**
  * Root Compose shell hosting Navigation 3 [NavDisplay] inside [SharedTransitionLayout] alongside
  * the persistent bottom chrome and shared new-tab search sheet overlay.
  */
@@ -92,12 +112,30 @@ fun LoreApp(
     appState: LoreAppState,
     modifier: Modifier = Modifier,
     externalLinkOpenedEvents: Flow<Unit> = emptyFlow(),
+    startupUserData: UserData? = null,
+    hasExternalViewIntentOnLaunch: Boolean = false,
 ) {
     LoreBackground(modifier = modifier) {
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val notConnectedMessage = stringResource(R.string.not_connected)
         val browserViewModel: BrowserViewModel = hiltViewModel()
+
+        var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
+        var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
+        val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
+            hasConsumedColdLaunch = hasConsumedColdLaunch,
+            hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
+            startupUserData = startupUserData,
+        )
+        if (resolvedColdLaunchMode != null) {
+            hasConsumedColdLaunch = true
+            postSplashEntryMode = resolvedColdLaunchMode
+            browserViewModel.prepareColdLaunchSearchSheetIfNeeded(
+                shouldAutoOpen = resolvedColdLaunchMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
+            )
+        }
+
         val browserUiState by browserViewModel.uiState.collectAsStateWithLifecycle()
         val browserActiveState = browserUiState as? BrowserUiState.Active
         val currentKey = appState.navigationState.currentKey
@@ -115,8 +153,20 @@ fun LoreApp(
             null
         }
 
+        LaunchedEffect(postSplashEntryMode, browserActiveState?.searchSheet) {
+            if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH &&
+                browserActiveState?.searchSheet == null
+            ) {
+                postSplashEntryMode = PostSplashEntryMode.NONE
+            }
+        }
+
         LaunchedEffect(externalLinkOpenedEvents, appState) {
             externalLinkOpenedEvents.collect {
+                browserViewModel.onDismissSearchSheet()
+                if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
+                    postSplashEntryMode = PostSplashEntryMode.NONE
+                }
                 if (appState.navigationState.currentKey != BrowserNavKey) {
                     appState.navigator.navigate(BrowserNavKey)
                 }
@@ -177,6 +227,16 @@ fun LoreApp(
                                 onShowSnackbar = showSnackbar,
                                 useExternalBottomChrome = true,
                                 bottomBarScrollBehavior = bottomBarScrollBehavior,
+                                postSplashEntryMode = if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
+                                    PostSplashEntryMode.DIRECT_LANDING
+                                } else {
+                                    PostSplashEntryMode.NONE
+                                },
+                                onPostSplashEntryFinished = {
+                                    if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
+                                        postSplashEntryMode = PostSplashEntryMode.NONE
+                                    }
+                                },
                                 sharedViewModel = browserViewModel,
                             )
                             tabsEntry(
@@ -250,6 +310,13 @@ fun LoreApp(
                             },
                         )
 
+                        if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
+                            PostSplashEntryOverlay(
+                                mode = PostSplashEntryMode.AUTO_OPEN_SEARCH,
+                                onDirectLandingFinished = {},
+                            )
+                        }
+
                         BrowserPersistentChromeHost(
                             viewModel = browserViewModel,
                             isBrowserRoute = isBrowserRoute,
@@ -262,6 +329,7 @@ fun LoreApp(
                                     appState.navigator.goBack()
                                 }
                             },
+                            isColdLaunchSearchGlowActive = postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
                         )
 
                         AnimatedVisibility(

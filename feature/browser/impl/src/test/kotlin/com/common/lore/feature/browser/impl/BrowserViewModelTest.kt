@@ -108,6 +108,69 @@ class BrowserViewModelTest {
     }
 
     @Test
+    fun `initial state seeds hasOpenTabs synchronously when controller already holds restored tabs`() = runTest {
+        val now = System.currentTimeMillis()
+        val preRestoredController = FakeBrowserController().apply {
+            tabs.value = BrowserTabsSnapshot(
+                tabs = listOf(
+                    TabSummary(
+                        id = "restored-1",
+                        url = "https://example.org",
+                        title = "Example",
+                        createdAtEpochMs = now,
+                        lastAccessedAtEpochMs = now,
+                    ),
+                ),
+                selectedTabId = "restored-1",
+            )
+            state.value = BrowserSessionState(
+                currentUrl = "https://example.org",
+                title = "Example",
+                hasPaintedFirstFrame = false,
+            )
+        }
+        val preRestoredVm = BrowserViewModel(
+            controller = preRestoredController,
+            resolveNavigationInput = ResolveNavigationInputUseCase(),
+            getPartitionedTabs = GetPartitionedTabsUseCase(),
+            getAddressBarSuggestions = GetAddressBarSuggestionsUseCase(
+                recentSearchRepository = recentSearchRepository,
+                historyRepository = historyRepository,
+                domainAutocompleteRepository = DomainAutocompleteRepository(),
+            ),
+            bookmarkRepository = bookmarkRepository,
+            historyRepository = historyRepository,
+            recentSearchRepository = recentSearchRepository,
+            userDataRepository = userDataRepository,
+        )
+
+        val frameOneState = assertIs<BrowserUiState.Active>(preRestoredVm.uiState.value)
+        assertTrue(frameOneState.hasOpenTabs)
+        assertTrue(frameOneState.hasActivePage)
+        assertEquals("restored-1", frameOneState.selectedTabId)
+        assertEquals(1, frameOneState.activeTabCount)
+        assertFalse(frameOneState.session.hasPaintedFirstFrame)
+    }
+
+    @Test
+    fun `prepareColdLaunchSearchSheetIfNeeded opens search sheet once and respects shouldAutoOpen`() = runTest {
+        controller.state.value = BrowserSessionState(currentUrl = "https://priv.test", isPrivate = true)
+
+        viewModel.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = true)
+
+        val opened = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals(SearchSheetTarget.NEW_TAB, opened.target)
+        assertTrue(opened.isPrivate)
+
+        // Dismissing and calling prepareColdLaunchSearchSheetIfNeeded again (warm resume) is a no-op
+        viewModel.onDismissSearchSheet()
+        assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+
+        viewModel.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = true)
+        assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+    }
+
+    @Test
     fun `activeTabCount counts active tabs and excludes archived tabs`() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()

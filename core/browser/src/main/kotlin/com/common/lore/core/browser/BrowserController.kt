@@ -93,6 +93,7 @@ interface BrowserController {
     fun clearFindInPage()
 
     // Memory & lifecycle hooks (Phase 2)
+    fun warmUp() = Unit
     fun trimMemory(level: Int)
     fun flushActiveSessionState()
     fun captureActiveThumbnail()

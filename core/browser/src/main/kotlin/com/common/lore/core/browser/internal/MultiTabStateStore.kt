@@ -265,6 +265,7 @@ internal class MultiTabStateStore(
                 sessionState = BrowserSessionState(
                     currentUrl = tab.url,
                     title = tab.title,
+                    hasPaintedFirstFrame = tab.url.isBlank(),
                 ),
             )
         }

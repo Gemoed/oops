@@ -56,6 +56,8 @@ internal fun LoreBottomSheet(
     modifier: Modifier = Modifier,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    startExpanded: Boolean = false,
     handleBackPress: Boolean = true,
     fillMaxHeightFraction: Float? = 0.7f,
     shape: Shape = MaterialTheme.shapes.extraLargeIncreased.copy(
@@ -67,7 +69,7 @@ internal fun LoreBottomSheet(
     val sheetColumnModifier = Modifier
         .fillMaxWidth()
         .animateContentSize(
-            animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+            animationSpec = tween(durationMillis = 220, easing = BrowserStandardEasing),
         )
         .then(
             if (fillMaxHeightFraction != null) {
@@ -102,7 +104,7 @@ internal fun LoreBottomSheet(
     }
 
     val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
+        initialValue = if (startExpanded) SheetValue.Expanded else SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
 
@@ -113,6 +115,7 @@ internal fun LoreBottomSheet(
         shape = shape,
         containerColor = containerColor,
         contentColor = contentColor,
+        scrimColor = scrimColor,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = handleBackPress),

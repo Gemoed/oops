@@ -118,6 +118,7 @@ internal class LoreNavigationDelegate(
             val failingUrl = uri ?: state.currentUrl
             state.copy(
                 isLoading = false,
+                hasPaintedFirstFrame = true,
                 error = BrowserError(
                     failingUrl = failingUrl,
                     type = errorType,
