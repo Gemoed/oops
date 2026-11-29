@@ -20,113 +20,95 @@ import com.common.lore.core.designsystem.R
 
 /**
  * Lore icons referenced throughout the design system and feature modules.
- * All icons are backed by local vector drawable resource IDs (`ic_*`).
+ * All icons are backed by local vector drawable resource IDs.
  */
 object LoreIcons {
     @DrawableRes
-    val Add = R.drawable.ic_add
+    val Anonymous = R.drawable.core_designsystem_ic_anonymous
 
     @DrawableRes
-    val AlertFilled = R.drawable.ic_alert_filled
+    val AnonymousFilled = R.drawable.core_designsystem_ic_anonymous_filled
 
     @DrawableRes
-    val AlertOffFilled = R.drawable.ic_alert_off_filled
+    val ArchiveFilled = R.drawable.core_designsystem_ic_archive_filled
 
     @DrawableRes
-    val ArchiveFilled = R.drawable.ic_archive_filled
+    val ArrowRotateClockwise = R.drawable.core_designsystem_ic_arrow_rotate_clockwise
 
     @DrawableRes
-    val ArchiveSettingsFilled = R.drawable.ic_archive_settings_filled
+    val ArrowsZoom = R.drawable.core_designsystem_ic_arrows_zoom
 
     @DrawableRes
-    val ArrowClockwise = R.drawable.ic_arrow_clockwise
+    val BellFilled = R.drawable.core_designsystem_ic_bell_filled
 
     @DrawableRes
-    val BroomFilled = R.drawable.ic_broom_filled
+    val BellOffFilled = R.drawable.core_designsystem_ic_bell_off_filled
 
     @DrawableRes
-    val Check = R.drawable.ic_check
+    val BrowserTabsFilled = R.drawable.core_designsystem_ic_browser_tabs_filled
 
     @DrawableRes
-    val ChevronDown = R.drawable.ic_chevron_down
+    val BroomFilled = R.drawable.core_designsystem_ic_broom_filled
 
     @DrawableRes
-    val ChevronLeft = R.drawable.ic_chevron_left
+    val BroomSparkleFilled = R.drawable.core_designsystem_ic_broom_sparkle_filled
 
     @DrawableRes
-    val ChevronRight = R.drawable.ic_chevron_right
+    val ChainLink = R.drawable.core_designsystem_ic_chain_link
 
     @DrawableRes
-    val ChevronUp = R.drawable.ic_chevron_up
+    val Checkmark = R.drawable.core_designsystem_ic_checkmark
 
     @DrawableRes
-    val ClockFilled = R.drawable.ic_clock_filled
+    val ChevronDown = R.drawable.core_designsystem_ic_chevron_down
 
     @DrawableRes
-    val ColorFilled = R.drawable.ic_color_filled
+    val ChevronLeft = R.drawable.core_designsystem_ic_chevron_left
 
     @DrawableRes
-    val ContentSettingsFilled = R.drawable.ic_content_settings_filled
+    val ChevronRight = R.drawable.core_designsystem_ic_chevron_right
 
     @DrawableRes
-    val CookieFilled = R.drawable.ic_cookie_filled
+    val ChevronUp = R.drawable.core_designsystem_ic_chevron_up
 
     @DrawableRes
-    val Copy = R.drawable.ic_copy
+    val CircleInfo = R.drawable.core_designsystem_ic_circle_info
 
     @DrawableRes
-    val DatabaseFilled = R.drawable.ic_database_filled
+    val CircleInfoFilled = R.drawable.core_designsystem_ic_circle_info_filled
 
     @DrawableRes
-    val Delete = R.drawable.ic_delete
+    val CirclePlaceholderOff = R.drawable.core_designsystem_ic_circle_placeholder_off
 
     @DrawableRes
-    val DeleteFilled = R.drawable.ic_delete_filled
+    val CircleX = R.drawable.core_designsystem_ic_circle_x
 
     @DrawableRes
-    val Desktop = R.drawable.ic_desktop
+    val CookiesFilled = R.drawable.core_designsystem_ic_cookies_filled
 
     @DrawableRes
-    val Dismiss = R.drawable.ic_dismiss
+    val Cross = R.drawable.core_designsystem_ic_cross
 
     @DrawableRes
-    val DismissCircleFilled = R.drawable.ic_dismiss_circle_filled
+    val DatabaseFilled = R.drawable.core_designsystem_ic_database_filled
 
     @DrawableRes
-    val ExpandLess = R.drawable.ic_chevron_up
+    val FormsCircleSquareFilled = R.drawable.core_designsystem_ic_forms_circle_square_filled
 
     @DrawableRes
-    val GlobeFilled = R.drawable.ic_globe_filled
+    val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
 
     @DrawableRes
-    val HandDrawFilled = R.drawable.ic_hand_draw_filled
-
-    @DrawableRes
-    val ImageShadowFilled = R.drawable.ic_image_shadow_filled
-
-    @DrawableRes
-    val Incognito = R.drawable.ic_incognito
-
-    @DrawableRes
-    val IncognitoFilled = R.drawable.ic_incognito_filled
-
-    @DrawableRes
-    val Info = R.drawable.ic_info
-
-    @DrawableRes
-    val InfoFilled = R.drawable.ic_info_filled
+    val ImagesFilled = R.drawable.core_designsystem_ic_images_filled
 
     @DrawableRes
     val LauncherPreview = R.drawable.ic_launcher_preview
 
     @DrawableRes
-    val Link = R.drawable.ic_link
+    val LocationFilled = R.drawable.core_designsystem_ic_location_filled
 
     @DrawableRes
-    val LocationFilled = R.drawable.ic_location_filled
-
-    @DrawableRes
-    val LocationOffFilled = R.drawable.ic_location_off_filled
+    val LocationOffFilled = R.drawable.core_designsystem_ic_location_off_filled
 
     @DrawableRes
     val LogoBrave = R.drawable.logo_brave
@@ -144,104 +126,107 @@ object LoreIcons {
     val LogoPerplexity = R.drawable.logo_perplexity
 
     @DrawableRes
-    val MicFilled = R.drawable.ic_mic_filled
+    val MagnifyingGlass = R.drawable.core_designsystem_ic_magnifying_glass
 
     @DrawableRes
-    val MicOffFilled = R.drawable.ic_mic_off_filled
+    val MicrophoneFilled = R.drawable.core_designsystem_ic_microphone_filled
 
     @DrawableRes
-    val OpenFilled = R.drawable.ic_open_filled
+    val MicrophoneOffFilled = R.drawable.core_designsystem_ic_microphone_off_filled
 
     @DrawableRes
-    val Pin = R.drawable.ic_pin
+    val Minus = R.drawable.core_designsystem_ic_minus
 
     @DrawableRes
-    val PinFilled = R.drawable.ic_pin_filled
+    val MuteFilled = R.drawable.core_designsystem_ic_mute_filled
 
     @DrawableRes
-    val PlayCircleFilled = R.drawable.ic_play_circle_filled
+    val PageSearch = R.drawable.core_designsystem_ic_page_search
 
     @DrawableRes
-    val PlayCircleHintHalfFilled = R.drawable.ic_play_circle_hint_half_filled
+    val PaintBrushFilled = R.drawable.core_designsystem_ic_paint_brush_filled
 
     @DrawableRes
-    val ProhibitedFilled = R.drawable.ic_prohibited_filled
+    val Pin = R.drawable.core_designsystem_ic_pin
 
     @DrawableRes
-    val RouterFilled = R.drawable.ic_router_filled
+    val PinFilled = R.drawable.core_designsystem_ic_pin_filled
 
     @DrawableRes
-    val RouterOffFilled = R.drawable.ic_router_off_filled
+    val PlayCircleFilled = R.drawable.core_designsystem_ic_play_circle_filled
 
     @DrawableRes
-    val ScreenSearch = R.drawable.ic_screen_search
+    val PlayCircleHintHalfFilled = R.drawable.core_designsystem_ic_play_circle_hint_half_filled
 
     @DrawableRes
-    val Search = R.drawable.ic_search
+    val PlayFilled = R.drawable.core_designsystem_ic_play_filled
 
     @DrawableRes
-    val SearchSparkleFilled = R.drawable.ic_search_sparkle_filled
+    val Plus = R.drawable.core_designsystem_ic_plus
 
     @DrawableRes
-    val ServerFilled = R.drawable.ic_server_filled
+    val PointerFilled = R.drawable.core_designsystem_ic_pointer_filled
 
     @DrawableRes
-    val SettingsFilled = R.drawable.ic_settings_filled
+    val RouterFilled = R.drawable.core_designsystem_ic_router_filled
 
     @DrawableRes
-    val ShapesFilled = R.drawable.ic_shapes_filled
+    val RouterOffFilled = R.drawable.core_designsystem_ic_router_off_filled
 
     @DrawableRes
-    val ShareAndroid = R.drawable.ic_share_android
+    val SearchIntelligence = R.drawable.core_designsystem_ic_search_intelligence
 
     @DrawableRes
-    val ShieldFilled = R.drawable.ic_shield_filled
+    val Server1Filled = R.drawable.core_designsystem_ic_database_filled
 
     @DrawableRes
-    val ShieldCheckmarkFilled = R.drawable.ic_shield_checkmark_filled
+    val ServerFilled = R.drawable.core_designsystem_ic_server_filled
 
     @DrawableRes
-    val ShieldDismissFilled = R.drawable.ic_shield_dismiss_filled
+    val SettingsGearFilled = R.drawable.core_designsystem_ic_settings_gear_filled
 
     @DrawableRes
-    val ShieldLockFilled = R.drawable.ic_shield_lock_filled
+    val SettingsSliderHorFilled = R.drawable.core_designsystem_ic_settings_slider_hor_filled
 
     @DrawableRes
-    val Speaker2Filled = R.drawable.ic_speaker_2_filled
+    val ShareAndroid = R.drawable.core_designsystem_ic_share_android
 
     @DrawableRes
-    val SpeakerOffFilled = R.drawable.ic_speaker_off_filled
+    val ShieldCheckFilled = R.drawable.core_designsystem_ic_shield_check_filled
 
     @DrawableRes
-    val Subtract = R.drawable.ic_subtract
+    val ShieldFilled = R.drawable.core_designsystem_ic_shield_filled
 
     @DrawableRes
-    val TabDesktopFilled = R.drawable.ic_tab_desktop_filled
+    val SquareArrowTopRight = R.drawable.core_designsystem_ic_square_arrow_top_right
 
     @DrawableRes
-    val VideoClipFilled = R.drawable.ic_video_clip_filled
+    val StudioDisplay = R.drawable.core_designsystem_ic_studio_display
 
     @DrawableRes
-    val VideoClipOffFilled = R.drawable.ic_video_clip_off_filled
+    val TrashCan = R.drawable.core_designsystem_ic_trash_can
 
     @DrawableRes
-    val VideoClipWandFilled = R.drawable.ic_video_clip_wand_filled
+    val TrashPermanently = R.drawable.core_designsystem_ic_trash_permanently
 
     @DrawableRes
-    val VideoFilled = R.drawable.ic_video_filled
+    val VideoClipFilled = R.drawable.core_designsystem_ic_video_clip_filled
 
     @DrawableRes
-    val VideoOffFilled = R.drawable.ic_video_off_filled
+    val VideoClipOffFilled = R.drawable.core_designsystem_ic_video_clip_off_filled
 
     @DrawableRes
-    val WifiFilled = R.drawable.ic_wifi_filled
+    val VideoClipWandFilled = R.drawable.core_designsystem_ic_video_clip_wand_filled
 
     @DrawableRes
-    val WifiOffFilled = R.drawable.ic_wifi_off_filled
+    val VideoFilled = R.drawable.core_designsystem_ic_video_filled
 
     @DrawableRes
-    val WindowFilled = R.drawable.ic_window_filled
+    val VideoOffFilled = R.drawable.core_designsystem_ic_video_off_filled
 
     @DrawableRes
-    val ZoomFit = R.drawable.ic_zoom_fit
+    val VolumeFullFilled = R.drawable.core_designsystem_ic_volume_full_filled
+
+    @DrawableRes
+    val Window = R.drawable.core_designsystem_ic_window
 }

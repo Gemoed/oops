@@ -169,7 +169,11 @@ internal fun SettingsSubPageScaffold(
                 title = {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = if (isRoot) {
+                            MaterialTheme.typography.headlineMedium
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -201,7 +205,7 @@ internal fun SettingsSubPageScaffold(
                         Box(modifier = Modifier.padding(start = 4.dp, end = 8.dp)) {
                             FilledTonalIconButton(onClick = onNavigateBack) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.Dismiss),
+                                    painter = painterResource(LoreIcons.Cross),
                                     contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
                                 )
                             }
@@ -225,7 +229,7 @@ internal fun SettingsSubPageScaffold(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun settingsSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surface,
+    containerColor = MaterialTheme.colorScheme.surfaceVariant,
 )
 
 /**

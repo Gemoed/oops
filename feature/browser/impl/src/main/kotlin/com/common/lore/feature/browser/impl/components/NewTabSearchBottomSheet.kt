@@ -496,7 +496,7 @@ internal fun SearchSheetSuggestionsContent(
                                 count = 1,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = LoreIcons.Link,
+                                        icon = LoreIcons.ChainLink,
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -533,7 +533,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = contentState.searchEngineFaviconUrl,
-                                        fallbackIcon = LoreIcons.Search,
+                                        fallbackIcon = LoreIcons.MagnifyingGlass,
                                     )
                                 },
                                 onClick = { onSelectSearchSuggestion(recent.query) },
@@ -572,7 +572,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(entry.url),
-                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackIcon = LoreIcons.Window,
                                     )
                                 },
                                 onClick = { onHistoryItemClick(entry) },
@@ -592,7 +592,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(directUrl),
-                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackIcon = LoreIcons.Window,
                                         fallbackTint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -617,7 +617,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = contentState.searchEngineFaviconUrl,
-                                        fallbackIcon = LoreIcons.Search,
+                                        fallbackIcon = LoreIcons.MagnifyingGlass,
                                     )
                                 },
                                 onClick = { onSelectSearchSuggestion(recent.query) },
@@ -643,7 +643,7 @@ internal fun SearchSheetSuggestionsContent(
                                 count = contentState.searchSuggestions.size,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = LoreIcons.Search,
+                                        icon = LoreIcons.MagnifyingGlass,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
@@ -670,7 +670,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(bookmark.url),
-                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackIcon = LoreIcons.Window,
                                         fallbackTint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -699,7 +699,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = deriveFaviconUrl(entry.url),
-                                        fallbackIcon = LoreIcons.GlobeFilled,
+                                        fallbackIcon = LoreIcons.Window,
                                     )
                                 },
                                 onClick = { onHistoryItemClick(entry) },
@@ -724,7 +724,7 @@ internal fun SearchSheetSuggestionsContent(
                             count = 1,
                             leadingContent = {
                                 LeadingDrawableIcon(
-                                    icon = LoreIcons.Search,
+                                    icon = LoreIcons.MagnifyingGlass,
                                     tint = if (contentState.isPrivate) {
                                         MaterialTheme.colorScheme.tertiary
                                     } else {

@@ -186,7 +186,7 @@ internal fun ArchiveSettingsScreen(
                     expanded = expandedFab,
                     icon = {
                         Icon(
-                            painter = painterResource(LoreIcons.DeleteFilled),
+                            painter = painterResource(LoreIcons.TrashPermanently),
                             contentDescription = stringResource(R.string.feature_settings_impl_archive_clear_all),
                         )
                     },
@@ -268,7 +268,7 @@ internal fun ArchiveSettingsScreen(
                                 trailingContent = {
                                     IconButton(onClick = { onDeleteArchivedTab(tab.id) }) {
                                         Icon(
-                                            painter = painterResource(LoreIcons.Delete),
+                                            painter = painterResource(LoreIcons.TrashCan),
                                             contentDescription = stringResource(
                                                 R.string.feature_settings_impl_archive_delete,
                                             ),
@@ -352,7 +352,7 @@ private fun ArchivedTabFallbackIcon() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(LoreIcons.GlobeFilled),
+            painter = painterResource(LoreIcons.Window),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
         )

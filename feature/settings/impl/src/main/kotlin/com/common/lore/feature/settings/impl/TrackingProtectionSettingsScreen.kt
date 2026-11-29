@@ -171,7 +171,7 @@ internal fun TrackingProtectionSettingsScreen(
                                             enabled = isEnabled,
                                         ) {
                                             Icon(
-                                                painter = painterResource(LoreIcons.Info),
+                                                painter = painterResource(LoreIcons.CircleInfo),
                                                 contentDescription = stringResource(
                                                     R.string.feature_settings_impl_etp_details_action,
                                                 ),

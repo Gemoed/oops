@@ -167,11 +167,11 @@ private fun SitePermissionSettings.policyFor(
 
 private fun ConfigurableSitePermission.iconRes(): Int = when (this) {
     ConfigurableSitePermission.CAMERA -> LoreIcons.VideoFilled
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookieFilled
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookiesFilled
     ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> LoreIcons.RouterFilled
     ConfigurableSitePermission.LOCATION -> LoreIcons.LocationFilled
-    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicFilled
-    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.AlertFilled
+    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicrophoneFilled
+    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.BellFilled
     ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.DatabaseFilled
     ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VideoClipFilled
 }

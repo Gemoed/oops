@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.6749 6.37218C14.3064 6.08468 15.8618 7.17429 16.1495 8.80577L17.6261 17.1769C17.9137 18.8085 16.8241 20.3647 15.1925 20.6524L6.8214 22.128C5.1898 22.4156 3.63351 21.326 3.34581 19.6944L1.87022 11.3233C1.58277 9.69182 2.67227 8.13642 4.30382 7.84874L12.6749 6.37218ZM7.73253 15.4288C7.05398 14.9538 6.11882 15.1185 5.64366 15.797L4.88194 16.8849L5.31554 19.3478C5.4116 19.8915 5.93094 20.2542 6.47472 20.1583L12.8761 19.0294L7.73253 15.4288ZM13.5148 11.1427C13.3229 10.0549 12.2852 9.3288 11.1974 9.52061C10.1102 9.71286 9.38375 10.7497 9.5753 11.837C9.76709 12.9247 10.805 13.6516 11.8927 13.4601C12.9804 13.2682 13.7066 12.2304 13.5148 11.1427Z"
+        android:fillType="evenOdd" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.84679 4.30577C8.13447 2.67423 9.68986 1.58472 11.3214 1.87218L19.6925 3.34776C21.3241 3.63546 22.4136 5.19175 22.1261 6.82335L20.6505 15.1944C20.4873 16.1202 19.9144 16.8699 19.1525 17.2941C19.141 17.1686 19.1259 17.0424 19.1036 16.9161L17.6271 8.54503C17.1954 6.09767 14.8616 4.46309 12.4142 4.89464L7.59288 5.74425L7.84679 4.30577Z" />
+</vector>

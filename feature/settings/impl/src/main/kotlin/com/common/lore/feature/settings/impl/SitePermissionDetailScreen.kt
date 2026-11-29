@@ -176,13 +176,13 @@ internal fun SitePermissionDetailScreen(
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
                                     Icon(
-                                        painter = painterResource(LoreIcons.Info),
+                                        painter = painterResource(LoreIcons.CircleInfoFilled),
                                         contentDescription = null,
                                     )
                                 },
                                 trailingContent = {
                                     Icon(
-                                        painter = painterResource(LoreIcons.OpenFilled),
+                                        painter = painterResource(LoreIcons.SquareArrowTopRight),
                                         contentDescription = null,
                                     )
                                 },
@@ -236,23 +236,23 @@ private fun ConfigurableSitePermission.iconFor(policy: GlobalPermissionPolicy): 
 
 private fun ConfigurableSitePermission.allowIconRes(): Int = when (this) {
     ConfigurableSitePermission.CAMERA -> LoreIcons.VideoFilled
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookieFilled
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CookiesFilled
     ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> LoreIcons.RouterFilled
     ConfigurableSitePermission.LOCATION -> LoreIcons.LocationFilled
-    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicFilled
-    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.AlertFilled
+    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicrophoneFilled
+    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.BellFilled
     ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.DatabaseFilled
     ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VideoClipFilled
 }
 
 private fun ConfigurableSitePermission.blockedIconRes(): Int = when (this) {
     ConfigurableSitePermission.CAMERA -> LoreIcons.VideoOffFilled
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.ProhibitedFilled
+    ConfigurableSitePermission.CROSS_SITE_COOKIES -> LoreIcons.CirclePlaceholderOff
     ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> LoreIcons.RouterOffFilled
     ConfigurableSitePermission.LOCATION -> LoreIcons.LocationOffFilled
-    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicOffFilled
-    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.AlertOffFilled
-    ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.ProhibitedFilled
+    ConfigurableSitePermission.MICROPHONE -> LoreIcons.MicrophoneOffFilled
+    ConfigurableSitePermission.NOTIFICATIONS -> LoreIcons.BellOffFilled
+    ConfigurableSitePermission.PERSISTENT_STORAGE -> LoreIcons.CirclePlaceholderOff
     ConfigurableSitePermission.DRM_CONTENT -> LoreIcons.VideoClipOffFilled
 }
 
