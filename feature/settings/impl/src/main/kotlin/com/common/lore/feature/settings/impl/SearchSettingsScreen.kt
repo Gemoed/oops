@@ -64,6 +64,7 @@ internal fun SearchSettingsRoute(
         onToggleSearchBookmarks = viewModel::onToggleSearchBookmarks,
         onToggleAutocompleteUrls = viewModel::onToggleAutocompleteUrls,
         onToggleShowClipboardSuggestions = viewModel::onToggleShowClipboardSuggestions,
+        onToggleAutoOpenKeyboardOnLaunch = viewModel::onToggleAutoOpenKeyboardOnLaunch,
         modifier = modifier,
     )
 }
@@ -80,6 +81,7 @@ internal fun SearchSettingsScreen(
     onToggleSearchBookmarks: (Boolean) -> Unit = {},
     onToggleAutocompleteUrls: (Boolean) -> Unit,
     onToggleShowClipboardSuggestions: (Boolean) -> Unit = {},
+    onToggleAutoOpenKeyboardOnLaunch: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -193,7 +195,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBrowsingHistory(!uiState.userData.searchBrowsingHistory)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -218,7 +220,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBookmarks(!uiState.userData.searchBookmarks)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -243,7 +245,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleAutocompleteUrls(!uiState.userData.autocompleteUrls)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -268,7 +270,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleShowClipboardSuggestions(!uiState.userData.showClipboardSuggestions)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -287,6 +289,33 @@ internal fun SearchSettingsScreen(
                                 },
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_show_clipboard_suggestions))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleAutoOpenKeyboardOnLaunch(
+                                        !uiState.userData.autoOpenKeyboardOnLaunch,
+                                    )
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+                                colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_auto_open_keyboard_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.autoOpenKeyboardOnLaunch,
+                                        onCheckedChange = onToggleAutoOpenKeyboardOnLaunch,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_auto_open_keyboard))
                             }
                         }
                     }
@@ -312,6 +341,7 @@ private fun SearchSettingsScreenPreview() {
                 onToggleShowRecentSearches = {},
                 onToggleSearchBrowsingHistory = {},
                 onToggleAutocompleteUrls = {},
+                onToggleAutoOpenKeyboardOnLaunch = {},
             )
         }
     }

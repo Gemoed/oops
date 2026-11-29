@@ -91,6 +91,7 @@ class LorePreferencesDataSourceTest {
         assertTrue(defaults.showRecentSearches)
         assertFalse(defaults.searchBrowsingHistory)
         assertTrue(defaults.autocompleteUrls)
+        assertTrue(defaults.autoOpenKeyboardOnLaunch)
         assertTrue(defaults.pullToRefreshEnabled)
         assertTrue(defaults.scrollToHideToolbarEnabled)
         assertTrue(defaults.swipeAddressBarToSwitchTabsEnabled)
@@ -131,5 +132,16 @@ class LorePreferencesDataSourceTest {
         subject.setSearchEngine(SearchEngineId.DUCKDUCKGO)
         assertEquals(SearchEngineId.DUCKDUCKGO, subject.userData.first().searchEngineId)
         assertEquals("https://custom.test/search?q=%s", subject.userData.first().customSearchEngineUrl)
+    }
+
+    @Test
+    fun autoOpenKeyboardOnLaunchDefaultsTrueAndPersistsRoundTrip() = runTest {
+        assertTrue(subject.userData.first().autoOpenKeyboardOnLaunch)
+
+        subject.setAutoOpenKeyboardOnLaunch(false)
+        assertFalse(subject.userData.first().autoOpenKeyboardOnLaunch)
+
+        subject.setAutoOpenKeyboardOnLaunch(true)
+        assertTrue(subject.userData.first().autoOpenKeyboardOnLaunch)
     }
 }

@@ -90,6 +90,10 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         lorePreferencesDataSource.setAutocompleteUrls(enabled)
     }
 
+    override suspend fun setAutoOpenKeyboardOnLaunch(enabled: Boolean) {
+        lorePreferencesDataSource.setAutoOpenKeyboardOnLaunch(enabled)
+    }
+
     override suspend fun setAppIcon(variant: AppIconVariant) {
         lorePreferencesDataSource.setAppIcon(variant)
     }

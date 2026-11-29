@@ -29,4 +29,5 @@ data class BrowserSessionState(
     val isDesktopMode: Boolean = false,
     val zoomPercent: Int = 100,
     val findInPage: FindInPageState = FindInPageState(),
+    val hasPaintedFirstFrame: Boolean = true,
 )

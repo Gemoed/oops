@@ -16,6 +16,7 @@
 package com.common.lore.core.data.browser
 
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
@@ -27,6 +28,7 @@ import com.common.lore.core.model.data.DohProviderId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +58,8 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
     private val autoSaveDebounceMs: Long,
     private val clock: () -> Long,
+    private val prewarmThumbnail: suspend (tabId: String, thumbnailPath: String?) -> Unit =
+        TabPreviewBitmapCache::prewarmFromDisk,
 ) : TabSessionSynchronizer {
 
     @Inject
@@ -114,8 +118,18 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                 val normalized = surviving.mapIndexed { index, tab ->
                     tab.copy(orderIndex = index)
                 }
+                val selected = normalized.firstOrNull { it.isSelected }
                 lastSavedSnapshot = normalized
-                browserController.restorePersistedSnapshot(normalized)
+                coroutineScope {
+                    if (selected != null && !selected.thumbnailPath.isNullOrBlank()) {
+                        launch {
+                            prewarmThumbnail(selected.id, selected.thumbnailPath)
+                        }
+                    }
+                    launch {
+                        browserController.restorePersistedSnapshot(normalized)
+                    }
+                }
             }
             _isRestored.value = true
         }
@@ -236,7 +250,10 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         if (previous == null) return true
         if (previous.size != current.size) return true
         for (i in current.indices) {
-            if (previous[i].id != current[i].id || previous[i].isSelected != current[i].isSelected) {
+            if (previous[i].id != current[i].id ||
+                previous[i].isSelected != current[i].isSelected ||
+                previous[i].thumbnailPath != current[i].thumbnailPath
+            ) {
                 return true
             }
         }

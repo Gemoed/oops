@@ -117,6 +117,10 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(autocompleteUrls = enabled))
     }
 
+    override suspend fun setAutoOpenKeyboardOnLaunch(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(autoOpenKeyboardOnLaunch = enabled))
+    }
+
     override suspend fun setAppIcon(variant: AppIconVariant) {
         _userData.tryEmit(currentUserData.copy(appIcon = variant))
     }

@@ -50,6 +50,7 @@ message UserPreferences {
   optional bool search_bookmarks = 31;
   GlobalPermissionPolicyProto site_cross_site_cookies_policy = 32;
   GlobalPermissionPolicyProto site_local_network_devices_policy = 33;
+  optional bool auto_open_keyboard_on_launch = 34;
 
-  // NEXT AVAILABLE ID: 34
+  // NEXT AVAILABLE ID: 35
 }

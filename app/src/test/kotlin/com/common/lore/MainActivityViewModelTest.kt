@@ -50,9 +50,22 @@ class MainActivityViewModelTest {
     }
 
     @Test
-    fun stateIsInitiallyLoading() = runTest {
-        assertEquals(Loading, viewModel.uiState.value)
-        assertTrue(viewModel.uiState.value.shouldKeepSplashScreen())
+    fun stateIsLoadingWhileRestorationPendingAndBecomesSuccessEagerly() = runTest {
+        tabSessionSynchronizer.setRestored(false)
+        val pendingViewModel = MainActivityViewModel(userDataRepository, tabSessionSynchronizer)
+
+        assertEquals(Loading, pendingViewModel.uiState.value)
+        assertTrue(pendingViewModel.uiState.value.shouldKeepSplashScreen())
+
+        tabSessionSynchronizer.setRestored(true)
+        assertEquals(Success(emptyUserData), pendingViewModel.uiState.value)
+        assertFalse(pendingViewModel.uiState.value.shouldKeepSplashScreen())
+    }
+
+    @Test
+    fun stateIsEagerlySuccessWhenRestoredAndUserDataReady() = runTest {
+        assertEquals(Success(emptyUserData), viewModel.uiState.value)
+        assertFalse(viewModel.uiState.value.shouldKeepSplashScreen())
     }
 
     @Test

@@ -49,6 +49,13 @@ internal class LoreContentDelegate(
         controller.updateTabSessionState(tabId) { it.copy(isFullscreen = fullScreen) }
     }
 
+    override fun onFirstContentfulPaint(session: GeckoSession) {
+        val pageUrl = controller.pageLoadingUrl(tabId)
+        if (!pageUrl.isNullOrBlank() && pageUrl != ABOUT_BLANK) {
+            controller.markFirstFramePainted(tabId)
+        }
+    }
+
     override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
         val iconSrc = extractManifestIconUrl(
             manifest = manifest,
@@ -122,4 +129,8 @@ internal class LoreContentDelegate(
     }
 
     private fun WebResponse.headerIgnoreCase(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    private companion object {
+        const val ABOUT_BLANK = "about:blank"
+    }
 }

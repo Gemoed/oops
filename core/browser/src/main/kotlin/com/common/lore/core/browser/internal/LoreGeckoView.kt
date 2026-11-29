@@ -47,6 +47,10 @@ internal class LoreGeckoView @JvmOverloads constructor(
         ViewCompat.setImportantForAutofill(this, IMPORTANT_FOR_AUTOFILL_YES)
     }
 
+    fun applyFirstPaintCover(colorInt: Int) {
+        coverUntilFirstPaint(colorInt)
+    }
+
     override fun onDetachedFromWindow() {
         // Release the session before GeckoView detaches so GeckoView does not close it automatically.
         releaseSession()

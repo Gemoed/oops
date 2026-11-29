@@ -16,62 +16,20 @@
 package com.common.lore.feature.browser.impl
 
 import android.Manifest
-import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.view.WindowManager
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,48 +40,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserSurface
-import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
-import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.ui.DevicePreviews
-import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
-import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
-import com.common.lore.core.ui.sharedTabViewportBounds
-import com.common.lore.feature.browser.impl.components.BrowserBottomBar
-import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
+import com.common.lore.feature.browser.impl.components.ActiveBrowserViewport
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
-import com.common.lore.feature.browser.impl.components.BrowserErrorOverlay
 import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
-import com.common.lore.feature.browser.impl.components.BrowserLoadingBar
-import com.common.lore.feature.browser.impl.components.FindInPageBar
+import com.common.lore.feature.browser.impl.components.BrowserPlatformEffects
 import com.common.lore.feature.browser.impl.components.NewTabSearchBottomSheet
 import com.common.lore.feature.browser.impl.components.NoOpenTabsScreen
 import com.common.lore.feature.browser.impl.components.PageOptionsBottomSheet
 import com.common.lore.feature.browser.impl.components.PersistentBrowserBottomChrome
-import com.common.lore.feature.browser.impl.components.PrivateModeBanner
-import kotlinx.coroutines.delay
+import com.common.lore.feature.browser.impl.components.PostSplashEntryMode
+import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
+import com.common.lore.feature.browser.impl.components.copyTextToClipboard
+import com.common.lore.feature.browser.impl.components.sharePageLink
 import kotlinx.coroutines.launch
 
 /**
@@ -140,6 +83,7 @@ fun BrowserPersistentChromeHost(
     onOpenTabs: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissTabSwitcherIfOpen: () -> Unit,
+    isColdLaunchSearchGlowActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -228,6 +172,12 @@ fun BrowserPersistentChromeHost(
                         onDismissTabSwitcherIfOpen()
                     }
                 },
+                scrimColor = if (isColdLaunchSearchGlowActive) {
+                    Color.Black.copy(alpha = 0.20f)
+                } else {
+                    BottomSheetDefaults.ScrimColor
+                },
+                startExpanded = isColdLaunchSearchGlowActive,
             )
         }
     }
@@ -244,6 +194,8 @@ internal fun BrowserRoute(
     onOpenSettings: () -> Unit = {},
     useExternalBottomChrome: Boolean = false,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
+    postSplashEntryMode: PostSplashEntryMode = PostSplashEntryMode.NONE,
+    onPostSplashEntryFinished: () -> Unit = {},
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -393,6 +345,8 @@ internal fun BrowserRoute(
         onResolveDownload = viewModel::onResolveDownload,
         useExternalBottomChrome = useExternalBottomChrome,
         externalBottomBarScrollBehavior = bottomBarScrollBehavior,
+        postSplashEntryMode = postSplashEntryMode,
+        onPostSplashEntryFinished = onPostSplashEntryFinished,
         modifier = modifier,
     )
 }
@@ -452,6 +406,8 @@ internal fun BrowserScreen(
     modifier: Modifier = Modifier,
     useExternalBottomChrome: Boolean = false,
     externalBottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
+    postSplashEntryMode: PostSplashEntryMode = PostSplashEntryMode.NONE,
+    onPostSplashEntryFinished: () -> Unit = {},
 ) {
     val activeState = uiState as BrowserUiState.Active
     val session = activeState.session
@@ -525,204 +481,21 @@ internal fun BrowserScreen(
                 )
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (session.isPrivate && !session.isFullscreen) {
-                    PrivateModeBanner(modifier = Modifier.statusBarsPadding())
-                }
-                @OptIn(ExperimentalSharedTransitionApi::class)
-                val isSharedTransitionActive =
-                    LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
-                val selectedThumbnailPath = activeState.tabPreviews
-                    .firstOrNull { it.id == activeState.selectedTabId }
-                    ?.thumbnailPath
-                val transitionBitmap = if (session.error == null) {
-                    TabPreviewBitmapCache.rememberBitmap(
-                        tabId = activeState.selectedTabId,
-                        thumbnailPath = selectedThumbnailPath,
-                    )
-                } else {
-                    null
-                }
-                var keepPostTransitionCover by remember(activeState.selectedTabId) {
-                    mutableStateOf(false)
-                }
-                LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
-                    if (isSharedTransitionActive) {
-                        keepPostTransitionCover = true
-                    } else if (keepPostTransitionCover) {
-                        delay(70L)
-                        keepPostTransitionCover = false
-                    }
-                }
-                val showSnapshotCover = session.error == null &&
-                    (isSharedTransitionActive || keepPostTransitionCover) &&
-                    (transitionBitmap != null || session.isPrivate)
-                val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
-                val transitionCornerRadius = if (navVisibilityScope != null) {
-                    val animatedRadius by navVisibilityScope.transition.animateDp(
-                        transitionSpec = {
-                            spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = 1100f,
-                            )
-                        },
-                        label = "browserViewportTransitionCornerRadius",
-                    ) { transitionState ->
-                        when (transitionState) {
-                            EnterExitState.Visible -> 0.dp
-                            EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
-                        }
-                    }
-                    animatedRadius.coerceAtLeast(0.dp)
-                } else {
-                    0.dp
-                }
-                val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .sharedTabViewportBounds(
-                            tabId = activeState.selectedTabId,
-                            cornerRadius = transitionCornerRadius,
-                        )
-                        .then(
-                            if (bottomBarScrollBehavior != null) {
-                                Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .then(
-                            if (session.isFullscreen || session.isPrivate) {
-                                Modifier
-                            } else {
-                                Modifier.statusBarsPadding()
-                            },
-                        ),
-                ) {
-                    if (activeState.pullToRefreshEnabled && session.error == null) {
-                        PullToRefreshBox(
-                            isRefreshing = session.isLoading,
-                            onRefresh = onRetryLoad,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            BrowserSurface(
-                                controller = controller,
-                                modifier = Modifier.fillMaxSize(),
-                                isContentVisible = isSurfaceVisible,
-                            )
-                        }
-                    } else {
-                        BrowserSurface(
-                            controller = controller,
-                            modifier = Modifier.fillMaxSize(),
-                            isContentVisible = isSurfaceVisible,
-                        )
-                    }
-
-                    if (session.error == null) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showSnapshotCover,
-                            enter = EnterTransition.None,
-                            exit = fadeOut(animationSpec = tween(durationMillis = 75)),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (transitionBitmap != null && !session.isPrivate) {
-                                Image(
-                                    bitmap = transitionBitmap,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.FillWidth,
-                                    alignment = Alignment.TopCenter,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else if (session.isPrivate) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color.Black),
-                                )
-                            }
-                        }
-                    }
-
-                    session.error?.let { error ->
-                        BrowserErrorOverlay(
-                            error = error,
-                            onRetry = onRetryLoad,
-                            onContinueToHttpSite = onContinueToHttpSite,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
-                    if (!session.isFullscreen) {
-                        BrowserLoadingBar(
-                            isLoading = session.isLoading,
-                            progress = session.progress,
-                            isPrivate = session.isPrivate,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth(),
-                        )
-                    }
-
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !session.isFullscreen && session.findInPage.isActive,
-                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .imePadding(),
-                    ) {
-                        FindInPageBar(
-                            state = session.findInPage,
-                            onQueryChanged = onFindInPageQueryChanged,
-                            onFindPrevious = { onFindNextInPage(false) },
-                            onFindNext = { onFindNextInPage(true) },
-                            onClose = onClearFindInPage,
-                        )
-                    }
-                }
-
-                if (!session.isFullscreen) {
-                    val navBottomInsets = WindowInsets.navigationBars
-                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                    val isImeVisible = WindowInsets.isImeVisible
-
-                    if (useExternalBottomChrome) {
-                        if (!isImeVisible) {
-                            val density = LocalDensity.current
-                            val scrollOffsetDp = with(density) {
-                                (bottomBarScrollBehavior?.state?.heightOffset ?: 0f).toDp()
-                            }
-                            val reservedBarHeight = (BrowserBottomBarHeight + scrollOffsetDp).coerceAtLeast(0.dp)
-                            Spacer(
-                                modifier = Modifier
-                                    .windowInsetsPadding(navBottomInsets)
-                                    .height(reservedBarHeight),
-                            )
-                        }
-                    } else {
-                        BrowserBottomBar(
-                            activeTabCount = activeState.activeTabCount,
-                            tabPreviews = activeState.tabPreviews,
-                            isPrivate = session.isPrivate,
-                            onOpenTabs = onOpenTabs,
-                            onOpenNewTabSearch = onOpenNewTabSearch,
-                            onOpenPageOptions = onOpenPageOptions,
-                            onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
-                                onSwitchToAdjacentTab
-                            } else {
-                                null
-                            },
-                            scrollBehavior = bottomBarScrollBehavior,
-                            modifier = Modifier.windowInsetsPadding(navBottomInsets),
-                        )
-                    }
-                }
-            }
+            ActiveBrowserViewport(
+                controller = controller,
+                activeState = activeState,
+                bottomBarScrollBehavior = bottomBarScrollBehavior,
+                useExternalBottomChrome = useExternalBottomChrome,
+                onOpenTabs = onOpenTabs,
+                onOpenNewTabSearch = onOpenNewTabSearch,
+                onOpenPageOptions = onOpenPageOptions,
+                onSwitchToAdjacentTab = onSwitchToAdjacentTab,
+                onFindInPageQueryChanged = onFindInPageQueryChanged,
+                onFindNextInPage = onFindNextInPage,
+                onClearFindInPage = onClearFindInPage,
+                onRetryLoad = onRetryLoad,
+                onContinueToHttpSite = onContinueToHttpSite,
+            )
         }
 
         if (!useExternalBottomChrome) {
@@ -778,6 +551,13 @@ internal fun BrowserScreen(
                 onOpenClipboardLink = onOpenClipboardLink,
             )
         }
+
+        if (postSplashEntryMode != PostSplashEntryMode.NONE) {
+            PostSplashEntryOverlay(
+                mode = postSplashEntryMode,
+                onDirectLandingFinished = onPostSplashEntryFinished,
+            )
+        }
     }
 
     BrowserInteractionDialogs(
@@ -803,224 +583,6 @@ internal fun BrowserScreen(
             onResolveDownload(requestId, false)
         },
     )
-}
-
-@Composable
-private fun BrowserPlatformEffects(
-    isFullscreen: Boolean,
-    isSearchSheetOpen: Boolean,
-    isPageOptionsOpen: Boolean,
-    isFindInPageActive: Boolean,
-    canGoBack: Boolean,
-    activeInteraction: BrowserInteractionRequest?,
-    onDismissSearchSheet: () -> Unit,
-    onDismissPageOptions: () -> Unit,
-    onClearFindInPage: () -> Unit,
-    onExitFullscreen: () -> Unit,
-    onGoBack: () -> Unit,
-    onProcessBackPressed: suspend () -> Boolean,
-    onDismissActiveInteraction: () -> Unit,
-    onResolveFileUpload: (String, List<String>) -> Unit,
-    onResolveOsPermission: (String, Map<String, Boolean>) -> Unit,
-    onResolveDownload: (String, Boolean) -> Unit,
-    onRegisterDownloadHandler: ((String) -> Unit) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-
-    FullscreenSystemBarsEffect(isFullscreen = isFullscreen)
-
-    var pendingFileRequestId by remember { mutableStateOf<String?>(null) }
-    var pendingOsPermissionRequestId by remember { mutableStateOf<String?>(null) }
-    var pendingStorageDownloadRequestId by remember { mutableStateOf<String?>(null) }
-
-    val singleFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        val requestId = pendingFileRequestId ?: return@rememberLauncherForActivityResult
-        pendingFileRequestId = null
-        onResolveFileUpload(requestId, listOfNotNull(uri?.toString()))
-    }
-
-    val multiFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        val requestId = pendingFileRequestId ?: return@rememberLauncherForActivityResult
-        pendingFileRequestId = null
-        onResolveFileUpload(requestId, uris.map { it.toString() })
-    }
-
-    val osPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
-        val requestId = pendingOsPermissionRequestId ?: return@rememberLauncherForActivityResult
-        pendingOsPermissionRequestId = null
-        onResolveOsPermission(requestId, grants)
-    }
-
-    val legacyDownloadStorageLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val requestId = pendingStorageDownloadRequestId ?: return@rememberLauncherForActivityResult
-        pendingStorageDownloadRequestId = null
-        onResolveDownload(requestId, granted)
-    }
-
-    LaunchedEffect(Unit) {
-        onRegisterDownloadHandler { requestId ->
-            pendingStorageDownloadRequestId = requestId
-            legacyDownloadStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        }
-    }
-
-    LaunchedEffect(activeInteraction) {
-        when (activeInteraction) {
-            is BrowserInteractionRequest.FileUpload -> {
-                if (pendingFileRequestId != activeInteraction.requestId) {
-                    pendingFileRequestId = activeInteraction.requestId
-                    val mimeTypes = normalizeAcceptMimeTypes(activeInteraction.mimeTypes)
-                    if (activeInteraction.allowMultiple) {
-                        multiFileLauncher.launch(mimeTypes)
-                    } else {
-                        singleFileLauncher.launch(mimeTypes)
-                    }
-                }
-            }
-
-            is BrowserInteractionRequest.OsPermission -> {
-                if (pendingOsPermissionRequestId != activeInteraction.requestId) {
-                    pendingOsPermissionRequestId = activeInteraction.requestId
-                    osPermissionLauncher.launch(activeInteraction.androidPermissions.toTypedArray())
-                }
-            }
-
-            else -> Unit
-        }
-    }
-
-    val handleBack = activeInteraction != null ||
-        isSearchSheetOpen ||
-        isPageOptionsOpen ||
-        isFindInPageActive ||
-        isFullscreen ||
-        canGoBack
-    BackHandler(enabled = handleBack) {
-        when {
-            activeInteraction != null -> onDismissActiveInteraction()
-
-            isSearchSheetOpen -> onDismissSearchSheet()
-
-            isPageOptionsOpen -> onDismissPageOptions()
-
-            isFindInPageActive -> onClearFindInPage()
-
-            isFullscreen -> onExitFullscreen()
-
-            else -> {
-                scope.launch {
-                    val consumed = onProcessBackPressed()
-                    if (!consumed && canGoBack) {
-                        onGoBack()
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FullscreenSystemBarsEffect(isFullscreen: Boolean) {
-    val context = LocalContext.current
-    val view = LocalView.current
-
-    DisposableEffect(isFullscreen, view) {
-        val window = context.findActivity()?.window
-        if (window == null || !isFullscreen) {
-            onDispose {}
-        } else {
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            val originalCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                window.attributes.layoutInDisplayCutoutMode.also {
-                    window.attributes = window.attributes.apply {
-                        layoutInDisplayCutoutMode =
-                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    }
-                }
-            } else {
-                0
-            }
-
-            insetsController.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            insetsController.hide(WindowInsetsCompat.Type.systemBars())
-
-            onDispose {
-                insetsController.show(WindowInsetsCompat.Type.systemBars())
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    window.attributes = window.attributes.apply {
-                        layoutInDisplayCutoutMode = originalCutoutMode
-                    }
-                }
-            }
-        }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-private fun launchExternalUri(context: Context, rawUri: String): Boolean = runCatching {
-    val intent = if (rawUri.startsWith("intent:", ignoreCase = true)) {
-        Intent.parseUri(rawUri, Intent.URI_INTENT_SCHEME)
-    } else {
-        Intent(Intent.ACTION_VIEW, Uri.parse(rawUri))
-    }
-    if (context !is Activity) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    context.startActivity(intent)
-    true
-}.getOrDefault(false)
-
-private fun sharePageLink(context: Context, title: String, url: String) {
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        if (title.isNotBlank()) {
-            putExtra(Intent.EXTRA_SUBJECT, title)
-        }
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    val chooser = Intent.createChooser(shareIntent, null).apply {
-        if (context !is Activity) {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    }
-    runCatching { context.startActivity(chooser) }
-}
-
-private fun copyTextToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("URL", text))
-}
-
-private fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {
-    if (rawTypes.isEmpty()) return arrayOf("*/*")
-    val resolved = rawTypes.mapNotNull { entry ->
-        val trimmed = entry.trim()
-        when {
-            trimmed.isEmpty() -> null
-
-            '/' in trimmed -> trimmed
-
-            trimmed.startsWith(".") ->
-                MimeTypeMap.getSingleton().getMimeTypeFromExtension(trimmed.removePrefix("."))
-
-            else -> null
-        }
-    }
-    return if (resolved.isEmpty()) arrayOf("*/*") else resolved.toTypedArray()
 }
 
 @DevicePreviews

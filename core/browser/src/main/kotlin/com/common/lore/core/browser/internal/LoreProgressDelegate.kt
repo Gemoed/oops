@@ -44,12 +44,14 @@ internal class LoreProgressDelegate(
     }
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
-        if (controller.isInitialLoad(tabId) && controller.pageLoadingUrl(tabId) == ABOUT_BLANK) return
+        val pageUrl = controller.pageLoadingUrl(tabId)
+        if (pageUrl.isNullOrBlank() || pageUrl == ABOUT_BLANK) return
 
         controller.updateTabSessionState(tabId) { state ->
             state.copy(
                 isLoading = false,
                 progress = PROGRESS_STOP,
+                hasPaintedFirstFrame = if (success) true else state.hasPaintedFirstFrame,
             )
         }
         if (success) {

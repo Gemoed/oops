@@ -33,6 +33,7 @@ data class UserData(
     val searchBookmarks: Boolean = true,
     val showClipboardSuggestions: Boolean = true,
     val autocompleteUrls: Boolean = true,
+    val autoOpenKeyboardOnLaunch: Boolean = true,
     val appIcon: AppIconVariant = AppIconVariant.DEFAULT,
     val pullToRefreshEnabled: Boolean = true,
     val scrollToHideToolbarEnabled: Boolean = true,
