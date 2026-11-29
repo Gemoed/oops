@@ -56,11 +56,39 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.SettingsBadgeSeeds
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
 import java.util.concurrent.ConcurrentHashMap
 
 private val SettingsBadgeColorCache = ConcurrentHashMap<Pair<ULong, Boolean>, Pair<Color, Color>>()
+
+private fun resolveOrComputeBadgeColors(
+    seedColor: Color,
+    isDark: Boolean,
+): Pair<Color, Color> {
+    val cacheKey = seedColor.value to isDark
+    return SettingsBadgeColorCache[cacheKey] ?: run {
+        val scheme = dynamicColorScheme(
+            seedColor = seedColor,
+            isDark = isDark,
+            style = PaletteStyle.Vibrant,
+        )
+        val pair = scheme.primaryContainer to if (isDark) scheme.onPrimary else scheme.onPrimaryContainer
+        SettingsBadgeColorCache.putIfAbsent(cacheKey, pair) ?: pair
+    }
+}
+
+/**
+ * Pre-computes MaterialKolor badge palettes for all top-level Settings icon seeds off the main
+ * thread so the initial Settings frame composes without palette generation jank.
+ */
+fun prewarmSettingsBadgeColors() {
+    for (seed in SettingsBadgeSeeds.all) {
+        resolveOrComputeBadgeColors(seedColor = seed, isDark = false)
+        resolveOrComputeBadgeColors(seedColor = seed, isDark = true)
+    }
+}
 
 /**
  * Labeled group of segmented list items with [ListItemDefaults.SegmentedGap] spacing.
@@ -101,17 +129,7 @@ internal fun SettingsIconBadge(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val (resolvedContainerColor, resolvedContentColor) = if (seedColor != null) {
-        val cacheKey = seedColor.value to isDark
-        SettingsBadgeColorCache[cacheKey] ?: run {
-            val scheme = dynamicColorScheme(
-                seedColor = seedColor,
-                isDark = isDark,
-                style = PaletteStyle.Vibrant,
-            )
-            val pair = scheme.primaryContainer to if (isDark) scheme.onPrimary else scheme.onPrimaryContainer
-            SettingsBadgeColorCache.putIfAbsent(cacheKey, pair)
-            pair
-        }
+        resolveOrComputeBadgeColors(seedColor = seedColor, isDark = isDark)
     } else {
         containerColor to contentColor
     }

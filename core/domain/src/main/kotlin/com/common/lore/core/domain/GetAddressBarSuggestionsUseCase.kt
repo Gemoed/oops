@@ -114,6 +114,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         isPrivate: Boolean,
         userData: UserData,
         previousQuery: String = "",
+        initialSearchSuggestions: List<AddressBarSuggestion.SearchSuggestion> = emptyList(),
     ): Flow<AddressBarSuggestionsResult> {
         val trimmed = query.trim()
 
@@ -148,7 +149,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         val remoteFlow: Flow<List<AddressBarSuggestion.SearchSuggestion>> =
             if (userData.showSearchSuggestions && trimmed.isNotEmpty()) {
                 flow {
-                    emit(emptyList())
+                    emit(initialSearchSuggestions)
                     delay(SUGGESTION_DEBOUNCE_MS)
                     val remote = supervisorScope {
                         async {

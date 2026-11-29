@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,10 +67,25 @@ fun LoreNoOpenTabsStage(
             LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
         }
 
+        val context = LocalContext.current
         val density = LocalDensity.current
         val shorterDimension = minOf(maxWidth, maxHeight)
         val emblemSize = (shorterDimension * 0.46f).coerceIn(168.dp, 248.dp)
         val entranceOffsetPx = with(density) { (maxHeight * 0.35f).toPx() }
+        val reducedMotion = remember(context, isInspectionMode) {
+            if (isInspectionMode) false else context.isReducedMotionEnabled()
+        }
+        val initialEntryOffsetPx = if (animateLogoEntry) {
+            resolveEmblemEntryOffsetPx(
+                entryOffsetPx = entranceOffsetPx,
+                reducedMotion = reducedMotion,
+            )
+        } else {
+            0f
+        }
+        val emblemState = rememberInteractiveLoreEmblemState(
+            initialEntryOffsetPx = initialEntryOffsetPx,
+        )
         val navBottomInsets = WindowInsets.navigationBars
             .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
 
@@ -78,6 +94,7 @@ fun LoreNoOpenTabsStage(
             animateLogoEntry = animateLogoEntry,
             entryOffsetPx = entranceOffsetPx,
             contentDescriptionText = emblemContentDescription,
+            state = emblemState,
             onEmblemEntryConsumed = onEmblemEntryConsumed,
             modifier = Modifier
                 .fillMaxSize()

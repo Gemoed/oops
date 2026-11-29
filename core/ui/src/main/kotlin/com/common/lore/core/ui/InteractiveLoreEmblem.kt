@@ -88,6 +88,11 @@ class InteractiveLoreEmblemState(
     }
 }
 
+internal fun resolveEmblemEntryOffsetPx(
+    entryOffsetPx: Float,
+    reducedMotion: Boolean,
+): Float = if (reducedMotion) entryOffsetPx * 0.25f else entryOffsetPx
+
 @Composable
 fun rememberInteractiveLoreEmblemState(
     initialEntryOffsetPx: Float = 0f,
@@ -111,7 +116,7 @@ fun InteractiveLoreEmblem(
     entryOffsetPx: Float,
     contentDescriptionText: String,
     modifier: Modifier = Modifier,
-    state: InteractiveLoreEmblemState = rememberInteractiveLoreEmblemState(),
+    state: InteractiveLoreEmblemState? = null,
     onEmblemEntryConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -121,22 +126,29 @@ fun InteractiveLoreEmblem(
     val reducedMotion = remember(context, isInspectionMode) {
         if (isInspectionMode) false else context.isReducedMotionEnabled()
     }
+    val effectiveEntryOffsetPx = resolveEmblemEntryOffsetPx(
+        entryOffsetPx = entryOffsetPx,
+        reducedMotion = reducedMotion,
+    )
+    val resolvedState = state ?: rememberInteractiveLoreEmblemState(
+        initialEntryOffsetPx = if (animateLogoEntry) effectiveEntryOffsetPx else 0f,
+    )
     val scope = rememberCoroutineScope()
 
     val emblemSizePx = with(density) { emblemSize.toPx() }
     val minTouchRadiusPx = with(density) { 56.dp.toPx() }
 
-    LaunchedEffect(animateLogoEntry, entryOffsetPx, reducedMotion) {
+    LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, reducedMotion) {
         if (animateLogoEntry) {
-            state.cancelActiveAnimations()
-            state.offsetX.snapTo(0f)
-            state.scale.snapTo(EMBLEM_REST_SCALE)
-            state.rotationDeg.snapTo(0f)
-            state.lastDetentAngle = 0f
-            state.offsetY.snapTo(if (reducedMotion) entryOffsetPx * 0.25f else entryOffsetPx)
+            resolvedState.cancelActiveAnimations()
+            resolvedState.offsetX.snapTo(0f)
+            resolvedState.scale.snapTo(EMBLEM_REST_SCALE)
+            resolvedState.rotationDeg.snapTo(0f)
+            resolvedState.lastDetentAngle = 0f
+            resolvedState.offsetY.snapTo(effectiveEntryOffsetPx)
             onEmblemEntryConsumed()
-            state.activeReturnJob = scope.launch {
-                state.offsetY.animateTo(
+            resolvedState.activeReturnJob = scope.launch {
+                resolvedState.offsetY.animateTo(
                     targetValue = 0f,
                     animationSpec = if (reducedMotion) {
                         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
@@ -151,32 +163,32 @@ fun InteractiveLoreEmblem(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(state, emblemSizePx, minTouchRadiusPx, reducedMotion) {
+            .pointerInput(resolvedState, emblemSizePx, minTouchRadiusPx, reducedMotion) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val currentCenter = Offset(
-                        x = (size.width / 2f) + state.offsetX.value,
-                        y = (size.height / 2f) + state.offsetY.value,
+                        x = (size.width / 2f) + resolvedState.offsetX.value,
+                        y = (size.height / 2f) + resolvedState.offsetY.value,
                     )
-                    val hitRadius = (emblemSizePx * state.scale.value * 0.58f)
+                    val hitRadius = (emblemSizePx * resolvedState.scale.value * 0.58f)
                         .coerceAtLeast(minTouchRadiusPx)
                     if (hypot(down.position.x - currentCenter.x, down.position.y - currentCenter.y) > hitRadius) {
                         return@awaitEachGesture
                     }
 
                     down.consume()
-                    state.cancelActiveAnimations()
+                    resolvedState.cancelActiveAnimations()
 
-                    var trackedX = state.offsetX.value
-                    var trackedY = state.offsetY.value
-                    var trackedRotation = state.rotationDeg.value
-                    state.lastDetentAngle = trackedRotation
+                    var trackedX = resolvedState.offsetX.value
+                    var trackedY = resolvedState.offsetY.value
+                    var trackedRotation = resolvedState.rotationDeg.value
+                    resolvedState.lastDetentAngle = trackedRotation
 
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        state.offsetX.stop()
-                        state.offsetY.stop()
-                        state.scale.stop()
-                        state.rotationDeg.stop()
+                        resolvedState.offsetX.stop()
+                        resolvedState.offsetY.stop()
+                        resolvedState.scale.stop()
+                        resolvedState.rotationDeg.stop()
                     }
 
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -186,8 +198,8 @@ fun InteractiveLoreEmblem(
                     } else {
                         EMBLEM_PRESS_SCALE
                     }
-                    state.activeScaleJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        state.scale.animateTo(
+                    resolvedState.activeScaleJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        resolvedState.scale.animateTo(
                             targetValue = targetPressScale,
                             animationSpec = spring(
                                 dampingRatio = if (reducedMotion) Spring.DampingRatioNoBouncy else 0.82f,
@@ -219,21 +231,21 @@ fun InteractiveLoreEmblem(
                             trackedRotation += rotationDelta
 
                             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                state.offsetX.snapTo(trackedX)
-                                state.offsetY.snapTo(trackedY)
+                                resolvedState.offsetX.snapTo(trackedX)
+                                resolvedState.offsetY.snapTo(trackedY)
                                 if (rotationDelta != 0f) {
-                                    state.rotationDeg.snapTo(trackedRotation)
+                                    resolvedState.rotationDeg.snapTo(trackedRotation)
                                 }
                             }
                         }
 
                         if (rotationDelta != 0f) {
                             val (ticksCrossed, updatedDetentAngle) = computeDetentTicksCrossed(
-                                previousDetentAngle = state.lastDetentAngle,
+                                previousDetentAngle = resolvedState.lastDetentAngle,
                                 currentAngle = trackedRotation,
                             )
                             if (ticksCrossed > 0) {
-                                state.lastDetentAngle = updatedDetentAngle
+                                resolvedState.lastDetentAngle = updatedDetentAngle
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         }
@@ -243,8 +255,8 @@ fun InteractiveLoreEmblem(
                         pressedChanges.forEach { it.consume() }
                     }
 
-                    state.activeScaleJob?.cancel()
-                    state.activeScaleJob = null
+                    resolvedState.activeScaleJob?.cancel()
+                    resolvedState.activeScaleJob = null
 
                     val rawVelocity = velocityTracker.calculateVelocity()
                     val releaseVelocity = if (reducedMotion) {
@@ -280,29 +292,29 @@ fun InteractiveLoreEmblem(
                         spring(dampingRatio = 0.65f, stiffness = 340f)
                     }
 
-                    state.activeReturnJob = scope.launch {
+                    resolvedState.activeReturnJob = scope.launch {
                         launch {
-                            state.offsetX.animateTo(
+                            resolvedState.offsetX.animateTo(
                                 targetValue = 0f,
                                 initialVelocity = releaseVelocity.x,
                                 animationSpec = positionSpring,
                             )
                         }
                         launch {
-                            state.offsetY.animateTo(
+                            resolvedState.offsetY.animateTo(
                                 targetValue = 0f,
                                 initialVelocity = releaseVelocity.y,
                                 animationSpec = positionSpring,
                             )
                         }
                         launch {
-                            state.scale.animateTo(
+                            resolvedState.scale.animateTo(
                                 targetValue = EMBLEM_REST_SCALE,
                                 animationSpec = scaleSpring,
                             )
                         }
                         launch {
-                            state.rotationDeg.animateTo(
+                            resolvedState.rotationDeg.animateTo(
                                 targetValue = 0f,
                                 animationSpec = rotationSpring,
                             )
@@ -316,11 +328,11 @@ fun InteractiveLoreEmblem(
             modifier = Modifier
                 .size(emblemSize)
                 .graphicsLayer {
-                    translationX = state.offsetX.value
-                    translationY = state.offsetY.value
-                    scaleX = state.scale.value
-                    scaleY = state.scale.value
-                    rotationZ = state.rotationDeg.value
+                    translationX = resolvedState.offsetX.value
+                    translationY = resolvedState.offsetY.value
+                    scaleX = resolvedState.scale.value
+                    scaleY = resolvedState.scale.value
+                    rotationZ = resolvedState.rotationDeg.value
                 }
                 .semantics {
                     contentDescription = contentDescriptionText

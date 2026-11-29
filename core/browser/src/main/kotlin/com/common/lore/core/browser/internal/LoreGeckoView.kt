@@ -17,18 +17,65 @@ package com.common.lore.core.browser.internal
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import androidx.core.view.NestedScrollingChild
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.PanZoomController
+import kotlin.math.roundToInt
+
+internal data class GeckoTouchScrollState(
+    val inputResult: Int = PanZoomController.INPUT_RESULT_UNHANDLED,
+    val scrollableDirections: Int = PanZoomController.SCROLLABLE_FLAG_NONE,
+    val overscrollDirections: Int = PanZoomController.OVERSCROLL_FLAG_NONE,
+)
+
+internal data class NestedScrollDeltaSplit(
+    val dyConsumed: Int,
+    val dyUnconsumed: Int,
+)
+
+internal object GeckoTouchScrollPolicy {
+    fun canDispatchNestedScroll(
+        shouldPinOnScreen: Boolean,
+        state: GeckoTouchScrollState,
+    ): Boolean = !shouldPinOnScreen && state.inputResult == PanZoomController.INPUT_RESULT_HANDLED
+
+    fun canTriggerTopPullToRefresh(state: GeckoTouchScrollState): Boolean = state.inputResult == PanZoomController.INPUT_RESULT_HANDLED &&
+        (state.scrollableDirections and PanZoomController.SCROLLABLE_FLAG_TOP) == 0
+
+    fun splitVerticalDelta(
+        deltaY: Int,
+        shouldPinOnScreen: Boolean,
+        state: GeckoTouchScrollState,
+    ): NestedScrollDeltaSplit {
+        if (!canDispatchNestedScroll(shouldPinOnScreen, state) || deltaY == 0) {
+            return NestedScrollDeltaSplit(dyConsumed = 0, dyUnconsumed = 0)
+        }
+        return if (deltaY < 0) {
+            if (canTriggerTopPullToRefresh(state)) {
+                NestedScrollDeltaSplit(dyConsumed = 0, dyUnconsumed = deltaY)
+            } else {
+                NestedScrollDeltaSplit(dyConsumed = deltaY, dyUnconsumed = 0)
+            }
+        } else {
+            if ((state.scrollableDirections and PanZoomController.SCROLLABLE_FLAG_BOTTOM) != 0) {
+                NestedScrollDeltaSplit(dyConsumed = deltaY, dyUnconsumed = 0)
+            } else {
+                NestedScrollDeltaSplit(dyConsumed = 0, dyUnconsumed = deltaY)
+            }
+        }
+    }
+}
 
 /**
- * [GeckoView] subclass supporting nested scrolling and safe session detachment across
- * Compose recompositions and configuration changes (adapted from Firefox's `NestedGeckoView`
- * and `GeckoEngineView`).
+ * [GeckoView] subclass supporting nested scrolling, dynamic toolbar clipping, backdrop backend
+ * switching, and safe session detachment across Compose recompositions and configuration changes
+ * (adapted from Firefox's `NestedGeckoView` and `GeckoEngineView`).
  */
 internal class LoreGeckoView @JvmOverloads constructor(
     context: Context,
@@ -39,7 +86,11 @@ internal class LoreGeckoView @JvmOverloads constructor(
     private var lastY: Int = 0
     private val scrollOffset = IntArray(2)
     private val scrollConsumed = IntArray(2)
-    private var inputResult: Int = PanZoomController.INPUT_RESULT_UNHANDLED
+    private var touchScrollState = GeckoTouchScrollState()
+    private var velocityTracker: VelocityTracker? = null
+    private var isBackdropSamplingActive: Boolean = false
+    private var lastDynamicToolbarMaxHeightPx: Int = 0
+    private var lastVerticalClippingPx: Int = 0
     private val childHelper = NestedScrollingChildHelper(this)
 
     init {
@@ -51,7 +102,34 @@ internal class LoreGeckoView @JvmOverloads constructor(
         coverUntilFirstPaint(colorInt)
     }
 
+    fun setBackdropSamplingEnabled(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (isBackdropSamplingActive == enabled) return
+        isBackdropSamplingActive = enabled
+        setViewBackend(
+            if (enabled) BACKEND_TEXTURE_VIEW else BACKEND_SURFACE_VIEW,
+        )
+    }
+
+    fun updateDynamicToolbarMaxHeight(heightPx: Int) {
+        val clamped = heightPx.coerceAtLeast(0)
+        if (lastDynamicToolbarMaxHeightPx == clamped) return
+        lastDynamicToolbarMaxHeightPx = clamped
+        setDynamicToolbarMaxHeight(clamped)
+        if (lastVerticalClippingPx != 0) {
+            setVerticalClipping(lastVerticalClippingPx.coerceIn(0, clamped.coerceAtLeast(lastVerticalClippingPx)))
+        }
+    }
+
+    fun updateVerticalClipping(clippingPx: Int) {
+        val clamped = clippingPx.coerceAtLeast(0)
+        if (lastVerticalClippingPx == clamped) return
+        lastVerticalClippingPx = clamped
+        setVerticalClipping(clamped)
+    }
+
     override fun onDetachedFromWindow() {
+        recycleVelocityTracker()
         // Release the session before GeckoView detaches so GeckoView does not close it automatically.
         releaseSession()
         super.onDetachedFromWindow()
@@ -65,8 +143,11 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
         when (action) {
             MotionEvent.ACTION_MOVE -> {
-                val allowScroll =
-                    !shouldPinOnScreen() && inputResult == PanZoomController.INPUT_RESULT_HANDLED
+                velocityTracker?.addMovement(event)
+                val allowScroll = GeckoTouchScrollPolicy.canDispatchNestedScroll(
+                    shouldPinOnScreen = shouldPinOnScreen(),
+                    state = touchScrollState,
+                )
                 var deltaY = lastY - eventY
 
                 if (allowScroll && dispatchNestedPreScroll(0, deltaY, scrollConsumed, scrollOffset)) {
@@ -76,23 +157,50 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
                 lastY = eventY - scrollOffset[1]
 
-                if (allowScroll && dispatchNestedScroll(0, scrollOffset[1], 0, deltaY, scrollOffset)) {
+                val split = GeckoTouchScrollPolicy.splitVerticalDelta(
+                    deltaY = deltaY,
+                    shouldPinOnScreen = shouldPinOnScreen(),
+                    state = touchScrollState,
+                )
+                if (allowScroll &&
+                    (split.dyConsumed != 0 || split.dyUnconsumed != 0) &&
+                    dispatchNestedScroll(0, split.dyConsumed, 0, split.dyUnconsumed, scrollOffset)
+                ) {
                     lastY -= scrollOffset[1]
                     event.offsetLocation(0f, scrollOffset[1].toFloat())
                 }
             }
 
             MotionEvent.ACTION_DOWN -> {
-                inputResult = PanZoomController.INPUT_RESULT_UNHANDLED
+                touchScrollState = GeckoTouchScrollState()
+                recycleVelocityTracker()
+                velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
                 updateInputResult(event)
                 lastY = eventY
                 event.recycle()
                 return true
             }
 
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL,
-            -> stopNestedScroll()
+            MotionEvent.ACTION_UP -> {
+                val tracker = velocityTracker
+                if (tracker != null) {
+                    tracker.addMovement(event)
+                    tracker.computeCurrentVelocity(1000)
+                    val velocityY = (-tracker.yVelocity).roundToInt().toFloat()
+                    if (GeckoTouchScrollPolicy.canDispatchNestedScroll(shouldPinOnScreen(), touchScrollState) &&
+                        !dispatchNestedPreFling(0f, velocityY)
+                    ) {
+                        dispatchNestedFling(0f, velocityY, false)
+                    }
+                }
+                recycleVelocityTracker()
+                stopNestedScroll()
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                recycleVelocityTracker()
+                stopNestedScroll()
+            }
         }
 
         val eventHandled = super.onTouchEvent(event)
@@ -103,10 +211,19 @@ internal class LoreGeckoView @JvmOverloads constructor(
     private fun updateInputResult(event: MotionEvent) {
         super.onTouchEventForDetailResult(event).accept { result ->
             if (result != null) {
-                inputResult = result.handledResult()
+                touchScrollState = GeckoTouchScrollState(
+                    inputResult = result.handledResult(),
+                    scrollableDirections = result.scrollableDirections(),
+                    overscrollDirections = result.overscrollDirections(),
+                )
                 startNestedScroll(ViewCompat.SCROLL_AXIS_VERTICAL)
             }
         }
+    }
+
+    private fun recycleVelocityTracker() {
+        velocityTracker?.recycle()
+        velocityTracker = null
     }
 
     override fun setNestedScrollingEnabled(enabled: Boolean) {

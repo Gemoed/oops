@@ -50,6 +50,10 @@ internal fun ControllerBrowserSurface(
     modifier: Modifier = Modifier,
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
+    topStatusBarInsetPx: Int = 0,
+    isBackdropSamplingEnabled: Boolean = false,
+    dynamicToolbarMaxHeightPx: Int = 0,
+    verticalClippingPx: Int = 0,
 ) {
     val selectedTabId by controller.tabsState.collectSliceWithLifecycle { it.selectedTabId }
     val hasPaintedFirstFrame by controller.activeProgressState.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
@@ -65,6 +69,14 @@ internal fun ControllerBrowserSurface(
         modifier = modifier,
         isContentVisible = isContentVisible,
         coverColor = coverColor,
+        topStatusBarInsetPx = topStatusBarInsetPx,
+        onUpdateTopStatusBarInset = surfaceHost::setTopStatusBarInsetPx,
+        isBackdropSamplingEnabled = isBackdropSamplingEnabled,
+        onUpdateBackdropSampling = surfaceHost::setBackdropSamplingEnabled,
+        dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,
+        onUpdateDynamicToolbarMaxHeight = surfaceHost::setDynamicToolbarMaxHeightPx,
+        verticalClippingPx = verticalClippingPx,
+        onUpdateVerticalClipping = surfaceHost::setVerticalClippingPx,
     )
 }
 

@@ -29,6 +29,7 @@ internal class GeckoTabSessionCoordinator(
     private val runOnMainThread: (() -> Unit) -> Unit,
     private val getSession: (String) -> GeckoSession?,
     private val onInteractionClear: () -> Unit,
+    private val onTopStatusBarInsetChanged: (Int) -> Unit = {},
 ) : BrowserSurfaceHost {
 
     @Volatile
@@ -42,6 +43,22 @@ internal class GeckoTabSessionCoordinator(
 
     override fun releaseView(view: View) {
         (view as? LoreGeckoView)?.releaseSession()
+    }
+
+    override fun setTopStatusBarInsetPx(view: View, insetPx: Int) {
+        onTopStatusBarInsetChanged(insetPx.coerceAtLeast(0))
+    }
+
+    override fun setBackdropSamplingEnabled(view: View, enabled: Boolean) {
+        (view as? LoreGeckoView)?.setBackdropSamplingEnabled(enabled)
+    }
+
+    override fun setDynamicToolbarMaxHeightPx(view: View, heightPx: Int) {
+        (view as? LoreGeckoView)?.updateDynamicToolbarMaxHeight(heightPx)
+    }
+
+    override fun setVerticalClippingPx(view: View, clippingPx: Int) {
+        (view as? LoreGeckoView)?.updateVerticalClipping(clippingPx)
     }
 
     override fun attachView(view: View, selectedTabId: String?) {

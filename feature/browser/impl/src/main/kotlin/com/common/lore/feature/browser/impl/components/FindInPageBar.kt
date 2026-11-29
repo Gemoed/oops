@@ -15,8 +15,14 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,7 +36,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -48,8 +53,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -65,8 +86,8 @@ import com.common.lore.feature.browser.impl.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Floating expressive Find-in-Page bar with a circular outlined search field, trailing match
- * navigation buttons, and a medium dismiss button.
+ * Floating expressive Find-in-Page bar with a frosted-glass pill search field, trailing match
+ * navigation buttons, and a matching frosted circular dismiss button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -77,6 +98,8 @@ internal fun FindInPageBar(
     onFindNext: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    backdropLayer: GraphicsLayer? = null,
+    backdropCoordinates: LayoutCoordinates? = null,
 ) {
     val textFieldState = rememberTextFieldState(initialText = state.query)
     val focusRequester = remember { FocusRequester() }
@@ -111,6 +134,9 @@ internal fun FindInPageBar(
             }
     }
 
+    val contentColor = MaterialTheme.colorScheme.onSurface
+    val subtleContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -118,58 +144,156 @@ internal fun FindInPageBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedTextField(
-            state = textFieldState,
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focusRequester),
-            lineLimits = TextFieldLineLimits.SingleLine,
+        FrostedGlassContainer(
             shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.tonalColors(),
-            labelPosition = TextFieldLabelPosition.Inside(),
-            placeholder = {
-                Text(text = stringResource(R.string.feature_browser_impl_find_placeholder))
-            },
-            trailingIcon = {
-                Row(
-                    modifier = Modifier.padding(end = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FindNavigationIconButton(
-                        icon = LoreIcons.ChevronUp,
-                        contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
-                        enabled = state.totalMatches > 0,
-                        onClick = onFindPrevious,
-                    )
-                    FindNavigationIconButton(
-                        icon = LoreIcons.ChevronDown,
-                        contentDescription = stringResource(R.string.feature_browser_impl_find_next),
-                        enabled = state.totalMatches > 0,
-                        onClick = onFindNext,
-                    )
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            onKeyboardAction = { onFindNext() },
-            textStyle = MaterialTheme.typography.bodyLarge,
-        )
-
-        FilledIconButton(
-            onClick = onClose,
-            modifier = Modifier.size(
-                IconButtonDefaults.mediumContainerSize(
-                    IconButtonDefaults.IconButtonWidthOption.Uniform,
-                ),
-            ),
-            shape = IconButtonDefaults.mediumRoundShape,
+            backdropLayer = backdropLayer,
+            backdropCoordinates = backdropCoordinates,
+            modifier = Modifier.weight(1f),
         ) {
-            Icon(
-                painter = painterResource(LoreIcons.Cross),
-                contentDescription = stringResource(R.string.feature_browser_impl_find_close),
-                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+            OutlinedTextField(
+                state = textFieldState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                shape = CircleShape,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    disabledBorderColor = Color.Transparent,
+                    focusedTextColor = contentColor,
+                    unfocusedTextColor = contentColor,
+                    focusedPlaceholderColor = subtleContentColor,
+                    unfocusedPlaceholderColor = subtleContentColor,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
+                labelPosition = TextFieldLabelPosition.Inside(),
+                placeholder = {
+                    Text(text = stringResource(R.string.feature_browser_impl_find_placeholder))
+                },
+                trailingIcon = {
+                    Row(
+                        modifier = Modifier.padding(end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FindNavigationIconButton(
+                            icon = LoreIcons.ChevronUp,
+                            contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
+                            enabled = state.totalMatches > 0,
+                            onClick = onFindPrevious,
+                        )
+                        FindNavigationIconButton(
+                            icon = LoreIcons.ChevronDown,
+                            contentDescription = stringResource(R.string.feature_browser_impl_find_next),
+                            enabled = state.totalMatches > 0,
+                            onClick = onFindNext,
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                onKeyboardAction = { onFindNext() },
+                textStyle = MaterialTheme.typography.bodyLarge,
             )
         }
+
+        val closeButtonSize = IconButtonDefaults.mediumContainerSize(
+            IconButtonDefaults.IconButtonWidthOption.Uniform,
+        )
+        FrostedGlassContainer(
+            shape = CircleShape,
+            backdropLayer = backdropLayer,
+            backdropCoordinates = backdropCoordinates,
+            modifier = Modifier.size(closeButtonSize),
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(closeButtonSize),
+                shape = CircleShape,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = contentColor,
+                ),
+            ) {
+                Icon(
+                    painter = painterResource(LoreIcons.Cross),
+                    contentDescription = stringResource(R.string.feature_browser_impl_find_close),
+                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrostedGlassContainer(
+    shape: Shape,
+    backdropLayer: GraphicsLayer?,
+    backdropCoordinates: LayoutCoordinates?,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val isInspectionMode = LocalInspectionMode.current
+    val supportsBackdropBlur = !isInspectionMode &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        backdropLayer != null
+    val density = LocalDensity.current
+    val blurRadiusPx = with(density) { 22.dp.toPx() }
+    val tintAlpha = if (supportsBackdropBlur) 0.72f else 0.90f
+    val frostedTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tintAlpha)
+    val outlineStroke = BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+    )
+    var selfCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { selfCoordinates = it }
+            .clip(shape)
+            .border(border = outlineStroke, shape = shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (supportsBackdropBlur) {
+            val offsetInBackdrop = remember(selfCoordinates, backdropCoordinates) {
+                val child = selfCoordinates
+                val root = backdropCoordinates
+                if (child != null && root != null && child.isAttached && root.isAttached) {
+                    root.localPositionOf(child, Offset.Zero)
+                } else {
+                    Offset.Zero
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            renderEffect = android.graphics.RenderEffect
+                                .createBlurEffect(
+                                    blurRadiusPx,
+                                    blurRadiusPx,
+                                    android.graphics.Shader.TileMode.CLAMP,
+                                )
+                                .asComposeRenderEffect()
+                        }
+                    }
+                    .drawBehind {
+                        translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
+                            drawLayer(backdropLayer)
+                        }
+                    },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(frostedTint),
+        )
+        content()
     }
 }
 
@@ -211,12 +335,25 @@ private fun FindInPageBarPreview(
     state: FindInPageState,
 ) {
     LoreTheme {
-        FindInPageBar(
-            state = state,
-            onQueryChanged = {},
-            onFindPrevious = {},
-            onFindNext = {},
-            onClose = {},
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF3E6B89),
+                            Color(0xFF9C6B43),
+                        ),
+                    ),
+                ),
+        ) {
+            FindInPageBar(
+                state = state,
+                onQueryChanged = {},
+                onFindPrevious = {},
+                onFindNext = {},
+                onClose = {},
+            )
+        }
     }
 }

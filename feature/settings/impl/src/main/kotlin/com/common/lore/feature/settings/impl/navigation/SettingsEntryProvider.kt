@@ -15,6 +15,9 @@
  */
 package com.common.lore.feature.settings.impl.navigation
 
+import androidx.compose.runtime.Composable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.common.lore.core.model.data.ConfigurableSitePermission
@@ -48,11 +51,21 @@ import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
 import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
 import com.common.lore.feature.settings.impl.SearchSettingsRoute
 import com.common.lore.feature.settings.impl.SettingsRoute
+import com.common.lore.feature.settings.impl.SettingsViewModel
 import com.common.lore.feature.settings.impl.SiteAutoplaySettingsRoute
 import com.common.lore.feature.settings.impl.SitePermissionDetailRoute
 import com.common.lore.feature.settings.impl.SiteSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionInfoSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
+
+@Composable
+private fun rememberSharedSettingsViewModel(
+    sharedViewModelStoreOwner: ViewModelStoreOwner?,
+): SettingsViewModel = if (sharedViewModelStoreOwner != null) {
+    hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner)
+} else {
+    hiltViewModel()
+}
 
 /**
  * Registers the Settings root and sub-page destinations in Navigation 3's [EntryProviderScope].
@@ -61,17 +74,20 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
+    sharedViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
     entry<SettingsNavKey> {
         SettingsRoute(
             onNavigateTo = onNavigateTo,
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<SearchEngineSettingsNavKey> {
         SearchEngineSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -79,24 +95,28 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         SearchSettingsRoute(
             onNavigateToSearchEngine = { onNavigateTo(SearchEngineSettingsNavKey) },
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<AppearanceSettingsNavKey> {
         AppearanceSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<AppIconSettingsNavKey> {
         AppIconSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<GesturesSettingsNavKey> {
         GesturesSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -106,6 +126,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onOpenLevelInfo = { level ->
                 onNavigateTo(TrackingProtectionInfoSettingsNavKey(level.name))
             },
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -121,12 +142,14 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     entry<HttpsOnlySettingsNavKey> {
         HttpsOnlySettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<DohSettingsNavKey> {
         DohSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -137,12 +160,14 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onOpenPermission = { permission ->
                 onNavigateTo(SitePermissionDetailNavKey(permission.name))
             },
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<SiteAutoplaySettingsNavKey> {
         SiteAutoplaySettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -152,12 +177,14 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         SitePermissionDetailRoute(
             permission = permission,
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<AutoArchiveSettingsNavKey> {
         AutoArchiveSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -171,12 +198,14 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         ClearBrowsingDataSettingsRoute(
             onNavigateBack = onNavigateBack,
             onShowSnackbar = onShowSnackbar,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<OpenLinksInAppsSettingsNavKey> {
         OpenLinksInAppsSettingsRoute(
             onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 }

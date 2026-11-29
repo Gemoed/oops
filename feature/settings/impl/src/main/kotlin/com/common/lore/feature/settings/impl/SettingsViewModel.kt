@@ -17,6 +17,8 @@ package com.common.lore.feature.settings.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.common.lore.core.common.network.Dispatcher
+import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.ClearBrowsingDataUseCase
@@ -36,7 +38,10 @@ import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
+import com.common.lore.feature.settings.impl.components.prewarmSettingsBadgeColors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,9 +49,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 enum class CustomSearchUrlError {
@@ -83,10 +90,11 @@ class SettingsViewModel @Inject constructor(
     private val clearBrowsingData: ClearBrowsingDataUseCase,
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
     private val appIconManager: AppIconManager? = null,
+    @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private data class LocalSettingsState(
-        val isDefaultBrowser: Boolean,
+        val isDefaultBrowser: Boolean = false,
         val isClearingData: Boolean = false,
         val isClearDataDialogOpen: Boolean = false,
         val isAddSearchEngineDialogOpen: Boolean = false,
@@ -94,22 +102,21 @@ class SettingsViewModel @Inject constructor(
         val addSearchEngineUrlError: CustomSearchUrlError? = null,
     )
 
-    private val localState = MutableStateFlow(
-        LocalSettingsState(isDefaultBrowser = defaultBrowserChecker.isDefaultBrowser()),
-    )
+    private val supportsDynamicColor: Boolean = defaultBrowserChecker.supportsDynamicColor()
+    private val localState = MutableStateFlow(LocalSettingsState())
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 16)
     val events: Flow<SettingsEvent> = _events.asSharedFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         userDataRepository.userData,
         localState,
-        clearBrowsingData.observeOpenTabCount(),
-        clearBrowsingData.observeHistoryCount(),
+        clearBrowsingData.observeOpenTabCount().onStart { emit(0) },
+        clearBrowsingData.observeHistoryCount().onStart { emit(0) },
     ) { userData, local, openTabCount, historyCount ->
         SettingsUiState.Success(
             userData = userData,
             isDefaultBrowser = local.isDefaultBrowser,
-            supportsDynamicColor = defaultBrowserChecker.supportsDynamicColor(),
+            supportsDynamicColor = supportsDynamicColor,
             openTabCount = openTabCount,
             historyCount = historyCount,
             isClearingData = local.isClearingData,
@@ -120,9 +127,20 @@ class SettingsViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState.Loading,
+        started = SharingStarted.Eagerly,
+        initialValue = SettingsUiState.Success(
+            userData = UserData(),
+            isDefaultBrowser = false,
+            supportsDynamicColor = supportsDynamicColor,
+        ),
     )
+
+    init {
+        onRefreshDefaultBrowserStatus()
+        viewModelScope.launch(ioDispatcher) {
+            prewarmSettingsBadgeColors()
+        }
+    }
 
     fun onSelectSearchEngine(searchEngineId: SearchEngineId) {
         viewModelScope.launch {
@@ -350,8 +368,13 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onRefreshDefaultBrowserStatus() {
-        localState.update {
-            it.copy(isDefaultBrowser = defaultBrowserChecker.isDefaultBrowser())
+        viewModelScope.launch {
+            val isDefault = withContext(ioDispatcher) {
+                defaultBrowserChecker.isDefaultBrowser()
+            }
+            localState.update {
+                it.copy(isDefaultBrowser = isDefault)
+            }
         }
     }
 
