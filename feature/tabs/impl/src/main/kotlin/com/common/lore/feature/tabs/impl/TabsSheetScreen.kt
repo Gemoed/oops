@@ -144,9 +144,13 @@ internal fun TabsSheetScreen(
     val gatherState = gatherCoordinator.gatherState
     var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
     var frozenSelectedTabIdDuringExit by remember { mutableStateOf<String?>(null) }
-    var suppressEmptyPlaceholderOnClose by remember { mutableStateOf(false) }
+    var suppressEmptyPlaceholderOnClose by remember { mutableStateOf(readyState.tabs.isNotEmpty()) }
     val displayTabs = frozenTabsDuringExit ?: readyState.tabs
     val activeTransitionTabId = frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
+
+    if (displayTabs.isNotEmpty() && !suppressEmptyPlaceholderOnClose) {
+        suppressEmptyPlaceholderOnClose = true
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -154,12 +158,6 @@ internal fun TabsSheetScreen(
             frozenTabsDuringExit = null
             frozenSelectedTabIdDuringExit = null
             suppressEmptyPlaceholderOnClose = false
-        }
-    }
-
-    LaunchedEffect(displayTabs.isNotEmpty()) {
-        if (displayTabs.isNotEmpty()) {
-            suppressEmptyPlaceholderOnClose = true
         }
     }
 

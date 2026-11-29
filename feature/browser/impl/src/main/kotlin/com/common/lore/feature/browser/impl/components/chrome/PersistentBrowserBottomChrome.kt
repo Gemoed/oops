@@ -154,8 +154,7 @@ fun PersistentBrowserBottomChrome(
                     .height(BrowserBottomBarHeight)
                     .padding(horizontal = BrowserBottomBarHorizontalPadding)
                     .graphicsLayer {
-                        val isScrolledCollapsed = (activeScrollBehavior?.state?.collapsedFraction ?: 0f) > 0.05f
-                        alpha = if (isScrolledCollapsed) 0f else 1f
+                        alpha = barSlideFractionState.value
                     }
                     .then(
                         if (isSettingsVisibleAndInteractive) {
@@ -230,7 +229,7 @@ fun PersistentBrowserBottomChrome(
                     .padding(bottom = navBottomPadding)
                     .height(BrowserBottomBarHeight)
                     .graphicsLayer {
-                        translationY = activeScrollBehavior?.state?.heightOffset ?: 0f
+                        translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
                     },
                 contentAlignment = Alignment.Center,
             ) {

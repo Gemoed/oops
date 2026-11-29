@@ -272,14 +272,12 @@ internal fun BrowserScreen(
 
     var hadOpenTabsBefore by rememberSaveable { mutableStateOf(activeState.hasOpenTabs) }
     var animateLogoEntry by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(activeState.hasOpenTabs) {
-        if (activeState.hasOpenTabs) {
-            hadOpenTabsBefore = true
-            animateLogoEntry = false
-        } else if (hadOpenTabsBefore) {
-            hadOpenTabsBefore = false
-            animateLogoEntry = true
-        }
+    if (activeState.hasOpenTabs) {
+        if (!hadOpenTabsBefore) hadOpenTabsBefore = true
+        if (animateLogoEntry) animateLogoEntry = false
+    } else if (hadOpenTabsBefore) {
+        hadOpenTabsBefore = false
+        animateLogoEntry = true
     }
 
     val localCommitCoordinator = if (!useExternalBottomChrome) {

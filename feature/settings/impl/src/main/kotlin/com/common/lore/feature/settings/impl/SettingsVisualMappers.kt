@@ -44,6 +44,22 @@ internal object SettingsBadgeSeeds {
     val AutoArchive = Color(0xFFE65100)
     val ClearBrowsingData = Color(0xFFC62828)
     val OpenLinksInApps = Color(0xFF455A64)
+
+    val all: List<Color> = listOf(
+        DefaultBrowser,
+        Search,
+        Appearance,
+        AppIcon,
+        Gestures,
+        TrackingProtection,
+        HttpsOnly,
+        Doh,
+        SiteSettings,
+        Archive,
+        AutoArchive,
+        ClearBrowsingData,
+        OpenLinksInApps,
+    )
 }
 
 @Composable

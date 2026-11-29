@@ -40,6 +40,14 @@ interface BrowserSurfaceHost {
     fun attachView(view: View, selectedTabId: String?)
 
     fun releaseView(view: View) = Unit
+
+    fun setTopStatusBarInsetPx(view: View, insetPx: Int) = Unit
+
+    fun setBackdropSamplingEnabled(view: View, enabled: Boolean) = Unit
+
+    fun setDynamicToolbarMaxHeightPx(view: View, heightPx: Int) = Unit
+
+    fun setVerticalClippingPx(view: View, clippingPx: Int) = Unit
 }
 
 /**

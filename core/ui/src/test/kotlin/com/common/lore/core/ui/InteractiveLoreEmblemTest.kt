@@ -74,6 +74,28 @@ class InteractiveLoreEmblemTest {
     }
 
     @Test
+    fun `emblem initial state starts off-screen at entryOffsetPx when animateLogoEntry is true`() {
+        val entryOffsetPx = 640f
+        val fullMotionOffset = resolveEmblemEntryOffsetPx(
+            entryOffsetPx = entryOffsetPx,
+            reducedMotion = false,
+        )
+        assertEquals(entryOffsetPx, fullMotionOffset, 0.001f)
+
+        val animatedState = InteractiveLoreEmblemState(initialEntryOffsetPx = fullMotionOffset)
+        assertEquals(entryOffsetPx, animatedState.offsetY.value, 0.001f)
+
+        val reducedMotionOffset = resolveEmblemEntryOffsetPx(
+            entryOffsetPx = entryOffsetPx,
+            reducedMotion = true,
+        )
+        assertEquals(entryOffsetPx * 0.25f, reducedMotionOffset, 0.001f)
+
+        val restingState = InteractiveLoreEmblemState(initialEntryOffsetPx = 0f)
+        assertEquals(0f, restingState.offsetY.value, 0.001f)
+    }
+
+    @Test
     fun `shouldTriggerReleaseHaptic fires only for meaningful displacement, rotation, or fling speed`() {
         assertFalse(
             shouldTriggerReleaseHaptic(

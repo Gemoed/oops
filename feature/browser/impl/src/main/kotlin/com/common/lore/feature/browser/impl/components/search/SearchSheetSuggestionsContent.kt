@@ -17,6 +17,8 @@ package com.common.lore.feature.browser.impl.components.search
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -96,19 +99,13 @@ internal fun SearchSheetSuggestionsContent(
         }
     }
 
-    LaunchedEffect(state.query) {
+    LaunchedEffect(state.query.isBlank(), state.target) {
         userScrolledAway = false
         listState.scrollToItem(0)
     }
 
-    LaunchedEffect(
-        state.directNavigationUrl,
-        state.recentSearches,
-        state.searchSuggestions,
-        state.bookmarkMatches,
-        state.historyItems,
-    ) {
-        if (!userScrolledAway) {
+    LaunchedEffect(state.query) {
+        if (!userScrolledAway && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
             listState.scrollToItem(0)
         }
     }
@@ -213,7 +210,7 @@ internal fun SearchSheetSuggestionsContent(
                                     )
                                 },
                                 onClick = { onSubmit(textFieldTextProvider()) },
-                                modifier = Modifier.animateItem(),
+                                modifier = Modifier.suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -241,7 +238,7 @@ internal fun SearchSheetSuggestionsContent(
                                 onDelete = { onDeleteRecentSearch(recent.query) },
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
-                                    .animateItem(),
+                                    .suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -268,7 +265,7 @@ internal fun SearchSheetSuggestionsContent(
                                 onClick = { onSelectSearchSuggestion(suggestion.query) },
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
-                                    .animateItem(),
+                                    .suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -299,7 +296,7 @@ internal fun SearchSheetSuggestionsContent(
                                 onClick = { onBookmarkClick(bookmark) },
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
-                                    .animateItem(),
+                                    .suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -332,7 +329,7 @@ internal fun SearchSheetSuggestionsContent(
                                 onDelete = { onDeleteHistoryItem(entry) },
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
-                                    .animateItem(),
+                                    .suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -361,13 +358,25 @@ internal fun SearchSheetSuggestionsContent(
                             onClick = { onSubmit(contentState.query) },
                             modifier = Modifier
                                 .padding(top = sectionGap)
-                                .animateItem(),
+                                .suggestionAnimateItem(this),
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.suggestionAnimateItem(scope: LazyItemScope): Modifier = with(scope) {
+    animateItem(
+        fadeInSpec = tween(durationMillis = 150, easing = BrowserStandardEasing),
+        placementSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        fadeOutSpec = tween(durationMillis = 120, easing = BrowserExitEasing),
+    )
 }
 
 @ThemePreviews

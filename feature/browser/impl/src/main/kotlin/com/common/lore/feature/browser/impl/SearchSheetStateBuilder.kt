@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import java.util.concurrent.atomic.AtomicReference
 
 internal const val MIN_ZOOM_PERCENT = 30
 internal const val MAX_ZOOM_PERCENT = 300
@@ -197,23 +199,43 @@ internal fun buildSearchSuggestionsFlow(
     userDataRepository: UserDataRepository,
     latestUserDataProvider: () -> UserData,
     getAddressBarSuggestions: GetAddressBarSuggestionsUseCase,
-): Flow<Pair<SearchDraft?, AddressBarSuggestionsResult>> = combine(
-    searchDraft,
-    userDataRepository.userData.onStart { emit(latestUserDataProvider()) },
-) { draft, userData ->
-    draft to userData
-}.flatMapLatest { (draft, userData) ->
-    if (draft == null) {
-        flowOf(null to AddressBarSuggestionsResult())
-    } else {
-        getAddressBarSuggestions(
-            query = draft.query,
-            isPrivate = draft.isPrivate,
-            userData = userData,
-            previousQuery = draft.previousQuery,
-        )
-            .map { suggestions -> draft to suggestions }
-            .onStart { emit(draft to AddressBarSuggestionsResult()) }
+): Flow<Pair<SearchDraft?, AddressBarSuggestionsResult>> {
+    val retainedNonBlankSuggestions = AtomicReference(AddressBarSuggestionsResult())
+    return combine(
+        searchDraft,
+        userDataRepository.userData.onStart { emit(latestUserDataProvider()) },
+    ) { draft, userData ->
+        draft to userData
+    }.flatMapLatest { (draft, userData) ->
+        when {
+            draft == null -> {
+                retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
+                flowOf(null to AddressBarSuggestionsResult())
+            }
+
+            draft.query.isBlank() -> {
+                retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
+                getAddressBarSuggestions(
+                    query = draft.query,
+                    isPrivate = draft.isPrivate,
+                    userData = userData,
+                    previousQuery = draft.previousQuery,
+                ).map { suggestions -> draft to suggestions }
+            }
+
+            else -> {
+                val priorSuggestions = retainedNonBlankSuggestions.get()
+                getAddressBarSuggestions(
+                    query = draft.query,
+                    isPrivate = draft.isPrivate,
+                    userData = userData,
+                    previousQuery = draft.previousQuery,
+                    initialSearchSuggestions = priorSuggestions.searchSuggestions,
+                )
+                    .onEach { retainedNonBlankSuggestions.set(it) }
+                    .map { suggestions -> draft to suggestions }
+            }
+        }
     }
 }
 

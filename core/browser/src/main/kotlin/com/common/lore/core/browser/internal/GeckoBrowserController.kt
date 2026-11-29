@@ -133,11 +133,15 @@ internal class GeckoBrowserController @Inject constructor(
         runOnMainThread = ::runOnMainThread,
         getSession = { tabId -> synchronized(stateLock) { sessionHolders[tabId]?.session } },
         onInteractionClear = { interactionQueue.clearAll() },
+        onTopStatusBarInsetChanged = ::updateTopStatusBarInsetPx,
     )
 
     override val surfaceHost: BrowserSurfaceHost = sessionCoordinator
     private val historyEmitter = GeckoHistoryEmitter(_visitedPages)
     private val zoomExtensionBridge = GeckoZoomExtensionBridge(sessionBridge)
+
+    @Volatile
+    private var currentTopStatusBarInsetPx: Int = 0
 
     @Volatile
     private var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
@@ -472,6 +476,7 @@ internal class GeckoBrowserController @Inject constructor(
             ensureSessionLocked(tabId)
             emitSnapshotsLocked()
         }
+        zoomExtensionBridge.setStatusBarInsetPx(tabId, currentTopStatusBarInsetPx)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
     }
 
@@ -790,7 +795,12 @@ internal class GeckoBrowserController @Inject constructor(
         }
         holder.session = created
         holder.awaitingExternalOpen = false
-        zoomExtensionBridge.attachZoomExtension(tabId, created, getCurrentZoom = { synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100 } })
+        zoomExtensionBridge.attachZoomExtension(
+            tabId = tabId,
+            session = created,
+            getCurrentZoom = { synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100 } },
+            getCurrentStatusBarInsetPx = { currentTopStatusBarInsetPx },
+        )
 
         val restored = sessionBridge.restoreSessionStateIfValid(created, record?.serializedSessionState)
         if (restored) {
@@ -889,6 +899,13 @@ internal class GeckoBrowserController @Inject constructor(
                 updateTabRecord(tabId) { it.copy(thumbnailPath = path) }
             }
         }
+    }
+
+    private fun updateTopStatusBarInsetPx(insetPx: Int) {
+        val clamped = insetPx.coerceAtLeast(0)
+        currentTopStatusBarInsetPx = clamped
+        val selectedId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
+        zoomExtensionBridge.setStatusBarInsetPx(selectedId, clamped)
     }
 
     private fun runOnMainThread(block: () -> Unit) {

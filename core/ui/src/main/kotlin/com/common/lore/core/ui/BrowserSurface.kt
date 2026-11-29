@@ -44,10 +44,22 @@ fun BrowserSurface(
     modifier: Modifier = Modifier,
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
+    topStatusBarInsetPx: Int = 0,
+    onUpdateTopStatusBarInset: (View, Int) -> Unit = { _, _ -> },
+    isBackdropSamplingEnabled: Boolean = false,
+    onUpdateBackdropSampling: (View, Boolean) -> Unit = { _, _ -> },
+    dynamicToolbarMaxHeightPx: Int = 0,
+    onUpdateDynamicToolbarMaxHeight: (View, Int) -> Unit = { _, _ -> },
+    verticalClippingPx: Int = 0,
+    onUpdateVerticalClipping: (View, Int) -> Unit = { _, _ -> },
 ) {
     var lastAttachedTabId by remember { mutableStateOf<String?>(null) }
     var lastPaintedFirstFrame by remember { mutableStateOf(hasPaintedFirstFrame) }
     var lastContentVisible by remember { mutableStateOf(isContentVisible) }
+    var lastTopStatusBarInsetPx by remember { mutableStateOf(topStatusBarInsetPx) }
+    var lastBackdropSamplingEnabled by remember { mutableStateOf(isBackdropSamplingEnabled) }
+    var lastDynamicToolbarMaxHeightPx by remember { mutableStateOf(dynamicToolbarMaxHeightPx) }
+    var lastVerticalClippingPx by remember { mutableStateOf(verticalClippingPx) }
 
     AndroidView(
         modifier = modifier,
@@ -58,6 +70,14 @@ fun BrowserSurface(
                 lastAttachedTabId = selectedTabId
                 lastPaintedFirstFrame = hasPaintedFirstFrame
                 lastContentVisible = isContentVisible
+                lastTopStatusBarInsetPx = topStatusBarInsetPx
+                lastBackdropSamplingEnabled = isBackdropSamplingEnabled
+                lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
+                lastVerticalClippingPx = verticalClippingPx
+                onUpdateBackdropSampling(this, isBackdropSamplingEnabled)
+                onUpdateTopStatusBarInset(this, topStatusBarInsetPx)
+                onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
+                onUpdateVerticalClipping(this, verticalClippingPx)
                 attachView(this, selectedTabId)
             }
         },
@@ -65,6 +85,22 @@ fun BrowserSurface(
             if (lastContentVisible != isContentVisible) {
                 view.visibility = if (isContentVisible) View.VISIBLE else View.INVISIBLE
                 lastContentVisible = isContentVisible
+            }
+            if (lastBackdropSamplingEnabled != isBackdropSamplingEnabled) {
+                lastBackdropSamplingEnabled = isBackdropSamplingEnabled
+                onUpdateBackdropSampling(view, isBackdropSamplingEnabled)
+            }
+            if (lastTopStatusBarInsetPx != topStatusBarInsetPx) {
+                lastTopStatusBarInsetPx = topStatusBarInsetPx
+                onUpdateTopStatusBarInset(view, topStatusBarInsetPx)
+            }
+            if (lastDynamicToolbarMaxHeightPx != dynamicToolbarMaxHeightPx) {
+                lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
+                onUpdateDynamicToolbarMaxHeight(view, dynamicToolbarMaxHeightPx)
+            }
+            if (lastVerticalClippingPx != verticalClippingPx) {
+                lastVerticalClippingPx = verticalClippingPx
+                onUpdateVerticalClipping(view, verticalClippingPx)
             }
             if (selectedTabId != lastAttachedTabId || lastPaintedFirstFrame != hasPaintedFirstFrame) {
                 if (selectedTabId != lastAttachedTabId && !hasPaintedFirstFrame) {

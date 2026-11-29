@@ -44,6 +44,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -80,12 +82,15 @@ import com.common.lore.feature.history.api.navigateToHistory
 import com.common.lore.feature.history.impl.navigation.historyEntries
 import com.common.lore.feature.settings.api.SettingsDestinationNavKey
 import com.common.lore.feature.settings.api.navigateToSettings
+import com.common.lore.feature.settings.impl.components.prewarmSettingsBadgeColors
 import com.common.lore.feature.settings.impl.navigation.settingsEntries
 import com.common.lore.feature.tabs.api.TabsNavKey
 import com.common.lore.feature.tabs.api.navigateToTabs
 import com.common.lore.feature.tabs.impl.navigation.tabsEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Resolves the one-shot post-splash launch transition mode on cold start.
@@ -121,6 +126,13 @@ fun LoreApp(
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val notConnectedMessage = stringResource(R.string.not_connected)
         val chromeBridge = rememberBrowserChromeBridge()
+        val settingsViewModelStoreOwner = LocalViewModelStoreOwner.current
+
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.Default) {
+                prewarmSettingsBadgeColors()
+            }
+        }
 
         var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
         var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
@@ -148,10 +160,15 @@ fun LoreApp(
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
-        val bottomBarScrollBehavior = if (scrollToHideEnabled) {
-            BottomAppBarDefaults.exitAlwaysScrollBehavior()
-        } else {
-            null
+        val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+        val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
+            if (scrollToHideEnabled) exitScrollBehavior else null
+        }
+
+        LaunchedEffect(scrollToHideEnabled, isBrowserRoute, isFullscreen, isSettingsKey) {
+            if (!scrollToHideEnabled || !isBrowserRoute || isFullscreen) {
+                exitScrollBehavior.state.heightOffset = 0f
+            }
         }
 
         LaunchedEffect(postSplashEntryMode, chromeBridge) {
@@ -230,6 +247,7 @@ fun LoreApp(
                             bottomBarScrollBehavior,
                             isDirectLanding,
                             chromeBridge,
+                            settingsViewModelStoreOwner,
                         ) {
                             entryProvider<NavKey> {
                                 browserEntry(
@@ -285,6 +303,7 @@ fun LoreApp(
                                         }
                                     },
                                     onShowSnackbar = showSnackbar,
+                                    sharedViewModelStoreOwner = settingsViewModelStoreOwner,
                                 )
                             }
                         }
@@ -306,7 +325,7 @@ fun LoreApp(
                         var exitSettingsEntries by remember {
                             mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
                         }
-                        LaunchedEffect(isSettingsOpen, keyedEntries) {
+                        SideEffect {
                             if (isSettingsOpen) {
                                 exitSettingsEntries = settingsEntries.toList()
                             }
@@ -396,6 +415,19 @@ fun LoreApp(
                                                 )
                                         },
                                         popTransitionSpec = {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { -it / 6 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { it / 4 } +
+                                                    fadeOut(tween(140, easing = BrowserExitEasing))
+                                                )
+                                        },
+                                        predictivePopTransitionSpec = { _ ->
                                             (
                                                 slideInHorizontally(
                                                     tween(180, easing = BrowserStandardEasing),

@@ -33,6 +33,7 @@ import com.common.lore.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -65,7 +66,40 @@ class SettingsViewModelTest {
             recentSearchRepository = TestRecentSearchRepository(),
             clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, cleanupPort),
             defaultBrowserChecker = defaultBrowserChecker,
+            ioDispatcher = UnconfinedTestDispatcher(),
         )
+    }
+
+    @Test
+    fun `uiState emits Success immediately on construction without blocking on default browser IPC`() = runTest {
+        val pausedIoDispatcher = StandardTestDispatcher(testScheduler)
+        var ipcCallCount = 0
+        val countingChecker = object : DefaultBrowserStatusChecker {
+            override fun isDefaultBrowser(): Boolean {
+                ipcCallCount++
+                return true
+            }
+
+            override fun supportsDynamicColor(): Boolean = true
+            override fun createRequestDefaultBrowserIntent(): Intent = Intent()
+        }
+
+        val immediateVm = SettingsViewModel(
+            userDataRepository = userDataRepository,
+            recentSearchRepository = TestRecentSearchRepository(),
+            clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, cleanupPort),
+            defaultBrowserChecker = countingChecker,
+            ioDispatcher = pausedIoDispatcher,
+        )
+
+        val initial = assertIs<SettingsUiState.Success>(immediateVm.uiState.value)
+        assertFalse(initial.isDefaultBrowser)
+        assertEquals(0, ipcCallCount)
+
+        pausedIoDispatcher.scheduler.advanceUntilIdle()
+        val updated = assertIs<SettingsUiState.Success>(immediateVm.uiState.value)
+        assertTrue(updated.isDefaultBrowser)
+        assertEquals(1, ipcCallCount)
     }
 
     @Test
