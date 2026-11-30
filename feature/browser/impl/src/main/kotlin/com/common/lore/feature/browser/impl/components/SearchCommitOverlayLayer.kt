@@ -70,6 +70,7 @@ internal fun SearchCommitOverlayLayer(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
+    onCommitTransitionStarted: () -> Unit = {},
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
@@ -114,6 +115,7 @@ internal fun SearchCommitOverlayLayer(
                 commitCoordinator.markSheetExitCompleted()
             },
             onCommitNavigation = {
+                onCommitTransitionStarted()
                 commitCoordinator.beginCommit(
                     isNewTabCommit = sheetState.target == SearchSheetTarget.NEW_TAB,
                     currentSelectedTabId = activeState.selectedTabId,
@@ -164,6 +166,7 @@ internal fun SearchCommitOverlayLayer(
                 commitCoordinator.markSheetExitCompleted()
             },
             onCommitNavigation = {
+                onCommitTransitionStarted()
                 commitCoordinator.beginCommit(
                     isNewTabCommit = false,
                     currentSelectedTabId = activeState.selectedTabId,

@@ -64,6 +64,7 @@ import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.AtmosphericSystemBarsEffect
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
+import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.lore.core.ui.LoreNoOpenTabsStage
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
 import com.common.lore.feature.tabs.impl.components.TabGatherGestureState
@@ -148,11 +149,12 @@ internal fun TabsSheetScreen(
     var suppressEmptyForClosingTransition by remember { mutableStateOf(false) }
     val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
     val isNavExiting = navVisibilityScope?.transition?.targetState == EnterExitState.PostExit
+    val suppressSharedTransition = LocalSuppressBrowserSharedTransition.current
     var lastObservedEmpty by remember { mutableStateOf(readyState.tabs.isEmpty()) }
     var freezeEmptyDuringNavExit by remember { mutableStateOf(false) }
-    if (isNavExiting && lastObservedEmpty && frozenTabsDuringExit == null) {
+    if ((isNavExiting || suppressSharedTransition) && lastObservedEmpty && frozenTabsDuringExit == null) {
         freezeEmptyDuringNavExit = true
-    } else if (!isNavExiting) {
+    } else if (!isNavExiting && !suppressSharedTransition) {
         lastObservedEmpty = readyState.tabs.isEmpty()
         freezeEmptyDuringNavExit = false
     }

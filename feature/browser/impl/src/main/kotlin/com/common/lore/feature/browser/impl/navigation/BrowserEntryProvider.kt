@@ -36,6 +36,8 @@ import com.common.lore.feature.browser.impl.BrowserViewModel
 import com.common.lore.feature.browser.impl.components.BrowserPersistentChromeHost
 import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -43,6 +45,8 @@ import kotlinx.coroutines.flow.map
 private class ViewModelBrowserChromeBridge(
     internal val viewModel: BrowserViewModel,
 ) : BrowserChromeBridge {
+    private val _isSearchCommitActive = MutableStateFlow(false)
+
     override val isFullscreen: Flow<Boolean> = viewModel.uiState
         .map { (it as? BrowserUiState.Active)?.session?.isFullscreen == true }
         .distinctUntilChanged()
@@ -54,6 +58,18 @@ private class ViewModelBrowserChromeBridge(
     override val isSearchSheetOpen: Flow<Boolean> = viewModel.uiState
         .map { (it as? BrowserUiState.Active)?.searchSheet != null }
         .distinctUntilChanged()
+
+    override val isSearchCommitActive: Flow<Boolean> = _isSearchCommitActive.asStateFlow()
+
+    override val hasOpenTabsNow: Boolean
+        get() = (viewModel.uiState.value as? BrowserUiState.Active)?.hasOpenTabs == true
+
+    override val isSearchCommitActiveNow: Boolean
+        get() = _isSearchCommitActive.value
+
+    internal fun setSearchCommitActive(active: Boolean) {
+        _isSearchCommitActive.value = active
+    }
 
     override fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean) {
         viewModel.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = shouldAutoOpen)
@@ -94,7 +110,8 @@ fun BrowserChromeOverlay(
     onShowSnackbar: suspend (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val viewModel = (chromeBridge as? ViewModelBrowserChromeBridge)?.viewModel ?: return
+    val bridgeImpl = chromeBridge as? ViewModelBrowserChromeBridge ?: return
+    val viewModel = bridgeImpl.viewModel
     if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
         PostSplashEntryOverlay(
             mode = PostSplashEntryMode.AUTO_OPEN_SEARCH,
@@ -109,6 +126,7 @@ fun BrowserChromeOverlay(
         onOpenTabs = onOpenTabs,
         onOpenSettings = onOpenSettings,
         onDismissTabSwitcherIfOpen = onDismissTabSwitcherIfOpen,
+        onSearchCommitActiveChanged = bridgeImpl::setSearchCommitActive,
         onOpenHistory = onOpenHistory,
         onOpenBookmarks = onOpenBookmarks,
         onShowSnackbar = onShowSnackbar,

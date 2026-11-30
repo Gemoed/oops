@@ -15,6 +15,9 @@
  */
 package com.common.lore.feature.tabs.impl.navigation
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,44 +40,45 @@ import com.common.lore.feature.tabs.impl.TabsRoute
 fun EntryProviderScope<NavKey>.tabsEntry(
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
+    shouldSkipPopTransition: () -> Boolean = { false },
 ) {
+    val popSpec: () -> ContentTransform = {
+        if (shouldSkipPopTransition()) {
+            EnterTransition.None togetherWith ExitTransition.None
+        } else {
+            ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = fadeOut(
+                    animationSpec = tween(
+                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
+                        easing = BrowserStandardEasing,
+                    ),
+                ),
+                targetContentZIndex = -1f,
+            )
+        }
+    }
     entry<TabsNavKey>(
         metadata = NavDisplay.transitionSpec {
-            fadeIn(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
+            ContentTransform(
+                targetContentEnter = fadeIn(
+                    animationSpec = tween(
+                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
+                        easing = BrowserStandardEasing,
+                    ),
                 ),
-            ) togetherWith fadeOut(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
+                initialContentExit = fadeOut(
+                    animationSpec = tween(
+                        durationMillis = 1,
+                        delayMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS - 1,
+                    ),
                 ),
+                targetContentZIndex = 1f,
             )
         } + NavDisplay.popTransitionSpec {
-            fadeIn(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            ) togetherWith fadeOut(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        } + NavDisplay.predictivePopTransitionSpec {
-            fadeIn(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            ) togetherWith fadeOut(
-                animationSpec = tween(
-                    durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
+            popSpec()
+        } + NavDisplay.predictivePopTransitionSpec { _ ->
+            popSpec()
         },
     ) {
         CompositionLocalProvider(

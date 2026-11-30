@@ -54,6 +54,9 @@ interface BrowserChromeBridge {
     val isFullscreen: Flow<Boolean>
     val scrollToHideToolbarEnabled: Flow<Boolean>
     val isSearchSheetOpen: Flow<Boolean>
+    val isSearchCommitActive: Flow<Boolean>
+    val hasOpenTabsNow: Boolean
+    val isSearchCommitActiveNow: Boolean
 
     fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean)
 
