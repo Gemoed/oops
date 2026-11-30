@@ -68,6 +68,7 @@ import com.common.lore.core.navigation.toKeyedEntries
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
+import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.lore.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.api.PostSplashEntryMode
@@ -153,6 +154,7 @@ fun LoreApp(
 
         val isFullscreen by chromeBridge.isFullscreen.collectAsStateWithLifecycle(initialValue = false)
         val scrollToHideEnabled by chromeBridge.scrollToHideToolbarEnabled.collectAsStateWithLifecycle(initialValue = true)
+        val isSearchCommitActive by chromeBridge.isSearchCommitActive.collectAsStateWithLifecycle(initialValue = false)
         val currentKey = appState.navigationState.currentKey
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val nonSettingsCurrentKey = appState.navigationState.currentSubStack
@@ -227,6 +229,7 @@ fun LoreApp(
             ) {
                 CompositionLocalProvider(
                     LocalBrowserSharedTransitionScope provides this,
+                    LocalSuppressBrowserSharedTransition provides isSearchCommitActive,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {
@@ -278,6 +281,9 @@ fun LoreApp(
                                     },
                                     onShowUndoSnackbar = { message, actionLabel ->
                                         showSnackbar(message, actionLabel)
+                                    },
+                                    shouldSkipPopTransition = {
+                                        !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
                                     },
                                 )
                                 historyEntries(

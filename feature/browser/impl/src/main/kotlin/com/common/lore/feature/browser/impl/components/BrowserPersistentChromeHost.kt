@@ -21,6 +21,7 @@ import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ fun BrowserPersistentChromeHost(
     onOpenTabs: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissTabSwitcherIfOpen: () -> Unit,
+    onSearchCommitActiveChanged: (Boolean) -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onShowSnackbar: suspend (String) -> Unit = {},
@@ -68,6 +70,14 @@ fun BrowserPersistentChromeHost(
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
+    DisposableEffect(commitCoordinator, onSearchCommitActiveChanged) {
+        onDispose {
+            onSearchCommitActiveChanged(false)
+        }
+    }
+    LaunchedEffect(commitCoordinator.isVeilActive, onSearchCommitActiveChanged) {
+        onSearchCommitActiveChanged(commitCoordinator.isVeilActive)
+    }
     SearchCommitTransitionEffect(
         coordinator = commitCoordinator,
         selectedTabId = activeState.selectedTabId,
@@ -121,6 +131,7 @@ fun BrowserPersistentChromeHost(
             activeState = activeState,
             progressStateFlow = viewModel.activeProgressState,
             commitCoordinator = commitCoordinator,
+            onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
             scrimColor = if (isColdLaunchSearchGlowActive) {
                 Color.Black.copy(alpha = 0.20f)
             } else {

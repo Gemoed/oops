@@ -50,6 +50,12 @@ val LocalBrowserSharedTransitionScope = compositionLocalOf<SharedTransitionScope
 val LocalBrowserNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /**
+ * Temporarily suppresses `sharedTabViewportBounds` transitions (for example while an upward
+ * search-commit sheet exit + reveal veil is active) so tab cards never expand on top of sheets.
+ */
+val LocalSuppressBrowserSharedTransition = compositionLocalOf { false }
+
+/**
  * Typed shared-element keys linking `BrowserScreen` and `TabsSheetScreen`.
  */
 @Immutable
@@ -99,9 +105,10 @@ fun Modifier.sharedTabViewportBounds(
         tween(durationMillis = 110, delayMillis = 25, easing = BrowserStandardEasing),
     ),
 ): Modifier {
+    val suppressSharedTransition = LocalSuppressBrowserSharedTransition.current
     val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
     val animatedVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
-    if (tabId.isNullOrBlank() || sharedTransitionScope == null || animatedVisibilityScope == null) {
+    if (suppressSharedTransition || tabId.isNullOrBlank() || sharedTransitionScope == null || animatedVisibilityScope == null) {
         return this
     }
     return with(sharedTransitionScope) {

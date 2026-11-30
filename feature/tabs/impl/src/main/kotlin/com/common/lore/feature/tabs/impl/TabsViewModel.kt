@@ -20,6 +20,7 @@ import androidx.lifecycle.viewModelScope
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.data.AutoArchiveDuration
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,9 +73,26 @@ class TabsViewModel @Inject constructor(
         userDataRepository.userData,
     ) { snapshot, userData ->
         latestAutoArchiveDuration = userData.autoArchiveDuration
-        val partitioned = getPartitionedTabs(
+        buildTabsReadyState(
             snapshot = snapshot,
             autoArchiveDuration = userData.autoArchiveDuration,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = buildTabsReadyState(
+            snapshot = controller.tabsState.value,
+            autoArchiveDuration = latestAutoArchiveDuration,
+        ),
+    )
+
+    private fun buildTabsReadyState(
+        snapshot: BrowserTabsSnapshot,
+        autoArchiveDuration: AutoArchiveDuration,
+    ): TabsUiState.Ready {
+        val partitioned = getPartitionedTabs(
+            snapshot = snapshot,
+            autoArchiveDuration = autoArchiveDuration,
         )
         val archivedIds = partitioned.archivedTabs.mapTo(hashSetOf()) { it.id }
         val openTabs = snapshot.tabs.filterNot {
@@ -87,15 +105,11 @@ class TabsViewModel @Inject constructor(
         } else {
             openTabs
         }
-        TabsUiState.Ready(
+        return TabsUiState.Ready(
             tabs = orderedTabs,
             selectedTabId = selectedId,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TabsUiState.Ready(),
-    )
+    }
 
     init {
         viewModelScope.launch {
