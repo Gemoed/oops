@@ -97,6 +97,7 @@ internal fun FindInPageBar(
     onFindPrevious: () -> Unit,
     onFindNext: () -> Unit,
     onClose: () -> Unit,
+    onCloseFromImeHide: () -> Unit = onClose,
     modifier: Modifier = Modifier,
     backdropLayer: GraphicsLayer? = null,
     backdropCoordinates: LayoutCoordinates? = null,
@@ -114,7 +115,7 @@ internal fun FindInPageBar(
         if (isImeVisible) {
             hasShownIme = true
         } else if (hasShownIme) {
-            onClose()
+            onCloseFromImeHide()
         }
     }
 

@@ -16,9 +16,8 @@
 package com.common.lore.feature.browser.impl.components.chrome
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,12 +39,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
@@ -54,11 +56,13 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
 import com.common.lore.feature.browser.impl.components.REVEAL_FADE_DURATION_MS
+import kotlin.math.roundToInt
 
 /**
  * Persistent bottom chrome layer shared between the Browser screen and Tab Switcher:
@@ -71,7 +75,7 @@ import com.common.lore.feature.browser.impl.components.REVEAL_FADE_DURATION_MS
  *   jump) across Browser <-> Tab Switcher <-> No Open Tabs transitions and follows scroll-to-hide
  *   only on active pages.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun PersistentBrowserBottomChrome(
     state: BrowserChromeVisibilityState,
@@ -113,6 +117,18 @@ fun PersistentBrowserBottomChrome(
         }
     }
 
+    val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
+    val overlayModifier = if (sharedTransitionScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.renderInSharedTransitionScopeOverlay(
+                renderInOverlay = { isTransitionActive && state.isVisible },
+                zIndexInOverlay = 1f,
+            )
+        }
+    } else {
+        Modifier
+    }
+
     AnimatedVisibility(
         visible = state.isVisible,
         enter = slideInVertically(
@@ -121,23 +137,52 @@ fun PersistentBrowserBottomChrome(
         exit = slideOutVertically(
             animationSpec = tween(durationMillis = 130, easing = BrowserExitEasing),
         ) { it } + fadeOut(animationSpec = tween(durationMillis = 90)),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(overlayModifier),
     ) {
         val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barContainerHeight = BrowserBottomBarHeight + navBottomPadding
+        val barContainerHeightPx = with(LocalDensity.current) { barContainerHeight.toPx() }
         val activeScrollBehavior = if (isBarContainerHidden) null else scrollBehavior
-        val barSlideFractionState = animateFloatAsState(
-            targetValue = if (isBarContainerHidden) 1f else 0f,
-            animationSpec = tween(durationMillis = 155, easing = FastOutSlowInEasing),
-            label = "bottomBarSlideFraction",
-        )
+        val barSlideFraction = remember {
+            Animatable(if (isBarContainerHidden) 1f else 0f)
+        }
+
+        SideEffect {
+            activeScrollBehavior?.state?.heightOffsetLimit = -barContainerHeightPx
+        }
+
+        LaunchedEffect(isBarContainerHidden, animationsEnabled) {
+            val target = if (isBarContainerHidden) 1f else 0f
+            if (!animationsEnabled) {
+                barSlideFraction.snapTo(target)
+            } else if (barSlideFraction.value != target) {
+                if (!isBarContainerHidden) {
+                    // Let route entry layout commit before starting the slide-in clock so the
+                    // bottom bar slides up smoothly across visible frames when a tab expands.
+                    withFrameNanos { }
+                    barSlideFraction.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+                    )
+                } else {
+                    barSlideFraction.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 155, easing = BrowserExitEasing),
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barContainerHeight)
                 .clipToBounds()
-                .graphicsLayer { alpha = commitRevealAlpha.value }
+                .graphicsLayer {
+                    alpha = if (state.isCommitRevealPending) 0f else commitRevealAlpha.value
+                }
                 .then(
                     if (state.isCommitRevealPending) {
                         Modifier.clearAndSetSemantics {}
@@ -154,7 +199,7 @@ fun PersistentBrowserBottomChrome(
                     .height(BrowserBottomBarHeight)
                     .padding(horizontal = BrowserBottomBarHorizontalPadding)
                     .graphicsLayer {
-                        alpha = barSlideFractionState.value
+                        alpha = barSlideFraction.value
                     }
                     .then(
                         if (isSettingsVisibleAndInteractive) {
@@ -193,7 +238,10 @@ fun PersistentBrowserBottomChrome(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationY = barSlideFractionState.value * size.height
+                        val scrollTranslationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
+                        translationY = ((barSlideFraction.value * size.height) + scrollTranslationY)
+                            .roundToInt()
+                            .toFloat()
                     }
                     .then(
                         if (isBarContainerHidden) {
@@ -230,6 +278,8 @@ fun PersistentBrowserBottomChrome(
                     .height(BrowserBottomBarHeight)
                     .graphicsLayer {
                         translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
+                            .roundToInt()
+                            .toFloat()
                     },
                 contentAlignment = Alignment.Center,
             ) {

@@ -32,24 +32,16 @@ internal class GeckoZoomExtensionBridge(
         }
     }
 
-    fun setStatusBarInsetPx(tabId: String, insetPx: Int) {
-        val port = zoomPorts[tabId]
-        if (port != null) {
-            sessionBridge.sendStatusBarInsetPx(port, insetPx)
-        }
-    }
-
     fun attachZoomExtension(
         tabId: String,
         session: GeckoSession,
         getCurrentZoom: () -> Int,
-        getCurrentStatusBarInsetPx: () -> Int,
     ) {
         sessionBridge.attachZoomExtension(
             session = session,
             onPortConnected = { port ->
                 zoomPorts[tabId] = port
-                getCurrentZoom() to getCurrentStatusBarInsetPx()
+                getCurrentZoom()
             },
             onPortDisconnected = { disconnectedPort ->
                 zoomPorts.entries.removeIf { it.key == tabId && it.value === disconnectedPort }

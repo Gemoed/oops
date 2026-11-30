@@ -16,6 +16,8 @@
 package com.common.lore.core.browser
 
 import android.graphics.Bitmap
+import android.graphics.Color
+import com.common.lore.core.browser.internal.isValidNonBlackCapture
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -24,9 +26,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class TabPreviewBitmapCacheTest {
@@ -96,5 +100,21 @@ class TabPreviewBitmapCacheTest {
 
         jobA.cancel()
         jobB.cancel()
+    }
+
+    @Test
+    fun `isValidNonBlackCapture rejects solid black and transparent bitmaps`() {
+        val transparent = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        assertFalse(isValidNonBlackCapture(transparent))
+
+        val solidBlack = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLACK)
+        }
+        assertFalse(isValidNonBlackCapture(solidBlack))
+
+        val validPage = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(18, 18, 18))
+        }
+        assertTrue(isValidNonBlackCapture(validPage))
     }
 }

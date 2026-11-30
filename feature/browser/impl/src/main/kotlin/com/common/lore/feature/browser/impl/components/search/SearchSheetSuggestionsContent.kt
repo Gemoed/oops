@@ -30,7 +30,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -104,7 +106,14 @@ internal fun SearchSheetSuggestionsContent(
         listState.scrollToItem(0)
     }
 
-    LaunchedEffect(state.query) {
+    LaunchedEffect(
+        state.query,
+        state.directNavigationUrl,
+        state.recentSearches,
+        state.searchSuggestions,
+        state.bookmarkMatches,
+        state.historyItems,
+    ) {
         if (!userScrolledAway && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
             listState.scrollToItem(0)
         }
@@ -176,11 +185,16 @@ internal fun SearchSheetSuggestionsContent(
                     .navigationBarsPadding()
                     .imePadding(),
                 contentPadding = PaddingValues(
-                    top = 8.dp,
+                    top = 6.dp,
                     bottom = 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
+                // Permanent zero-height top anchor prevents Compose LazyColumn key-anchoring from
+                // scrolling downward when asynchronous suggestions prepend above the fallback row.
+                item(key = "suggestions-top-anchor", contentType = "anchor") {
+                    Spacer(modifier = Modifier.height(0.dp))
+                }
                 if (contentState.query.isBlank()) {
                     blankQuerySuggestionItems(
                         contentState = contentState,

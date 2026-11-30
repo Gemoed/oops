@@ -44,8 +44,8 @@ fun BrowserSurface(
     modifier: Modifier = Modifier,
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
-    topStatusBarInsetPx: Int = 0,
-    onUpdateTopStatusBarInset: (View, Int) -> Unit = { _, _ -> },
+    cornerRadiusPx: Float = 0f,
+    onUpdateCornerRadiusPx: (View, Float) -> Unit = { _, _ -> },
     isBackdropSamplingEnabled: Boolean = false,
     onUpdateBackdropSampling: (View, Boolean) -> Unit = { _, _ -> },
     dynamicToolbarMaxHeightPx: Int = 0,
@@ -56,7 +56,7 @@ fun BrowserSurface(
     var lastAttachedTabId by remember { mutableStateOf<String?>(null) }
     var lastPaintedFirstFrame by remember { mutableStateOf(hasPaintedFirstFrame) }
     var lastContentVisible by remember { mutableStateOf(isContentVisible) }
-    var lastTopStatusBarInsetPx by remember { mutableStateOf(topStatusBarInsetPx) }
+    var lastCornerRadiusPx by remember { mutableStateOf(cornerRadiusPx) }
     var lastBackdropSamplingEnabled by remember { mutableStateOf(isBackdropSamplingEnabled) }
     var lastDynamicToolbarMaxHeightPx by remember { mutableStateOf(dynamicToolbarMaxHeightPx) }
     var lastVerticalClippingPx by remember { mutableStateOf(verticalClippingPx) }
@@ -70,12 +70,12 @@ fun BrowserSurface(
                 lastAttachedTabId = selectedTabId
                 lastPaintedFirstFrame = hasPaintedFirstFrame
                 lastContentVisible = isContentVisible
-                lastTopStatusBarInsetPx = topStatusBarInsetPx
+                lastCornerRadiusPx = cornerRadiusPx
                 lastBackdropSamplingEnabled = isBackdropSamplingEnabled
                 lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
                 lastVerticalClippingPx = verticalClippingPx
                 onUpdateBackdropSampling(this, isBackdropSamplingEnabled)
-                onUpdateTopStatusBarInset(this, topStatusBarInsetPx)
+                onUpdateCornerRadiusPx(this, cornerRadiusPx)
                 onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
                 onUpdateVerticalClipping(this, verticalClippingPx)
                 attachView(this, selectedTabId)
@@ -90,9 +90,9 @@ fun BrowserSurface(
                 lastBackdropSamplingEnabled = isBackdropSamplingEnabled
                 onUpdateBackdropSampling(view, isBackdropSamplingEnabled)
             }
-            if (lastTopStatusBarInsetPx != topStatusBarInsetPx) {
-                lastTopStatusBarInsetPx = topStatusBarInsetPx
-                onUpdateTopStatusBarInset(view, topStatusBarInsetPx)
+            if (lastCornerRadiusPx != cornerRadiusPx) {
+                lastCornerRadiusPx = cornerRadiusPx
+                onUpdateCornerRadiusPx(view, cornerRadiusPx)
             }
             if (lastDynamicToolbarMaxHeightPx != dynamicToolbarMaxHeightPx) {
                 lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx

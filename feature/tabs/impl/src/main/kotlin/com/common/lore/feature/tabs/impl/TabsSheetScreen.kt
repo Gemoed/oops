@@ -16,6 +16,7 @@
 package com.common.lore.feature.tabs.impl
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -144,12 +145,26 @@ internal fun TabsSheetScreen(
     val gatherState = gatherCoordinator.gatherState
     var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
     var frozenSelectedTabIdDuringExit by remember { mutableStateOf<String?>(null) }
-    var suppressEmptyPlaceholderOnClose by remember { mutableStateOf(readyState.tabs.isNotEmpty()) }
-    val displayTabs = frozenTabsDuringExit ?: readyState.tabs
+    var suppressEmptyForClosingTransition by remember { mutableStateOf(false) }
+    val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
+    val isNavExiting = navVisibilityScope?.transition?.targetState == EnterExitState.PostExit
+    var lastObservedEmpty by remember { mutableStateOf(readyState.tabs.isEmpty()) }
+    var freezeEmptyDuringNavExit by remember { mutableStateOf(false) }
+    if (isNavExiting && lastObservedEmpty && frozenTabsDuringExit == null) {
+        freezeEmptyDuringNavExit = true
+    } else if (!isNavExiting) {
+        lastObservedEmpty = readyState.tabs.isEmpty()
+        freezeEmptyDuringNavExit = false
+    }
+    val displayTabs = when {
+        freezeEmptyDuringNavExit -> emptyList()
+        frozenTabsDuringExit != null -> frozenTabsDuringExit!!
+        else -> readyState.tabs
+    }
     val activeTransitionTabId = frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
 
-    if (displayTabs.isNotEmpty() && !suppressEmptyPlaceholderOnClose) {
-        suppressEmptyPlaceholderOnClose = true
+    if (displayTabs.isNotEmpty() && suppressEmptyForClosingTransition) {
+        suppressEmptyForClosingTransition = false
     }
 
     DisposableEffect(Unit) {
@@ -157,7 +172,8 @@ internal fun TabsSheetScreen(
             gatherCoordinator.reset()
             frozenTabsDuringExit = null
             frozenSelectedTabIdDuringExit = null
-            suppressEmptyPlaceholderOnClose = false
+            suppressEmptyForClosingTransition = false
+            freezeEmptyDuringNavExit = false
         }
     }
 
@@ -196,7 +212,7 @@ internal fun TabsSheetScreen(
         }
 
         if (displayTabs.isEmpty()) {
-            if (!suppressEmptyPlaceholderOnClose) {
+            if (!suppressEmptyForClosingTransition) {
                 LoreNoOpenTabsStage(
                     animateLogoEntry = false,
                     emblemContentDescription = stringResource(R.string.feature_tabs_impl_lore_emblem_description),
@@ -241,7 +257,6 @@ internal fun TabsSheetScreen(
                     var reflowStartPage by remember { mutableIntStateOf(0) }
                     var reflowFromLeft by remember { mutableStateOf(true) }
                     var suppressSelectionSnap by remember { mutableStateOf(false) }
-                    val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
 
                     LaunchedEffect(readyState.selectedTabId) {
                         if (suppressSelectionSnap) {
@@ -335,6 +350,7 @@ internal fun TabsSheetScreen(
                                     }
                                     Unit
                                 } else {
+                                    suppressEmptyForClosingTransition = true
                                     onCloseTab(tab.id)
                                 }
                             }
@@ -351,7 +367,10 @@ internal fun TabsSheetScreen(
                                     tabId = tab.id,
                                     shouldClearAll = shouldClearAll,
                                     availableHeightPx = availableHeightPx,
-                                    onClearAllTabs = onClearAllTabs,
+                                    onClearAllTabs = {
+                                        suppressEmptyForClosingTransition = true
+                                        onClearAllTabs()
+                                    },
                                 )
                             }
                         }

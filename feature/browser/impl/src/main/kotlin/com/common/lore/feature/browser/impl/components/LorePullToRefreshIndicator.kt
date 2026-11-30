@@ -26,25 +26,32 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.browser.impl.R
+import kotlinx.coroutines.flow.first
 
 /**
- * Floating elevated circular pull-to-refresh badge combining DuckDuckGo Android's progressive
- * scale/fade/rotation pull animation with Lore's [LoreIcons.ArrowRotateClockwise] icon before
- * crossfading into a [CircularProgressIndicator] on release.
+ * Floating elevated circular pull-to-refresh badge emerging from the top-center edge with
+ * progressive scale, fade, and downward translation on entry and symmetrical reverse exit.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,45 +72,76 @@ internal fun LorePullToRefreshIndicator(
         MaterialTheme.colorScheme.primary
     }
 
-    PullToRefreshDefaults.IndicatorBox(
-        state = state,
-        isRefreshing = isRefreshing,
-        modifier = modifier,
-        shape = CircleShape,
-        containerColor = containerColor,
-        elevation = 4.dp,
-    ) {
-        Crossfade(
-            targetState = isRefreshing,
-            animationSpec = tween(durationMillis = 160),
-            label = "LorePullToRefreshIndicatorCrossfade",
-        ) { refreshing ->
-            if (refreshing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = indicatorColor,
-                    strokeWidth = 2.2.dp,
-                )
-            } else {
-                val fraction = state.distanceFraction.coerceIn(0f, 1.25f)
-                val progress = fraction.coerceIn(0f, 1f)
-                val iconAlpha = ((progress - 0.1f) / 0.9f).coerceIn(0f, 1f)
-                val iconScale = 0.65f + (0.35f * progress)
-                val rotationDegrees = fraction * 300f
+    // Keep showing the spinner during post-refresh retraction (when distanceFraction animates 1 -> 0)
+    // so the exit animation is the exact reverse of the expanded pill without flashing back to arrow.
+    var retainSpinnerDuringExit by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing, state) {
+        if (isRefreshing) {
+            retainSpinnerDuringExit = true
+        } else if (retainSpinnerDuringExit) {
+            snapshotFlow { state.distanceFraction <= 0.02f }.first { it }
+            retainSpinnerDuringExit = false
+        }
+    }
 
-                Icon(
-                    painter = painterResource(LoreIcons.ArrowRotateClockwise),
-                    contentDescription = stringResource(R.string.feature_browser_impl_reload),
-                    tint = indicatorColor,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer {
-                            alpha = iconAlpha
-                            scaleX = iconScale
-                            scaleY = iconScale
-                            rotationZ = rotationDegrees
-                        },
-                )
+    val density = LocalDensity.current
+    val pillSize = 40.dp
+    val pillSizePx = with(density) { pillSize.toPx() }
+    val targetTopOffsetPx = with(density) { 16.dp.toPx() }
+    val maxOvershootPx = with(density) { 14.dp.toPx() }
+
+    Surface(
+        modifier = modifier
+            .size(pillSize)
+            .graphicsLayer {
+                val rawFraction = if (isRefreshing) {
+                    maxOf(state.distanceFraction, 1f)
+                } else {
+                    state.distanceFraction
+                }.coerceIn(0f, 1.25f)
+                val progress = rawFraction.coerceIn(0f, 1f)
+                val overshoot = (rawFraction - 1f).coerceAtLeast(0f)
+
+                val entryAlpha = ((progress - 0.05f) / 0.65f).coerceIn(0f, 1f)
+                val entryScale = lerp(0.45f, 1f, progress)
+                val baseTranslationY = lerp(-pillSizePx, targetTopOffsetPx, progress)
+                val extraTranslationY = overshoot * maxOvershootPx * 4f
+
+                alpha = entryAlpha
+                scaleX = entryScale
+                scaleY = entryScale
+                translationY = baseTranslationY + extraTranslationY
+                shadowElevation = if (progress > 0.1f) 4.dp.toPx() * progress else 0f
+                shape = CircleShape
+                clip = true
+            },
+        shape = CircleShape,
+        color = containerColor,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Crossfade(
+                targetState = isRefreshing || retainSpinnerDuringExit,
+                animationSpec = tween(durationMillis = 160),
+                label = "LorePullToRefreshIndicatorCrossfade",
+            ) { showSpinner ->
+                if (showSpinner) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = indicatorColor,
+                        strokeWidth = 2.2.dp,
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(LoreIcons.ArrowRotateClockwise),
+                        contentDescription = stringResource(R.string.feature_browser_impl_reload),
+                        tint = indicatorColor,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                rotationZ = state.distanceFraction.coerceIn(0f, 1f) * 300f
+                            },
+                    )
+                }
             }
         }
     }
@@ -128,7 +166,7 @@ private fun LorePullToRefreshIndicatorDraggingPreview() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(96.dp),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.TopCenter,
         ) {
             LorePullToRefreshIndicator(
                 state = PreviewPullToRefreshState(distanceFraction = 0.75f),
@@ -148,7 +186,7 @@ private fun LorePullToRefreshIndicatorRefreshingPreview() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(96.dp),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.TopCenter,
         ) {
             LorePullToRefreshIndicator(
                 state = PreviewPullToRefreshState(distanceFraction = 1f),

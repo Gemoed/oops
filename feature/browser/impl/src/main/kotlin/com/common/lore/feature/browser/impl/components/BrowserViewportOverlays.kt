@@ -24,9 +24,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.BottomAppBarScrollBehavior
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,8 +45,54 @@ import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.BrowserSurface
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal const val COLD_START_COVER_FADE_MS = 220
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DynamicClipBrowserSurface(
+    controller: BrowserController,
+    isContentVisible: Boolean,
+    coverColor: Color,
+    cornerRadiusPx: Float,
+    useDynamicToolbarClipping: Boolean,
+    baseBottomBarPx: Int,
+    bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
+    modifier: Modifier = Modifier,
+) {
+    val verticalClippingPx by remember(
+        useDynamicToolbarClipping,
+        bottomBarScrollBehavior,
+        baseBottomBarPx,
+    ) {
+        derivedStateOf {
+            if (!useDynamicToolbarClipping) {
+                0
+            } else {
+                val offsetPx = (bottomBarScrollBehavior?.state?.heightOffset ?: 0f)
+                    .roundToInt()
+                    .coerceIn(-baseBottomBarPx, 0)
+                if (abs(baseBottomBarPx + offsetPx) in 0..2) {
+                    -baseBottomBarPx
+                } else {
+                    offsetPx
+                }
+            }
+        }
+    }
+
+    ControllerBrowserSurface(
+        controller = controller,
+        modifier = modifier,
+        isContentVisible = isContentVisible,
+        coverColor = coverColor,
+        cornerRadiusPx = cornerRadiusPx,
+        dynamicToolbarMaxHeightPx = if (useDynamicToolbarClipping) baseBottomBarPx else 0,
+        verticalClippingPx = verticalClippingPx,
+    )
+}
 
 @Composable
 internal fun ControllerBrowserSurface(
@@ -50,7 +100,7 @@ internal fun ControllerBrowserSurface(
     modifier: Modifier = Modifier,
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
-    topStatusBarInsetPx: Int = 0,
+    cornerRadiusPx: Float = 0f,
     isBackdropSamplingEnabled: Boolean = false,
     dynamicToolbarMaxHeightPx: Int = 0,
     verticalClippingPx: Int = 0,
@@ -69,8 +119,8 @@ internal fun ControllerBrowserSurface(
         modifier = modifier,
         isContentVisible = isContentVisible,
         coverColor = coverColor,
-        topStatusBarInsetPx = topStatusBarInsetPx,
-        onUpdateTopStatusBarInset = surfaceHost::setTopStatusBarInsetPx,
+        cornerRadiusPx = cornerRadiusPx,
+        onUpdateCornerRadiusPx = surfaceHost::setCornerRadiusPx,
         isBackdropSamplingEnabled = isBackdropSamplingEnabled,
         onUpdateBackdropSampling = surfaceHost::setBackdropSamplingEnabled,
         dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,

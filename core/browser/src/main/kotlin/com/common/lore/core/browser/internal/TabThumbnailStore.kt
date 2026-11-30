@@ -83,6 +83,14 @@ internal class TabThumbnailStore @Inject constructor(
                     return@accept
                 }
                 appScope.launch(thumbnailDispatcher) {
+                    if (!isValidNonBlackCapture(bitmap)) {
+                        if (!bitmap.isRecycled) {
+                            bitmap.recycle()
+                        }
+                        onCapturedInMemory?.invoke()
+                        onSaved(null)
+                        return@launch
+                    }
                     val scaledForCache = scaleBitmapIfNeeded(bitmap).let { candidate ->
                         if (candidate === bitmap) {
                             val config = bitmap.config ?: Bitmap.Config.ARGB_8888
@@ -202,4 +210,25 @@ internal class TabThumbnailStore @Inject constructor(
         const val JPEG_QUALITY = 82
         const val MAX_PARALLEL_IO = 3
     }
+}
+
+internal fun isValidNonBlackCapture(bitmap: Bitmap): Boolean {
+    if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return false
+    val steps = 8
+    for (xi in 0 until steps) {
+        val x = ((xi + 0.5f) / steps * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
+        for (yi in 0 until steps) {
+            val y = ((yi + 0.5f) / steps * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+            val pixel = bitmap.getPixel(x, y)
+            val alpha = (pixel ushr 24) and 0xFF
+            if (alpha == 0) continue
+            val r = (pixel ushr 16) and 0xFF
+            val g = (pixel ushr 8) and 0xFF
+            val b = pixel and 0xFF
+            if (r > 2 || g > 2 || b > 2) {
+                return true
+            }
+        }
+    }
+    return false
 }

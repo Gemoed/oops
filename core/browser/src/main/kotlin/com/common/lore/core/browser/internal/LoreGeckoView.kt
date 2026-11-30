@@ -17,10 +17,13 @@ package com.common.lore.core.browser.internal
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Outline
 import android.os.Build
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewOutlineProvider
 import androidx.core.view.NestedScrollingChild
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
@@ -91,7 +94,18 @@ internal class LoreGeckoView @JvmOverloads constructor(
     private var isBackdropSamplingActive: Boolean = false
     private var lastDynamicToolbarMaxHeightPx: Int = 0
     private var lastVerticalClippingPx: Int = 0
+    private var cornerRadiusPx: Float = 0f
     private val childHelper = NestedScrollingChildHelper(this)
+    private val roundedOutlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val radius = cornerRadiusPx
+            if (radius > 0f && view.width > 0 && view.height > 0) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            } else {
+                outline.setRect(0, 0, view.width, view.height)
+            }
+        }
+    }
 
     init {
         isNestedScrollingEnabled = true
@@ -100,6 +114,34 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
     fun applyFirstPaintCover(colorInt: Int) {
         coverUntilFirstPaint(colorInt)
+    }
+
+    fun setCornerRadiusPx(radiusPx: Float) {
+        val clamped = radiusPx.coerceAtLeast(0f)
+        if (cornerRadiusPx == clamped) return
+        cornerRadiusPx = clamped
+        applyCornerOutline(this)
+        for (i in 0 until childCount) {
+            applyCornerOutline(getChildAt(i))
+        }
+    }
+
+    override fun onViewAdded(child: View?) {
+        super.onViewAdded(child)
+        if (child != null && cornerRadiusPx > 0f) {
+            applyCornerOutline(child)
+        }
+    }
+
+    private fun applyCornerOutline(view: View) {
+        if (cornerRadiusPx > 0f) {
+            view.outlineProvider = roundedOutlineProvider
+            view.clipToOutline = true
+            view.invalidateOutline()
+        } else {
+            view.clipToOutline = false
+            view.outlineProvider = ViewOutlineProvider.BACKGROUND
+        }
     }
 
     fun setBackdropSamplingEnabled(enabled: Boolean) {
@@ -117,12 +159,14 @@ internal class LoreGeckoView @JvmOverloads constructor(
         lastDynamicToolbarMaxHeightPx = clamped
         setDynamicToolbarMaxHeight(clamped)
         if (lastVerticalClippingPx != 0) {
-            setVerticalClipping(lastVerticalClippingPx.coerceIn(0, clamped.coerceAtLeast(lastVerticalClippingPx)))
+            val clampedClip = lastVerticalClippingPx.coerceIn(-clamped, 0)
+            lastVerticalClippingPx = clampedClip
+            setVerticalClipping(clampedClip)
         }
     }
 
     fun updateVerticalClipping(clippingPx: Int) {
-        val clamped = clippingPx.coerceAtLeast(0)
+        val clamped = clippingPx.coerceIn(-lastDynamicToolbarMaxHeightPx, 0)
         if (lastVerticalClippingPx == clamped) return
         lastVerticalClippingPx = clamped
         setVerticalClipping(clamped)
@@ -143,6 +187,10 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
         when (action) {
             MotionEvent.ACTION_MOVE -> {
+                scrollOffset[0] = 0
+                scrollOffset[1] = 0
+                scrollConsumed[0] = 0
+                scrollConsumed[1] = 0
                 velocityTracker?.addMovement(event)
                 val allowScroll = GeckoTouchScrollPolicy.canDispatchNestedScroll(
                     shouldPinOnScreen = shouldPinOnScreen(),
@@ -150,7 +198,8 @@ internal class LoreGeckoView @JvmOverloads constructor(
                 )
                 var deltaY = lastY - eventY
 
-                if (allowScroll && dispatchNestedPreScroll(0, deltaY, scrollConsumed, scrollOffset)) {
+                val preConsumed = allowScroll && dispatchNestedPreScroll(0, deltaY, scrollConsumed, scrollOffset)
+                if (preConsumed) {
                     deltaY -= scrollConsumed[1]
                     event.offsetLocation(0f, -scrollOffset[1].toFloat())
                 }
@@ -162,10 +211,12 @@ internal class LoreGeckoView @JvmOverloads constructor(
                     shouldPinOnScreen = shouldPinOnScreen(),
                     state = touchScrollState,
                 )
-                if (allowScroll &&
+                scrollOffset[0] = 0
+                scrollOffset[1] = 0
+                val postHandled = allowScroll &&
                     (split.dyConsumed != 0 || split.dyUnconsumed != 0) &&
                     dispatchNestedScroll(0, split.dyConsumed, 0, split.dyUnconsumed, scrollOffset)
-                ) {
+                if (postHandled) {
                     lastY -= scrollOffset[1]
                     event.offsetLocation(0f, scrollOffset[1].toFloat())
                 }

@@ -132,32 +132,32 @@ fun BrowserPersistentChromeHost(
             onClearSearchQuery = viewModel::onClearSearchQuery,
             onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
             onSubmitSearchInput = { rawInput ->
-                viewModel.onSubmitSearchInput(rawInput)
                 if (rawInput.isNotBlank()) {
                     onDismissTabSwitcherIfOpen()
                 }
+                viewModel.onSubmitSearchInput(rawInput)
             },
             onOpenHistoryItemFromSheet = { entry ->
-                viewModel.onOpenHistoryItemFromSheet(entry)
                 onDismissTabSwitcherIfOpen()
+                viewModel.onOpenHistoryItemFromSheet(entry)
             },
             onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
             onOpenBookmarkFromSheet = { bookmark ->
-                viewModel.onOpenBookmarkFromSheet(bookmark)
                 onDismissTabSwitcherIfOpen()
+                viewModel.onOpenBookmarkFromSheet(bookmark)
             },
             onSelectSearchSuggestion = { query ->
-                viewModel.onSelectSearchSuggestion(query)
                 if (query.isNotBlank()) {
                     onDismissTabSwitcherIfOpen()
                 }
+                viewModel.onSelectSearchSuggestion(query)
             },
             onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
             onOpenClipboardLink = { url ->
-                viewModel.onOpenClipboardLink(url)
                 if (url.isNotBlank()) {
                     onDismissTabSwitcherIfOpen()
                 }
+                viewModel.onOpenClipboardLink(url)
             },
             onDismissPageOptions = viewModel::onDismissPageOptions,
             onGoBack = viewModel::onGoBack,

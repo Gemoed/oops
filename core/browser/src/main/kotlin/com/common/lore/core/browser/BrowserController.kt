@@ -41,7 +41,7 @@ interface BrowserSurfaceHost {
 
     fun releaseView(view: View) = Unit
 
-    fun setTopStatusBarInsetPx(view: View, insetPx: Int) = Unit
+    fun setCornerRadiusPx(view: View, radiusPx: Float) = Unit
 
     fun setBackdropSamplingEnabled(view: View, enabled: Boolean) = Unit
 

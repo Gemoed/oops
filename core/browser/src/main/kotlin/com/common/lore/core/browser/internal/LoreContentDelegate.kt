@@ -51,7 +51,9 @@ internal class LoreContentDelegate(
 
     override fun onFirstContentfulPaint(session: GeckoSession) {
         val pageUrl = controller.pageLoadingUrl(tabId)
-        if (!pageUrl.isNullOrBlank() && pageUrl != ABOUT_BLANK) {
+            ?.takeIf { it.isNotBlank() }
+            ?: controller.currentUrlForTab(tabId)
+        if (pageUrl.isNotBlank() && pageUrl != ABOUT_BLANK) {
             controller.markFirstFramePainted(tabId)
         }
     }

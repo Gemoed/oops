@@ -19,6 +19,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.common.network.Dispatcher
@@ -133,15 +134,11 @@ internal class GeckoBrowserController @Inject constructor(
         runOnMainThread = ::runOnMainThread,
         getSession = { tabId -> synchronized(stateLock) { sessionHolders[tabId]?.session } },
         onInteractionClear = { interactionQueue.clearAll() },
-        onTopStatusBarInsetChanged = ::updateTopStatusBarInsetPx,
     )
 
     override val surfaceHost: BrowserSurfaceHost = sessionCoordinator
     private val historyEmitter = GeckoHistoryEmitter(_visitedPages)
     private val zoomExtensionBridge = GeckoZoomExtensionBridge(sessionBridge)
-
-    @Volatile
-    private var currentTopStatusBarInsetPx: Int = 0
 
     @Volatile
     private var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
@@ -235,17 +232,15 @@ internal class GeckoBrowserController @Inject constructor(
 
     override fun setZoomPercent(zoomPercent: Int) {
         val clamped = zoomPercent.coerceIn(30, 300)
-        val port = synchronized(stateLock) {
+        val tabId = synchronized(stateLock) {
             val targetId = stateStore.selectedTabId ?: return
             stateStore.updateTab(targetId) { record ->
-                record.copy(
-                    sessionState = record.sessionState.copy(zoomPercent = clamped),
-                )
+                record.copy(sessionState = record.sessionState.copy(zoomPercent = clamped))
             }
             emitSnapshotsLocked()
             targetId
         }
-        zoomExtensionBridge.setZoomPercent(port, clamped)
+        zoomExtensionBridge.setZoomPercent(tabId, clamped)
     }
 
     override suspend fun processBackPressed(): Boolean {
@@ -476,7 +471,6 @@ internal class GeckoBrowserController @Inject constructor(
             ensureSessionLocked(tabId)
             emitSnapshotsLocked()
         }
-        zoomExtensionBridge.setStatusBarInsetPx(tabId, currentTopStatusBarInsetPx)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
     }
 
@@ -799,7 +793,6 @@ internal class GeckoBrowserController @Inject constructor(
             tabId = tabId,
             session = created,
             getCurrentZoom = { synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100 } },
-            getCurrentStatusBarInsetPx = { currentTopStatusBarInsetPx },
         )
 
         val restored = sessionBridge.restoreSessionStateIfValid(created, record?.serializedSessionState)
@@ -858,38 +851,11 @@ internal class GeckoBrowserController @Inject constructor(
         requireIdle: Boolean = true,
         onCapturedInMemory: (() -> Unit)? = null,
     ) {
-        if (thumbnailStore.isLowMemory()) {
+        val view = eligibleCaptureView(tabId, requireIdle)
+        if (view == null) {
             onCapturedInMemory?.invoke()
             return
         }
-        val view = sessionCoordinator.getAttachedView() ?: run {
-            onCapturedInMemory?.invoke()
-            return
-        }
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            onCapturedInMemory?.invoke()
-            return
-        }
-        if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) {
-            onCapturedInMemory?.invoke()
-            return
-        }
-        val (hasLiveSession, canCaptureRecord) = synchronized(stateLock) {
-            val record = stateStore.getTab(tabId)
-            val session = sessionHolders[tabId]?.session
-            val live = session != null && view.session === session
-            val eligible = record != null &&
-                record.sessionState.hasPaintedFirstFrame &&
-                record.sessionState.error == null &&
-                record.sessionState.currentUrl.isNotBlank() &&
-                (!requireIdle || !record.sessionState.isLoading)
-            live to eligible
-        }
-        if (!hasLiveSession || !canCaptureRecord) {
-            onCapturedInMemory?.invoke()
-            return
-        }
-
         thumbnailStore.captureThumbnail(
             view = view,
             tabId = tabId,
@@ -901,11 +867,23 @@ internal class GeckoBrowserController @Inject constructor(
         }
     }
 
-    private fun updateTopStatusBarInsetPx(insetPx: Int) {
-        val clamped = insetPx.coerceAtLeast(0)
-        currentTopStatusBarInsetPx = clamped
-        val selectedId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
-        zoomExtensionBridge.setStatusBarInsetPx(selectedId, clamped)
+    private fun eligibleCaptureView(tabId: String, requireIdle: Boolean): LoreGeckoView? {
+        if (thumbnailStore.isLowMemory() || Looper.myLooper() != Looper.getMainLooper()) return null
+        val view = sessionCoordinator.getAttachedView() ?: return null
+        if (!view.isAttachedToWindow || !view.isShown || view.windowVisibility != View.VISIBLE || view.width <= 0 || view.height <= 0) {
+            return null
+        }
+        val eligible = synchronized(stateLock) {
+            val record = stateStore.getTab(tabId)
+            val session = sessionHolders[tabId]?.session
+            session != null && view.session === session &&
+                record != null &&
+                record.sessionState.hasPaintedFirstFrame &&
+                record.sessionState.error == null &&
+                record.sessionState.currentUrl.isNotBlank() &&
+                (!requireIdle || !record.sessionState.isLoading)
+        }
+        return if (eligible) view else null
     }
 
     private fun runOnMainThread(block: () -> Unit) {

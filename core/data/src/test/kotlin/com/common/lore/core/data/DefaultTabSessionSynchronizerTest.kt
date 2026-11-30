@@ -213,7 +213,10 @@ class DefaultTabSessionSynchronizerTest {
             assertEquals(2, repository.saveCalls.size)
             assertEquals("Updated Title", repository.savedTabs.single().title)
 
-            // Background flush saves latest currentPersistedSnapshot immediately
+            // Pause captures thumbnail while SurfaceView is visible; background flush saves snapshot
+            synchronizer.onAppPaused()
+            assertEquals(1, controller.captureThumbnailCount)
+
             val flushedTab1 = updatedTab1.copy(serializedSessionState = "{\"k\":2}")
             controller.currentSnapshot = listOf(flushedTab1)
             synchronizer.onAppBackgrounded()
