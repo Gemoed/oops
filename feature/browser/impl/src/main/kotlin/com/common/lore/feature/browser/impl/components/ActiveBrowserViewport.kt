@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -192,9 +191,7 @@ internal fun ActiveBrowserViewport(
                     if (session.isFullscreen) {
                         Modifier
                     } else {
-                        Modifier
-                            .windowInsetsPadding(WindowInsets.statusBars)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
+                        Modifier.windowInsetsPadding(WindowInsets.statusBars)
                     },
                 ),
         ) {
@@ -233,11 +230,11 @@ internal fun ActiveBrowserViewport(
             val isSharedCoverActive = (isSharedTransitionActive || keepPostTransitionCover) &&
                 (transitionBitmap != null || session.isPrivate)
             val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
-            val extraLargeShape = MaterialTheme.shapes.extraLarge
-            val viewportShape = if (session.isFullscreen) RectangleShape else extraLargeShape
-            var cornerRadiusPx by remember(session.isFullscreen, extraLargeShape) {
+            val mediumShape = MaterialTheme.shapes.medium
+            val viewportShape = if (session.isFullscreen) RectangleShape else mediumShape
+            var cornerRadiusPx by remember(session.isFullscreen, mediumShape) {
                 mutableFloatStateOf(
-                    if (session.isFullscreen) 0f else with(density) { 28.dp.toPx() },
+                    if (session.isFullscreen) 0f else with(density) { 12.dp.toPx() },
                 )
             }
             val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
@@ -252,13 +249,13 @@ internal fun ActiveBrowserViewport(
                     label = "browserViewportTransitionCornerRadius",
                 ) { transitionState ->
                     when (transitionState) {
-                        EnterExitState.Visible -> if (session.isFullscreen) 0.dp else 28.dp
+                        EnterExitState.Visible -> if (session.isFullscreen) 0.dp else 12.dp
                         EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
                     }
                 }
                 animatedRadius.coerceAtLeast(0.dp)
             } else {
-                if (session.isFullscreen) 0.dp else 28.dp
+                if (session.isFullscreen) 0.dp else 12.dp
             }
             val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
             val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
@@ -284,14 +281,14 @@ internal fun ActiveBrowserViewport(
                             size.width > 0 &&
                             size.height > 0
                         ) {
-                            extraLargeShape.topStart.toPx(
+                            mediumShape.topStart.toPx(
                                 Size(size.width.toFloat(), size.height.toFloat()),
                                 density,
                             )
                         } else if (session.isFullscreen) {
                             0f
                         } else {
-                            with(density) { 28.dp.toPx() }
+                            with(density) { 12.dp.toPx() }
                         }
                     }
                     .then(
