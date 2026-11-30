@@ -29,7 +29,6 @@ internal class GeckoTabSessionCoordinator(
     private val runOnMainThread: (() -> Unit) -> Unit,
     private val getSession: (String) -> GeckoSession?,
     private val onInteractionClear: () -> Unit,
-    private val onTopStatusBarInsetChanged: (Int) -> Unit = {},
 ) : BrowserSurfaceHost {
 
     @Volatile
@@ -45,8 +44,8 @@ internal class GeckoTabSessionCoordinator(
         (view as? LoreGeckoView)?.releaseSession()
     }
 
-    override fun setTopStatusBarInsetPx(view: View, insetPx: Int) {
-        onTopStatusBarInsetChanged(insetPx.coerceAtLeast(0))
+    override fun setCornerRadiusPx(view: View, radiusPx: Float) {
+        (view as? LoreGeckoView)?.setCornerRadiusPx(radiusPx)
     }
 
     override fun setBackdropSamplingEnabled(view: View, enabled: Boolean) {

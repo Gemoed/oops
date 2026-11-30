@@ -83,9 +83,9 @@ class LoreApplication :
 
         setStrictModePolicy()
         tabSessionSynchronizer.startObserving()
+        browserController.warmUp()
 
         visualCompletenessQueue.runIfReadyOrQueue {
-            browserController.warmUp()
             Sync.initialize(context = this)
             profileVerifierLogger()
         }

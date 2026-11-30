@@ -15,9 +15,9 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
@@ -26,19 +26,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
@@ -49,18 +49,19 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.browser.BrowserController
@@ -109,6 +110,11 @@ internal fun ActiveBrowserViewport(
         Color.Black
     } else {
         MaterialTheme.colorScheme.surface
+    }
+    val outerContainerColor = if (session.isPrivate) {
+        Color.Black
+    } else {
+        MaterialTheme.colorScheme.background
     }
     val isFindInPageActive = !session.isFullscreen && session.findInPage.isActive
 
@@ -163,7 +169,6 @@ internal fun ActiveBrowserViewport(
             isFirstFrameReady = true
         } else if (hasPaintedFirstFrame) {
             if (!isFirstFrameReady) {
-                delay(FIRST_FRAME_SWAP_SETTLE_MS)
                 isFirstFrameReady = true
             }
         } else {
@@ -173,125 +178,125 @@ internal fun ActiveBrowserViewport(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        val isSharedTransitionActive =
-            LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
-        val selectedThumbnailPath = activeState.tabPreviews
-            .firstOrNull { it.id == activeState.selectedTabId }
-            ?.thumbnailPath
-        val transitionBitmap = if (session.error == null) {
-            val selectedTabId = activeState.selectedTabId
-            val thumbnailFlow = remember(selectedTabId) {
-                selectedTabId?.takeIf { it.isNotBlank() }?.let(TabPreviewBitmapCache::observeThumbnail)
-            }
-            rememberTabThumbnail(
-                tabId = selectedTabId,
-                thumbnailPath = selectedThumbnailPath,
-                thumbnailFlow = thumbnailFlow,
-                onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
-            )
-        } else {
-            null
-        }
-        var keepPostTransitionCover by remember(activeState.selectedTabId) {
-            mutableStateOf(false)
-        }
-        LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
-            if (isSharedTransitionActive) {
-                keepPostTransitionCover = true
-            } else if (keepPostTransitionCover) {
-                delay(70L)
-                keepPostTransitionCover = false
-            }
-        }
-        val showColdStartCover = session.error == null && !isFirstFrameReady
-        val isSharedCoverActive = (isSharedTransitionActive || keepPostTransitionCover) &&
-            (transitionBitmap != null || session.isPrivate)
-        val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
-        val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
-        val transitionCornerRadius = if (navVisibilityScope != null) {
-            val animatedRadius by navVisibilityScope.transition.animateDp(
-                transitionSpec = {
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = 1100f,
-                    )
-                },
-                label = "browserViewportTransitionCornerRadius",
-            ) { transitionState ->
-                when (transitionState) {
-                    EnterExitState.Visible -> 0.dp
-                    EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
-                }
-            }
-            animatedRadius.coerceAtLeast(0.dp)
-        } else {
-            0.dp
-        }
-        val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
-        val statusBarTopPadding = if (session.isFullscreen) {
-            0.dp
-        } else {
-            WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        }
-        val statusBarInsetPx = if (session.isFullscreen) {
-            0
-        } else {
-            WindowInsets.statusBars.getTop(density)
-        }
-        val isImeVisible = WindowInsets.isImeVisible
-        val navBottomInsets = WindowInsets.navigationBars
-            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-        val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
-        val totalBottomBarPx = baseBarHeightPx + navBottomPx
-        val dynamicToolbarMaxHeightPx = if (!session.isFullscreen && useExternalBottomChrome && !isImeVisible) {
-            totalBottomBarPx
-        } else {
-            0
-        }
-        val currentHeightOffsetPx = bottomBarScrollBehavior?.state?.heightOffset ?: 0f
-        val verticalClippingPx = if (!session.isFullscreen && useExternalBottomChrome && !isImeVisible) {
-            (totalBottomBarPx + currentHeightOffsetPx).roundToInt().coerceIn(0, totalBottomBarPx)
-        } else {
-            0
-        }
-        val visibleBottomBarDp = with(density) {
-            verticalClippingPx.toDp()
-        }
-        val pullToRefreshState = rememberPullToRefreshState()
-        val backdropLayer = rememberGraphicsLayer()
-        var backdropCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val shouldRecordBackdrop = isFindInPageActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val isImeVisible = WindowInsets.isImeVisible
 
-        Box(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(outerContainerColor),
+    ) {
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .sharedTabViewportBounds(
-                    tabId = activeState.selectedTabId,
-                    cornerRadius = transitionCornerRadius,
-                )
+                .fillMaxSize()
                 .then(
-                    if (bottomBarScrollBehavior != null) {
-                        Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+                    if (session.isFullscreen) {
+                        Modifier
                     } else {
                         Modifier
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .windowInsetsPadding(WindowInsets.navigationBars)
                     },
                 ),
         ) {
+            val isSharedTransitionActive =
+                LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
+            val selectedTabId = activeState.selectedTabId
+            val selectedThumbnailPath = activeState.tabPreviews
+                .firstOrNull { it.id == selectedTabId }
+                ?.thumbnailPath
+            val thumbnailBitmap = if (session.error == null) {
+                val thumbnailFlow = remember(selectedTabId) {
+                    selectedTabId?.takeIf { it.isNotBlank() }?.let(TabPreviewBitmapCache::observeThumbnail)
+                }
+                rememberTabThumbnail(
+                    tabId = selectedTabId,
+                    thumbnailPath = selectedThumbnailPath,
+                    thumbnailFlow = thumbnailFlow,
+                    onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
+                )
+            } else {
+                null
+            }
+            val transitionBitmap = thumbnailBitmap
+            var keepPostTransitionCover by remember(activeState.selectedTabId) {
+                mutableStateOf(false)
+            }
+            LaunchedEffect(isSharedTransitionActive, activeState.selectedTabId) {
+                if (isSharedTransitionActive) {
+                    keepPostTransitionCover = true
+                } else if (keepPostTransitionCover) {
+                    delay(70L)
+                    keepPostTransitionCover = false
+                }
+            }
+            val showColdStartCover = session.error == null && !isFirstFrameReady
+            val isSharedCoverActive = (isSharedTransitionActive || keepPostTransitionCover) &&
+                (transitionBitmap != null || session.isPrivate)
+            val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
+            val extraLargeShape = MaterialTheme.shapes.extraLarge
+            val viewportShape = if (session.isFullscreen) RectangleShape else extraLargeShape
+            var cornerRadiusPx by remember(session.isFullscreen, extraLargeShape) {
+                mutableFloatStateOf(
+                    if (session.isFullscreen) 0f else with(density) { 28.dp.toPx() },
+                )
+            }
+            val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
+            val transitionCornerRadius = if (navVisibilityScope != null) {
+                val animatedRadius by navVisibilityScope.transition.animateDp(
+                    transitionSpec = {
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 1100f,
+                        )
+                    },
+                    label = "browserViewportTransitionCornerRadius",
+                ) { transitionState ->
+                    when (transitionState) {
+                        EnterExitState.Visible -> if (session.isFullscreen) 0.dp else 28.dp
+                        EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
+                    }
+                }
+                animatedRadius.coerceAtLeast(0.dp)
+            } else {
+                if (session.isFullscreen) 0.dp else 28.dp
+            }
+            val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
+            val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
+            val useDynamicToolbarClipping = useExternalBottomChrome &&
+                activeState.scrollToHideToolbarEnabled &&
+                !isFindInPageActive &&
+                !session.isFullscreen &&
+                activeState.hasActivePage
+            val pullToRefreshState = rememberPullToRefreshState()
+
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .onGloballyPositioned { backdropCoordinates = it }
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .sharedTabViewportBounds(
+                        tabId = activeState.selectedTabId,
+                        cornerRadius = transitionCornerRadius,
+                    )
+                    .clip(viewportShape)
+                    .onSizeChanged { size ->
+                        cornerRadiusPx = if (
+                            !session.isFullscreen &&
+                            size.width > 0 &&
+                            size.height > 0
+                        ) {
+                            extraLargeShape.topStart.toPx(
+                                Size(size.width.toFloat(), size.height.toFloat()),
+                                density,
+                            )
+                        } else if (session.isFullscreen) {
+                            0f
+                        } else {
+                            with(density) { 28.dp.toPx() }
+                        }
+                    }
                     .then(
-                        if (shouldRecordBackdrop) {
-                            Modifier.drawWithContent {
-                                backdropLayer.record {
-                                    this@drawWithContent.drawContent()
-                                }
-                                drawLayer(backdropLayer)
-                            }
+                        if (bottomBarScrollBehavior != null) {
+                            Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
                         } else {
                             Modifier
                         },
@@ -311,34 +316,32 @@ internal fun ActiveBrowserViewport(
                                 state = pullToRefreshState,
                                 isRefreshing = isUserPullRefreshing,
                                 isPrivate = session.isPrivate,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = statusBarTopPadding),
+                                modifier = Modifier.align(Alignment.TopCenter),
                             )
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        ControllerBrowserSurface(
+                        DynamicClipBrowserSurface(
                             controller = controller,
-                            modifier = Modifier.fillMaxSize(),
                             isContentVisible = isSurfaceVisible,
                             coverColor = viewportCoverColor,
-                            topStatusBarInsetPx = statusBarInsetPx,
-                            isBackdropSamplingEnabled = isFindInPageActive,
-                            dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,
-                            verticalClippingPx = verticalClippingPx,
+                            cornerRadiusPx = cornerRadiusPx,
+                            useDynamicToolbarClipping = useDynamicToolbarClipping,
+                            baseBottomBarPx = baseBarHeightPx,
+                            bottomBarScrollBehavior = bottomBarScrollBehavior,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 } else {
-                    ControllerBrowserSurface(
+                    DynamicClipBrowserSurface(
                         controller = controller,
-                        modifier = Modifier.fillMaxSize(),
                         isContentVisible = isSurfaceVisible,
                         coverColor = viewportCoverColor,
-                        topStatusBarInsetPx = statusBarInsetPx,
-                        isBackdropSamplingEnabled = isFindInPageActive,
-                        dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,
-                        verticalClippingPx = verticalClippingPx,
+                        cornerRadiusPx = cornerRadiusPx,
+                        useDynamicToolbarClipping = useDynamicToolbarClipping,
+                        baseBottomBarPx = baseBarHeightPx,
+                        bottomBarScrollBehavior = bottomBarScrollBehavior,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -362,72 +365,82 @@ internal fun ActiveBrowserViewport(
                         error = error,
                         onRetry = onRetryLoad,
                         onContinueToHttpSite = onContinueToHttpSite,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                if (!session.isFullscreen) {
+                    ViewportBrowserLoadingBar(
+                        progressStateFlow = progressFlow,
+                        isPrivate = session.isPrivate,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = statusBarTopPadding, bottom = visibleBottomBarDp),
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                if (useDynamicToolbarClipping) {
+                                    val visibleBarPx = (
+                                        baseBarHeightPx +
+                                            (bottomBarScrollBehavior?.state?.heightOffset ?: 0f)
+                                        ).coerceIn(0f, baseBarHeightPx.toFloat())
+                                    translationY = -visibleBarPx
+                                }
+                            },
                     )
                 }
             }
 
             if (!session.isFullscreen) {
-                ViewportTopScrim(
-                    isPrivate = session.isPrivate,
-                    statusBarHeight = statusBarTopPadding,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-
-                ViewportBrowserLoadingBar(
-                    progressStateFlow = progressFlow,
-                    isPrivate = session.isPrivate,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(bottom = visibleBottomBarDp),
-                )
-            }
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = isFindInPageActive,
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .imePadding()
-                    .padding(bottom = visibleBottomBarDp),
-            ) {
-                FindInPageBar(
-                    state = session.findInPage,
-                    onQueryChanged = onFindInPageQueryChanged,
-                    onFindPrevious = { onFindNextInPage(false) },
-                    onFindNext = { onFindNextInPage(true) },
-                    onClose = onClearFindInPage,
-                    backdropLayer = if (shouldRecordBackdrop) backdropLayer else null,
-                    backdropCoordinates = backdropCoordinates,
-                )
+                if (useExternalBottomChrome) {
+                    if (!isImeVisible && !useDynamicToolbarClipping) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(BrowserBottomBarHeight),
+                        )
+                    }
+                } else {
+                    BrowserBottomBar(
+                        activeTabCount = activeState.activeTabCount,
+                        tabPreviews = activeState.tabPreviews,
+                        isPrivate = session.isPrivate,
+                        onOpenTabs = onOpenTabs,
+                        onOpenNewTabSearch = onOpenNewTabSearch,
+                        onOpenPageOptions = onOpenPageOptions,
+                        onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                            onSwitchToAdjacentTab
+                        } else {
+                            null
+                        },
+                        isCommitRevealPending = isCommitRevealPending,
+                        scrollBehavior = bottomBarScrollBehavior,
+                    )
+                }
             }
         }
 
-        if (!session.isFullscreen && !useExternalBottomChrome) {
-            BrowserBottomBar(
-                activeTabCount = activeState.activeTabCount,
-                tabPreviews = activeState.tabPreviews,
-                isPrivate = session.isPrivate,
-                onOpenTabs = onOpenTabs,
-                onOpenNewTabSearch = onOpenNewTabSearch,
-                onOpenPageOptions = onOpenPageOptions,
-                onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
-                    onSwitchToAdjacentTab
-                } else {
-                    null
-                },
-                isCommitRevealPending = isCommitRevealPending,
-                scrollBehavior = bottomBarScrollBehavior,
-                modifier = Modifier.windowInsetsPadding(navBottomInsets),
+        AnimatedVisibility(
+            visible = isFindInPageActive,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = if (!isImeVisible) {
+                ExitTransition.None
+            } else {
+                slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
+            FindInPageBar(
+                state = session.findInPage,
+                onQueryChanged = onFindInPageQueryChanged,
+                onFindPrevious = { onFindNextInPage(false) },
+                onFindNext = { onFindNextInPage(true) },
+                onClose = onClearFindInPage,
             )
         }
     }
 }
 
-private const val FIRST_FRAME_SWAP_SETTLE_MS = 64L
 private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 10_000L

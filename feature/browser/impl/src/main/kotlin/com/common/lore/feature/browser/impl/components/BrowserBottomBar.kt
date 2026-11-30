@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -93,7 +94,13 @@ internal fun BrowserBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .height(BrowserBottomBarHeight)
-            .graphicsLayer { alpha = commitRevealAlpha.value },
+            .onSizeChanged { size ->
+                scrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
+            }
+            .graphicsLayer {
+                alpha = commitRevealAlpha.value
+                translationY = -(scrollBehavior?.state?.heightOffset ?: 0f)
+            },
         contentAlignment = Alignment.Center,
     ) {
         BrowserSlidingBarContainer(

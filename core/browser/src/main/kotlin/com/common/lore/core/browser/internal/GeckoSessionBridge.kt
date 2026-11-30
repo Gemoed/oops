@@ -140,7 +140,7 @@ internal class GeckoSessionBridge(
 
     fun attachZoomExtension(
         session: GeckoSession,
-        onPortConnected: (WebExtension.Port) -> Pair<Int, Int>,
+        onPortConnected: (WebExtension.Port) -> Int,
         onPortDisconnected: (WebExtension.Port) -> Unit,
     ) {
         runOnMainThread {
@@ -149,7 +149,7 @@ internal class GeckoSessionBridge(
                     ext,
                     object : WebExtension.MessageDelegate {
                         override fun onConnect(port: WebExtension.Port) {
-                            val (zoomPercent, statusBarInsetPx) = onPortConnected(port)
+                            val zoomPercent = onPortConnected(port)
                             port.setDelegate(
                                 object : WebExtension.PortDelegate {
                                     override fun onPortMessage(message: Any, port: WebExtension.Port) = Unit
@@ -161,9 +161,6 @@ internal class GeckoSessionBridge(
                             )
                             if (zoomPercent != 100) {
                                 postZoomMessage(port, zoomPercent)
-                            }
-                            if (statusBarInsetPx > 0) {
-                                postStatusBarInsetMessage(port, statusBarInsetPx)
                             }
                         }
                     },
@@ -197,12 +194,6 @@ internal class GeckoSessionBridge(
         }
     }
 
-    fun sendStatusBarInsetPx(port: WebExtension.Port, insetPx: Int) {
-        runOnMainThread {
-            postStatusBarInsetMessage(port, insetPx.coerceAtLeast(0))
-        }
-    }
-
     fun applyDesktopModeSettings(session: GeckoSession, enabled: Boolean) {
         session.settings.userAgentMode = if (enabled) {
             GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
@@ -230,14 +221,6 @@ internal class GeckoSessionBridge(
             JSONObject()
                 .put("type", "zoom")
                 .put("value", zoomPercent / 100.0),
-        )
-    }
-
-    private fun postStatusBarInsetMessage(port: WebExtension.Port, insetPx: Int) {
-        port.postMessage(
-            JSONObject()
-                .put("type", "statusBarInset")
-                .put("valuePx", insetPx),
         )
     }
 

@@ -45,6 +45,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
@@ -123,7 +125,7 @@ internal fun BrowserSlidingBarContainer(
         contentColor = contentColor,
         tonalElevation = 0.dp,
         windowInsets = WindowInsets(0),
-        scrollBehavior = scrollBehavior,
+        scrollBehavior = null,
         contentPadding = PaddingValues(0.dp),
     ) {
         Surface(
@@ -133,14 +135,20 @@ internal fun BrowserSlidingBarContainer(
             contentColor = contentColor,
             tonalElevation = 3.dp,
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                HorizontalDivider(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter),
-                    thickness = 1.dp,
-                    color = outlineColor,
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val strokePx = 1.dp.toPx()
+                        val y = strokePx * 0.5f
+                        drawLine(
+                            color = outlineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = strokePx,
+                        )
+                    },
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()

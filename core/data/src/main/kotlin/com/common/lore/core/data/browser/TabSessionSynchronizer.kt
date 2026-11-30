@@ -26,6 +26,7 @@ interface TabSessionSynchronizer {
     val isRestored: StateFlow<Boolean>
     suspend fun ensureRestored()
     fun startObserving()
+    fun onAppPaused() = Unit
     fun onAppBackgrounded()
     fun onTrimMemory(level: Int)
 }

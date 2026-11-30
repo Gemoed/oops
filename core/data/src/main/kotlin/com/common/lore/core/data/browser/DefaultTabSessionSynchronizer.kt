@@ -209,9 +209,12 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         }
     }
 
+    override fun onAppPaused() {
+        browserController.captureActiveThumbnail()
+    }
+
     override fun onAppBackgrounded() {
         browserController.flushActiveSessionState()
-        browserController.captureActiveThumbnail()
         synchronized(saveSchedulingLock) {
             pendingSaveJob?.cancel()
             pendingSaveJob = null
