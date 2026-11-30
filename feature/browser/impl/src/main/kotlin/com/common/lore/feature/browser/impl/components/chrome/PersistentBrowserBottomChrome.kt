@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -45,7 +44,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -225,11 +223,6 @@ fun PersistentBrowserBottomChrome(
                         enabled = isSettingsVisibleAndInteractive,
                         iconRes = LoreIcons.SettingsGearFilled,
                         contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                        tint = if (isAtmosphericBackdropChrome) {
-                            Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
                     )
                 }
             }

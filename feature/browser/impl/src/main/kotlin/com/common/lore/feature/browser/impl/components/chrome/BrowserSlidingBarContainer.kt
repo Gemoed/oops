@@ -40,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -223,8 +224,8 @@ internal fun BottomBarWideIconButton(
     onClick: () -> Unit,
     @DrawableRes iconRes: Int,
     contentDescription: String,
-    tint: Color,
     modifier: Modifier = Modifier,
+    tint: Color? = null,
     enabled: Boolean = true,
 ) {
     IconButton(
@@ -240,7 +241,7 @@ internal fun BottomBarWideIconButton(
         Icon(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
-            tint = tint,
+            tint = tint ?: LocalContentColor.current,
             modifier = Modifier.size(IconButtonDefaults.smallIconSize),
         )
     }
