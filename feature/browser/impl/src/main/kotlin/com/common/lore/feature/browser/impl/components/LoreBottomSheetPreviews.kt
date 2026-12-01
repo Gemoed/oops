@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,7 +57,6 @@ internal fun FloatingBottomSheetPreviewShell(
     borderColor: Color?,
     scrimColor: Color,
     fillMaxHeightFraction: Float?,
-    adaptiveHeight: Boolean,
     anchorOrigin: FloatingSheetAnchorOrigin,
     morphMode: FloatingSheetMorphMode,
     shape: Shape,
@@ -121,14 +119,10 @@ internal fun FloatingBottomSheetPreviewShell(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    when {
-                        fillMaxHeightFraction != null && adaptiveHeight ->
-                            Modifier.heightIn(max = with(density) { targetHeightPx.toDp() })
-
-                        fillMaxHeightFraction != null ->
-                            Modifier.height(with(density) { targetHeightPx.toDp() })
-
-                        else -> Modifier
+                    if (fillMaxHeightFraction != null) {
+                        Modifier.height(with(density) { targetHeightPx.toDp() })
+                    } else {
+                        Modifier
                     },
                 ),
             shape = resolvedShape,

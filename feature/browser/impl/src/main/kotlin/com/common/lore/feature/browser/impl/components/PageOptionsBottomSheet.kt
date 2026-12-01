@@ -29,6 +29,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -201,7 +202,6 @@ internal fun PageOptionsBottomSheet(
         containerColor = containerColor,
         borderColor = borderColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
-        adaptiveHeight = isEditing,
         anchorOrigin = anchorOrigin,
         commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
         morphMode = morphMode,
@@ -249,7 +249,13 @@ internal fun PageOptionsBottomSheet(
     ) {
         AnimatedContent(
             targetState = isEditing,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (isEditing) {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            } else {
+                Modifier.fillMaxWidth()
+            },
             transitionSpec = {
                 (
                     slideInVertically(
@@ -311,7 +317,7 @@ internal fun PageOptionsBottomSheet(
                             dispatchCommit { onOpenClipboardLink(url) }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 PageOptionsActionGrid(
