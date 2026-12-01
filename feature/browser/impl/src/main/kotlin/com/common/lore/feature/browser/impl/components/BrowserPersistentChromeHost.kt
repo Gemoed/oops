@@ -101,7 +101,9 @@ fun BrowserPersistentChromeHost(
                 activeTabCount = activeState.activeTabCount,
                 tabPreviews = activeState.tabPreviews,
                 isCommitRevealPending = commitCoordinator.isCommitRevealPending,
+                currentUrl = activeState.session.url,
             ),
+            onEditCurrentUrl = viewModel::onEditCurrentUrl,
             onOpenTabs = {
                 if (!isPreparingTabsTransition && !isTabSwitcherOpen) {
                     isPreparingTabsTransition = true

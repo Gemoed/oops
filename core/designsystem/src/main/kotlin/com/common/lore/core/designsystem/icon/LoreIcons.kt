@@ -36,6 +36,9 @@ object LoreIcons {
     val ArrowRotateClockwise = R.drawable.core_designsystem_ic_arrow_rotate_clockwise
 
     @DrawableRes
+    val ArrowUp = R.drawable.core_designsystem_ic_arrow_up
+
+    @DrawableRes
     val ArrowsZoom = R.drawable.core_designsystem_ic_arrows_zoom
 
     @DrawableRes
@@ -139,6 +142,9 @@ object LoreIcons {
 
     @DrawableRes
     val Minus = R.drawable.core_designsystem_ic_minus
+
+    @DrawableRes
+    val MoreHoriz = R.drawable.core_designsystem_ic_more_horiz
 
     @DrawableRes
     val MuteFilled = R.drawable.core_designsystem_ic_mute_filled
