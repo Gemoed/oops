@@ -89,6 +89,7 @@ internal fun ActiveBrowserViewport(
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
+    onEditCurrentUrl: () -> Unit = {},
     onSwitchToAdjacentTab: (Boolean) -> Unit,
     onFindInPageQueryChanged: (String) -> Unit,
     onFindNextInPage: (Boolean) -> Unit,
@@ -399,7 +400,9 @@ internal fun ActiveBrowserViewport(
                     BrowserBottomBar(
                         activeTabCount = activeState.activeTabCount,
                         tabPreviews = activeState.tabPreviews,
+                        currentUrl = session.url,
                         isPrivate = session.isPrivate,
+                        onEditCurrentUrl = onEditCurrentUrl,
                         onOpenTabs = onOpenTabs,
                         onOpenNewTabSearch = onOpenNewTabSearch,
                         onOpenPageOptions = onOpenPageOptions,
