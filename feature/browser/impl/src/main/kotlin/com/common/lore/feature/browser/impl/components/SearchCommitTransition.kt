@@ -47,8 +47,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Determines the exit choreography of [LoreBottomSheet].
  */
 internal enum class SheetExitMode {
-    CANCEL_DOWN,
-    COMMIT_UP,
+    CANCEL,
+    COMMIT,
 }
 
 /**
@@ -80,9 +80,6 @@ internal sealed interface SearchCommitTransitionState {
 internal class SearchCommitTransitionCoordinator {
     var state: SearchCommitTransitionState by mutableStateOf(SearchCommitTransitionState.Idle)
         private set
-
-    val isCommitRevealPending: Boolean
-        get() = state is SearchCommitTransitionState.Committing
 
     val isVeilActive: Boolean
         get() = state !is SearchCommitTransitionState.Idle
@@ -168,8 +165,9 @@ internal val LocalSearchCommitTransitionCoordinator =
 internal fun rememberSearchCommitTransitionCoordinator(): SearchCommitTransitionCoordinator = remember { SearchCommitTransitionCoordinator() }
 
 /**
- * Retains a closing sheet's latest snapshot long enough for [SheetExitMode.COMMIT_UP] to slide
- * upward and fade out smoothly after the ViewModel clears the active sheet state on commit.
+ * Retains a closing sheet's latest snapshot long enough for [SheetExitMode.COMMIT] to collapse
+ * downward into the active browsing search pill after the ViewModel clears the active sheet state
+ * on commit.
  */
 @Stable
 internal class CommittedSheetExitState<T> {
@@ -179,25 +177,44 @@ internal class CommittedSheetExitState<T> {
     var exitMode by mutableStateOf<SheetExitMode?>(null)
         private set
 
+    private var internallyDismissed by mutableStateOf(false)
+
     fun resolveDisplayed(currentValue: T?): T? {
         if (currentValue != null) {
+            internallyDismissed = false
             retainedValue = currentValue
             if (exitMode != null) {
                 exitMode = null
             }
             return currentValue
         }
-        return if (exitMode != null) retainedValue else null
+        if (exitMode != null) {
+            return retainedValue
+        }
+        if (!internallyDismissed && retainedValue != null) {
+            exitMode = SheetExitMode.CANCEL
+            return retainedValue
+        }
+        internallyDismissed = false
+        return null
+    }
+
+    fun markInternalDismiss() {
+        internallyDismissed = true
+        exitMode = null
+        retainedValue = null
     }
 
     fun triggerCommitExit(snapshot: T) {
+        internallyDismissed = false
         retainedValue = snapshot
-        exitMode = SheetExitMode.COMMIT_UP
+        exitMode = SheetExitMode.COMMIT
     }
 
     fun finishCommitExit() {
         exitMode = null
         retainedValue = null
+        internallyDismissed = false
     }
 }
 
@@ -240,8 +257,9 @@ internal fun SearchCommitTransitionEffect(
 }
 
 /**
- * Clean theme-matched transition surface displayed beneath the upward-sliding search sheet and
- * smoothly faded out once both the sheet exit and page paint (or fallback timeout) settle.
+ * Clean theme-matched webpage transition surface displayed beneath [PersistentBrowserBottomChrome]
+ * and the collapsing floating sheet, smoothly faded out once both the sheet exit and page paint
+ * (or fallback timeout) settle.
  */
 @Composable
 internal fun SearchCommitTransitionVeil(

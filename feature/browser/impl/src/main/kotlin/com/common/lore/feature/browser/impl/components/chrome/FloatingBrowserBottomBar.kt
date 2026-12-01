@@ -56,9 +56,9 @@ import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.feature.browser.impl.R
 import kotlin.math.abs
 
-private val FloatingBarHorizontalPadding = 16.dp
-private val FloatingBarBottomMargin = 8.dp
-private val FloatingBarInterControlGap = 8.dp
+internal val FloatingBarHorizontalPadding = 16.dp
+internal val FloatingBarBottomMargin = 8.dp
+internal val FloatingBarInterControlGap = 8.dp
 private val SearchPillTextStartPadding = 20.dp
 private val SearchPillTextEndPadding = 56.dp
 
@@ -84,6 +84,8 @@ internal fun FloatingBrowserBottomBar(
     onOpenNewTabSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -113,6 +115,8 @@ internal fun FloatingBrowserBottomBar(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
+                activeSheetOriginProvider = activeSheetOriginProvider,
+                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onClick = onEditCurrentUrl,
                 onOpenPageOptions = onOpenPageOptions,
                 onSwipeToAdjacentTab = onSwipeToAdjacentTab,
@@ -150,6 +154,8 @@ internal fun FloatingBrowserBottomBar(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
+                activeSheetOriginProvider = activeSheetOriginProvider,
+                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onOpenPageOptions = onOpenPageOptions,
                 onOpenSettings = onOpenSettings,
             )
@@ -201,6 +207,8 @@ private fun FloatingSearchPillSlot(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
     morphProgressProvider: () -> Float,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
+    sheetMorphProgressProvider: () -> Float,
     onClick: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
@@ -272,6 +280,11 @@ private fun FloatingSearchPillSlot(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val suppressAnchor = activeSheetOriginProvider() == FloatingSheetAnchorOrigin.SearchPill &&
+                    sheetMorphProgressProvider() > 0.001f
+                alpha = if (suppressAnchor) 0f else 1f
+            }
             .clip(CircleShape)
             .then(interactiveModifier),
         contentAlignment = Alignment.CenterStart,
@@ -307,6 +320,8 @@ private fun MorphingTonalActionButton(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
     morphProgressProvider: () -> Float,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
+    sheetMorphProgressProvider: () -> Float,
     onOpenPageOptions: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -327,6 +342,16 @@ private fun MorphingTonalActionButton(
     Surface(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val sheetProgress = sheetMorphProgressProvider()
+                val activeOrigin = activeSheetOriginProvider()
+                val barProgress = morphProgressProvider()
+                val suppressAnchor = sheetProgress > 0.001f && (
+                    (activeOrigin == FloatingSheetAnchorOrigin.SettingsButton && barProgress > 0.5f) ||
+                        (activeOrigin == FloatingSheetAnchorOrigin.SearchPill && barProgress <= 0.5f)
+                    )
+                alpha = if (suppressAnchor) 0f else 1f
+            }
             .clip(IconButtonDefaults.mediumRoundShape)
             .clickable(
                 role = Role.Button,

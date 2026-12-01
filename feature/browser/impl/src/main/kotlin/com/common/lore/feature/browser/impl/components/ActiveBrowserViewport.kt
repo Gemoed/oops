@@ -72,6 +72,7 @@ import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.BrowserUiState
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -96,7 +97,9 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
-    isCommitRevealPending: Boolean = false,
+    commitCoordinator: SearchCommitTransitionCoordinator? = null,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -367,6 +370,10 @@ internal fun ActiveBrowserViewport(
                     )
                 }
 
+                if (commitCoordinator != null) {
+                    SearchCommitTransitionVeil(coordinator = commitCoordinator)
+                }
+
                 if (!session.isFullscreen) {
                     ViewportBrowserLoadingBar(
                         progressStateFlow = progressFlow,
@@ -411,7 +418,8 @@ internal fun ActiveBrowserViewport(
                         } else {
                             null
                         },
-                        isCommitRevealPending = isCommitRevealPending,
+                        activeSheetOriginProvider = activeSheetOriginProvider,
+                        sheetMorphProgressProvider = sheetMorphProgressProvider,
                         scrollBehavior = bottomBarScrollBehavior,
                     )
                 }

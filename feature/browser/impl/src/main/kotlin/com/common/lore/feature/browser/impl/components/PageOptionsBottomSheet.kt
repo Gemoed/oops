@@ -29,41 +29,16 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemColors
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.TransformOrigin
@@ -72,32 +47,22 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
-import com.common.lore.core.designsystem.icon.LoreIcons
-import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.core.ui.collectSliceWithLifecycle
-import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.SearchSheetState
-import com.common.lore.feature.browser.impl.SearchSheetTarget
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
+import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
 import com.common.lore.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -141,9 +106,11 @@ internal fun PageOptionsBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmitUrlOrSearch,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
+    onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
 ) {
     val containerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceDim
@@ -157,7 +124,8 @@ internal fun PageOptionsBottomSheet(
             lastEditSheetState = editSheetState
         }
     }
-    val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT_UP && lastEditSheetState != null)
+    val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT && lastEditSheetState != null)
+    val morphMode = if (isEditing) FloatingSheetMorphMode.EditSearch else FloatingSheetMorphMode.PageOptions
     val activeEditSheet = editSheetState ?: lastEditSheetState
     val displayUrl = remember(hasActivePage, session.url) {
         if (hasActivePage) LoreUrlUtils.extractDisplayHost(session.url) else ""
@@ -202,7 +170,6 @@ internal fun PageOptionsBottomSheet(
     }
 
     val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pillPinScale = remember { Animatable(1f) }
     var previousBookmarked by remember { mutableStateOf(isCurrentPageBookmarked) }
 
@@ -229,46 +196,51 @@ internal fun PageOptionsBottomSheet(
         onDismiss = onDismiss,
         containerColor = containerColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
+        anchorOrigin = anchorOrigin,
+        commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
+        morphMode = morphMode,
         handleBackPress = exitMode == null,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,
+        onMorphStateChanged = onMorphStateChanged,
         modifier = modifier,
-    ) {
-        SearchInputPill(
-            state = inputController.textFieldState,
-            isPrivate = session.isPrivate,
-            canTogglePrivate = false,
-            focusRequester = focusRequester,
-            onClearQuery = inputController::clear,
-            onTogglePrivateMode = {},
-            onSubmit = {
-                val raw = inputController.textFieldState.text.toString()
-                if (raw.isNotBlank()) {
-                    dispatchCommit { onSubmitUrlOrSearch(raw) }
-                }
-            },
-            isEditing = isEditing,
-            pageActions = PageOptionsPillActions(
-                canGoBack = hasActivePage && session.canGoBack,
-                canGoForward = hasActivePage && session.canGoForward,
-                canCopyAndReload = hasActivePage,
-                isLoading = isLoading,
-                onGoBack = onGoBack,
-                onGoForward = onGoForward,
-                onCopyLink = onCopyLink,
-                onReloadOrStop = onReloadOrStop,
-                onEnterEditMode = onEditCurrentUrl,
-            ),
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .graphicsLayer {
+        headerContent = { metricsProvider ->
+            MorphingSheetHeaderPill(
+                anchorOrigin = anchorOrigin,
+                morphMode = morphMode,
+                metricsProvider = metricsProvider,
+                textFieldState = inputController.textFieldState,
+                originDisplayHost = displayUrl,
+                isPrivate = session.isPrivate,
+                canTogglePrivate = false,
+                focusRequester = focusRequester,
+                onClearQuery = inputController::clear,
+                onTogglePrivateMode = {},
+                onSubmit = {
+                    val raw = inputController.textFieldState.text.toString()
+                    if (raw.isNotBlank()) {
+                        dispatchCommit { onSubmitUrlOrSearch(raw) }
+                    }
+                },
+                isEditing = isEditing,
+                pageActions = PageOptionsPillActions(
+                    canGoBack = hasActivePage && session.canGoBack,
+                    canGoForward = hasActivePage && session.canGoForward,
+                    canCopyAndReload = hasActivePage,
+                    isLoading = isLoading,
+                    onGoBack = onGoBack,
+                    onGoForward = onGoForward,
+                    onCopyLink = onCopyLink,
+                    onReloadOrStop = onReloadOrStop,
+                    onEnterEditMode = onEditCurrentUrl,
+                ),
+                modifier = Modifier.graphicsLayer {
                     scaleX = pillPinScale.value
                     scaleY = pillPinScale.value
                 },
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+            )
+        },
+    ) {
         AnimatedContent(
             targetState = isEditing,
             modifier = if (isEditing) {
@@ -346,7 +318,6 @@ internal fun PageOptionsBottomSheet(
                     session = session,
                     hasActivePage = hasActivePage,
                     isCurrentPageBookmarked = isCurrentPageBookmarked,
-                    navBarBottomPadding = navBarBottomPadding,
                     onToggleBookmark = onToggleBookmark,
                     onFindInPage = onFindInPage,
                     onShareLink = onShareLink,

@@ -16,71 +16,101 @@
 package com.common.lore.feature.browser.impl.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.ui.BrowserExitEasing
-import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import com.common.lore.feature.browser.impl.components.chrome.FloatingBarBottomMargin
+import com.common.lore.feature.browser.impl.components.chrome.FloatingBarHorizontalPadding
+import com.common.lore.feature.browser.impl.components.chrome.FloatingBarInterControlGap
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
+import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
+import kotlin.math.roundToInt
+
+private val BottomSheetMorphSpring = spring<Float>(
+    dampingRatio = 0.94f,
+    stiffness = 620f,
+)
+
+private val SheetCornerRadius = 28.dp
+private val SheetInnerPadding = 16.dp
+private val SheetHeaderBodyGap = 8.dp
+private val SheetDragDismissThreshold = 112.dp
+private val MinSearchSheetHeightWithIme = 180.dp
+
+private class MorphConstraintsHolder {
+    var current: FloatingSheetMorphConstraints? = null
+}
 
 /**
- * Reusable in-window IME-aware modal bottom sheet supporting both downward cancellation
- * ([SheetExitMode.CANCEL_DOWN] via scrim tap, vertical drag, or Back) and upward commit exit
- * ([SheetExitMode.COMMIT_UP] sliding upward while fading out concurrently with IME retraction).
+ * Floating four-corner rounded modal sheet container supporting origin-anchored morphing from
+ * either [FloatingSheetAnchorOrigin.SettingsButton] or [FloatingSheetAnchorOrigin.SearchPill],
+ * symmetric cancel collapse ([SheetExitMode.CANCEL]), and downward commit collapse into the
+ * active browsing search pill ([SheetExitMode.COMMIT]).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LoreBottomSheet(
     onDismiss: () -> Unit,
@@ -91,52 +121,61 @@ internal fun LoreBottomSheet(
     startExpanded: Boolean = false,
     handleBackPress: Boolean = true,
     fillMaxHeightFraction: Float? = 0.7f,
+    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
+    commitTargetOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
+    morphMode: FloatingSheetMorphMode = FloatingSheetMorphMode.NewSearch,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
-    shape: Shape = MaterialTheme.shapes.extraLargeIncreased.copy(
-        bottomStart = CornerSize(0.dp),
-        bottomEnd = CornerSize(0.dp),
-    ),
+    onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
+    headerContent: @Composable (metricsProvider: () -> FloatingSheetMorphMetrics) -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sheetColumnModifier = Modifier
-        .fillMaxWidth()
-        .animateContentSize(
-            animationSpec = tween(durationMillis = 220, easing = BrowserStandardEasing),
-        )
-        .then(
-            if (fillMaxHeightFraction != null) {
-                Modifier.fillMaxHeight(fillMaxHeightFraction)
-            } else {
-                Modifier
-            },
-        )
-        .padding(top = 16.dp)
+    val density = LocalDensity.current
+    val mediumSize = IconButtonDefaults.mediumContainerSize(
+        widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
+    )
+    val smallSize = IconButtonDefaults.smallContainerSize(
+        widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
+    )
+    val mediumButtonPx = with(density) { mediumSize.width.roundToPx() }
+    val innerButtonPx = with(density) { smallSize.width.roundToPx() }
+    val innerInsetPx = ((mediumButtonPx - innerButtonPx) / 2).coerceAtLeast(0)
+    val horizontalPaddingPx = with(density) { FloatingBarHorizontalPadding.roundToPx() }
+    val bottomMarginPx = with(density) { FloatingBarBottomMargin.roundToPx() }
+    val gapPx = with(density) { FloatingBarInterControlGap.roundToPx() }
+    val sheetInnerPaddingPx = with(density) { SheetInnerPadding.roundToPx() }
+    val headerBodyGapPx = with(density) { SheetHeaderBodyGap.roundToPx() }
+    val sheetCornerPx = with(density) { SheetCornerRadius.toPx() }
+    val dismissThresholdPx = with(density) { SheetDragDismissThreshold.toPx() }
+    val minSearchImeHeightPx = with(density) { MinSearchSheetHeightWithIme.roundToPx() }
 
     if (LocalInspectionMode.current) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(scrimColor),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = shape,
-                color = containerColor,
-                contentColor = contentColor,
-                tonalElevation = 2.dp,
-            ) {
-                Column(
-                    modifier = sheetColumnModifier,
-                    content = content,
-                )
-            }
-        }
+        FloatingBottomSheetPreviewShell(
+            modifier = modifier,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            scrimColor = scrimColor,
+            fillMaxHeightFraction = fillMaxHeightFraction,
+            anchorOrigin = anchorOrigin,
+            morphMode = morphMode,
+            shape = shape,
+            sheetInnerPadding = SheetInnerPadding,
+            sheetHeaderBodyGap = SheetHeaderBodyGap,
+            mediumButtonPx = mediumButtonPx,
+            innerButtonPx = innerButtonPx,
+            innerInsetPx = innerInsetPx,
+            horizontalPaddingPx = horizontalPaddingPx,
+            bottomMarginPx = bottomMarginPx,
+            gapPx = gapPx,
+            sheetInnerPaddingPx = sheetInnerPaddingPx,
+            sheetCornerPx = sheetCornerPx,
+            headerContent = headerContent,
+            content = content,
+        )
         return
     }
 
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -145,164 +184,95 @@ internal fun LoreBottomSheet(
     var internalExitMode by remember { mutableStateOf<SheetExitMode?>(null) }
     val activeExitMode = exitMode ?: internalExitMode
     val isExiting = activeExitMode != null
-
-    val enterFraction = remember {
-        Animatable(if (startExpanded || !animationsEnabled) 0f else 1f)
+    val effectiveOrigin = if (activeExitMode == SheetExitMode.COMMIT) {
+        commitTargetOrigin
+    } else {
+        anchorOrigin
     }
-    val scrimAlpha = remember {
+
+    val morphProgress = remember {
         Animatable(if (startExpanded || !animationsEnabled) 1f else 0f)
     }
-    val dragOffsetY = remember { Animatable(0f) }
-    var rawDragOffsetY by remember { mutableFloatStateOf(0f) }
-    var isActivelyDragging by remember { mutableStateOf(false) }
-    val cancelDownFraction = remember { Animatable(0f) }
-    val commitExitProgress = remember { Animatable(0f) }
-    var measuredSheetHeightPx by remember { mutableFloatStateOf(with(density) { 420.dp.toPx() }) }
+    val editResizeProgress = remember {
+        Animatable(if (fillMaxHeightFraction != null) 1f else 0f)
+    }
+    var lastWrapHeightPx by remember { mutableIntStateOf(mediumButtonPx) }
+    val constraintsHolder = remember { MorphConstraintsHolder() }
 
-    val defaultSheetHeightPx = with(density) { 420.dp.toPx() }
-    val upwardSlidePx = with(density) { 88.dp.toPx() }
-    val dismissThresholdPx = with(density) { 112.dp.toPx() }
-
-    val requestCancelDown = {
+    val requestCancel = {
         if (!isExiting) {
             keyboardController?.hide()
             focusManager.clearFocus()
-            internalExitMode = SheetExitMode.CANCEL_DOWN
+            internalExitMode = SheetExitMode.CANCEL
         }
     }
 
-    val settleVerticalDrag: (velocityY: Float) -> Unit = { velocityY ->
-        if (!isExiting) {
-            val currentOffset = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-            val shouldDismiss = currentOffset > dismissThresholdPx ||
-                (velocityY > 850f && currentOffset > 24f)
-            if (shouldDismiss) {
-                scope.launch {
-                    dragOffsetY.snapTo(currentOffset)
-                    isActivelyDragging = false
-                    requestCancelDown()
-                }
-            } else if (currentOffset > 0f) {
-                scope.launch {
-                    dragOffsetY.snapTo(currentOffset)
-                    isActivelyDragging = false
-                    dragOffsetY.animateTo(
-                        targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    )
-                }
-            } else {
-                isActivelyDragging = false
-                rawDragOffsetY = 0f
+    val (dragState, draggableState) = rememberLoreBottomSheetDragState(
+        morphProgress = morphProgress,
+        dismissThresholdPx = dismissThresholdPx,
+        scope = scope,
+        onRequestCancel = requestCancel,
+    )
+    val nestedScrollConnection = remember(dragState, isExiting) {
+        dragState.createNestedScrollConnection(isExiting)
+    }
+
+    val latestMorphStateCallback by rememberUpdatedState(onMorphStateChanged)
+    LaunchedEffect(effectiveOrigin, dragState) {
+        snapshotFlow { effectiveOrigin to dragState.effectiveProgress() }
+            .collect { (origin, progress) ->
+                latestMorphStateCallback?.invoke(origin, progress)
             }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            latestMorphStateCallback?.invoke(effectiveOrigin, 0f)
         }
     }
 
     BackHandler(enabled = handleBackPress && !isExiting) {
-        requestCancelDown()
+        requestCancel()
     }
 
     LaunchedEffect(startExpanded, animationsEnabled) {
         if (!startExpanded && animationsEnabled && activeExitMode == null) {
-            coroutineScope {
-                launch {
-                    enterFraction.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(
-                            durationMillis = 220,
-                            easing = BrowserStandardEasing,
-                        ),
-                    )
-                }
-                launch {
-                    scrimAlpha.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = 180,
-                            easing = BrowserStandardEasing,
-                        ),
-                    )
-                }
-            }
+            morphProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = BottomSheetMorphSpring,
+            )
         } else if (activeExitMode == null) {
-            enterFraction.snapTo(0f)
-            scrimAlpha.snapTo(1f)
+            morphProgress.snapTo(1f)
+        }
+    }
+
+    LaunchedEffect(fillMaxHeightFraction, animationsEnabled) {
+        val target = if (fillMaxHeightFraction != null) 1f else 0f
+        if (!animationsEnabled) {
+            editResizeProgress.snapTo(target)
+        } else if (editResizeProgress.value != target || editResizeProgress.isRunning) {
+            editResizeProgress.animateTo(
+                targetValue = target,
+                animationSpec = BottomSheetMorphSpring,
+            )
         }
     }
 
     LaunchedEffect(activeExitMode, animationsEnabled) {
         when (activeExitMode) {
-            SheetExitMode.COMMIT_UP -> {
+            SheetExitMode.COMMIT,
+            SheetExitMode.CANCEL,
+            -> {
                 keyboardController?.hide()
                 focusManager.clearFocus()
                 if (!animationsEnabled) {
-                    commitExitProgress.snapTo(1f)
-                    scrimAlpha.snapTo(0f)
+                    morphProgress.snapTo(0f)
                 } else {
-                    coroutineScope {
-                        launch {
-                            commitExitProgress.animateTo(
-                                targetValue = 1f,
-                                animationSpec = tween(
-                                    durationMillis = COMMIT_SHEET_EXIT_DURATION_MS,
-                                    easing = BrowserExitEasing,
-                                ),
-                            )
-                        }
-                        launch {
-                            scrimAlpha.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(
-                                    durationMillis = 120,
-                                    easing = BrowserExitEasing,
-                                ),
-                            )
-                        }
-                    }
+                    morphProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = BottomSheetMorphSpring,
+                    )
                 }
-                onExitAnimationFinished()
-            }
-
-            SheetExitMode.CANCEL_DOWN -> {
-                keyboardController?.hide()
-                focusManager.clearFocus()
-                if (!animationsEnabled) {
-                    cancelDownFraction.snapTo(1f)
-                    scrimAlpha.snapTo(0f)
-                } else {
-                    val remainingFraction =
-                        (1f - (dragOffsetY.value / measuredSheetHeightPx.coerceAtLeast(1f)))
-                            .coerceIn(0.15f, 1f)
-                    val durationMs = (CANCEL_SHEET_EXIT_DURATION_MS * remainingFraction)
-                        .toInt()
-                        .coerceAtLeast(90)
-                    coroutineScope {
-                        launch {
-                            val startOffset = dragOffsetY.value
-                            val targetOffset = measuredSheetHeightPx
-                            dragOffsetY.animateTo(
-                                targetValue = targetOffset.coerceAtLeast(startOffset + 1f),
-                                animationSpec = tween(
-                                    durationMillis = durationMs,
-                                    easing = BrowserExitEasing,
-                                ),
-                            )
-                        }
-                        launch {
-                            scrimAlpha.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(
-                                    durationMillis = durationMs,
-                                    easing = BrowserExitEasing,
-                                ),
-                            )
-                        }
-                    }
-                }
-                if (exitMode != null) {
+                if (activeExitMode == SheetExitMode.COMMIT || exitMode != null) {
                     onExitAnimationFinished()
                 } else {
                     onDismiss()
@@ -313,133 +283,238 @@ internal fun LoreBottomSheet(
         }
     }
 
-    val nestedScrollConnection = remember(isExiting) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (isExiting || source != NestedScrollSource.UserInput) return Offset.Zero
-                val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-                if (current > 0f && available.y < 0f) {
-                    val newOffset = (current + available.y).coerceAtLeast(0f)
-                    val consumed = newOffset - current
-                    isActivelyDragging = newOffset > 0f
-                    rawDragOffsetY = newOffset
-                    return Offset(0f, consumed)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (isExiting || source != NestedScrollSource.UserInput) return Offset.Zero
-                if (available.y > 0f) {
-                    val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-                    isActivelyDragging = true
-                    rawDragOffsetY = (current + available.y).coerceAtLeast(0f)
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-                if (current > 0f && !isExiting) {
-                    settleVerticalDrag(available.y)
-                    return available
-                }
-                return Velocity.Zero
-            }
+    val readMetrics: () -> FloatingSheetMorphMetrics = {
+        val progress = dragState.effectiveProgress()
+        val constraints = constraintsHolder.current
+        if (constraints != null) {
+            computeFloatingSheetMorphMetrics(
+                constraints = constraints,
+                morphProgress = progress,
+                mode = morphMode,
+                sheetCornerPx = sheetCornerPx,
+            )
+        } else {
+            fallbackMetrics(
+                mediumButtonPx = mediumButtonPx,
+                horizontalPaddingPx = horizontalPaddingPx,
+                sheetCornerPx = sheetCornerPx,
+            )
         }
     }
 
-    val draggableState = rememberDraggableState { delta ->
-        if (!isExiting) {
-            val current = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-            isActivelyDragging = true
-            rawDragOffsetY = (current + delta).coerceAtLeast(0f)
+    val navInsets = WindowInsets.navigationBars
+    val safeInsets = navInsets.union(WindowInsets.ime)
+    val extraImeBottomPx = (safeInsets.getBottom(density) - navInsets.getBottom(density)).coerceAtLeast(0)
+    val defaultExtraLargeShape = MaterialTheme.shapes.extraLarge
+    val animatedSurfaceShape = remember(shape, defaultExtraLargeShape, sheetCornerPx, morphMode) {
+        if (shape == defaultExtraLargeShape) {
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density,
+                ): Outline {
+                    val radiusPx = readMetrics().sheetCornerRadiusPx
+                        .coerceIn(0f, minOf(size.width, size.height) / 2f)
+                    return Outline.Rounded(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        ),
+                    )
+                }
+            }
+        } else {
+            shape
         }
     }
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = scrimAlpha.value }
+                .graphicsLayer { alpha = dragState.effectiveProgress() }
                 .background(scrimColor)
                 .pointerInput(isExiting) {
-                    detectTapGestures(
-                        onTap = { requestCancelDown() },
-                    )
+                    detectTapGestures(onTap = { requestCancel() })
                 },
         )
 
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { size ->
-                    if (size.height > 0) {
-                        measuredSheetHeightPx = size.height.toFloat()
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Bottom)),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .offset {
+                        if (constraintsHolder.current != null) {
+                            val metrics = readMetrics()
+                            IntOffset(metrics.sheetLeftPx, metrics.sheetTopPx)
+                        } else {
+                            IntOffset.Zero
+                        }
+                    }
+                    .nestedScroll(nestedScrollConnection)
+                    .draggable(
+                        state = draggableState,
+                        orientation = Orientation.Vertical,
+                        enabled = !isExiting,
+                        onDragStopped = { velocity -> dragState.settle(velocity, isExiting) },
+                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = {})
+                    },
+                shape = animatedSurfaceShape,
+                color = containerColor,
+                contentColor = contentColor,
+                tonalElevation = 2.dp,
+            ) {
+                Layout(
+                    content = {
+                        Box {
+                            headerContent(readMetrics)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (fillMaxHeightFraction == null) {
+                                        Modifier.verticalScroll(rememberScrollState())
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .graphicsLayer {
+                                    if (constraintsHolder.current == null) return@graphicsLayer
+                                    val metrics = readMetrics()
+                                    alpha = metrics.bodyContentAlpha
+                                    val bodyScale = 0.88f + 0.12f * metrics.progress
+                                    scaleX = bodyScale
+                                    scaleY = bodyScale
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                },
+                            content = content,
+                        )
+                    },
+                ) { measurables, constraints ->
+                    val containerWidthPx = constraints.maxWidth
+                    val containerHeightPx = constraints.maxHeight
+                    val maxBarWidth = (containerWidthPx - 2 * horizontalPaddingPx)
+                        .coerceAtLeast(mediumButtonPx.coerceAtMost(containerWidthPx))
+                    val availableSheetHeightPx = (containerHeightPx - bottomMarginPx)
+                        .coerceAtLeast(mediumButtonPx.coerceAtMost(containerHeightPx))
+                    val maxBodyHeightPx = (
+                        availableSheetHeightPx - sheetInnerPaddingPx - mediumButtonPx - headerBodyGapPx
+                        ).coerceAtLeast(0)
+
+                    val partialFraction = fillMaxHeightFraction ?: 0.7f
+                    val nonImeAvailableHeightPx = availableSheetHeightPx + extraImeBottomPx
+                    val restingPartialHeightPx = (nonImeAvailableHeightPx * partialFraction).roundToInt()
+                    val restingTopOffsetPx = (nonImeAvailableHeightPx - restingPartialHeightPx).coerceAtLeast(0)
+                    val minUsableHeightPx = minOf(availableSheetHeightPx, minSearchImeHeightPx)
+                        .coerceAtLeast(mediumButtonPx.coerceAtMost(availableSheetHeightPx))
+                    val partialHeightPx = (availableSheetHeightPx - restingTopOffsetPx)
+                        .coerceIn(minUsableHeightPx, availableSheetHeightPx)
+
+                    val bodyPlaceable = if (fillMaxHeightFraction != null) {
+                        val targetBodyHeightPx = (
+                            partialHeightPx - sheetInnerPaddingPx - mediumButtonPx - headerBodyGapPx
+                            ).coerceAtLeast(0)
+                        measurables[1].measure(Constraints.fixed(maxBarWidth, targetBodyHeightPx))
+                    } else {
+                        val measured = measurables[1].measure(
+                            Constraints(
+                                minWidth = maxBarWidth,
+                                maxWidth = maxBarWidth,
+                                minHeight = 0,
+                                maxHeight = maxBodyHeightPx,
+                            ),
+                        )
+                        lastWrapHeightPx = (
+                            sheetInnerPaddingPx + mediumButtonPx + headerBodyGapPx + measured.height
+                            ).coerceIn(mediumButtonPx.coerceAtMost(availableSheetHeightPx), availableSheetHeightPx)
+                        measured
+                    }
+
+                    val targetSheetHeightPx = lerpInt(
+                        lastWrapHeightPx.coerceIn(mediumButtonPx.coerceAtMost(availableSheetHeightPx), availableSheetHeightPx),
+                        partialHeightPx,
+                        editResizeProgress.value,
+                    )
+
+                    dragState.dragRangePx = (targetSheetHeightPx - mediumButtonPx)
+                        .toFloat()
+                        .coerceAtLeast(dismissThresholdPx)
+
+                    val morphConstraints = FloatingSheetMorphConstraints(
+                        containerWidthPx = containerWidthPx,
+                        containerHeightPx = containerHeightPx,
+                        horizontalPaddingPx = horizontalPaddingPx,
+                        bottomMarginPx = bottomMarginPx,
+                        mediumButtonPx = mediumButtonPx,
+                        innerButtonPx = innerButtonPx,
+                        innerInsetPx = innerInsetPx,
+                        gapPx = gapPx,
+                        sheetInnerPaddingPx = sheetInnerPaddingPx,
+                        targetSheetHeightPx = targetSheetHeightPx,
+                        origin = effectiveOrigin,
+                    )
+                    constraintsHolder.current = morphConstraints
+                    val metrics = computeFloatingSheetMorphMetrics(
+                        constraints = morphConstraints,
+                        morphProgress = dragState.effectiveProgress(),
+                        mode = morphMode,
+                        sheetCornerPx = sheetCornerPx,
+                    )
+
+                    val headerPlaceable = measurables[0].measure(
+                        Constraints.fixed(metrics.headerPillWidthPx, mediumButtonPx),
+                    )
+
+                    layout(metrics.sheetWidthPx, metrics.sheetHeightPx) {
+                        val localHeaderX = metrics.headerPillLeftPx - metrics.sheetLeftPx
+                        val localHeaderY = metrics.headerPillTopPx - metrics.sheetTopPx
+                        bodyPlaceable.placeRelative(
+                            x = 0,
+                            y = localHeaderY + mediumButtonPx + headerBodyGapPx,
+                        )
+                        headerPlaceable.placeRelative(
+                            x = localHeaderX,
+                            y = localHeaderY,
+                        )
                     }
                 }
-                .graphicsLayer {
-                    val sheetHeight = if (size.height > 0f) size.height else defaultSheetHeightPx
-                    val enterTranslation = enterFraction.value * sheetHeight
-                    val commitSlide = upwardSlidePx.coerceAtMost(sheetHeight * 0.25f)
-                        .coerceAtLeast(upwardSlidePx * 0.65f)
-                    val commitUpTranslation = -commitExitProgress.value * commitSlide
-                    val cancelDownTranslation = cancelDownFraction.value * sheetHeight
-                    val activeDragTranslation = if (isActivelyDragging) rawDragOffsetY else dragOffsetY.value
-                    translationY = enterTranslation +
-                        activeDragTranslation +
-                        commitUpTranslation +
-                        cancelDownTranslation
-                    alpha = (1f - commitExitProgress.value).coerceIn(0f, 1f)
-                }
-                .nestedScroll(nestedScrollConnection)
-                .draggable(
-                    state = draggableState,
-                    orientation = Orientation.Vertical,
-                    enabled = !isExiting,
-                    onDragStopped = { velocity -> settleVerticalDrag(velocity) },
-                )
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = {})
-                },
-            shape = shape,
-            color = containerColor,
-            contentColor = contentColor,
-            tonalElevation = 2.dp,
-        ) {
-            Column(
-                modifier = sheetColumnModifier,
-                content = content,
-            )
+            }
         }
     }
 }
 
-private const val CANCEL_SHEET_EXIT_DURATION_MS = 190
+private fun fallbackMetrics(
+    mediumButtonPx: Int,
+    horizontalPaddingPx: Int,
+    sheetCornerPx: Float,
+): FloatingSheetMorphMetrics = FloatingSheetMorphMetrics(
+    progress = 0f,
+    sheetLeftPx = horizontalPaddingPx,
+    sheetWidthPx = mediumButtonPx,
+    sheetHeightPx = mediumButtonPx,
+    sheetTopPx = 0,
+    sheetCornerRadiusPx = sheetCornerPx,
+    headerPillLeftPx = horizontalPaddingPx,
+    headerPillTopPx = 0,
+    headerPillWidthPx = mediumButtonPx,
+    bodyContentAlpha = 0f,
+    trailingControlAlpha = 0f,
+    pageActionsRevealAlpha = 0f,
+    originChevronAlpha = 1f,
+    originSettingsAlpha = 1f,
+    originUrlCrossfadeOutAlpha = 1f,
+)
 
-@OptIn(ExperimentalMaterial3Api::class)
-@ThemePreviews
-@Composable
-private fun LoreBottomSheetPreview() {
-    LoreTheme {
-        LoreBottomSheet(
-            onDismiss = {},
-            fillMaxHeightFraction = null,
-        ) {
-            Text(
-                text = "Search or enter address",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-}
+private fun lerpInt(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()

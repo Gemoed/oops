@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -55,7 +54,6 @@ import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
-import com.common.lore.feature.browser.impl.components.REVEAL_FADE_DURATION_MS
 import kotlin.math.roundToInt
 
 private val BottomChromeMorphSpring = spring<Float>(
@@ -73,7 +71,7 @@ private val BottomChromeMorphSpring = spring<Float>(
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
-fun PersistentBrowserBottomChrome(
+internal fun PersistentBrowserBottomChrome(
     state: BrowserChromeVisibilityState,
     onEditCurrentUrl: () -> Unit,
     onOpenTabs: () -> Unit,
@@ -82,29 +80,12 @@ fun PersistentBrowserBottomChrome(
     onOpenSettings: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val isTwoButtonMode = state.isTwoButtonMode
     val animationsEnabled = rememberAreAnimationsEnabled()
-    val commitRevealAlpha = remember {
-        Animatable(if (state.isCommitRevealPending) 0f else 1f)
-    }
-
-    LaunchedEffect(state.isCommitRevealPending, animationsEnabled) {
-        if (state.isCommitRevealPending) {
-            commitRevealAlpha.snapTo(0f)
-        } else if (!animationsEnabled) {
-            commitRevealAlpha.snapTo(1f)
-        } else if (commitRevealAlpha.value < 1f) {
-            commitRevealAlpha.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = REVEAL_FADE_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        }
-    }
 
     LaunchedEffect(isTwoButtonMode, scrollBehavior) {
         if (isTwoButtonMode) {
@@ -174,18 +155,10 @@ fun PersistentBrowserBottomChrome(
                 .height(barContainerHeight)
                 .clipToBounds()
                 .graphicsLayer {
-                    alpha = if (state.isCommitRevealPending) 0f else commitRevealAlpha.value
                     translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
                         .roundToInt()
                         .toFloat()
-                }
-                .then(
-                    if (state.isCommitRevealPending) {
-                        Modifier.clearAndSetSemantics {}
-                    } else {
-                        Modifier
-                    },
-                ),
+                },
             contentAlignment = Alignment.BottomCenter,
         ) {
             FloatingBrowserBottomBar(
@@ -195,32 +168,14 @@ fun PersistentBrowserBottomChrome(
                 isPrivate = state.isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = { morphProgress.value },
-                onEditCurrentUrl = {
-                    if (!state.isCommitRevealPending) {
-                        onEditCurrentUrl()
-                    }
-                },
-                onOpenPageOptions = {
-                    if (!state.isCommitRevealPending) {
-                        onOpenPageOptions()
-                    }
-                },
-                onOpenTabs = {
-                    if (!state.isCommitRevealPending) {
-                        onOpenTabs()
-                    }
-                },
-                onOpenNewTabSearch = {
-                    if (!state.isCommitRevealPending) {
-                        onOpenNewTabSearch()
-                    }
-                },
-                onOpenSettings = {
-                    if (!state.isCommitRevealPending) {
-                        onOpenSettings()
-                    }
-                },
-                onSwipeToAdjacentTab = if (isTwoButtonMode || state.isCommitRevealPending) {
+                activeSheetOriginProvider = activeSheetOriginProvider,
+                sheetMorphProgressProvider = sheetMorphProgressProvider,
+                onEditCurrentUrl = onEditCurrentUrl,
+                onOpenPageOptions = onOpenPageOptions,
+                onOpenTabs = onOpenTabs,
+                onOpenNewTabSearch = onOpenNewTabSearch,
+                onOpenSettings = onOpenSettings,
+                onSwipeToAdjacentTab = if (isTwoButtonMode) {
                     null
                 } else {
                     onSwipeToAdjacentTab
