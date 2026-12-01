@@ -140,7 +140,6 @@ internal fun NewTabSearchBottomSheet(
         startExpanded = startExpanded,
         handleBackPress = exitMode == null,
         fillMaxHeightFraction = 0.7f,
-        adaptiveHeight = true,
         anchorOrigin = anchorOrigin,
         commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
         morphMode = morphMode,
@@ -200,7 +199,9 @@ internal fun NewTabSearchBottomSheet(
                     dispatchCommit { onOpenClipboardLink(url) }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
         )
     }
 }
