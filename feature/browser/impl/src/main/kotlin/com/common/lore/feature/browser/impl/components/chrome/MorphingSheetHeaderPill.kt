@@ -37,7 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
@@ -83,9 +86,14 @@ internal fun MorphingSheetHeaderPill(
 ) {
     val cs = MaterialTheme.colorScheme
     val pillContainerColor = if (isPrivate) {
-        cs.surfaceContainerLow
+        cs.surfaceContainerHigh
     } else {
         cs.surfaceContainerHighest
+    }
+    val pillBorderBaseColor = if (isPrivate) {
+        cs.tertiary.copy(alpha = 0.28f)
+    } else {
+        cs.outlineVariant.copy(alpha = 0.42f)
     }
     val tonalButtonColor = if (isPrivate) {
         cs.surfaceContainerHigh
@@ -122,6 +130,24 @@ internal fun MorphingSheetHeaderPill(
                     pillContainerColor
                 }
                 drawRect(color)
+            }
+            .drawWithContent {
+                drawContent()
+                val progress = metricsProvider().progress
+                val borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
+                    ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                if (borderAlpha > 0.01f) {
+                    val strokePx = 1.dp.toPx()
+                    val radiusPx = size.height / 2f
+                    drawRoundRect(
+                        color = pillBorderBaseColor.copy(alpha = pillBorderBaseColor.alpha * borderAlpha),
+                        cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        style = Stroke(width = strokePx),
+                    )
+                }
             },
         contentAlignment = Alignment.CenterStart,
     ) {

@@ -18,7 +18,6 @@ package com.common.lore.feature.browser.impl.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -68,7 +67,7 @@ internal fun NewTabSearchBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmit,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
-    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
     originDisplayHost: String = "",
@@ -110,12 +109,21 @@ internal fun NewTabSearchBottomSheet(
 
     val sheetContainerColor by animateColorAsState(
         targetValue = if (state.isPrivate) {
-            MaterialTheme.colorScheme.surfaceDim
-        } else {
             MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "SearchSheetContainerColor",
+    )
+    val sheetBorderColor by animateColorAsState(
+        targetValue = if (state.isPrivate) {
+            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+        },
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "SearchSheetBorderColor",
     )
 
     val morphMode = if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
@@ -127,10 +135,12 @@ internal fun NewTabSearchBottomSheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = sheetContainerColor,
+        borderColor = sheetBorderColor,
         scrimColor = scrimColor,
         startExpanded = startExpanded,
         handleBackPress = exitMode == null,
         fillMaxHeightFraction = 0.7f,
+        adaptiveHeight = true,
         anchorOrigin = anchorOrigin,
         commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
         morphMode = morphMode,
@@ -190,9 +200,7 @@ internal fun NewTabSearchBottomSheet(
                     dispatchCommit { onOpenClipboardLink(url) }
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

@@ -56,19 +56,24 @@ internal fun PageOptionsActionGrid(
     onToggleDesktopMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val baseContainerColor = if (session.isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     val tileColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
     )
     val rowItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -77,7 +82,7 @@ internal fun PageOptionsActionGrid(
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -87,8 +92,8 @@ internal fun PageOptionsActionGrid(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

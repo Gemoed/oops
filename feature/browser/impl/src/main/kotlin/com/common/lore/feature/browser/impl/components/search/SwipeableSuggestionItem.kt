@@ -44,6 +44,7 @@ internal fun SwipeableSearchSheetListItem(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    isPrivate: Boolean = false,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
 
@@ -64,6 +65,7 @@ internal fun SwipeableSearchSheetListItem(
             count = count,
             leadingContent = leadingContent,
             onClick = onClick,
+            isPrivate = isPrivate,
         )
     }
 }
@@ -78,15 +80,19 @@ internal fun SearchSheetListItem(
     leadingContent: @Composable () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isPrivate: Boolean = false,
 ) {
+    val containerColor = if (isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     SegmentedListItem(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth(),
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

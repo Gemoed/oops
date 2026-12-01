@@ -120,7 +120,7 @@ internal fun SearchInputPill(
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
 ) {
     val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
@@ -193,8 +193,8 @@ internal fun SearchInputPill(
                     Row(
                         modifier = Modifier
                             .morphReveal(pageActionsRevealAlphaProvider)
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PillActionIconButton(
@@ -231,8 +231,8 @@ internal fun SearchInputPill(
                             Row(
                                 modifier = Modifier
                                     .morphReveal(pageActionsRevealAlphaProvider)
-                                    .padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    .padding(horizontal = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 PillActionIconButton(
@@ -427,9 +427,9 @@ private fun SearchInputPillPreview(
     LoreTheme {
         Surface(
             color = if (previewState.isPrivate) {
-                MaterialTheme.colorScheme.surfaceDim
-            } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
             },
         ) {
             Column(

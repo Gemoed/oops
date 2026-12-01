@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +51,7 @@ import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilitySt
 import com.common.lore.feature.browser.impl.components.BrowserExternalUriEffect
 import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
 import com.common.lore.feature.browser.impl.components.BrowserPlatformEffects
+import com.common.lore.feature.browser.impl.components.LoreFloatingSheetScrimColor
 import com.common.lore.feature.browser.impl.components.NoOpenTabsScreen
 import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
 import com.common.lore.feature.browser.impl.components.SearchCommitOverlayLayer
@@ -359,7 +359,7 @@ internal fun BrowserScreen(
                 progressStateFlow = controller.activeProgressState,
                 commitCoordinator = localCommitCoordinator,
                 isTwoButtonMode = !activeState.hasOpenTabs,
-                scrimColor = BottomSheetDefaults.ScrimColor,
+                scrimColor = LoreFloatingSheetScrimColor,
                 startExpanded = false,
                 onSheetMorphStateChanged = { origin, progress ->
                     if (activeSheetOrigin != origin) {

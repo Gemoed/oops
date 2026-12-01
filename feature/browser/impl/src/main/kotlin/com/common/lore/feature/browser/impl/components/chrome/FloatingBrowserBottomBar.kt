@@ -15,7 +15,9 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,11 +59,12 @@ import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.feature.browser.impl.R
 import kotlin.math.abs
 
-internal val FloatingBarHorizontalPadding = 16.dp
+internal val FloatingBarHorizontalPadding = 12.dp
 internal val FloatingBarBottomMargin = 8.dp
 internal val FloatingBarInterControlGap = 8.dp
 private val SearchPillTextStartPadding = 20.dp
 private val SearchPillTextEndPadding = 56.dp
+private val FloatingControlShadowElevation = 4.dp
 
 /**
  * Floating bottom chrome bar supporting smooth continuous morphing between:
@@ -141,6 +145,11 @@ internal fun FloatingBrowserBottomBar(
                         alpha = morphStackedButtonAlpha(progress)
                         transformOrigin = TransformOrigin.Center
                     }
+                    .shadow(
+                        elevation = FloatingControlShadowElevation,
+                        shape = IconButtonDefaults.mediumRoundShape,
+                        clip = false,
+                    )
                     .then(
                         if (isTwoButtonMode) {
                             Modifier.clearAndSetSemantics {}
@@ -214,9 +223,14 @@ private fun FloatingSearchPillSlot(
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
 ) {
     val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val pillBorderColor = if (isPrivate) {
+        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
     }
     val hasDisplayHost = displayHost.isNotBlank()
     val pillText = if (hasDisplayHost) {
@@ -285,6 +299,11 @@ private fun FloatingSearchPillSlot(
                     sheetMorphProgressProvider() > 0.001f
                 alpha = if (suppressAnchor) 0f else 1f
             }
+            .shadow(
+                elevation = FloatingControlShadowElevation,
+                shape = CircleShape,
+                clip = false,
+            )
             .clip(CircleShape)
             .then(interactiveModifier),
         contentAlignment = Alignment.CenterStart,
@@ -295,7 +314,8 @@ private fun FloatingSearchPillSlot(
                 .graphicsLayer {
                     alpha = morphPillSurfaceAlpha(morphProgressProvider())
                 }
-                .background(pillContainerColor),
+                .background(pillContainerColor)
+                .border(width = 0.75.dp, color = pillBorderColor, shape = CircleShape),
         )
         Text(
             text = pillText,
@@ -373,6 +393,11 @@ private fun MorphingTonalActionButton(
         shape = IconButtonDefaults.mediumRoundShape,
         color = containerColor,
         contentColor = contentColor,
+        shadowElevation = FloatingControlShadowElevation,
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = cs.outlineVariant.copy(alpha = 0.28f),
+        ),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -433,6 +458,11 @@ private fun NewTabPlusIconButton(
                 IconButtonDefaults.mediumContainerSize(
                     widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
                 ),
+            )
+            .shadow(
+                elevation = FloatingControlShadowElevation,
+                shape = IconButtonDefaults.mediumRoundShape,
+                clip = false,
             )
             .semantics { contentDescription = description },
         shape = IconButtonDefaults.mediumRoundShape,

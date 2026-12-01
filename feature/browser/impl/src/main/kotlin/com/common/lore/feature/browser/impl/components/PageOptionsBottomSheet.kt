@@ -29,7 +29,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -113,9 +112,14 @@ internal fun PageOptionsBottomSheet(
     onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
 ) {
     val containerColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.surfaceDim
-    } else {
         MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val borderColor = if (session.isPrivate) {
+        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
     }
 
     var lastEditSheetState by remember { mutableStateOf(editSheetState) }
@@ -195,7 +199,9 @@ internal fun PageOptionsBottomSheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = containerColor,
+        borderColor = borderColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
+        adaptiveHeight = isEditing,
         anchorOrigin = anchorOrigin,
         commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
         morphMode = morphMode,
@@ -243,13 +249,7 @@ internal fun PageOptionsBottomSheet(
     ) {
         AnimatedContent(
             targetState = isEditing,
-            modifier = if (isEditing) {
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            } else {
-                Modifier.fillMaxWidth()
-            },
+            modifier = Modifier.fillMaxWidth(),
             transitionSpec = {
                 (
                     slideInVertically(
@@ -311,7 +311,7 @@ internal fun PageOptionsBottomSheet(
                             dispatchCommit { onOpenClipboardLink(url) }
                         }
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 PageOptionsActionGrid(
