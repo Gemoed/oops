@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.component.LoreForegroundEmblem
+import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import kotlinx.coroutines.CoroutineStart
@@ -117,15 +120,17 @@ fun InteractiveLoreEmblem(
     contentDescriptionText: String,
     modifier: Modifier = Modifier,
     state: InteractiveLoreEmblemState? = null,
+    fluidController: FluidBackdropController? = LocalFluidBackdropController.current,
     onEmblemEntryConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isInspectionMode = LocalInspectionMode.current
-    val reducedMotion = remember(context, isInspectionMode) {
+    val systemReducedMotion = remember(context, isInspectionMode) {
         if (isInspectionMode) false else context.isReducedMotionEnabled()
     }
+    val reducedMotion = systemReducedMotion || (fluidController?.isReducedMotion == true)
     val effectiveEntryOffsetPx = resolveEmblemEntryOffsetPx(
         entryOffsetPx = entryOffsetPx,
         reducedMotion = reducedMotion,
@@ -133,12 +138,18 @@ fun InteractiveLoreEmblem(
     val resolvedState = state ?: rememberInteractiveLoreEmblemState(
         initialEntryOffsetPx = if (animateLogoEntry) effectiveEntryOffsetPx else 0f,
     )
+    val effectHolder = rememberEmblemFluidEffectHolder(
+        fluidController = fluidController,
+        reducedMotion = reducedMotion,
+    )
     val scope = rememberCoroutineScope()
+    var viewportWidthPx by remember { mutableFloatStateOf(0f) }
+    var viewportHeightPx by remember { mutableFloatStateOf(0f) }
 
     val emblemSizePx = with(density) { emblemSize.toPx() }
     val minTouchRadiusPx = with(density) { 56.dp.toPx() }
 
-    LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, reducedMotion) {
+    LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, reducedMotion, fluidController) {
         if (animateLogoEntry) {
             resolvedState.cancelActiveAnimations()
             resolvedState.offsetX.snapTo(0f)
@@ -147,6 +158,7 @@ fun InteractiveLoreEmblem(
             resolvedState.lastDetentAngle = 0f
             resolvedState.offsetY.snapTo(effectiveEntryOffsetPx)
             onEmblemEntryConsumed()
+            var prevEntryY = effectiveEntryOffsetPx
             resolvedState.activeReturnJob = scope.launch {
                 resolvedState.offsetY.animateTo(
                     targetValue = 0f,
@@ -155,7 +167,20 @@ fun InteractiveLoreEmblem(
                     } else {
                         spring(dampingRatio = 0.72f, stiffness = 360f)
                     },
-                )
+                ) {
+                    val dy = value - prevEntryY
+                    prevEntryY = value
+                    emitEmblemMotionImpulse(
+                        fluidController = fluidController,
+                        offsetX = 0f,
+                        offsetY = value,
+                        deltaX = 0f,
+                        deltaY = dy,
+                        viewportWidthPx = viewportWidthPx,
+                        viewportHeightPx = viewportHeightPx,
+                        powerScale = 0.85f,
+                    )
+                }
             }
         }
     }
@@ -163,7 +188,11 @@ fun InteractiveLoreEmblem(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(resolvedState, emblemSizePx, minTouchRadiusPx, reducedMotion) {
+            .onSizeChanged { layoutSize ->
+                viewportWidthPx = layoutSize.width.toFloat()
+                viewportHeightPx = layoutSize.height.toFloat()
+            }
+            .pointerInput(resolvedState, emblemSizePx, minTouchRadiusPx, reducedMotion, fluidController) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val currentCenter = Offset(
@@ -183,6 +212,7 @@ fun InteractiveLoreEmblem(
                     var trackedY = resolvedState.offsetY.value
                     var trackedRotation = resolvedState.rotationDeg.value
                     resolvedState.lastDetentAngle = trackedRotation
+                    fluidController?.setEmblemGrabbed(true)
 
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         resolvedState.offsetX.stop()
@@ -211,48 +241,77 @@ fun InteractiveLoreEmblem(
                     val velocityTracker = VelocityTracker()
                     velocityTracker.addPosition(down.uptimeMillis, Offset(trackedX, trackedY))
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pressedChanges = event.changes.filter { it.pressed }
-                        if (pressedChanges.isEmpty()) {
-                            break
-                        }
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressedChanges = event.changes.filter { it.pressed }
+                            if (pressedChanges.isEmpty()) {
+                                break
+                            }
 
-                        val pan = event.calculatePan()
-                        val rotationDelta = if (pressedChanges.size >= 2) {
-                            event.calculateRotation()
-                        } else {
-                            0f
-                        }
+                            val pan = event.calculatePan()
+                            val rotationDelta = if (pressedChanges.size >= 2) {
+                                event.calculateRotation()
+                            } else {
+                                0f
+                            }
 
-                        if (pan != Offset.Zero || rotationDelta != 0f) {
-                            trackedX += pan.x
-                            trackedY += pan.y
-                            trackedRotation += rotationDelta
+                            if (pan != Offset.Zero || rotationDelta != 0f) {
+                                trackedX += pan.x
+                                trackedY += pan.y
+                                trackedRotation += rotationDelta
 
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                resolvedState.offsetX.snapTo(trackedX)
-                                resolvedState.offsetY.snapTo(trackedY)
+                                if (pan != Offset.Zero) {
+                                    emitEmblemMotionImpulse(
+                                        fluidController = fluidController,
+                                        offsetX = trackedX,
+                                        offsetY = trackedY,
+                                        deltaX = pan.x,
+                                        deltaY = pan.y,
+                                        viewportWidthPx = size.width.toFloat(),
+                                        viewportHeightPx = size.height.toFloat(),
+                                        powerScale = 1.05f,
+                                    )
+                                }
                                 if (rotationDelta != 0f) {
-                                    resolvedState.rotationDeg.snapTo(trackedRotation)
+                                    emitEmblemTwistImpulse(
+                                        fluidController = fluidController,
+                                        offsetX = trackedX,
+                                        offsetY = trackedY,
+                                        rotationDeltaDeg = rotationDelta,
+                                        emblemSizePx = emblemSizePx,
+                                        scale = resolvedState.scale.value,
+                                        viewportWidthPx = size.width.toFloat(),
+                                        viewportHeightPx = size.height.toFloat(),
+                                    )
+                                }
+
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    resolvedState.offsetX.snapTo(trackedX)
+                                    resolvedState.offsetY.snapTo(trackedY)
+                                    if (rotationDelta != 0f) {
+                                        resolvedState.rotationDeg.snapTo(trackedRotation)
+                                    }
                                 }
                             }
-                        }
 
-                        if (rotationDelta != 0f) {
-                            val (ticksCrossed, updatedDetentAngle) = computeDetentTicksCrossed(
-                                previousDetentAngle = resolvedState.lastDetentAngle,
-                                currentAngle = trackedRotation,
-                            )
-                            if (ticksCrossed > 0) {
-                                resolvedState.lastDetentAngle = updatedDetentAngle
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (rotationDelta != 0f) {
+                                val (ticksCrossed, updatedDetentAngle) = computeDetentTicksCrossed(
+                                    previousDetentAngle = resolvedState.lastDetentAngle,
+                                    currentAngle = trackedRotation,
+                                )
+                                if (ticksCrossed > 0) {
+                                    resolvedState.lastDetentAngle = updatedDetentAngle
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                             }
-                        }
 
-                        val latestUptime = pressedChanges.maxOf { it.uptimeMillis }
-                        velocityTracker.addPosition(latestUptime, Offset(trackedX, trackedY))
-                        pressedChanges.forEach { it.consume() }
+                            val latestUptime = pressedChanges.maxOf { it.uptimeMillis }
+                            velocityTracker.addPosition(latestUptime, Offset(trackedX, trackedY))
+                            pressedChanges.forEach { it.consume() }
+                        }
+                    } finally {
+                        fluidController?.setEmblemGrabbed(false)
                     }
 
                     resolvedState.activeScaleJob?.cancel()
@@ -292,20 +351,48 @@ fun InteractiveLoreEmblem(
                         spring(dampingRatio = 0.65f, stiffness = 340f)
                     }
 
+                    var prevReturnX = trackedX
+                    var prevReturnY = trackedY
                     resolvedState.activeReturnJob = scope.launch {
                         launch {
                             resolvedState.offsetX.animateTo(
                                 targetValue = 0f,
                                 initialVelocity = releaseVelocity.x,
                                 animationSpec = positionSpring,
-                            )
+                            ) {
+                                val dx = value - prevReturnX
+                                prevReturnX = value
+                                emitEmblemMotionImpulse(
+                                    fluidController = fluidController,
+                                    offsetX = value,
+                                    offsetY = resolvedState.offsetY.value,
+                                    deltaX = dx,
+                                    deltaY = 0f,
+                                    viewportWidthPx = size.width.toFloat(),
+                                    viewportHeightPx = size.height.toFloat(),
+                                    powerScale = 0.95f,
+                                )
+                            }
                         }
                         launch {
                             resolvedState.offsetY.animateTo(
                                 targetValue = 0f,
                                 initialVelocity = releaseVelocity.y,
                                 animationSpec = positionSpring,
-                            )
+                            ) {
+                                val dy = value - prevReturnY
+                                prevReturnY = value
+                                emitEmblemMotionImpulse(
+                                    fluidController = fluidController,
+                                    offsetX = resolvedState.offsetX.value,
+                                    offsetY = value,
+                                    deltaX = 0f,
+                                    deltaY = dy,
+                                    viewportWidthPx = size.width.toFloat(),
+                                    viewportHeightPx = size.height.toFloat(),
+                                    powerScale = 0.95f,
+                                )
+                            }
                         }
                         launch {
                             resolvedState.scale.animateTo(
@@ -328,11 +415,16 @@ fun InteractiveLoreEmblem(
             modifier = Modifier
                 .size(emblemSize)
                 .graphicsLayer {
-                    translationX = resolvedState.offsetX.value
-                    translationY = resolvedState.offsetY.value
+                    effectHolder.applyToGraphicsLayer(
+                        scope = this,
+                        baseTranslationX = resolvedState.offsetX.value,
+                        baseTranslationY = resolvedState.offsetY.value,
+                        baseRotationZ = resolvedState.rotationDeg.value,
+                        buoyancyState = fluidController?.buoyancyState,
+                        reducedMotion = reducedMotion,
+                    )
                     scaleX = resolvedState.scale.value
                     scaleY = resolvedState.scale.value
-                    rotationZ = resolvedState.rotationDeg.value
                 }
                 .semantics {
                     contentDescription = contentDescriptionText

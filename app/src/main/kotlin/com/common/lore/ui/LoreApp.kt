@@ -43,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
@@ -62,6 +66,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.common.lore.R
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
+import com.common.lore.core.designsystem.component.fluid.rememberFluidBackdropController
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.model.data.UserData
 import com.common.lore.core.navigation.toKeyedEntries
@@ -69,6 +75,7 @@ import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
+import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.api.PostSplashEntryMode
@@ -155,6 +162,22 @@ fun LoreApp(
         val isFullscreen by chromeBridge.isFullscreen.collectAsStateWithLifecycle(initialValue = false)
         val scrollToHideEnabled by chromeBridge.scrollToHideToolbarEnabled.collectAsStateWithLifecycle(initialValue = true)
         val isSearchCommitActive by chromeBridge.isSearchCommitActive.collectAsStateWithLifecycle(initialValue = false)
+        val hasOpenTabs by chromeBridge.hasOpenTabs.collectAsStateWithLifecycle(
+            initialValue = chromeBridge.hasOpenTabsNow,
+        )
+        val animationsEnabled = rememberAreAnimationsEnabled()
+        val fluidBackdropController = rememberFluidBackdropController(reducedMotion = !animationsEnabled)
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var isLifecycleResumed by remember(lifecycleOwner) {
+            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, _ ->
+                isLifecycleResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
         val currentKey = appState.navigationState.currentKey
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val nonSettingsCurrentKey = appState.navigationState.currentSubStack
@@ -162,6 +185,12 @@ fun LoreApp(
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
+        val isFluidBackdropVisible = (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
+            !isSettingsKey &&
+            isLifecycleResumed
+        SideEffect {
+            fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
+        }
         val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
             if (scrollToHideEnabled) exitScrollBehavior else null
@@ -230,6 +259,7 @@ fun LoreApp(
                 CompositionLocalProvider(
                     LocalBrowserSharedTransitionScope provides this,
                     LocalSuppressBrowserSharedTransition provides isSearchCommitActive,
+                    LocalFluidBackdropController provides fluidBackdropController,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {

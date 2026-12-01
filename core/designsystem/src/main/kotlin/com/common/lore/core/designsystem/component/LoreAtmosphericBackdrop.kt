@@ -17,12 +17,18 @@ package com.common.lore.core.designsystem.component
 
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.view.TextureView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -30,16 +36,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
+import com.common.lore.core.designsystem.component.fluid.LoreAtmosphericPalette
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-
-private val DeepMidnightIndigo = Color(0xFF1A133A)
-private val UpperLeftIndigoAnchor = Color(0xFF161036)
-private val MidTwilightViolet = Color(0xFF2B264E)
-private val LowerSlateBlue = Color(0xFF3A4665)
-private val UpperRightWarmBurgundy = Color(0xFF5E2F3B)
-private val UpperRightPlumCore = Color(0xFF520C36)
-private val FrostedVeilTint = Color(0xFFEDEAF8)
 
 private const val ATMOSPHERIC_GRAIN_AGSL = """
 float hash12(float2 p) {
@@ -59,15 +61,19 @@ half4 main(float2 fragCoord) {
 """
 
 /**
- * Full-bleed curated dark atmospheric backdrop for Lore's No Open Tabs surface.
+ * Full-bleed curated dark atmospheric backdrop shared across Lore's No Open Tabs and Tab Switcher
+ * surfaces.
  *
- * Combines a deep midnight indigo upper-left field, warm burgundy-plum upper-right glow,
- * twilight violet mid diffusion, cool slate-blue lower third, soft frosted veil, and
- * subtle API 33+ micro-grain across both Light and Dark app themes.
+ * Always renders the canonical static multi-stop atmospheric [Canvas] as an immediate zero-flash
+ * backing and Reduced Motion / hardware fallback. When [fluidController] is provided and fluid
+ * rendering is supported, layers a [TextureView]-backed OpenGL ES 3.0 viscous fluid field on top.
  */
 @Composable
 fun LoreAtmosphericBackdrop(
     modifier: Modifier = Modifier,
+    isPrivateTintActive: Boolean = false,
+    fluidController: FluidBackdropController? = LocalFluidBackdropController.current,
+    isActive: Boolean = true,
 ) {
     val isInspectionMode = LocalInspectionMode.current
     val grainBrush = remember(isInspectionMode) {
@@ -80,7 +86,61 @@ fun LoreAtmosphericBackdrop(
         }
     }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        StaticLoreAtmosphericCanvas(
+            isPrivateTintActive = isPrivateTintActive,
+            grainBrush = grainBrush,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        val renderFluid = !isInspectionMode &&
+            isActive &&
+            fluidController != null &&
+            fluidController.isFluidEnabled
+
+        if (renderFluid) {
+            val activeController = fluidController
+            var mountedTextureView by remember { mutableStateOf<TextureView?>(null) }
+
+            SideEffect {
+                activeController.setPrivateTintActive(isPrivateTintActive)
+            }
+
+            AndroidView(
+                factory = { context ->
+                    TextureView(context).also { tv ->
+                        mountedTextureView = tv
+                        activeController.attachTextureView(tv)
+                    }
+                },
+                update = { tv ->
+                    if (mountedTextureView !== tv) {
+                        mountedTextureView = tv
+                    }
+                    activeController.attachTextureView(tv)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            DisposableEffect(activeController, mountedTextureView) {
+                val tv = mountedTextureView
+                onDispose {
+                    if (tv != null) {
+                        activeController.detachTextureView(tv)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StaticLoreAtmosphericCanvas(
+    isPrivateTintActive: Boolean,
+    grainBrush: ShaderBrush?,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
         if (width <= 0f || height <= 0f) return@Canvas
@@ -89,11 +149,11 @@ fun LoreAtmosphericBackdrop(
         drawRect(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to DeepMidnightIndigo,
-                    0.34f to Color(0xFF211B42),
-                    0.58f to MidTwilightViolet,
-                    0.82f to Color(0xFF303857),
-                    1.00f to LowerSlateBlue,
+                    0.00f to LoreAtmosphericPalette.DeepMidnightIndigo,
+                    0.34f to LoreAtmosphericPalette.LowerMidIndigo,
+                    0.58f to LoreAtmosphericPalette.MidTwilightViolet,
+                    0.82f to LoreAtmosphericPalette.UpperSlateIndigo,
+                    1.00f to LoreAtmosphericPalette.LowerSlateBlue,
                 ),
                 start = Offset(width * 0.15f, 0f),
                 end = Offset(width * 0.85f, height),
@@ -104,8 +164,8 @@ fun LoreAtmosphericBackdrop(
         drawRect(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to UpperLeftIndigoAnchor.copy(alpha = 0.88f),
-                    0.48f to DeepMidnightIndigo.copy(alpha = 0.42f),
+                    0.00f to LoreAtmosphericPalette.UpperLeftIndigoAnchor.copy(alpha = 0.88f),
+                    0.48f to LoreAtmosphericPalette.DeepMidnightIndigo.copy(alpha = 0.42f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset(width * 0.08f, height * 0.07f),
@@ -117,9 +177,9 @@ fun LoreAtmosphericBackdrop(
         drawRect(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to UpperRightWarmBurgundy.copy(alpha = 0.78f),
-                    0.34f to UpperRightPlumCore.copy(alpha = 0.42f),
-                    0.72f to UpperRightWarmBurgundy.copy(alpha = 0.14f),
+                    0.00f to LoreAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.78f),
+                    0.34f to LoreAtmosphericPalette.UpperRightPlumCore.copy(alpha = 0.42f),
+                    0.72f to LoreAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.14f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset(width * 0.94f, height * 0.16f),
@@ -131,8 +191,8 @@ fun LoreAtmosphericBackdrop(
         drawRect(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to FrostedVeilTint.copy(alpha = 0.12f),
-                    0.55f to FrostedVeilTint.copy(alpha = 0.07f),
+                    0.00f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.12f),
+                    0.55f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset(width * 0.48f, height * 0.62f),
@@ -142,15 +202,24 @@ fun LoreAtmosphericBackdrop(
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.00f to FrostedVeilTint.copy(alpha = 0.09f),
-                    0.48f to FrostedVeilTint.copy(alpha = 0.07f),
-                    0.82f to FrostedVeilTint.copy(alpha = 0.10f),
-                    1.00f to FrostedVeilTint.copy(alpha = 0.06f),
+                    0.00f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.09f),
+                    0.48f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
+                    0.82f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.10f),
+                    1.00f to LoreAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.06f),
                 ),
             ),
         )
 
-        // 5. Optional API 33+ frosted micro-grain overlay to give tactile frosted glass depth.
+        // 5. Optional private-browsing tint.
+        if (isPrivateTintActive) {
+            drawRect(
+                color = LoreAtmosphericPalette.PrivateModeTint.copy(
+                    alpha = LoreAtmosphericPalette.PRIVATE_TINT_ALPHA,
+                ),
+            )
+        }
+
+        // 6. Optional API 33+ frosted micro-grain overlay to give tactile frosted glass depth.
         if (grainBrush != null) {
             drawRect(brush = grainBrush)
         }
@@ -163,6 +232,16 @@ private fun LoreAtmosphericBackdropPreview() {
     LoreTheme {
         Box(modifier = Modifier.size(width = 200.dp, height = 380.dp)) {
             LoreAtmosphericBackdrop()
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun LoreAtmosphericBackdropPrivatePreview() {
+    LoreTheme {
+        Box(modifier = Modifier.size(width = 200.dp, height = 380.dp)) {
+            LoreAtmosphericBackdrop(isPrivateTintActive = true)
         }
     }
 }

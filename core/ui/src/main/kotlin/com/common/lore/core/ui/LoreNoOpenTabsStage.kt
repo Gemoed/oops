@@ -18,6 +18,8 @@ package com.common.lore.core.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -30,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -38,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 
@@ -60,15 +65,52 @@ fun LoreNoOpenTabsStage(
         AtmosphericSystemBarsEffect()
     }
 
+    val fluidController = LocalFluidBackdropController.current
+    val density = LocalDensity.current
+    val navBottomInsets = WindowInsets.navigationBars
+        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+    val navBottomPx = navBottomInsets.getBottom(density).toFloat()
+    val bottomExclusionPx = navBottomPx + with(density) { (bottomChromeClearance * 2.2f).toPx() }
+
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(fluidController, bottomExclusionPx) {
+                if (fluidController == null) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    if (down.position.y >= size.height - bottomExclusionPx) {
+                        return@awaitEachGesture
+                    }
+                    down.consume()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: event.changes.firstOrNull()
+                        if (change == null || !change.pressed) break
+                        val delta = change.positionChange()
+                        if (delta.x != 0f || delta.y != 0f) {
+                            fluidController.emitImpulse(
+                                centerX = change.position.x,
+                                centerY = change.position.y,
+                                deltaX = delta.x,
+                                deltaY = delta.y,
+                                viewportWidthPx = size.width.toFloat(),
+                                viewportHeightPx = size.height.toFloat(),
+                                radiusScale = 1.0f,
+                                powerScale = 1.0f,
+                            )
+                        }
+                        change.consume()
+                    }
+                }
+            },
     ) {
         if (renderBackdrop) {
             LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
         }
 
         val context = LocalContext.current
-        val density = LocalDensity.current
         val shorterDimension = minOf(maxWidth, maxHeight)
         val emblemSize = (shorterDimension * 0.46f).coerceIn(168.dp, 248.dp)
         val entranceOffsetPx = with(density) { (maxHeight * 0.35f).toPx() }
@@ -86,8 +128,6 @@ fun LoreNoOpenTabsStage(
         val emblemState = rememberInteractiveLoreEmblemState(
             initialEntryOffsetPx = initialEntryOffsetPx,
         )
-        val navBottomInsets = WindowInsets.navigationBars
-            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
 
         InteractiveLoreEmblem(
             emblemSize = emblemSize,
@@ -95,6 +135,7 @@ fun LoreNoOpenTabsStage(
             entryOffsetPx = entranceOffsetPx,
             contentDescriptionText = emblemContentDescription,
             state = emblemState,
+            fluidController = fluidController,
             onEmblemEntryConsumed = onEmblemEntryConsumed,
             modifier = Modifier
                 .fillMaxSize()
