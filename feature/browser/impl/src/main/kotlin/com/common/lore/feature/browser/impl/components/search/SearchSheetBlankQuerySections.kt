@@ -54,6 +54,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                     )
                 },
                 onClick = { onOpenClipboardLink(copied.url) },
+                isPrivate = contentState.isPrivate,
                 modifier = Modifier.animateItem(),
             )
         }
@@ -68,8 +69,8 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
-                    start = 20.dp,
-                    end = 20.dp,
+                    start = 8.dp,
+                    end = 8.dp,
                     top = topGap + 2.dp,
                     bottom = 4.dp,
                 ),
@@ -93,6 +94,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 },
                 onClick = { onSelectSearchSuggestion(recent.query) },
                 onDelete = { onDeleteRecentSearch(recent.query) },
+                isPrivate = contentState.isPrivate,
                 modifier = Modifier.animateItem(),
             )
         }
@@ -107,8 +109,8 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
-                    start = 20.dp,
-                    end = 20.dp,
+                    start = 8.dp,
+                    end = 8.dp,
                     top = topGap + 2.dp,
                     bottom = 4.dp,
                 ),
@@ -137,6 +139,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 },
                 onClick = { onHistoryItemClick(entry) },
                 onDelete = { onDeleteHistoryItem(entry) },
+                isPrivate = contentState.isPrivate,
                 modifier = Modifier.animateItem(),
             )
         }

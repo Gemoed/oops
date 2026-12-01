@@ -269,4 +269,36 @@ class FloatingSheetMorphMathTest {
         assertTrue(over.sheetHeightPx <= ultraNarrow.containerHeightPx - ultraNarrow.bottomMarginPx)
         assertEquals(0, over.sheetTopPx)
     }
+
+    @Test
+    fun `targetBottomMarginPx lifts sheet from bar margin at 0f to symmetric resting margin at 1f`() {
+        val constraints = baseConstraints(
+            targetSheetHeightPx = 1200,
+            origin = FloatingSheetAnchorOrigin.SearchPill,
+        ).copy(
+            horizontalPaddingPx = 36, // 12dp @ 3x
+            bottomMarginPx = 24, // 8dp @ 3x
+            targetBottomMarginPx = 36, // 12dp @ 3x
+            sheetInnerPaddingPx = 36, // 12dp @ 3x
+        )
+
+        val start = computeFloatingSheetMorphMetrics(
+            constraints = constraints,
+            morphProgress = 0f,
+            mode = FloatingSheetMorphMode.PageOptions,
+            sheetCornerPx = 108f, // 36dp @ 3x
+        )
+        assertEquals(2000 - 24, start.sheetTopPx + start.sheetHeightPx)
+
+        val end = computeFloatingSheetMorphMetrics(
+            constraints = constraints,
+            morphProgress = 1f,
+            mode = FloatingSheetMorphMode.PageOptions,
+            sheetCornerPx = 108f,
+        )
+        assertEquals(2000 - 36, end.sheetTopPx + end.sheetHeightPx)
+        assertEquals(108f, end.sheetCornerRadiusPx)
+        assertEquals(36 + 36, end.headerPillLeftPx)
+        assertEquals(end.sheetTopPx + 36, end.headerPillTopPx)
+    }
 }

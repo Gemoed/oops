@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,7 +39,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButtonDefaults
@@ -49,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,6 +86,9 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorph
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlin.math.roundToInt
 
 private val BottomSheetMorphSpring = spring<Float>(
@@ -94,11 +96,14 @@ private val BottomSheetMorphSpring = spring<Float>(
     stiffness = 620f,
 )
 
-private val SheetCornerRadius = 28.dp
-private val SheetInnerPadding = 16.dp
-private val SheetHeaderBodyGap = 8.dp
+internal val LoreFloatingSheetCornerRadius = 36.dp
+internal val LoreFloatingSheetInnerPadding = 12.dp
+internal val LoreFloatingSheetRestingBottomMargin = 12.dp
+internal val LoreFloatingSheetScrimColor = Color.Black.copy(alpha = 0.42f)
+private val SheetHeaderBodyGap = 10.dp
 private val SheetDragDismissThreshold = 112.dp
 private val MinSearchSheetHeightWithIme = 180.dp
+private val SheetShadowElevation = 14.dp
 
 private class MorphConstraintsHolder {
     var current: FloatingSheetMorphConstraints? = null
@@ -115,12 +120,14 @@ private class MorphConstraintsHolder {
 internal fun LoreBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = BottomSheetDefaults.ContainerColor,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = contentColorFor(containerColor),
-    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+    scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     handleBackPress: Boolean = true,
     fillMaxHeightFraction: Float? = 0.7f,
+    adaptiveHeight: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     commitTargetOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     morphMode: FloatingSheetMorphMode = FloatingSheetMorphMode.NewSearch,
@@ -143,30 +150,34 @@ internal fun LoreBottomSheet(
     val innerInsetPx = ((mediumButtonPx - innerButtonPx) / 2).coerceAtLeast(0)
     val horizontalPaddingPx = with(density) { FloatingBarHorizontalPadding.roundToPx() }
     val bottomMarginPx = with(density) { FloatingBarBottomMargin.roundToPx() }
+    val targetBottomMarginPx = with(density) { LoreFloatingSheetRestingBottomMargin.roundToPx() }
     val gapPx = with(density) { FloatingBarInterControlGap.roundToPx() }
-    val sheetInnerPaddingPx = with(density) { SheetInnerPadding.roundToPx() }
+    val sheetInnerPaddingPx = with(density) { LoreFloatingSheetInnerPadding.roundToPx() }
     val headerBodyGapPx = with(density) { SheetHeaderBodyGap.roundToPx() }
-    val sheetCornerPx = with(density) { SheetCornerRadius.toPx() }
+    val sheetCornerPx = with(density) { LoreFloatingSheetCornerRadius.toPx() }
     val dismissThresholdPx = with(density) { SheetDragDismissThreshold.toPx() }
     val minSearchImeHeightPx = with(density) { MinSearchSheetHeightWithIme.roundToPx() }
+    val sheetShadowElevationPx = with(density) { SheetShadowElevation.toPx() }
 
     if (LocalInspectionMode.current) {
         FloatingBottomSheetPreviewShell(
             modifier = modifier,
             containerColor = containerColor,
             contentColor = contentColor,
+            borderColor = borderColor,
             scrimColor = scrimColor,
             fillMaxHeightFraction = fillMaxHeightFraction,
+            adaptiveHeight = adaptiveHeight,
             anchorOrigin = anchorOrigin,
             morphMode = morphMode,
             shape = shape,
-            sheetInnerPadding = SheetInnerPadding,
+            sheetInnerPadding = LoreFloatingSheetInnerPadding,
             sheetHeaderBodyGap = SheetHeaderBodyGap,
             mediumButtonPx = mediumButtonPx,
             innerButtonPx = innerButtonPx,
             innerInsetPx = innerInsetPx,
             horizontalPaddingPx = horizontalPaddingPx,
-            bottomMarginPx = bottomMarginPx,
+            bottomMarginPx = targetBottomMarginPx,
             gapPx = gapPx,
             sheetInnerPaddingPx = sheetInnerPaddingPx,
             sheetCornerPx = sheetCornerPx,
@@ -193,10 +204,9 @@ internal fun LoreBottomSheet(
     val morphProgress = remember {
         Animatable(if (startExpanded || !animationsEnabled) 1f else 0f)
     }
-    val editResizeProgress = remember {
-        Animatable(if (fillMaxHeightFraction != null) 1f else 0f)
-    }
-    var lastWrapHeightPx by remember { mutableIntStateOf(mediumButtonPx) }
+    val animatedTargetHeight = remember { Animatable(0f) }
+    var hasInitializedHeight by remember { mutableStateOf(false) }
+    val heightChannel = remember { Channel<Int>(Channel.CONFLATED) }
     val constraintsHolder = remember { MorphConstraintsHolder() }
 
     val requestCancel = {
@@ -245,15 +255,18 @@ internal fun LoreBottomSheet(
         }
     }
 
-    LaunchedEffect(fillMaxHeightFraction, animationsEnabled) {
-        val target = if (fillMaxHeightFraction != null) 1f else 0f
-        if (!animationsEnabled) {
-            editResizeProgress.snapTo(target)
-        } else if (editResizeProgress.value != target || editResizeProgress.isRunning) {
-            editResizeProgress.animateTo(
-                targetValue = target,
-                animationSpec = BottomSheetMorphSpring,
-            )
+    LaunchedEffect(animationsEnabled, isExiting) {
+        heightChannel.receiveAsFlow().collectLatest { target ->
+            if (target <= 0) return@collectLatest
+            if (!hasInitializedHeight || !animationsEnabled) {
+                animatedTargetHeight.snapTo(target.toFloat())
+                hasInitializedHeight = true
+            } else if (!isExiting) {
+                animatedTargetHeight.animateTo(
+                    targetValue = target.toFloat(),
+                    animationSpec = BottomSheetMorphSpring,
+                )
+            }
         }
     }
 
@@ -360,6 +373,12 @@ internal fun LoreBottomSheet(
                             IntOffset.Zero
                         }
                     }
+                    .graphicsLayer {
+                        if (constraintsHolder.current != null) {
+                            shadowElevation = sheetShadowElevationPx * readMetrics().progress
+                            this.shape = animatedSurfaceShape
+                        }
+                    }
                     .nestedScroll(nestedScrollConnection)
                     .draggable(
                         state = draggableState,
@@ -373,7 +392,8 @@ internal fun LoreBottomSheet(
                 shape = animatedSurfaceShape,
                 color = containerColor,
                 contentColor = contentColor,
-                tonalElevation = 2.dp,
+                border = borderColor?.let { BorderStroke(1.dp, it) },
+                tonalElevation = 1.dp,
             ) {
                 Layout(
                     content = {
@@ -394,10 +414,14 @@ internal fun LoreBottomSheet(
                                     if (constraintsHolder.current == null) return@graphicsLayer
                                     val metrics = readMetrics()
                                     alpha = metrics.bodyContentAlpha
-                                    val bodyScale = 0.88f + 0.12f * metrics.progress
+                                    val bodyScale = 0.94f + 0.06f * metrics.progress
                                     scaleX = bodyScale
                                     scaleY = bodyScale
-                                    transformOrigin = TransformOrigin(0f, 0f)
+                                    transformOrigin = if (effectiveOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
+                                        TransformOrigin(0f, 0f)
+                                    } else {
+                                        TransformOrigin(0.5f, 0f)
+                                    }
                                 },
                             content = content,
                         )
@@ -407,7 +431,7 @@ internal fun LoreBottomSheet(
                     val containerHeightPx = constraints.maxHeight
                     val maxBarWidth = (containerWidthPx - 2 * horizontalPaddingPx)
                         .coerceAtLeast(mediumButtonPx.coerceAtMost(containerWidthPx))
-                    val availableSheetHeightPx = (containerHeightPx - bottomMarginPx)
+                    val availableSheetHeightPx = (containerHeightPx - targetBottomMarginPx)
                         .coerceAtLeast(mediumButtonPx.coerceAtMost(containerHeightPx))
                     val maxBodyHeightPx = (
                         availableSheetHeightPx - sheetInnerPaddingPx - mediumButtonPx - headerBodyGapPx
@@ -422,31 +446,53 @@ internal fun LoreBottomSheet(
                     val partialHeightPx = (availableSheetHeightPx - restingTopOffsetPx)
                         .coerceIn(minUsableHeightPx, availableSheetHeightPx)
 
-                    val bodyPlaceable = if (fillMaxHeightFraction != null) {
+                    val (bodyPlaceable, desiredTargetHeightPx) = if (fillMaxHeightFraction != null && !adaptiveHeight) {
                         val targetBodyHeightPx = (
                             partialHeightPx - sheetInnerPaddingPx - mediumButtonPx - headerBodyGapPx
                             ).coerceAtLeast(0)
-                        measurables[1].measure(Constraints.fixed(maxBarWidth, targetBodyHeightPx))
+                        val measured = measurables[1].measure(
+                            Constraints.fixed(maxBarWidth, targetBodyHeightPx),
+                        )
+                        measured to partialHeightPx
                     } else {
+                        val maxMeasuredBodyHeightPx = if (fillMaxHeightFraction != null) {
+                            (partialHeightPx - sheetInnerPaddingPx - mediumButtonPx - headerBodyGapPx)
+                                .coerceAtLeast(0)
+                        } else {
+                            maxBodyHeightPx
+                        }
                         val measured = measurables[1].measure(
                             Constraints(
                                 minWidth = maxBarWidth,
                                 maxWidth = maxBarWidth,
                                 minHeight = 0,
-                                maxHeight = maxBodyHeightPx,
+                                maxHeight = maxMeasuredBodyHeightPx,
                             ),
                         )
-                        lastWrapHeightPx = (
+                        val minSheetHeight = if (fillMaxHeightFraction != null) {
+                            minUsableHeightPx
+                        } else {
+                            mediumButtonPx.coerceAtMost(availableSheetHeightPx)
+                        }
+                        val maxSheetHeight = if (fillMaxHeightFraction != null) {
+                            partialHeightPx
+                        } else {
+                            availableSheetHeightPx
+                        }
+                        val computed = (
                             sheetInnerPaddingPx + mediumButtonPx + headerBodyGapPx + measured.height
-                            ).coerceIn(mediumButtonPx.coerceAtMost(availableSheetHeightPx), availableSheetHeightPx)
-                        measured
+                            ).coerceIn(minSheetHeight, maxSheetHeight)
+                        measured to computed
                     }
 
-                    val targetSheetHeightPx = lerpInt(
-                        lastWrapHeightPx.coerceIn(mediumButtonPx.coerceAtMost(availableSheetHeightPx), availableSheetHeightPx),
-                        partialHeightPx,
-                        editResizeProgress.value,
-                    )
+                    heightChannel.trySend(desiredTargetHeightPx)
+                    val targetSheetHeightPx = if (!hasInitializedHeight) {
+                        desiredTargetHeightPx
+                    } else {
+                        animatedTargetHeight.value
+                            .roundToInt()
+                            .coerceIn(mediumButtonPx.coerceAtMost(availableSheetHeightPx), availableSheetHeightPx)
+                    }
 
                     dragState.dragRangePx = (targetSheetHeightPx - mediumButtonPx)
                         .toFloat()
@@ -457,6 +503,7 @@ internal fun LoreBottomSheet(
                         containerHeightPx = containerHeightPx,
                         horizontalPaddingPx = horizontalPaddingPx,
                         bottomMarginPx = bottomMarginPx,
+                        targetBottomMarginPx = targetBottomMarginPx,
                         mediumButtonPx = mediumButtonPx,
                         innerButtonPx = innerButtonPx,
                         innerInsetPx = innerInsetPx,
@@ -516,5 +563,3 @@ private fun fallbackMetrics(
     originSettingsAlpha = 1f,
     originUrlCrossfadeOutAlpha = 1f,
 )
-
-private fun lerpInt(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()

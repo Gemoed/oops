@@ -51,6 +51,7 @@ internal data class FloatingSheetMorphConstraints(
     val sheetInnerPaddingPx: Int,
     val targetSheetHeightPx: Int,
     val origin: FloatingSheetAnchorOrigin,
+    val targetBottomMarginPx: Int = bottomMarginPx,
 )
 
 /**
@@ -101,6 +102,8 @@ internal fun computeFloatingSheetMorphMetrics(
         .coerceIn(0, safeContainerWidth / 2)
     val safeBottomMargin = constraints.bottomMarginPx
         .coerceIn(0, safeContainerHeight)
+    val safeTargetBottomMargin = constraints.targetBottomMarginPx
+        .coerceIn(0, safeContainerHeight)
     val maxBarWidth = (safeContainerWidth - 2 * safeHorizontalPadding).coerceAtLeast(0)
     val safeMedium = constraints.mediumButtonPx.coerceIn(0, maxBarWidth.coerceAtLeast(0))
         .coerceAtMost(safeContainerHeight)
@@ -120,7 +123,9 @@ internal fun computeFloatingSheetMorphMetrics(
         FloatingSheetAnchorOrigin.SearchPill -> expandedPillWidthPx
     }
 
-    val bottomAnchorBottomPx = (safeContainerHeight - safeBottomMargin).coerceAtLeast(safeMedium)
+    val currentBottomMarginPx = lerpInt(safeBottomMargin, safeTargetBottomMargin, progress)
+        .coerceIn(0, safeContainerHeight)
+    val bottomAnchorBottomPx = (safeContainerHeight - currentBottomMarginPx).coerceAtLeast(safeMedium)
         .coerceAtMost(safeContainerHeight)
     val bottomAnchorTopPx = (bottomAnchorBottomPx - safeMedium).coerceAtLeast(0)
     val maxSheetHeightPx = bottomAnchorBottomPx.coerceAtLeast(safeMedium)

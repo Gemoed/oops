@@ -270,10 +270,20 @@ internal fun ActiveBrowserViewport(
                 activeState.hasActivePage
             val pullToRefreshState = rememberPullToRefreshState()
 
+            val recessShiftPx = with(density) { 6.dp.toPx() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        val morph = sheetMorphProgressProvider().coerceIn(0f, 1f)
+                        if (morph > 0.001f) {
+                            val recessScale = 1f - 0.024f * morph
+                            scaleX = recessScale
+                            scaleY = recessScale
+                            translationY = -recessShiftPx * morph
+                        }
+                    }
                     .sharedTabViewportBounds(
                         tabId = activeState.selectedTabId,
                         cornerRadius = transitionCornerRadius,

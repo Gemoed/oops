@@ -18,7 +18,6 @@ package com.common.lore.feature.browser.impl.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomAppBarScrollBehavior
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -149,9 +148,9 @@ fun BrowserPersistentChromeHost(
                 sheetMorphProgress.floatValue = progress
             },
             scrimColor = if (isColdLaunchSearchGlowActive) {
-                Color.Black.copy(alpha = 0.20f)
+                Color.Black.copy(alpha = 0.24f)
             } else {
-                BottomSheetDefaults.ScrimColor
+                LoreFloatingSheetScrimColor
             },
             startExpanded = isColdLaunchSearchGlowActive,
             onDismissSearchSheet = viewModel::onDismissSearchSheet,

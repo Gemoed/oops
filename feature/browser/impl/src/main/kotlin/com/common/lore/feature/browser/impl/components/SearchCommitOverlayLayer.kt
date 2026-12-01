@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +79,7 @@ internal fun SearchCommitOverlayLayer(
     isTwoButtonMode: Boolean = !activeState.hasOpenTabs,
     onCommitTransitionStarted: () -> Unit = {},
     onSheetMorphStateChanged: (FloatingSheetAnchorOrigin?, Float) -> Unit = { _, _ -> },
-    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    scrimColor: Color = LoreFloatingSheetScrimColor,
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()

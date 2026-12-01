@@ -28,16 +28,19 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -159,15 +163,22 @@ internal fun SearchSheetSuggestionsContent(
         label = "SearchSheetIncognitoContent",
     ) { showIncognitoEmpty ->
         if (showIncognitoEmpty) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Icon(
+                    painter = painterResource(LoreIcons.AnonymousFilled),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(32.dp),
+                )
                 Text(
                     text = stringResource(R.string.feature_browser_impl_gone_incognito_title),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
@@ -176,11 +187,16 @@ internal fun SearchSheetSuggestionsContent(
             val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
             RoundedScrollingLazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = 6.dp,
-                    bottom = 16.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                shape = RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = 24.dp,
+                    bottomEnd = 24.dp,
                 ),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 0.dp),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 // Permanent zero-height top anchor prevents Compose LazyColumn key-anchoring from
@@ -217,6 +233,7 @@ internal fun SearchSheetSuggestionsContent(
                                     )
                                 },
                                 onClick = { onSubmit(textFieldTextProvider()) },
+                                isPrivate = contentState.isPrivate,
                                 modifier = Modifier.suggestionAnimateItem(this),
                             )
                         }
@@ -243,6 +260,7 @@ internal fun SearchSheetSuggestionsContent(
                                 },
                                 onClick = { onSelectSearchSuggestion(recent.query) },
                                 onDelete = { onDeleteRecentSearch(recent.query) },
+                                isPrivate = contentState.isPrivate,
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
                                     .suggestionAnimateItem(this),
@@ -270,6 +288,7 @@ internal fun SearchSheetSuggestionsContent(
                                     )
                                 },
                                 onClick = { onSelectSearchSuggestion(suggestion.query) },
+                                isPrivate = contentState.isPrivate,
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
                                     .suggestionAnimateItem(this),
@@ -301,6 +320,7 @@ internal fun SearchSheetSuggestionsContent(
                                     )
                                 },
                                 onClick = { onBookmarkClick(bookmark) },
+                                isPrivate = contentState.isPrivate,
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
                                     .suggestionAnimateItem(this),
@@ -334,6 +354,7 @@ internal fun SearchSheetSuggestionsContent(
                                 },
                                 onClick = { onHistoryItemClick(entry) },
                                 onDelete = { onDeleteHistoryItem(entry) },
+                                isPrivate = contentState.isPrivate,
                                 modifier = Modifier
                                     .padding(top = if (index == 0) sectionGap else 0.dp)
                                     .suggestionAnimateItem(this),
@@ -363,6 +384,7 @@ internal fun SearchSheetSuggestionsContent(
                                 )
                             },
                             onClick = { onSubmit(contentState.query) },
+                            isPrivate = contentState.isPrivate,
                             modifier = Modifier
                                 .padding(top = sectionGap)
                                 .suggestionAnimateItem(this),

@@ -15,6 +15,7 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +25,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.feature.browser.impl.components.chrome.FloatingBarBottomMargin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBarHorizontalPadding
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
@@ -53,8 +55,10 @@ internal fun FloatingBottomSheetPreviewShell(
     modifier: Modifier,
     containerColor: Color,
     contentColor: Color,
+    borderColor: Color?,
     scrimColor: Color,
     fillMaxHeightFraction: Float?,
+    adaptiveHeight: Boolean,
     anchorOrigin: FloatingSheetAnchorOrigin,
     morphMode: FloatingSheetMorphMode,
     shape: Shape,
@@ -72,6 +76,11 @@ internal fun FloatingBottomSheetPreviewShell(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val resolvedShape = if (shape == MaterialTheme.shapes.extraLarge) {
+        RoundedCornerShape(LoreFloatingSheetCornerRadius)
+    } else {
+        shape
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -79,7 +88,7 @@ internal fun FloatingBottomSheetPreviewShell(
             .padding(
                 start = FloatingBarHorizontalPadding,
                 end = FloatingBarHorizontalPadding,
-                bottom = FloatingBarBottomMargin,
+                bottom = LoreFloatingSheetRestingBottomMargin,
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -112,16 +121,22 @@ internal fun FloatingBottomSheetPreviewShell(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (fillMaxHeightFraction != null) {
-                        Modifier.height(with(density) { targetHeightPx.toDp() })
-                    } else {
-                        Modifier
+                    when {
+                        fillMaxHeightFraction != null && adaptiveHeight ->
+                            Modifier.heightIn(max = with(density) { targetHeightPx.toDp() })
+
+                        fillMaxHeightFraction != null ->
+                            Modifier.height(with(density) { targetHeightPx.toDp() })
+
+                        else -> Modifier
                     },
                 ),
-            shape = shape,
+            shape = resolvedShape,
             color = containerColor,
             contentColor = contentColor,
-            tonalElevation = 2.dp,
+            border = borderColor?.let { BorderStroke(1.dp, it) },
+            shadowElevation = 14.dp,
+            tonalElevation = 1.dp,
         ) {
             Column(
                 modifier = Modifier
