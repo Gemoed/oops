@@ -47,10 +47,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,7 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.AtmosphericSystemBarsEffect
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -72,6 +75,7 @@ import com.common.lore.feature.tabs.impl.components.TabPreviewCard
 import com.common.lore.feature.tabs.impl.components.TabsGatherClearAllHint
 import com.common.lore.feature.tabs.impl.components.directionalTabCardEnterExitModifier
 import com.common.lore.feature.tabs.impl.components.rememberTabGatherCoordinator
+import com.common.lore.feature.tabs.impl.components.rememberTabsFluidCouplingState
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -193,10 +197,40 @@ internal fun TabsSheetScreen(
     if (!isInspectionMode) {
         AtmosphericSystemBarsEffect()
     }
+    val fluidController = LocalFluidBackdropController.current
+    val tabsFluidCoupling = rememberTabsFluidCouplingState()
+
+    LaunchedEffect(gatherCoordinator, fluidController) {
+        if (fluidController == null) return@LaunchedEffect
+        snapshotFlow {
+            if (gatherCoordinator.gatherState is TabGatherGestureState.Gathered) {
+                gatherCoordinator.gatherDragY
+            } else {
+                gatherCoordinator.gatherReleaseAnimY.value
+            }
+        }.collect { offsetY ->
+            val currentGatherState = gatherCoordinator.gatherState
+            if (currentGatherState is TabGatherGestureState.Resting && offsetY == 0f) {
+                tabsFluidCoupling.resetGatherBaseline()
+            } else {
+                tabsFluidCoupling.onGatherOffsetChanged(
+                    fluidController = fluidController,
+                    offsetY = offsetY,
+                    isClearingAll = currentGatherState is TabGatherGestureState.ClearingAll,
+                )
+            }
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onSizeChanged { layoutSize ->
+                tabsFluidCoupling.updateViewport(
+                    widthPx = layoutSize.width.toFloat(),
+                    heightPx = layoutSize.height.toFloat(),
+                )
+            }
             .clickable(
                 interactionSource = backgroundInteraction,
                 indication = null,
@@ -204,14 +238,10 @@ internal fun TabsSheetScreen(
                 onClick = onDismiss,
             ),
     ) {
-        LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
-        if (isPrivateActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF280D36).copy(alpha = 0.24f)),
-            )
-        }
+        LoreAtmosphericBackdrop(
+            modifier = Modifier.fillMaxSize(),
+            isPrivateTintActive = isPrivateActive,
+        )
 
         if (displayTabs.isEmpty()) {
             if (!suppressEmptyForClosingTransition) {
@@ -255,6 +285,14 @@ internal fun TabsSheetScreen(
                             ?: displayTabs.lastIndex
                     }
                     val pagerState = rememberPagerState(initialPage = selectedIndex) { displayTabs.size }
+                    LaunchedEffect(pagerState, fluidController, slotStridePx) {
+                        if (fluidController == null || slotStridePx <= 0f) return@LaunchedEffect
+                        snapshotFlow {
+                            (pagerState.currentPage + pagerState.currentPageOffsetFraction) * slotStridePx
+                        }.collect { scrollPx ->
+                            tabsFluidCoupling.onPagerScrollChanged(fluidController, scrollPx)
+                        }
+                    }
                     val closingReflowOffsetX = remember { Animatable(0f) }
                     var reflowStartPage by remember { mutableIntStateOf(0) }
                     var reflowFromLeft by remember { mutableStateOf(true) }
@@ -439,6 +477,8 @@ internal fun TabsSheetScreen(
                                 onGatherStart = onCardGatherStart,
                                 onGatherDrag = onCardGatherDrag,
                                 onGatherRelease = onCardGatherRelease,
+                                fluidController = fluidController,
+                                tabsFluidCoupling = tabsFluidCoupling,
                             )
                         }
                     }

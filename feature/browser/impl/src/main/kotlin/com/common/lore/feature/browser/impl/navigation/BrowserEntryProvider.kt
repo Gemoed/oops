@@ -61,6 +61,10 @@ private class ViewModelBrowserChromeBridge(
 
     override val isSearchCommitActive: Flow<Boolean> = _isSearchCommitActive.asStateFlow()
 
+    override val hasOpenTabs: Flow<Boolean> = viewModel.uiState
+        .map { (it as? BrowserUiState.Active)?.hasOpenTabs == true }
+        .distinctUntilChanged()
+
     override val hasOpenTabsNow: Boolean
         get() = (viewModel.uiState.value as? BrowserUiState.Active)?.hasOpenTabs == true
 

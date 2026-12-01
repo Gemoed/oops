@@ -66,6 +66,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -88,6 +90,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.url.LoreUrlUtils
+import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
+import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserAccelerateEasing
@@ -127,6 +131,8 @@ internal fun TabPreviewCard(
     onGatherStart: () -> Unit = {},
     onGatherDrag: (Float) -> Unit = {},
     onGatherRelease: (shouldClearAll: Boolean) -> Unit = {},
+    fluidController: FluidBackdropController? = LocalFluidBackdropController.current,
+    tabsFluidCoupling: TabsFluidCouplingState? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -135,6 +141,9 @@ internal fun TabPreviewCard(
     val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
     val singleDragOffsetY = remember(tab.id) { Animatable(0f) }
     var rawSingleDragY by remember(tab.id) { mutableFloatStateOf(0f) }
+    var lastEmittedSingleY by remember(tab.id) { mutableFloatStateOf(0f) }
+    var cardCenterX by remember { mutableFloatStateOf(0f) }
+    var cardBaseCenterY by remember { mutableFloatStateOf(0f) }
     var isActivelySingleDragging by remember(tab.id) { mutableStateOf(false) }
     var isSingleSwipingUp by remember(tab.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -165,6 +174,11 @@ internal fun TabPreviewCard(
     Box(
         modifier = modifier
             .width(metrics.cardWidth)
+            .onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot()
+                cardCenterX = pos.x + coords.size.width * 0.5f
+                cardBaseCenterY = pos.y + coords.size.height * 0.5f
+            }
             .tabCardPointerGestures(
                 tabId = tab.id,
                 viewportHeightKey = metrics.viewportHeight,
@@ -179,13 +193,24 @@ internal fun TabPreviewCard(
                 onSingleSwipeStart = {
                     isSingleSwipingUp = true
                     isActivelySingleDragging = true
+                    lastEmittedSingleY = 0f
                 },
                 onSingleSwipeDrag = { dragY ->
                     rawSingleDragY = dragY
+                    val dy = dragY - lastEmittedSingleY
+                    lastEmittedSingleY = dragY
+                    tabsFluidCoupling?.emitSingleCardDelta(
+                        fluidController = fluidController,
+                        cardCenterX = cardCenterX,
+                        cardCenterY = cardBaseCenterY + dragY,
+                        deltaY = dy,
+                        isDismissing = false,
+                    )
                 },
                 onSingleSwipeRelease = { releaseOffsetY, shouldDismiss ->
                     scope.launch {
                         singleDragOffsetY.snapTo(releaseOffsetY)
+                        lastEmittedSingleY = releaseOffsetY
                         isActivelySingleDragging = false
                         if (shouldDismiss) {
                             singleDragOffsetY.animateTo(
@@ -194,7 +219,17 @@ internal fun TabPreviewCard(
                                     durationMillis = 115,
                                     easing = BrowserAccelerateEasing,
                                 ),
-                            )
+                            ) {
+                                val dy = value - lastEmittedSingleY
+                                lastEmittedSingleY = value
+                                tabsFluidCoupling?.emitSingleCardDelta(
+                                    fluidController = fluidController,
+                                    cardCenterX = cardCenterX,
+                                    cardCenterY = cardBaseCenterY + value,
+                                    deltaY = dy,
+                                    isDismissing = true,
+                                )
+                            }
                             onClose()
                         } else {
                             isSingleSwipingUp = false
@@ -204,7 +239,17 @@ internal fun TabPreviewCard(
                                     dampingRatio = 0.60f,
                                     stiffness = 560f,
                                 ),
-                            )
+                            ) {
+                                val dy = value - lastEmittedSingleY
+                                lastEmittedSingleY = value
+                                tabsFluidCoupling?.emitSingleCardDelta(
+                                    fluidController = fluidController,
+                                    cardCenterX = cardCenterX,
+                                    cardCenterY = cardBaseCenterY + value,
+                                    deltaY = dy,
+                                    isDismissing = false,
+                                )
+                            }
                         }
                     }
                 },
