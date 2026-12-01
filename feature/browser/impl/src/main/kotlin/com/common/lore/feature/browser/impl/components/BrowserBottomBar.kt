@@ -15,8 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +22,6 @@ import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +32,8 @@ import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
-import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBrowserBottomBar
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 
 /** Maximum height of the compact browser bottom bar (`<= 64.dp`). */
 val BrowserBottomBarHeight = 64.dp
@@ -61,7 +57,6 @@ data class BrowserChromeVisibilityState(
     val isPrivate: Boolean = false,
     val activeTabCount: Int = 0,
     val tabPreviews: List<TabSummary> = emptyList(),
-    val isCommitRevealPending: Boolean = false,
     val currentUrl: String = "",
 ) {
     val mode: FloatingBottomChromeMode
@@ -87,30 +82,11 @@ internal fun BrowserBottomBar(
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
-    isCommitRevealPending: Boolean = false,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
-    val animationsEnabled = rememberAreAnimationsEnabled()
-    val commitRevealAlpha = remember {
-        Animatable(if (isCommitRevealPending) 0f else 1f)
-    }
-    LaunchedEffect(isCommitRevealPending, animationsEnabled) {
-        if (isCommitRevealPending) {
-            commitRevealAlpha.snapTo(0f)
-        } else if (!animationsEnabled) {
-            commitRevealAlpha.snapTo(1f)
-        } else if (commitRevealAlpha.value < 1f) {
-            commitRevealAlpha.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = REVEAL_FADE_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        }
-    }
-
     val displayHost = remember(currentUrl) {
         if (currentUrl.isBlank()) "" else LoreUrlUtils.extractDisplayHost(currentUrl)
     }
@@ -123,7 +99,6 @@ internal fun BrowserBottomBar(
                 scrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
             }
             .graphicsLayer {
-                alpha = commitRevealAlpha.value
                 translationY = -(scrollBehavior?.state?.heightOffset ?: 0f)
             },
         contentAlignment = Alignment.BottomCenter,
@@ -135,6 +110,8 @@ internal fun BrowserBottomBar(
             isPrivate = isPrivate,
             isTwoButtonMode = false,
             morphProgressProvider = { 0f },
+            activeSheetOriginProvider = activeSheetOriginProvider,
+            sheetMorphProgressProvider = sheetMorphProgressProvider,
             onEditCurrentUrl = onEditCurrentUrl,
             onOpenPageOptions = onOpenPageOptions,
             onOpenTabs = onOpenTabs,

@@ -59,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -72,6 +74,7 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.browser.impl.R
+import kotlin.math.roundToInt
 
 /**
  * Navigation, copy, and reload actions displayed by [SearchInputPill] when resting inside
@@ -113,6 +116,8 @@ internal fun SearchInputPill(
     enabled: Boolean = true,
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
+    trailingActionAlphaProvider: () -> Float = { 1f },
+    pageActionsRevealAlphaProvider: () -> Float = { 1f },
 ) {
     val pillContainerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainerLow
@@ -186,7 +191,9 @@ internal fun SearchInputPill(
                     exit = fadeOut(tween(120)) + shrinkHorizontally(tween(150)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier
+                            .morphReveal(pageActionsRevealAlphaProvider)
+                            .padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -222,7 +229,9 @@ internal fun SearchInputPill(
                     when (mode) {
                         PillTrailingMode.PAGE_ACTIONS -> {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                modifier = Modifier
+                                    .morphReveal(pageActionsRevealAlphaProvider)
+                                    .padding(horizontal = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -256,7 +265,9 @@ internal fun SearchInputPill(
                         PillTrailingMode.CLEAR -> {
                             IconButton(
                                 onClick = onClearQuery,
-                                modifier = Modifier.padding(end = 4.dp),
+                                modifier = Modifier
+                                    .morphReveal(trailingActionAlphaProvider)
+                                    .padding(end = 4.dp),
                             ) {
                                 Icon(
                                     painter = painterResource(LoreIcons.CircleX),
@@ -278,7 +289,9 @@ internal fun SearchInputPill(
                             IconToggleButton(
                                 checked = isPrivate,
                                 onCheckedChange = { onTogglePrivateMode() },
-                                modifier = Modifier.padding(end = 4.dp),
+                                modifier = Modifier
+                                    .morphReveal(trailingActionAlphaProvider)
+                                    .padding(end = 4.dp),
                             ) {
                                 Icon(
                                     painter = painterResource(toggleIcon),
@@ -336,6 +349,21 @@ private fun PillActionIconButton(
             modifier = Modifier.size(IconButtonDefaults.smallIconSize),
         )
     }
+}
+
+private fun Modifier.morphReveal(alphaProvider: () -> Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val reveal = alphaProvider().coerceIn(0f, 1f)
+    val width = (placeable.width * reveal).roundToInt()
+    layout(width, placeable.height) {
+        placeable.placeRelative(0, 0)
+    }
+}.graphicsLayer {
+    val reveal = alphaProvider().coerceIn(0f, 1f)
+    alpha = reveal
+    val scale = 0.8f + 0.2f * reveal
+    scaleX = scale
+    scaleY = scale
 }
 
 private data class SearchInputPillPreviewState(

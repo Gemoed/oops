@@ -101,6 +101,18 @@ internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<Pa
                 searchEngineName = "Google",
             ),
         ),
+        PageOptionsPreviewData(
+            session = ActiveTabNavigationState(
+                url = "https://duckduckgo.com",
+                title = "DuckDuckGo",
+                canGoBack = true,
+                canGoForward = false,
+                isSecure = true,
+                isPrivate = true,
+            ),
+            hasActivePage = true,
+            isCurrentPageBookmarked = false,
+        ),
     )
 }
 

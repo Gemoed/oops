@@ -17,12 +17,7 @@ package com.common.lore.feature.browser.impl.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +33,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
@@ -48,6 +42,9 @@ import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
+import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
 
@@ -73,9 +70,12 @@ internal fun NewTabSearchBottomSheet(
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
     startExpanded: Boolean = false,
+    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
+    originDisplayHost: String = "",
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
+    onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -118,35 +118,48 @@ internal fun NewTabSearchBottomSheet(
         label = "SearchSheetContainerColor",
     )
 
+    val morphMode = if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
+        FloatingSheetMorphMode.EditSearch
+    } else {
+        FloatingSheetMorphMode.NewSearch
+    }
+
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = sheetContainerColor,
         scrimColor = scrimColor,
         startExpanded = startExpanded,
         handleBackPress = exitMode == null,
+        fillMaxHeightFraction = 0.7f,
+        anchorOrigin = anchorOrigin,
+        commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
+        morphMode = morphMode,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,
+        onMorphStateChanged = onMorphStateChanged,
         modifier = modifier,
+        headerContent = { metricsProvider ->
+            MorphingSheetHeaderPill(
+                anchorOrigin = anchorOrigin,
+                morphMode = morphMode,
+                metricsProvider = metricsProvider,
+                textFieldState = inputController.textFieldState,
+                originDisplayHost = originDisplayHost,
+                isPrivate = state.isPrivate,
+                canTogglePrivate = state.canTogglePrivate,
+                focusRequester = focusRequester,
+                onClearQuery = inputController::clear,
+                onTogglePrivateMode = onTogglePrivateMode,
+                onSubmit = {
+                    val raw = inputController.textFieldState.text.toString()
+                    if (raw.isNotBlank()) {
+                        dispatchCommit { onSubmit(raw) }
+                    }
+                },
+                enabled = exitMode == null,
+            )
+        },
     ) {
-        SearchInputPill(
-            state = inputController.textFieldState,
-            isPrivate = state.isPrivate,
-            canTogglePrivate = state.canTogglePrivate,
-            focusRequester = focusRequester,
-            onClearQuery = inputController::clear,
-            onTogglePrivateMode = onTogglePrivateMode,
-            onSubmit = {
-                val raw = inputController.textFieldState.text.toString()
-                if (raw.isNotBlank()) {
-                    dispatchCommit { onSubmit(raw) }
-                }
-            },
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         SearchSheetSuggestionsContent(
             state = state,
             textFieldTextProvider = { inputController.textFieldState.text.toString() },
@@ -236,6 +249,15 @@ internal class SearchSheetPreviewParameterProvider : PreviewParameterProvider<Se
             historyItems = listOf(LorePreviewParameterData.sampleHistoryEntries.first()),
             directNavigationUrl = "https://developer.android.com/compose",
             searchEngineName = "Google",
+        ),
+        SearchSheetState(
+            target = SearchSheetTarget.EDIT_CURRENT_TAB,
+            query = "https://duckduckgo.com",
+            isPrivate = true,
+            canTogglePrivate = false,
+            historyItems = emptyList(),
+            directNavigationUrl = "https://duckduckgo.com",
+            searchEngineName = "DuckDuckGo",
         ),
     )
 }

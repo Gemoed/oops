@@ -18,9 +18,7 @@ package com.common.lore.feature.browser.impl.components.options
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -50,7 +47,6 @@ internal fun PageOptionsActionGrid(
     session: ActiveTabNavigationState,
     hasActivePage: Boolean,
     isCurrentPageBookmarked: Boolean,
-    navBarBottomPadding: Dp,
     onToggleBookmark: () -> Unit,
     onFindInPage: () -> Unit,
     onShareLink: () -> Unit,
@@ -91,7 +87,7 @@ internal fun PageOptionsActionGrid(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -212,8 +208,6 @@ internal fun PageOptionsActionGrid(
                 onClick = onToggleDesktopMode,
             )
         }
-
-        Spacer(modifier = Modifier.height(8.dp + navBarBottomPadding))
     }
 }
 
@@ -228,7 +222,6 @@ private fun PageOptionsActionGridPreview() {
             ),
             hasActivePage = true,
             isCurrentPageBookmarked = true,
-            navBarBottomPadding = 0.dp,
             onToggleBookmark = {},
             onFindInPage = {},
             onShareLink = {},

@@ -33,8 +33,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -164,9 +162,7 @@ internal fun SearchSheetSuggestionsContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp)
-                    .navigationBarsPadding()
-                    .imePadding(),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -180,10 +176,7 @@ internal fun SearchSheetSuggestionsContent(
             val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
             RoundedScrollingLazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .imePadding(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = 6.dp,
                     bottom = 16.dp,
