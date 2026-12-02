@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.common.lore.core.database.model.DownloadEntity
+import com.common.lore.core.database.model.ExtensionUpdateAttemptEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -79,6 +81,8 @@ class LoreDatabaseMigrationTest {
             .addMigrations(
                 LoreDatabaseMigrations.MIGRATION_1_2,
                 LoreDatabaseMigrations.MIGRATION_2_3,
+                LoreDatabaseMigrations.MIGRATION_3_4,
+                LoreDatabaseMigrations.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -111,6 +115,42 @@ class LoreDatabaseMigrationTest {
 
             migratedDb.recentSearchDao().upsertAndTrim("kotlin", 5_000L)
             assertEquals(1, migratedDb.recentSearchDao().observeRecentSearches(10).first().size)
+
+            migratedDb.extensionUpdateAttemptDao().upsert(
+                ExtensionUpdateAttemptEntity(
+                    extensionId = "uBlock0@raymondhill.net",
+                    attemptEpochMs = 6_000L,
+                    status = "SUCCESSFULLY_UPDATED",
+                    errorMessage = null,
+                ),
+            )
+            assertEquals(
+                "SUCCESSFULLY_UPDATED",
+                migratedDb.extensionUpdateAttemptDao().getByExtensionId("uBlock0@raymondhill.net")?.status,
+            )
+
+            migratedDb.downloadDao().upsert(
+                DownloadEntity(
+                    id = "dl-1",
+                    fileName = "sample.pdf",
+                    url = "https://example.org/sample.pdf",
+                    mimeType = "application/pdf",
+                    destinationUri = null,
+                    partialFilePath = null,
+                    bytesDownloaded = 0L,
+                    totalBytes = 1024L,
+                    eTag = null,
+                    supportsRanges = true,
+                    status = "QUEUED",
+                    failureReason = null,
+                    createdAtEpochMs = 7_000L,
+                    updatedAtEpochMs = 7_000L,
+                ),
+            )
+            assertEquals(
+                "QUEUED",
+                migratedDb.downloadDao().getById("dl-1")?.status,
+            )
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)

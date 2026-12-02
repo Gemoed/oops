@@ -71,6 +71,9 @@ private class ViewModelBrowserChromeBridge(
     override val isSearchCommitActiveNow: Boolean
         get() = _isSearchCommitActive.value
 
+    override val isPrivateSheetOpenNow: Boolean
+        get() = (viewModel.uiState.value as? BrowserUiState.Active)?.searchSheet?.isPrivate == true
+
     internal fun setSearchCommitActive(active: Boolean) {
         _isSearchCommitActive.value = active
     }
@@ -111,6 +114,11 @@ fun BrowserChromeOverlay(
     onDismissTabSwitcherIfOpen: () -> Unit,
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    onOpenExtensions: () -> Unit = {},
+    onOpenInstalledExtension: (String) -> Unit = {},
+    onOpenExtensionDetails: (String) -> Unit = {},
+    onOpenUrlInNewTab: (String) -> Unit = {},
     onShowSnackbar: suspend (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +141,11 @@ fun BrowserChromeOverlay(
         onSearchCommitActiveChanged = bridgeImpl::setSearchCommitActive,
         onOpenHistory = onOpenHistory,
         onOpenBookmarks = onOpenBookmarks,
+        onOpenDownloads = onOpenDownloads,
+        onOpenExtensions = onOpenExtensions,
+        onOpenInstalledExtension = onOpenInstalledExtension,
+        onOpenExtensionDetails = onOpenExtensionDetails,
+        onOpenUrlInNewTab = onOpenUrlInNewTab,
         onShowSnackbar = onShowSnackbar,
         isColdLaunchSearchGlowActive = postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
         modifier = modifier,

@@ -15,6 +15,8 @@
  */
 package com.common.lore.core.browser.internal
 
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
@@ -288,6 +290,40 @@ internal class MultiTabStateStore(
         .toList()
 
     fun toActiveSessionState(): BrowserSessionState = selectedTab()?.let { it.sessionState.copy(isPrivate = it.isPrivate) } ?: BrowserSessionState()
+
+    fun hasPrivateTabs(): Boolean = _tabs.any { it.isPrivate }
+
+    fun toActiveProgressState(): ActiveTabProgressState {
+        val selectedId = selectedTabId
+        val sessionState = selectedId?.let { getTab(it)?.sessionState } ?: BrowserSessionState()
+        return ActiveTabProgressState(
+            tabId = selectedId,
+            isLoading = sessionState.isLoading,
+            progress = sessionState.progress,
+            hasPaintedFirstFrame = sessionState.hasPaintedFirstFrame,
+            pagePaintSequence = sessionState.pagePaintSequence,
+        )
+    }
+
+    fun toActiveNavigationState(): ActiveTabNavigationState {
+        val selectedId = selectedTabId
+        val record = selectedId?.let { getTab(it) }
+        val sessionState = record?.sessionState ?: BrowserSessionState()
+        return ActiveTabNavigationState(
+            tabId = selectedId,
+            url = sessionState.currentUrl,
+            title = sessionState.title,
+            isPrivate = record?.isPrivate ?: false,
+            canGoBack = sessionState.canGoBack,
+            canGoForward = sessionState.canGoForward,
+            isSecure = sessionState.isSecure,
+            isDesktopMode = sessionState.isDesktopMode,
+            zoomLevel = sessionState.zoomPercent,
+            isFullscreen = sessionState.isFullscreen,
+            findInPage = sessionState.findInPage,
+            error = sessionState.error,
+        )
+    }
 
     private fun relinkChildren(closedId: String, fallbackParentId: String?) {
         val validFallback = fallbackParentId?.takeIf { it != closedId }

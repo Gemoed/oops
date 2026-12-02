@@ -19,15 +19,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.MainActivityUiState.Loading
 import com.common.lore.MainActivityUiState.Success
+import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -35,7 +40,10 @@ import javax.inject.Inject
 class MainActivityViewModel @Inject constructor(
     userDataRepository: UserDataRepository,
     tabSessionSynchronizer: TabSessionSynchronizer,
+    browserController: BrowserController? = null,
 ) : ViewModel() {
+    private val isPrivateSurfaceRouteVisible = MutableStateFlow(false)
+
     val uiState: StateFlow<MainActivityUiState> = combine(
         userDataRepository.userData,
         tabSessionSynchronizer.isRestored,
@@ -47,6 +55,34 @@ class MainActivityViewModel @Inject constructor(
             initialValue = Loading,
             started = SharingStarted.Eagerly,
         )
+
+    val isPrivateScreenshotBlockingActive: StateFlow<Boolean> = combine(
+        userDataRepository.userData.map { it.blockPrivateScreenshotsEnabled }.distinctUntilChanged(),
+        browserController?.activeNavigationState?.map { it.isPrivate }?.distinctUntilChanged() ?: flowOf(false),
+        isPrivateSurfaceRouteVisible,
+    ) { blockEnabled, isPrivateTab, isPrivateRouteVisible ->
+        shouldBlockPrivateScreenshots(
+            blockEnabled = blockEnabled,
+            isPrivateTabActive = isPrivateTab,
+            isPrivateRouteVisible = isPrivateRouteVisible,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        initialValue = false,
+        started = SharingStarted.Eagerly,
+    )
+
+    fun setPrivateSurfaceRouteVisible(visible: Boolean) {
+        isPrivateSurfaceRouteVisible.value = visible
+    }
+
+    companion object {
+        fun shouldBlockPrivateScreenshots(
+            blockEnabled: Boolean,
+            isPrivateTabActive: Boolean,
+            isPrivateRouteVisible: Boolean,
+        ): Boolean = blockEnabled && (isPrivateTabActive || isPrivateRouteVisible)
+    }
 }
 
 sealed interface MainActivityUiState {

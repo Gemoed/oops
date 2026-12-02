@@ -17,4 +17,57 @@
 <resources>
     <string name="app_name">Lore</string>
     <string name="not_connected">You aren’t connected to the internet</string>
+    <string name="private_browsing_screenshot_blocked_snackbar">Screenshots are disabled because Private Browsing screenshot blocking is turned on.</string>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_service_in_progress">Downloading files…</string>
+    <string name="download_service_completed">Download complete</string>
+    <string name="download_service_failed">Download failed</string>
+    <string name="download_action_pause">Pause</string>
+    <string name="download_action_cancel">Cancel</string>
+
+    <!-- Extension global prompts & crash recovery -->
+    <string name="app_ext_downloading_title">Downloading and verifying extension…</string>
+    <string name="app_ext_downloading_named_title">Downloading and verifying %1$s…</string>
+    <string name="app_ext_cancel">Cancel</string>
+    <string name="app_ext_add">Add</string>
+    <string name="app_ext_allow">Allow</string>
+    <string name="app_ext_deny">Deny</string>
+    <string name="app_ext_update">Update</string>
+    <string name="app_ext_ok">OK</string>
+    <string name="app_ext_learn_more">Learn more</string>
+    <string name="app_ext_learn_more_blocked">See details</string>
+
+    <string name="app_ext_perm_install_header">Add %1$s?</string>
+    <string name="app_ext_perm_install_subtitle">It requires your permission to:</string>
+    <string name="app_ext_perm_optional_header">%1$s requests additional settings</string>
+    <string name="app_ext_perm_optional_data_header">%1$s requests additional data collection</string>
+    <string name="app_ext_perm_update_header">%1$s requires new permissions to update</string>
+    <string name="app_ext_perm_data_collection_heading">Data collection</string>
+    <string name="app_ext_perm_show_all_sites">Show all %1$d sites</string>
+    <string name="app_ext_perm_show_fewer_sites">Show fewer sites</string>
+    <string name="app_ext_perm_allow_private">Allow in private browsing</string>
+    <string name="app_ext_perm_share_technical_data">Share technical and interaction data with developer</string>
+    <string name="app_ext_perm_userscripts_warning">Unverified third-party scripts can read and modify data on websites you visit, which may expose sensitive information.</string>
+    <string name="app_ext_perm_userscripts_checkbox">I understand the risks of allowing third-party scripts</string>
+
+    <string name="app_ext_post_install_title">%1$s was added</string>
+    <string name="app_ext_post_install_body">Manage it anytime in extension settings.</string>
+    <string name="app_ext_post_install_settings_link">Extension settings</string>
+
+    <string name="app_ext_install_failed_title">Couldn\'t install extension</string>
+    <string name="app_ext_install_failed_blocklisted">%1$s is blocked because it violates Mozilla\'s add-on policies.</string>
+    <string name="app_ext_install_failed_soft_blocked">%1$s is restricted because it may cause stability or security problems.</string>
+    <string name="app_ext_install_failed_corrupt">The downloaded extension file appears to be corrupt.</string>
+    <string name="app_ext_install_failed_network">Failed to download extension due to a network error.</string>
+    <string name="app_ext_install_failed_not_signed">This extension could not be installed because it has not been verified.</string>
+    <string name="app_ext_install_failed_incompatible">%1$s is not compatible with this version of Lore.</string>
+    <string name="app_ext_install_failed_admin_only">%1$s can only be installed by an administrator.</string>
+    <string name="app_ext_install_failed_unsupported_type">%1$s is an unsupported add-on type.</string>
+    <string name="app_ext_install_failed_unknown">An unexpected error occurred while installing %1$s.</string>
+    <string name="app_ext_install_failed_generic_name">this extension</string>
+
+    <string name="app_ext_crash_title">Extensions are temporarily disabled</string>
+    <string name="app_ext_crash_body">One or more extensions stopped working repeatedly and were paused to keep Lore stable.</string>
+    <string name="app_ext_crash_retry">Try restarting extensions</string>
+    <string name="app_ext_crash_continue_disabled">Continue with extensions disabled</string>
 </resources>

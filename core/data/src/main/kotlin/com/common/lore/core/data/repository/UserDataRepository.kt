@@ -19,6 +19,7 @@ import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -109,4 +110,17 @@ interface UserDataRepository {
         permission: ConfigurableSitePermission,
         policy: GlobalPermissionPolicy,
     )
+
+    suspend fun setDeveloperOptionsEnabled(enabled: Boolean)
+
+    suspend fun setCustomAmoCollection(user: String, collection: String)
+
+    suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean)
+
+    suspend fun setCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+    )
+
+    suspend fun setTranslationOfferPopupEnabled(enabled: Boolean)
 }

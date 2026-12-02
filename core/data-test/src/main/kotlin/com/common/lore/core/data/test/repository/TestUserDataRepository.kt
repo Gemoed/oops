@@ -20,6 +20,7 @@ import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -199,6 +200,39 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
             ConfigurableSitePermission.DRM_CONTENT -> currentUserData.sitePermissions.copy(drmContent = policy)
         }
         _userData.tryEmit(currentUserData.copy(sitePermissions = updatedPermissions))
+    }
+
+    override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(developerOptionsEnabled = enabled))
+    }
+
+    override suspend fun setCustomAmoCollection(user: String, collection: String) {
+        _userData.tryEmit(
+            currentUserData.copy(
+                customAmoUser = user.trim(),
+                customAmoCollection = collection.trim(),
+            ),
+        )
+    }
+
+    override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(blockPrivateScreenshotsEnabled = enabled))
+    }
+
+    override suspend fun setCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+    ) {
+        _userData.tryEmit(
+            currentUserData.copy(
+                cookieBannerModeNormal = normalMode,
+                cookieBannerModePrivate = privateMode,
+            ),
+        )
+    }
+
+    override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(translationOfferPopupEnabled = enabled))
     }
 
     /**

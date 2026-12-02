@@ -19,18 +19,28 @@ import android.content.Context
 import android.view.View
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.model.browser.BrowserDownloadEvent
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.ContextMenuTarget
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.SitePermissionEntry
+import com.common.lore.core.model.browser.SitePermissionScope
+import com.common.lore.core.model.browser.SitePermissionState
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.browser.TabTranslationState
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface BrowserSurfaceHost {
     fun createView(context: Context): View = View(context)
@@ -58,6 +68,12 @@ interface BrowserController {
     val tabsState: StateFlow<BrowserTabsSnapshot>
     val activeProgressState: StateFlow<ActiveTabProgressState>
     val activeNavigationState: StateFlow<ActiveTabNavigationState>
+    val activeSiteSecurityState: StateFlow<SiteSecurityInfo?>
+        get() = EmptySiteSecurityStateFlow
+    val activeTranslationState: StateFlow<TabTranslationState>
+        get() = EmptyTranslationStateFlow
+    val contextMenuRequest: StateFlow<ContextMenuTarget?>
+        get() = EmptyContextMenuFlow
 
     val surfaceHost: BrowserSurfaceHost
 
@@ -66,6 +82,10 @@ interface BrowserController {
     val interactionRequest: StateFlow<BrowserInteractionRequest?>
     val externalUriEvents: Flow<BrowserExternalUriEvent>
     val userMessages: Flow<String>
+    val downloadEvents: Flow<BrowserDownloadEvent>
+        get() = emptyFlow()
+    val privateSessionEndedEvents: Flow<Unit>
+        get() = emptyFlow()
 
     // Navigation & active-tab controls (Phase 1 preserved)
     fun loadUrl(url: String)
@@ -108,8 +128,21 @@ interface BrowserController {
     fun setDohSettings(level: DohProtectionLevel, providerUri: String)
     fun setGlobalPrivacyControlEnabled(enabled: Boolean)
     fun setSitePermissionSettings(settings: SitePermissionSettings)
+    fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
     fun allowHttpsOnlyBypassAndReload()
     suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit>
+
+    // Site security & per-site overrides
+    suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = emptyList()
+    suspend fun setSitePermission(
+        origin: String,
+        scope: SitePermissionScope,
+        decision: SitePermissionState,
+        isPrivate: Boolean,
+    ) = Unit
+    suspend fun setTrackingProtectionException(origin: String, exempt: Boolean, isPrivate: Boolean) = Unit
+    suspend fun setCookieBannerException(domain: String, exempt: Boolean, isPrivate: Boolean) = Unit
+    suspend fun clearSiteData(domain: String): Result<Unit> = Result.success(Unit)
 
     // Find in page (Phase 3)
     fun startFindInPage()
@@ -145,4 +178,20 @@ interface BrowserController {
     fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>)
     fun resolveSitePermission(requestId: String, allow: Boolean)
     fun resolveDownload(requestId: String, confirmed: Boolean)
+
+    // Context menu & direct URL download initiation
+    fun dismissContextMenu() = Unit
+    fun startDownloadFromUrl(url: String, fileName: String? = null, isPrivate: Boolean) = Unit
+
+    // On-device page translations
+    fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
+    fun translateActivePage(fromLanguage: String, toLanguage: String) = Unit
+    fun restoreActivePageOriginal() = Unit
+    fun setNeverTranslateActiveSite(neverTranslate: Boolean) = Unit
+
+    private companion object {
+        val EmptySiteSecurityStateFlow = MutableStateFlow<SiteSecurityInfo?>(null)
+        val EmptyTranslationStateFlow = MutableStateFlow(TabTranslationState())
+        val EmptyContextMenuFlow = MutableStateFlow<ContextMenuTarget?>(null)
+    }
 }

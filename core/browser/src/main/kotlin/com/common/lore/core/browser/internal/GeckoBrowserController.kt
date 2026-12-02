@@ -22,18 +22,27 @@ import android.os.Looper
 import android.view.View
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.browser.internal.extensions.GeckoExtensionController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.model.browser.BrowserDownloadEvent
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserSessionState
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.model.browser.ContextMenuTarget
 import com.common.lore.core.model.browser.PersistedTab
+import com.common.lore.core.model.browser.SitePermissionEntry
+import com.common.lore.core.model.browser.SitePermissionScope
+import com.common.lore.core.model.browser.SitePermissionState
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.browser.TabTranslationState
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.SitePermissionSettings
@@ -51,6 +60,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
@@ -67,19 +77,13 @@ internal class GeckoBrowserController @Inject constructor(
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
     private val downloadHandoffHandler: DownloadHandoffHandler,
     private val thumbnailStore: TabThumbnailStore,
+    private val extensionController: Lazy<GeckoExtensionController>,
+    private val translationController: GeckoTranslationController,
 ) : BrowserController {
-
-    private class SessionHolder(
-        var session: GeckoSession? = null,
-        var isInitialLoad: Boolean = true,
-        var pageLoadingUrl: String? = null,
-        var awaitingExternalOpen: Boolean = false,
-        var zoomPort: WebExtension.Port? = null,
-    )
 
     private val stateLock = Any()
     private val stateStore = MultiTabStateStore()
-    private val sessionHolders = mutableMapOf<String, SessionHolder>()
+    private val sessionHolders = mutableMapOf<String, GeckoSessionHolder>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val _tabsState = MutableStateFlow(BrowserTabsSnapshot())
@@ -109,6 +113,14 @@ internal class GeckoBrowserController @Inject constructor(
     private val _userMessages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     override val userMessages: Flow<String> = _userMessages.asSharedFlow()
 
+    override val downloadEvents: Flow<BrowserDownloadEvent> = downloadHandoffHandler.downloadEvents
+
+    private val _privateSessionEndedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    override val privateSessionEndedEvents: Flow<Unit> = _privateSessionEndedEvents.asSharedFlow()
+
+    private val _contextMenuRequest = MutableStateFlow<ContextMenuTarget?>(null)
+    override val contextMenuRequest: StateFlow<ContextMenuTarget?> = _contextMenuRequest.asStateFlow()
+
     private val sessionPermissionStore = SessionPermissionStore()
     private val sessionBridge = GeckoSessionBridge(
         appContext = appContext,
@@ -120,6 +132,9 @@ internal class GeckoBrowserController @Inject constructor(
         sessionPermissionStore = sessionPermissionStore,
         externalUriEvents = _externalUriEvents,
         userMessages = _userMessages,
+        onInstallExtensionUri = { url, method ->
+            extensionController.get().installExtension(url = url, method = method)
+        },
         runOnMainThread = ::runOnMainThread,
     )
     private val sessionCoordinator = GeckoTabSessionCoordinator(
@@ -139,6 +154,39 @@ internal class GeckoBrowserController @Inject constructor(
     override val surfaceHost: BrowserSurfaceHost = sessionCoordinator
     private val historyEmitter = GeckoHistoryEmitter(_visitedPages)
     private val zoomExtensionBridge = GeckoZoomExtensionBridge(sessionBridge)
+    private val siteSecurityController = GeckoSiteSecurityController(
+        runtime = runtime,
+        sessionPermissionStore = sessionPermissionStore,
+        runOnMainThread = ::runOnMainThread,
+        getSelectedTabId = { synchronized(stateLock) { stateStore.selectedTabId } },
+    )
+    override val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = siteSecurityController.activeSiteSecurityState
+    override val activeTranslationState: StateFlow<TabTranslationState> = translationController.activeTranslationState
+    private val findInPageHelper = GeckoFindInPageHelper(
+        runOnMainThread = ::runOnMainThread,
+        updateTabSessionState = ::updateTabSessionState,
+        activeFinderInfo = {
+            synchronized(stateLock) {
+                val id = stateStore.selectedTabId ?: return@synchronized null
+                Triple(id, sessionHolders[id]?.session, stateStore.getTab(id)?.sessionState?.findInPage?.query.orEmpty())
+            }
+        },
+    )
+    private val thumbnailHelper: GeckoTabThumbnailHelper = GeckoTabThumbnailHelper(
+        thumbnailStore = thumbnailStore,
+        getAttachedView = { sessionCoordinator.getAttachedView() },
+        isTabEligible = { tabId, view, requireIdle ->
+            synchronized(stateLock) {
+                GeckoTabThumbnailHelper.isRecordEligible(
+                    record = stateStore.getTab(tabId),
+                    session = sessionHolders[tabId]?.session,
+                    view = view,
+                    requireIdle = requireIdle,
+                )
+            }
+        },
+        onThumbnailSaved = { tabId, path -> updateTabRecord(tabId) { it.copy(thumbnailPath = path) } },
+    )
 
     @Volatile
     private var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
@@ -158,7 +206,7 @@ internal class GeckoBrowserController @Inject constructor(
         val session = synchronized(stateLock) {
             val targetId = stateStore.selectedTabId
                 ?: stateStore.openNewTab(url = url, select = true).id
-            val holder = sessionHolders.getOrPut(targetId) { SessionHolder() }
+            val holder = sessionHolders.getOrPut(targetId) { GeckoSessionHolder() }
             holder.isInitialLoad = false
             stateStore.updateTab(targetId) { record ->
                 record.copy(
@@ -269,7 +317,7 @@ internal class GeckoBrowserController @Inject constructor(
     ): String {
         val previousSelectedId = synchronized(stateLock) { stateStore.selectedTabId }
         if (select && previousSelectedId != null) {
-            captureThumbnailForTab(previousSelectedId)
+            thumbnailHelper.capture(previousSelectedId)
         }
 
         val (created, sessionToLoad) = synchronized(stateLock) {
@@ -279,7 +327,7 @@ internal class GeckoBrowserController @Inject constructor(
                 select = select,
                 isPrivate = isPrivate,
             )
-            val holder = sessionHolders.getOrPut(record.id) { SessionHolder() }
+            val holder = sessionHolders.getOrPut(record.id) { GeckoSessionHolder() }
             val session = if (!url.isNullOrBlank() || select) {
                 holder.isInitialLoad = url.isNullOrBlank()
                 ensureSessionLocked(record.id)
@@ -342,6 +390,49 @@ internal class GeckoBrowserController @Inject constructor(
         }
     }
 
+    override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) {
+        runOnMainThread {
+            RuntimeSettingsMapper.applyCookieBannerModes(normalMode, privateMode, runtime.get().settings.contentBlocking)
+        }
+    }
+
+    override suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = siteSecurityController.getSitePermissions(origin, isPrivate)
+
+    override suspend fun setSitePermission(origin: String, scope: SitePermissionScope, decision: SitePermissionState, isPrivate: Boolean) = siteSecurityController.setSitePermission(origin, scope, decision, isPrivate)
+
+    override suspend fun setTrackingProtectionException(origin: String, exempt: Boolean, isPrivate: Boolean) {
+        val tabId = synchronized(stateLock) { stateStore.selectedTabId }
+        siteSecurityController.setTrackingProtectionException(tabId, origin, exempt, isPrivate)
+        runOnMainThread { reload() }
+    }
+
+    override suspend fun setCookieBannerException(domain: String, exempt: Boolean, isPrivate: Boolean) {
+        val tabId = synchronized(stateLock) { stateStore.selectedTabId }
+        siteSecurityController.setCookieBannerException(tabId, domain, exempt, isPrivate)
+        runOnMainThread { reload() }
+    }
+
+    override suspend fun clearSiteData(domain: String): Result<Unit> = siteSecurityController.clearSiteData(domain)
+
+    override fun setTranslationOfferPopupEnabled(enabled: Boolean) {
+        runOnMainThread { RuntimeSettingsMapper.applyTranslationsOfferPopup(enabled, runtime.get().settings) }
+    }
+
+    override fun translateActivePage(fromLanguage: String, toLanguage: String) {
+        val (tabId, session) = activeTabIdAndSession() ?: return
+        translationController.translateSession(tabId, session, fromLanguage, toLanguage)
+    }
+
+    override fun restoreActivePageOriginal() {
+        val (tabId, session) = activeTabIdAndSession() ?: return
+        translationController.restoreOriginal(tabId, session)
+    }
+
+    override fun setNeverTranslateActiveSite(neverTranslate: Boolean) {
+        val (tabId, session) = activeTabIdAndSession() ?: return
+        translationController.setNeverTranslateSite(tabId, session, neverTranslate)
+    }
+
     override fun allowHttpsOnlyBypassAndReload() {
         val (failingUrl, session) = synchronized(stateLock) {
             val targetId = stateStore.selectedTabId ?: return
@@ -369,89 +460,19 @@ internal class GeckoBrowserController @Inject constructor(
         runOnMain = ::runOnMainThread,
     )
 
-    override fun startFindInPage() {
-        val selectedId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
-        updateTabSessionState(selectedId) { state ->
-            state.copy(findInPage = FindInPageMapper.openBar(state.findInPage))
-        }
-    }
+    override fun startFindInPage() = findInPageHelper.startFindInPage(synchronized(stateLock) { stateStore.selectedTabId })
 
-    override fun findInPage(query: String) {
-        val (selectedId, session) = synchronized(stateLock) {
-            val id = stateStore.selectedTabId ?: return
-            id to sessionHolders[id]?.session
-        }
-        updateTabSessionState(selectedId) { state -> state.copy(findInPage = FindInPageMapper.startSearch(query)) }
-        val activeSession = session ?: return
-        if (query.isEmpty()) {
-            runOnMainThread { activeSession.finder.clear() }
-            return
-        }
-        runFind(selectedId = selectedId, session = activeSession, query = query, flags = 0, expectedQuery = query)
-    }
+    override fun findInPage(query: String) = findInPageHelper.findInPage(query)
 
-    override fun findNextInPage(forward: Boolean) {
-        val (selectedId, session, currentQuery) = synchronized(stateLock) {
-            val id = stateStore.selectedTabId ?: return
-            Triple(id, sessionHolders[id]?.session, stateStore.getTab(id)?.sessionState?.findInPage?.query.orEmpty())
-        }
-        if (currentQuery.isEmpty()) return
-        val activeSession = session ?: return
-        val flags = if (forward) GeckoSession.FINDER_FIND_FORWARD else GeckoSession.FINDER_FIND_BACKWARDS
-        runFind(selectedId = selectedId, session = activeSession, query = null, flags = flags, expectedQuery = null)
-    }
+    override fun findNextInPage(forward: Boolean) = findInPageHelper.findNextInPage(forward)
 
-    private fun runFind(
-        selectedId: String,
-        session: GeckoSession,
-        query: String?,
-        flags: Int,
-        expectedQuery: String?,
-    ) {
-        runOnMainThread {
-            if (query != null) {
-                session.finder.setDisplayFlags(GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL)
-            }
-            session.finder.find(query, flags).accept(
-                { result ->
-                    if (result != null) {
-                        updateTabSessionState(selectedId) { state ->
-                            if (expectedQuery != null && state.findInPage.query != expectedQuery) {
-                                state
-                            } else {
-                                state.copy(
-                                    findInPage = FindInPageMapper.applyResult(
-                                        current = state.findInPage,
-                                        query = expectedQuery ?: state.findInPage.query,
-                                        currentOrdinal = result.current,
-                                        totalMatches = result.total,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                },
-                {},
-            )
-        }
-    }
-
-    override fun clearFindInPage() {
-        val (selectedId, session) = synchronized(stateLock) {
-            val id = stateStore.selectedTabId ?: return
-            id to sessionHolders[id]?.session
-        }
-        updateTabSessionState(selectedId) { state ->
-            state.copy(findInPage = FindInPageMapper.cleared())
-        }
-        session?.let { s -> runOnMainThread { s.finder.clear() } }
-    }
+    override fun clearFindInPage() = findInPageHelper.clearFindInPage()
 
     override fun selectTab(tabId: String) {
         val previousSelectedId = synchronized(stateLock) { stateStore.selectedTabId }
-        if (previousSelectedId != null && previousSelectedId != tabId) {
-            captureThumbnailForTab(previousSelectedId)
-            val previousSession = synchronized(stateLock) {
+        val previousSession = if (previousSelectedId != null && previousSelectedId != tabId) {
+            thumbnailHelper.capture(previousSelectedId)
+            val prev = synchronized(stateLock) {
                 stateStore.updateTab(previousSelectedId) { record ->
                     record.copy(
                         sessionState = record.sessionState.copy(
@@ -461,42 +482,58 @@ internal class GeckoBrowserController @Inject constructor(
                 }
                 sessionHolders[previousSelectedId]?.session
             }
-            previousSession?.let { session ->
+            prev?.let { session ->
                 runOnMainThread { session.finder.clear() }
             }
+            prev
+        } else {
+            null
         }
 
-        synchronized(stateLock) {
+        val (selectedSession, isPrivate) = synchronized(stateLock) {
             if (!stateStore.selectTab(tabId)) return
-            ensureSessionLocked(tabId)
+            val session = ensureSessionLocked(tabId)
+            val priv = stateStore.getTab(tabId)?.isPrivate ?: false
             emitSnapshotsLocked()
+            session to priv
         }
+        extensionController.get().onActiveSessionChanged(previousSession, selectedSession, isPrivate)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
     }
 
     override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean {
-        val (removed, sessionToClose) = synchronized(stateLock) {
+        val (removed, sessionToClose, privateSessionEnded) = synchronized(stateLock) {
+            val hadPrivate = stateStore.hasPrivateTabs()
             val closed = stateStore.closeTab(tabId, selectParentIfExists) ?: return false
             val holder = sessionHolders.remove(tabId)
             emitSnapshotsLocked()
-            closed to holder?.session
+            Triple(closed, holder?.session, hadPrivate && !stateStore.hasPrivateTabs())
         }
         sessionToClose?.let { closeAndDetachSessions(listOf(it)) }
+        siteSecurityController.onTabClosed(removed.id)
+        translationController.onTabClosed(removed.id)
         thumbnailStore.deleteThumbnails(listOf(removed.id))
+        if (privateSessionEnded) _privateSessionEndedEvents.tryEmit(Unit)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
         return true
     }
 
     override fun closeTabs(tabIds: Set<String>): Int {
-        val (removed, sessionsToClose) = synchronized(stateLock) {
+        val (removed, sessionsToClose, privateSessionEnded) = synchronized(stateLock) {
+            val hadPrivate = stateStore.hasPrivateTabs()
             val closedList = stateStore.closeTabs(tabIds)
             if (closedList.isEmpty()) return 0
             val sessions = closedList.mapNotNull { sessionHolders.remove(it.id)?.session }
             emitSnapshotsLocked()
-            closedList to sessions
+            Triple(closedList, sessions, hadPrivate && !stateStore.hasPrivateTabs())
         }
         closeAndDetachSessions(sessionsToClose)
+        removed.forEach {
+            siteSecurityController.onTabClosed(it.id)
+            translationController.onTabClosed(it.id)
+        }
         thumbnailStore.deleteThumbnails(removed.map { it.id })
+        if (privateSessionEnded) _privateSessionEndedEvents.tryEmit(Unit)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
         return removed.size
     }
@@ -524,11 +561,16 @@ internal class GeckoBrowserController @Inject constructor(
             purged to sessions
         }
         closeAndDetachSessions(sessionsToClose)
+        removed.forEach {
+            siteSecurityController.onTabClosed(it.id)
+            translationController.onTabClosed(it.id)
+        }
         thumbnailStore.deleteThumbnails(removed.map { it.id })
     }
 
     private fun closeAndDetachSessions(sessions: List<GeckoSession>) {
         for (session in sessions) {
+            extensionController.get().onSessionClosed(session)
             sessionCoordinator.detachViewIfShowing(session)
             sessionCoordinator.closeSessionSafely(session)
         }
@@ -556,21 +598,8 @@ internal class GeckoBrowserController @Inject constructor(
         }
         sessionCoordinator.clearSpeculativeSession()
         val sessionsToSuspend = synchronized(stateLock) {
-            val targetIds = stateStore.selectTabIdsToSuspend(MultiTabStateStore.MIN_ACTIVE_TABS)
-            if (targetIds.isEmpty()) return
-            val sessions = mutableListOf<GeckoSession>()
-            for (tabId in targetIds) {
-                val holder = sessionHolders[tabId]
-                val session = holder?.session
-                if (session != null) {
-                    session.flushSessionState()
-                    sessions += session
-                    holder.session = null
-                    holder.awaitingExternalOpen = false
-                }
-                stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = false) }
-            }
-            emitSnapshotsLocked()
+            val sessions = collectSessionsForMemoryTrim(stateStore, sessionHolders)
+            if (sessions.isNotEmpty()) emitSnapshotsLocked()
             sessions
         }
         for (session in sessionsToSuspend) {
@@ -590,7 +619,7 @@ internal class GeckoBrowserController @Inject constructor(
     override fun captureActiveThumbnail() {
         val selectedId = synchronized(stateLock) { stateStore.selectedTabId } ?: return
         runOnMainThread {
-            captureThumbnailForTab(selectedId)
+            thumbnailHelper.capture(selectedId)
         }
     }
 
@@ -599,7 +628,7 @@ internal class GeckoBrowserController @Inject constructor(
         withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { cont ->
                 runOnMainThread {
-                    captureThumbnailForTab(selectedId, requireIdle = false) {
+                    thumbnailHelper.capture(selectedId, requireIdle = false) {
                         if (cont.isActive) cont.resume(Unit)
                     }
                 }
@@ -631,6 +660,7 @@ internal class GeckoBrowserController @Inject constructor(
         } else {
             sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
         }
+        extensionController.get().onTabsRestored()
     }
 
     override fun currentPersistedSnapshot(): List<PersistedTab> = synchronized(stateLock) {
@@ -638,7 +668,7 @@ internal class GeckoBrowserController @Inject constructor(
     }
 
     internal fun openChildTabFromNewSession(parentTabId: String, initialUrl: String): GeckoSession {
-        captureThumbnailForTab(parentTabId)
+        thumbnailHelper.capture(parentTabId)
         val childSession = synchronized(stateLock) {
             val parentIsPrivate = stateStore.getTab(parentTabId)?.isPrivate ?: false
             val record = stateStore.openNewTab(
@@ -647,11 +677,11 @@ internal class GeckoBrowserController @Inject constructor(
                 select = true,
                 isPrivate = parentIsPrivate,
             )
-            val holder = SessionHolder(
+            val holder = GeckoSessionHolder(
                 isInitialLoad = initialUrl.isBlank(),
                 awaitingExternalOpen = true,
             )
-            val createdSession = createSessionWithDelegates(record.id, isPrivate = parentIsPrivate)
+            val createdSession = configureSessionDelegates(record.id, isPrivate = parentIsPrivate)
             holder.session = createdSession
             sessionHolders[record.id] = holder
             stateStore.updateTab(record.id) { it.copy(isEngineSessionLive = true) }
@@ -668,7 +698,7 @@ internal class GeckoBrowserController @Inject constructor(
 
     internal fun markNonInitialLoad(tabId: String) {
         synchronized(stateLock) {
-            val holder = sessionHolders.getOrPut(tabId) { SessionHolder() }
+            val holder = sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }
             holder.isInitialLoad = false
             holder.awaitingExternalOpen = false
         }
@@ -676,7 +706,7 @@ internal class GeckoBrowserController @Inject constructor(
 
     internal fun setPageLoadingUrl(tabId: String, url: String) {
         synchronized(stateLock) {
-            val holder = sessionHolders.getOrPut(tabId) { SessionHolder() }
+            val holder = sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }
             holder.pageLoadingUrl = url
             holder.awaitingExternalOpen = false
         }
@@ -686,13 +716,30 @@ internal class GeckoBrowserController @Inject constructor(
         sessionHolders[tabId]?.pageLoadingUrl
     }
 
-    internal fun currentUrlForTab(tabId: String): String = synchronized(stateLock) {
-        stateStore.getTab(tabId)?.sessionState?.currentUrl.orEmpty()
+    internal fun isTabPrivate(tabId: String): Boolean = synchronized(stateLock) {
+        stateStore.getTab(tabId)?.isPrivate ?: false
     }
 
-    internal fun currentTitleForTab(tabId: String): String = synchronized(stateLock) {
-        stateStore.getTab(tabId)?.sessionState?.title.orEmpty()
+    internal fun onContextMenuRequested(target: ContextMenuTarget) {
+        _contextMenuRequest.value = target
     }
+
+    override fun dismissContextMenu() {
+        _contextMenuRequest.value = null
+    }
+
+    override fun startDownloadFromUrl(url: String, fileName: String?, isPrivate: Boolean) {
+        if (url.isBlank()) return
+        downloadHandoffHandler.enqueueDirectUrl(url, fileName, isPrivate, ::emitDownloadEvent)
+    }
+
+    internal fun emitDownloadEvent(event: BrowserDownloadEvent) {
+        downloadHandoffHandler.emit(event)
+    }
+
+    internal fun currentUrlForTab(tabId: String): String = synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.currentUrl.orEmpty() }
+
+    internal fun currentTitleForTab(tabId: String): String = synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.title.orEmpty() }
 
     internal fun emitVisitedPageIfNormal(tabId: String, url: String, title: String) {
         val record = synchronized(stateLock) { stateStore.getTab(tabId) } ?: return
@@ -702,9 +749,7 @@ internal class GeckoBrowserController @Inject constructor(
     internal fun captureThumbnailIfSelected(tabId: String) {
         val isSelected = synchronized(stateLock) { stateStore.selectedTabId == tabId }
         if (!isSelected) return
-        runOnMainThread {
-            captureThumbnailForTab(tabId)
-        }
+        runOnMainThread { thumbnailHelper.capture(tabId) }
     }
 
     internal fun clearFinderForTab(tabId: String) {
@@ -753,7 +798,7 @@ internal class GeckoBrowserController @Inject constructor(
     }
 
     private fun ensureSessionLocked(tabId: String): GeckoSession {
-        val holder = sessionHolders.getOrPut(tabId) { SessionHolder() }
+        val holder = sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }
         val existing = holder.session
         if (existing != null) {
             if (!existing.isOpen && !holder.awaitingExternalOpen) {
@@ -779,9 +824,9 @@ internal class GeckoBrowserController @Inject constructor(
             null
         }
         val created = if (speculative != null) {
-            attachDelegatesToSession(tabId, speculative)
+            configureSessionDelegates(tabId = tabId, existingSession = speculative)
         } else {
-            createSessionWithDelegates(
+            configureSessionDelegates(
                 tabId = tabId,
                 isPrivate = isPrivate,
                 isDesktopMode = isDesktopMode,
@@ -789,6 +834,7 @@ internal class GeckoBrowserController @Inject constructor(
         }
         holder.session = created
         holder.awaitingExternalOpen = false
+        extensionController.get().onSessionCreated(created, isPrivate, stateStore.selectedTabId == tabId)
         zoomExtensionBridge.attachZoomExtension(
             tabId = tabId,
             session = created,
@@ -810,81 +856,76 @@ internal class GeckoBrowserController @Inject constructor(
         return created
     }
 
-    private fun attachDelegatesToSession(tabId: String, session: GeckoSession): GeckoSession = sessionBridge.attachDelegates(
-        session = session,
-        tabId = tabId,
-        controller = this,
-        trackingProtectionLevel = currentTrackingProtectionLevel,
-        sitePermissionSettings = currentSitePermissionSettings,
-        onReopenSession = { crashedTabId, crashedSession, lastUrl ->
-            sessionCoordinator.reopenCrashedSession(crashedSession, lastUrl) {
-                synchronized(stateLock) { sessionHolders[crashedTabId]?.awaitingExternalOpen = false }
-            }
-        },
-    )
-
-    private fun createSessionWithDelegates(
+    private fun configureSessionDelegates(
         tabId: String,
-        isPrivate: Boolean,
+        existingSession: GeckoSession? = null,
+        isPrivate: Boolean = false,
         isDesktopMode: Boolean = false,
-    ): GeckoSession = sessionBridge.createSessionWithDelegates(
-        tabId = tabId,
-        controller = this,
-        isPrivate = isPrivate,
-        isDesktopMode = isDesktopMode,
-        trackingProtectionLevel = currentTrackingProtectionLevel,
-        sitePermissionSettings = currentSitePermissionSettings,
-        onReopenSession = { crashedTabId, crashedSession, lastUrl ->
+    ): GeckoSession {
+        val onReopen: (String, GeckoSession, String) -> Unit = { crashedTabId, crashedSession, lastUrl ->
             sessionCoordinator.reopenCrashedSession(crashedSession, lastUrl) {
                 synchronized(stateLock) { sessionHolders[crashedTabId]?.awaitingExternalOpen = false }
             }
-        },
-    )
+        }
+        return if (existingSession != null) {
+            sessionBridge.attachDelegates(
+                session = existingSession,
+                tabId = tabId,
+                controller = this,
+                trackingProtectionLevel = currentTrackingProtectionLevel,
+                sitePermissionSettings = currentSitePermissionSettings,
+                translationController = translationController,
+                onReopenSession = onReopen,
+            )
+        } else {
+            sessionBridge.createSessionWithDelegates(
+                tabId = tabId,
+                controller = this,
+                isPrivate = isPrivate,
+                isDesktopMode = isDesktopMode,
+                trackingProtectionLevel = currentTrackingProtectionLevel,
+                sitePermissionSettings = currentSitePermissionSettings,
+                translationController = translationController,
+                onReopenSession = onReopen,
+            )
+        }
+    }
+
+    private fun activeTabIdAndSession(): Pair<String, GeckoSession?>? = synchronized(stateLock) {
+        val id = stateStore.selectedTabId ?: return null
+        id to sessionHolders[id]?.session
+    }
 
     private fun activeLiveSession(): GeckoSession? = synchronized(stateLock) {
         val selectedId = stateStore.selectedTabId ?: return null
         sessionHolders[selectedId]?.session
     }
 
-    private fun captureThumbnailForTab(
+    internal fun onLocationSecurityUpdated(
         tabId: String,
-        requireIdle: Boolean = true,
-        onCapturedInMemory: (() -> Unit)? = null,
+        url: String,
+        perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
     ) {
-        val view = eligibleCaptureView(tabId, requireIdle)
-        if (view == null) {
-            onCapturedInMemory?.invoke()
-            return
-        }
-        thumbnailStore.captureThumbnail(
-            view = view,
-            tabId = tabId,
-            onCapturedInMemory = onCapturedInMemory,
-        ) { path ->
-            if (path != null) {
-                updateTabRecord(tabId) { it.copy(thumbnailPath = path) }
-            }
-        }
+        val isPrivate = synchronized(stateLock) { stateStore.getTab(tabId)?.isPrivate ?: false }
+        siteSecurityController.onLocationChange(tabId, url, perms, isPrivate)
     }
 
-    private fun eligibleCaptureView(tabId: String, requireIdle: Boolean): LoreGeckoView? {
-        if (thumbnailStore.isLowMemory() || Looper.myLooper() != Looper.getMainLooper()) return null
-        val view = sessionCoordinator.getAttachedView() ?: return null
-        if (!view.isAttachedToWindow || !view.isShown || view.windowVisibility != View.VISIBLE || view.width <= 0 || view.height <= 0) {
-            return null
+    internal fun onSecurityChanged(
+        tabId: String,
+        securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
+    ) {
+        val (url, isPrivate) = synchronized(stateLock) {
+            val tab = stateStore.getTab(tabId)
+            (tab?.sessionState?.currentUrl.orEmpty()) to (tab?.isPrivate ?: false)
         }
-        val eligible = synchronized(stateLock) {
-            val record = stateStore.getTab(tabId)
-            val session = sessionHolders[tabId]?.session
-            session != null && view.session === session &&
-                record != null &&
-                record.sessionState.hasPaintedFirstFrame &&
-                record.sessionState.error == null &&
-                record.sessionState.currentUrl.isNotBlank() &&
-                (!requireIdle || !record.sessionState.isLoading)
-        }
-        return if (eligible) view else null
+        siteSecurityController.onSecurityChange(tabId, url, isPrivate, securityInfo)
     }
+
+    internal fun onContentBlocked(tabId: String, event: ContentBlocking.BlockEvent) = siteSecurityController.onContentBlocked(tabId, event)
+
+    internal fun onCookieBannerDetected(tabId: String) = siteSecurityController.onCookieBannerDetected(tabId)
+
+    internal fun onCookieBannerHandled(tabId: String) = siteSecurityController.onCookieBannerHandled(tabId)
 
     private fun runOnMainThread(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -896,42 +937,17 @@ internal class GeckoBrowserController @Inject constructor(
 
     private fun emitSnapshotsLocked(notifyPersistence: Boolean = true) {
         val selectedId = stateStore.selectedTabId
-        val record = selectedId?.let { stateStore.getTab(it) }
-        val sessionState = record?.sessionState ?: BrowserSessionState()
-
         val newTabs = stateStore.toTabsSnapshot()
-        if (_tabsState.value != newTabs) {
-            _tabsState.value = newTabs
-        }
+        if (_tabsState.value != newTabs) _tabsState.value = newTabs
 
-        val newProgress = ActiveTabProgressState(
-            tabId = selectedId,
-            isLoading = sessionState.isLoading,
-            progress = sessionState.progress,
-            hasPaintedFirstFrame = sessionState.hasPaintedFirstFrame,
-            pagePaintSequence = sessionState.pagePaintSequence,
-        )
-        if (_activeProgressState.value != newProgress) {
-            _activeProgressState.value = newProgress
-        }
+        val newProgress = stateStore.toActiveProgressState()
+        if (_activeProgressState.value != newProgress) _activeProgressState.value = newProgress
 
-        val newNav = ActiveTabNavigationState(
-            tabId = selectedId,
-            url = sessionState.currentUrl,
-            title = sessionState.title,
-            isPrivate = record?.isPrivate ?: false,
-            canGoBack = sessionState.canGoBack,
-            canGoForward = sessionState.canGoForward,
-            isSecure = sessionState.isSecure,
-            isDesktopMode = sessionState.isDesktopMode,
-            zoomLevel = sessionState.zoomPercent,
-            isFullscreen = sessionState.isFullscreen,
-            findInPage = sessionState.findInPage,
-            error = sessionState.error,
-        )
-        if (_activeNavigationState.value != newNav) {
-            _activeNavigationState.value = newNav
-        }
+        val newNav = stateStore.toActiveNavigationState()
+        if (_activeNavigationState.value != newNav) _activeNavigationState.value = newNav
+
+        siteSecurityController.onActiveTabChanged(selectedId)
+        translationController.onActiveTabChanged(selectedId)
 
         if (notifyPersistence) {
             _persistedSnapshot.tryEmit(stateStore.toPersistedSnapshot())
@@ -939,16 +955,28 @@ internal class GeckoBrowserController @Inject constructor(
     }
 
     override fun dismissScriptPrompt(requestId: String) = interactionQueue.takeIfMatches<PendingInteraction.ScriptAlert>(requestId) { it.dismiss() }
-
     override fun confirmScriptDialog(requestId: String, accepted: Boolean) = interactionQueue.takeIfMatches<PendingInteraction.ScriptConfirm>(requestId) { it.resolve(accepted) }
-
     override fun submitScriptPrompt(requestId: String, value: String?) = interactionQueue.takeIfMatches<PendingInteraction.ScriptPrompt>(requestId) { it.resolve(value) }
-
     override fun resolveFileUpload(requestId: String, uriStrings: List<String>) = interactionQueue.takeIfMatches<PendingInteraction.FileUpload>(requestId) { it.resolve(uriStrings) }
-
     override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = interactionQueue.takeIfMatches<PendingInteraction.OsPermission>(requestId) { it.resolve(grants) }
-
     override fun resolveSitePermission(requestId: String, allow: Boolean) = interactionQueue.takeIfMatches<PendingInteraction.SitePermission>(requestId) { it.resolve(allow) }
-
     override fun resolveDownload(requestId: String, confirmed: Boolean) = interactionQueue.takeIfMatches<PendingInteraction.DownloadConfirmation>(requestId) { it.resolve(confirmed) }
+
+    internal fun openTabFromExtension(url: String?, select: Boolean, isPrivate: Boolean): GeckoSession = openNewTab(url = url, select = select, isPrivate = isPrivate).let { tabId -> synchronized(stateLock) { ensureSessionLocked(tabId) } }
+
+    internal fun closeTabBySession(session: GeckoSession): Boolean = synchronized(stateLock) { sessionHolders.entries.firstOrNull { it.value.session === session }?.key }?.let(::closeTab) ?: false
+
+    internal fun updateTabBySession(session: GeckoSession, active: Boolean?, url: String?): Boolean {
+        val tabId = synchronized(stateLock) { sessionHolders.entries.firstOrNull { it.value.session === session }?.key } ?: return false
+        if (active == true) selectTab(tabId)
+        if (!url.isNullOrBlank()) runOnMainThread { session.loadUri(url) }
+        return true
+    }
+
+    internal fun closeOrphanedExtensionTabs(activeBaseUrls: Set<String>) {
+        val orphanIds = currentPersistedSnapshot().filter { tab ->
+            tab.url.startsWith("moz-extension://", ignoreCase = true) && activeBaseUrls.none { base -> tab.url.startsWith(base, ignoreCase = true) }
+        }.map { it.id }.toSet()
+        if (orphanIds.isNotEmpty()) closeTabs(orphanIds)
+    }
 }

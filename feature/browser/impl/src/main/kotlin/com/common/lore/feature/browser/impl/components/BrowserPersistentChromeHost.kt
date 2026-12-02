@@ -38,6 +38,9 @@ import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.BrowserViewModel
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
+import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuSheet
+import com.common.lore.feature.browser.impl.components.security.SiteSecuritySheet
+import com.common.lore.feature.browser.impl.components.translate.TranslatePageSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -57,6 +60,11 @@ fun BrowserPersistentChromeHost(
     onSearchCommitActiveChanged: (Boolean) -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    onOpenExtensions: () -> Unit = {},
+    onOpenInstalledExtension: (String) -> Unit = {},
+    onOpenExtensionDetails: (String) -> Unit = {},
+    onOpenUrlInNewTab: (String) -> Unit = {},
     onShowSnackbar: suspend (String) -> Unit = {},
     isColdLaunchSearchGlowActive: Boolean = false,
     modifier: Modifier = Modifier,
@@ -67,6 +75,15 @@ fun BrowserPersistentChromeHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
+    val copiedCleanUrlMessage = stringResource(R.string.feature_browser_impl_copied_clean_link)
+    val copiedImageLocationMessage = stringResource(R.string.feature_browser_impl_copied_image_location)
+    val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
+    val siteSecurityInfo by viewModel.siteSecurityCoordinator.activeSiteSecurityState.collectAsStateWithLifecycle()
+    val isSiteSecurityOpen by viewModel.siteSecurityCoordinator.isSheetOpen.collectAsStateWithLifecycle()
+    val sitePermissions by viewModel.siteSecurityCoordinator.sitePermissions.collectAsStateWithLifecycle()
+    val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
+    val translationState by viewModel.translationCoordinator.activeTranslationState.collectAsStateWithLifecycle()
+    val isTranslateSheetOpen by viewModel.translationCoordinator.isSheetOpen.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
@@ -203,9 +220,95 @@ fun BrowserPersistentChromeHost(
                 viewModel.onDismissPageOptions()
                 onOpenSettings()
             },
+            siteSecurityInfo = siteSecurityInfo,
+            onOpenSiteSecurity = viewModel.siteSecurityCoordinator::openSheet,
+            onOpenTranslatePage = viewModel.translationCoordinator::openSheet,
+            onOpenDownloads = {
+                viewModel.onDismissPageOptions()
+                onOpenDownloads()
+            },
             onZoomIn = viewModel::onZoomIn,
             onZoomOut = viewModel::onZoomOut,
             onResetZoom = viewModel::onResetZoom,
+            extensionsStateFlow = viewModel.pageOptionsExtensionsState,
+            onEnsureExtensionCatalogLoaded = viewModel::onEnsureExtensionCatalogLoaded,
+            onTriggerExtensionAction = { extId, isPageAction ->
+                viewModel.onDismissPageOptions()
+                viewModel.onTriggerExtensionAction(extId, isPageAction)
+            },
+            onOpenInstalledExtension = { extId ->
+                viewModel.onDismissPageOptions()
+                onOpenInstalledExtension(extId)
+            },
+            onOpenExtensionDetails = { extId ->
+                viewModel.onDismissPageOptions()
+                onOpenExtensionDetails(extId)
+            },
+            onQuickInstallExtension = { ext ->
+                viewModel.onDismissPageOptions()
+                viewModel.onQuickInstallExtension(ext)
+            },
+            onOpenManageExtensions = {
+                viewModel.onDismissPageOptions()
+                onOpenExtensions()
+            },
+            onOpenDiscoverExtensions = { url ->
+                viewModel.onDismissPageOptions()
+                onOpenUrlInNewTab(url)
+            },
         )
+
+        if (isSiteSecurityOpen && siteSecurityInfo != null) {
+            SiteSecuritySheet(
+                securityInfo = siteSecurityInfo!!,
+                permissions = sitePermissions,
+                onDismiss = viewModel.siteSecurityCoordinator::dismissSheet,
+                onToggleTrackingProtection = viewModel.siteSecurityCoordinator::toggleTrackingProtection,
+                onToggleCookieBannerException = viewModel.siteSecurityCoordinator::toggleCookieBannerException,
+                onUpdatePermission = viewModel.siteSecurityCoordinator::updatePermission,
+                onClearSiteData = {
+                    viewModel.siteSecurityCoordinator.clearSiteData {
+                        scope.launch { onShowSnackbar(siteDataClearedMessage) }
+                    }
+                },
+            )
+        }
+
+        contextMenuTarget?.let { target ->
+            WebContextMenuSheet(
+                target = target,
+                onDismiss = viewModel.contextMenuCoordinator::dismiss,
+                onOpenInNewTab = { url -> viewModel.contextMenuCoordinator.openInNewTab(url, isPrivate = false) },
+                onOpenInPrivateTab = { url -> viewModel.contextMenuCoordinator.openInNewTab(url, isPrivate = true) },
+                onCopyLink = { url ->
+                    viewModel.contextMenuCoordinator.copyRawUrl(url)
+                    scope.launch { onShowSnackbar(copiedUrlMessage) }
+                },
+                onCopyCleanLink = { url ->
+                    viewModel.contextMenuCoordinator.copyCleanUrl(url)
+                    scope.launch { onShowSnackbar(copiedCleanUrlMessage) }
+                },
+                onShareLink = { url ->
+                    viewModel.contextMenuCoordinator.dismiss()
+                    sharePageLink(context, target.linkText ?: target.titleOrAlt.orEmpty(), url)
+                },
+                onDownloadUrl = { url -> viewModel.contextMenuCoordinator.downloadUrl(url, target.isPrivate) },
+                onCopyImageLocation = { url ->
+                    viewModel.contextMenuCoordinator.copyRawUrl(url)
+                    scope.launch { onShowSnackbar(copiedImageLocationMessage) }
+                },
+            )
+        }
+
+        if (isTranslateSheetOpen) {
+            TranslatePageSheet(
+                state = translationState,
+                isPrivate = activeState.session.isPrivate,
+                onDismiss = viewModel.translationCoordinator::dismissSheet,
+                onTranslate = viewModel.translationCoordinator::translate,
+                onRestoreOriginal = viewModel.translationCoordinator::restoreOriginal,
+                onToggleNeverTranslateSite = viewModel.translationCoordinator::setNeverTranslateSite,
+            )
+        }
     }
 }

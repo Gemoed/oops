@@ -19,9 +19,15 @@ import com.common.lore.core.data.browser.BrowserBrowsingDataCleanupPort
 import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.browser.TabSessionSynchronizer
+import com.common.lore.core.data.downloads.DownloadRepository
+import com.common.lore.core.data.downloads.DownloadRepositoryImpl
+import com.common.lore.core.data.downloads.DownloadTransferPort
+import com.common.lore.core.data.extensions.ExtensionUpdateScheduler
 import com.common.lore.core.data.repository.AndroidClipboardRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
+import com.common.lore.core.data.repository.DefaultExtensionRepository
+import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.NetworkSearchSuggestionsRepository
 import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
@@ -36,6 +42,7 @@ import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.util.ConnectivityManagerNetworkMonitor
 import com.common.lore.core.data.util.NetworkMonitor
 import dagger.Binds
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -92,4 +99,20 @@ abstract class DataModule {
     internal abstract fun bindsBrowsingDataCleanupPort(
         browsingDataCleanupPort: BrowserBrowsingDataCleanupPort,
     ): BrowsingDataCleanupPort
+
+    @Binds
+    internal abstract fun bindsExtensionRepository(
+        extensionRepository: DefaultExtensionRepository,
+    ): ExtensionRepository
+
+    @BindsOptionalOf
+    internal abstract fun optionalExtensionUpdateScheduler(): ExtensionUpdateScheduler
+
+    @Binds
+    internal abstract fun bindsDownloadRepository(
+        downloadRepository: DownloadRepositoryImpl,
+    ): DownloadRepository
+
+    @BindsOptionalOf
+    internal abstract fun optionalDownloadTransferPort(): DownloadTransferPort
 }

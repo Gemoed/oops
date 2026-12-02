@@ -18,6 +18,7 @@ package com.common.lore.core.datastore
 import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -191,7 +192,40 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
         persistentStorage = this.sitePersistentStoragePolicy.toDomain(),
         drmContent = this.siteDrmPolicy.toDomain(),
     ),
+    developerOptionsEnabled = if (this.hasDeveloperOptionsEnabled()) this.developerOptionsEnabled else false,
+    customAmoUser = this.customAmoUser.orEmpty(),
+    customAmoCollection = this.customAmoCollection.orEmpty(),
+    blockPrivateScreenshotsEnabled = if (this.hasBlockPrivateScreenshotsEnabled()) {
+        this.blockPrivateScreenshotsEnabled
+    } else {
+        true
+    },
+    cookieBannerModeNormal = this.cookieBannerModeNormal.toDomain(),
+    cookieBannerModePrivate = this.cookieBannerModePrivate.toDomain(),
+    translationOfferPopupEnabled = if (this.hasTranslationOfferPopupEnabled()) {
+        this.translationOfferPopupEnabled
+    } else {
+        true
+    },
 )
+
+internal fun CookieBannerModeProto?.toDomain(): CookieBannerMode = when (this) {
+    null,
+    CookieBannerModeProto.COOKIE_BANNER_MODE_UNSPECIFIED,
+    CookieBannerModeProto.UNRECOGNIZED,
+    CookieBannerModeProto.COOKIE_BANNER_MODE_REJECT_ALL,
+    -> CookieBannerMode.REJECT_ALL
+
+    CookieBannerModeProto.COOKIE_BANNER_MODE_DISABLED -> CookieBannerMode.DISABLED
+
+    CookieBannerModeProto.COOKIE_BANNER_MODE_REJECT_OR_ACCEPT -> CookieBannerMode.REJECT_OR_ACCEPT
+}
+
+internal fun CookieBannerMode.toProto(): CookieBannerModeProto = when (this) {
+    CookieBannerMode.DISABLED -> CookieBannerModeProto.COOKIE_BANNER_MODE_DISABLED
+    CookieBannerMode.REJECT_ALL -> CookieBannerModeProto.COOKIE_BANNER_MODE_REJECT_ALL
+    CookieBannerMode.REJECT_OR_ACCEPT -> CookieBannerModeProto.COOKIE_BANNER_MODE_REJECT_OR_ACCEPT
+}
 
 internal fun GlobalPermissionPolicyProto?.toDomain(): GlobalPermissionPolicy = when (this) {
     null,

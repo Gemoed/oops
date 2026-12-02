@@ -17,7 +17,9 @@ package com.common.lore
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -62,6 +64,18 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainActivityViewModel by viewModels()
     private val externalLinkOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    private val privateScreenshotAttemptEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    private var isPrivateSecurityActive = false
+    private var isActivityStarted = false
+    private var isScreenCaptureCallbackRegistered = false
+    private val screenCaptureCallback: ScreenCaptureCallback? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ScreenCaptureCallback {
+                privateScreenshotAttemptEvents.tryEmit(Unit)
+            }
+        } else {
+            null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -77,6 +91,12 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             viewModel.uiState.collect { uiState = it }
+        }
+        lifecycleScope.launch {
+            viewModel.isPrivateScreenshotBlockingActive.collect { shouldSecure ->
+                isPrivateSecurityActive = shouldSecure
+                updatePrivateScreenshotProtection()
+            }
         }
 
         splashScreen.setKeepOnScreenCondition {
@@ -116,6 +136,8 @@ class MainActivity : ComponentActivity() {
                 LoreApp(
                     appState = appState,
                     externalLinkOpenedEvents = externalLinkOpenedEvents,
+                    privateScreenshotAttemptEvents = privateScreenshotAttemptEvents,
+                    onPrivateSurfaceVisibilityChanged = viewModel::setPrivateSurfaceRouteVisible,
                     startupUserData = startupUserData,
                     hasExternalViewIntentOnLaunch = hasColdStartExternalViewIntent,
                 )
@@ -129,14 +151,41 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        isActivityStarted = true
+        updatePrivateScreenshotProtection()
+    }
+
     override fun onPause() {
         tabSessionSynchronizer.onAppPaused()
         super.onPause()
     }
 
     override fun onStop() {
+        isActivityStarted = false
+        updatePrivateScreenshotProtection()
         super.onStop()
         tabSessionSynchronizer.onAppBackgrounded()
+    }
+
+    private fun updatePrivateScreenshotProtection() {
+        if (isPrivateSecurityActive) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val callback = screenCaptureCallback ?: return
+            val shouldRegister = isPrivateSecurityActive && isActivityStarted
+            if (shouldRegister && !isScreenCaptureCallbackRegistered) {
+                registerScreenCaptureCallback(mainExecutor, callback)
+                isScreenCaptureCallbackRegistered = true
+            } else if (!shouldRegister && isScreenCaptureCallbackRegistered) {
+                unregisterScreenCaptureCallback(callback)
+                isScreenCaptureCallbackRegistered = false
+            }
+        }
     }
 
     private fun handleIncomingIntent(intent: Intent?) {

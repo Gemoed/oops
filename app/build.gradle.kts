@@ -64,6 +64,10 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.feature.browser.api)
     implementation(projects.feature.browser.impl)
+    implementation(projects.feature.downloads.api)
+    implementation(projects.feature.downloads.impl)
+    implementation(projects.feature.extensions.api)
+    implementation(projects.feature.extensions.impl)
     implementation(projects.feature.history.api)
     implementation(projects.feature.history.impl)
     implementation(projects.feature.settings.api)
@@ -83,6 +87,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.tracing.ktx)
     implementation(libs.coil.kt)
+    implementation(libs.coil.kt.compose)
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.kotlinx.serialization.json)
 

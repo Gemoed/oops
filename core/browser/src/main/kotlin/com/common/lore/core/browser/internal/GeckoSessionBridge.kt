@@ -17,6 +17,7 @@ package com.common.lore.core.browser.internal
 
 import android.content.Context
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
+import com.common.lore.core.model.data.ExtensionInstallMethod
 import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import dagger.Lazy
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONObject
+import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
@@ -43,6 +45,7 @@ internal class GeckoSessionBridge(
     private val sessionPermissionStore: SessionPermissionStore,
     private val externalUriEvents: MutableSharedFlow<BrowserExternalUriEvent>,
     private val userMessages: MutableSharedFlow<String>,
+    private val onInstallExtensionUri: (url: String, method: ExtensionInstallMethod) -> Unit,
     private val runOnMainThread: (() -> Unit) -> Unit,
 ) {
     private var zoomExtension: WebExtension? = null
@@ -81,6 +84,7 @@ internal class GeckoSessionBridge(
         controller: GeckoBrowserController,
         trackingProtectionLevel: TrackingProtectionLevel,
         sitePermissionSettings: SitePermissionSettings,
+        translationController: GeckoTranslationController? = null,
         onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
     ): GeckoSession = session.apply {
         TrackingProtectionMapper.applyToSession(trackingProtectionLevel, this)
@@ -100,6 +104,7 @@ internal class GeckoSessionBridge(
             interactionQueue = interactionQueue,
             downloadHandoffHandler = downloadHandoffHandler,
             userMessages = userMessages,
+            onInstallExtensionUri = onInstallExtensionUri,
             onReopenSession = onReopenSession,
         )
         promptDelegate = LorePromptDelegate(
@@ -115,6 +120,17 @@ internal class GeckoSessionBridge(
         ).apply {
             this.sitePermissionSettings = sitePermissionSettings
         }
+        contentBlockingDelegate = object : ContentBlocking.Delegate {
+            override fun onContentBlocked(
+                session: GeckoSession,
+                event: ContentBlocking.BlockEvent,
+            ) {
+                controller.onContentBlocked(tabId, event)
+            }
+        }
+        if (translationController != null) {
+            translationsSessionDelegate = translationController.createSessionDelegate(tabId)
+        }
     }
 
     fun createSessionWithDelegates(
@@ -124,6 +140,7 @@ internal class GeckoSessionBridge(
         isDesktopMode: Boolean,
         trackingProtectionLevel: TrackingProtectionLevel,
         sitePermissionSettings: SitePermissionSettings,
+        translationController: GeckoTranslationController? = null,
         onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
     ): GeckoSession = attachDelegates(
         session = createSession(
@@ -135,6 +152,7 @@ internal class GeckoSessionBridge(
         controller = controller,
         trackingProtectionLevel = trackingProtectionLevel,
         sitePermissionSettings = sitePermissionSettings,
+        translationController = translationController,
         onReopenSession = onReopenSession,
     )
 

@@ -58,6 +58,8 @@ interface BrowserChromeBridge {
     val hasOpenTabs: Flow<Boolean>
     val hasOpenTabsNow: Boolean
     val isSearchCommitActiveNow: Boolean
+    val isPrivateSheetOpenNow: Boolean
+        get() = false
 
     fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean)
 

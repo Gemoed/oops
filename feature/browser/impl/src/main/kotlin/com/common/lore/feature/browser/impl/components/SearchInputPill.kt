@@ -92,7 +92,7 @@ internal data class PageOptionsPillActions(
 private enum class PillTrailingMode {
     PAGE_ACTIONS,
     CLEAR,
-    PRIVATE_TOGGLE,
+    IDLE_ACTIONS,
     NONE,
 }
 
@@ -113,6 +113,7 @@ internal fun SearchInputPill(
     enabled: Boolean = true,
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
+    onVoiceSearchClick: (() -> Unit)? = null,
 ) {
     val pillContainerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainerLow
@@ -151,10 +152,13 @@ internal fun SearchInputPill(
     val trailingMode = when {
         showPageActions -> PillTrailingMode.PAGE_ACTIONS
         state.text.isNotEmpty() -> PillTrailingMode.CLEAR
-        canTogglePrivate -> PillTrailingMode.PRIVATE_TOGGLE
+        canTogglePrivate || onVoiceSearchClick != null -> PillTrailingMode.IDLE_ACTIONS
         else -> PillTrailingMode.NONE
     }
-    val hasTrailingSlot = pageActions != null || state.text.isNotEmpty() || canTogglePrivate
+    val hasTrailingSlot = pageActions != null ||
+        state.text.isNotEmpty() ||
+        canTogglePrivate ||
+        onVoiceSearchClick != null
 
     TextField(
         state = state,
@@ -265,30 +269,52 @@ internal fun SearchInputPill(
                             }
                         }
 
-                        PillTrailingMode.PRIVATE_TOGGLE -> {
-                            val toggleIcon = if (isPrivate) LoreIcons.AnonymousFilled else LoreIcons.Anonymous
-                            val toggleDescription = stringResource(
-                                if (isPrivate) {
-                                    R.string.feature_browser_impl_private_toggle_on
-                                } else {
-                                    R.string.feature_browser_impl_private_toggle_off
-                                },
-                            )
-
-                            IconToggleButton(
-                                checked = isPrivate,
-                                onCheckedChange = { onTogglePrivateMode() },
+                        PillTrailingMode.IDLE_ACTIONS -> {
+                            Row(
                                 modifier = Modifier.padding(end = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    painter = painterResource(toggleIcon),
-                                    contentDescription = toggleDescription,
-                                    tint = if (isPrivate) {
-                                        MaterialTheme.colorScheme.primary
+                                if (onVoiceSearchClick != null) {
+                                    IconButton(onClick = onVoiceSearchClick) {
+                                        Icon(
+                                            painter = painterResource(LoreIcons.MicrophoneFilled),
+                                            contentDescription = stringResource(
+                                                R.string.feature_browser_impl_voice_search_cd,
+                                            ),
+                                        )
+                                    }
+                                }
+
+                                if (canTogglePrivate) {
+                                    val toggleIcon = if (isPrivate) {
+                                        LoreIcons.AnonymousFilled
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
+                                        LoreIcons.Anonymous
+                                    }
+                                    val toggleDescription = stringResource(
+                                        if (isPrivate) {
+                                            R.string.feature_browser_impl_private_toggle_on
+                                        } else {
+                                            R.string.feature_browser_impl_private_toggle_off
+                                        },
+                                    )
+
+                                    IconToggleButton(
+                                        checked = isPrivate,
+                                        onCheckedChange = { onTogglePrivateMode() },
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(toggleIcon),
+                                            contentDescription = toggleDescription,
+                                            tint = if (isPrivate) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
 

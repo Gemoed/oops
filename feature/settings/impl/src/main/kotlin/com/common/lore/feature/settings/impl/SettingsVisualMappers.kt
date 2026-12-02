@@ -35,6 +35,8 @@ internal object SettingsBadgeSeeds {
     val Search = Color(0xFF1976D2)
     val Appearance = Color(0xFF7B1FA2)
     val AppIcon = Color(0xFF5E35B1)
+    val Extensions = Color(0xFF00897B)
+    val Translations = Color(0xFF00796B)
     val Gestures = Color(0xFFC2185B)
     val TrackingProtection = Color(0xFF3949AB)
     val HttpsOnly = Color(0xFF1E88E5)
@@ -44,12 +46,15 @@ internal object SettingsBadgeSeeds {
     val AutoArchive = Color(0xFFE65100)
     val ClearBrowsingData = Color(0xFFC62828)
     val OpenLinksInApps = Color(0xFF455A64)
+    val DeveloperOptions = Color(0xFF546E7A)
 
     val all: List<Color> = listOf(
         DefaultBrowser,
         Search,
         Appearance,
         AppIcon,
+        Extensions,
+        Translations,
         Gestures,
         TrackingProtection,
         HttpsOnly,
@@ -59,6 +64,7 @@ internal object SettingsBadgeSeeds {
         AutoArchive,
         ClearBrowsingData,
         OpenLinksInApps,
+        DeveloperOptions,
     )
 }
 

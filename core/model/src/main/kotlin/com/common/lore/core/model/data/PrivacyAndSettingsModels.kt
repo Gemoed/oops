@@ -152,3 +152,12 @@ data class SitePermissionSettings(
     val persistentStorage: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
     val drmContent: GlobalPermissionPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
 )
+
+/**
+ * Cookie banner automatic handling mode matching Firefox for Android's GeckoView engine modes.
+ */
+enum class CookieBannerMode {
+    DISABLED,
+    REJECT_ALL,
+    REJECT_OR_ACCEPT,
+}

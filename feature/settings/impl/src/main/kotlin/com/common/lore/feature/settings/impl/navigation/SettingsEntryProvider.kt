@@ -27,6 +27,8 @@ import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.ArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
+import com.common.lore.feature.settings.api.CookieBannerSettingsNavKey
+import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
 import com.common.lore.feature.settings.api.GesturesSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
@@ -39,11 +41,15 @@ import com.common.lore.feature.settings.api.SitePermissionDetailNavKey
 import com.common.lore.feature.settings.api.SiteSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionInfoSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
+import com.common.lore.feature.settings.api.TranslationLanguagesNavKey
+import com.common.lore.feature.settings.api.TranslationNeverSitesNavKey
+import com.common.lore.feature.settings.api.TranslationSettingsNavKey
 import com.common.lore.feature.settings.impl.AppIconSettingsRoute
 import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
 import com.common.lore.feature.settings.impl.ArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
 import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
+import com.common.lore.feature.settings.impl.CookieBannerSettingsRoute
 import com.common.lore.feature.settings.impl.DohSettingsRoute
 import com.common.lore.feature.settings.impl.GesturesSettingsRoute
 import com.common.lore.feature.settings.impl.HttpsOnlySettingsRoute
@@ -57,6 +63,20 @@ import com.common.lore.feature.settings.impl.SitePermissionDetailRoute
 import com.common.lore.feature.settings.impl.SiteSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionInfoSettingsRoute
 import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
+import com.common.lore.feature.settings.impl.TranslationLanguagesRoute
+import com.common.lore.feature.settings.impl.TranslationNeverSitesRoute
+import com.common.lore.feature.settings.impl.TranslationSettingsRoute
+import com.common.lore.feature.settings.impl.TranslationSettingsViewModel
+import com.common.lore.feature.settings.impl.developer.DeveloperOptionsRoute
+
+@Composable
+private fun rememberSharedTranslationViewModel(
+    sharedViewModelStoreOwner: ViewModelStoreOwner?,
+): TranslationSettingsViewModel = if (sharedViewModelStoreOwner != null) {
+    hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner)
+} else {
+    hiltViewModel()
+}
 
 @Composable
 private fun rememberSharedSettingsViewModel(
@@ -126,6 +146,14 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onOpenLevelInfo = { level ->
                 onNavigateTo(TrackingProtectionInfoSettingsNavKey(level.name))
             },
+            onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<CookieBannerSettingsNavKey> {
+        CookieBannerSettingsRoute(
+            onNavigateBack = onNavigateBack,
             viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
@@ -206,6 +234,36 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         OpenLinksInAppsSettingsRoute(
             onNavigateBack = onNavigateBack,
             viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<DeveloperOptionsSettingsNavKey> {
+        DeveloperOptionsRoute(
+            onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<TranslationSettingsNavKey> {
+        TranslationSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenLanguages = { onNavigateTo(TranslationLanguagesNavKey) },
+            onOpenNeverSites = { onNavigateTo(TranslationNeverSitesNavKey) },
+            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<TranslationLanguagesNavKey> {
+        TranslationLanguagesRoute(
+            onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<TranslationNeverSitesNavKey> {
+        TranslationNeverSitesRoute(
+            onNavigateBack = onNavigateBack,
+            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
         )
     }
 }

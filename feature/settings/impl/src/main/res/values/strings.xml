@@ -275,4 +275,51 @@
     <string name="feature_settings_impl_open_links_always_desc">Open supported links directly in external apps</string>
     <string name="feature_settings_impl_open_links_never">Never</string>
     <string name="feature_settings_impl_open_links_never_desc">Keep links inside Lore without launching external apps</string>
+
+    <!-- Extensions & Developer Options -->
+    <string name="feature_settings_impl_extensions">Extensions</string>
+    <string name="feature_settings_impl_extensions_subtitle">Install and manage browser add-ons</string>
+    <string name="feature_settings_impl_developer_options">Developer options</string>
+    <string name="feature_settings_impl_developer_options_subtitle">Local extension packages and custom collections</string>
+    <string name="feature_settings_impl_developer_options_page_subtitle">Configure developer extension tools</string>
+    <string name="feature_settings_impl_install_extension_from_file">Install extension from file</string>
+    <string name="feature_settings_impl_install_extension_from_file_subtitle">Install a local .xpi or .zip extension package</string>
+    <string name="feature_settings_impl_custom_amo_collection">Custom extension collection</string>
+    <string name="feature_settings_impl_custom_amo_collection_subtitle">Use a custom addons.mozilla.org collection</string>
+    <string name="feature_settings_impl_custom_amo_collection_active">%1$s / %2$s</string>
+    <string name="feature_settings_impl_custom_amo_user_label">Collection user ID</string>
+    <string name="feature_settings_impl_custom_amo_name_label">Collection name</string>
+    <string name="feature_settings_impl_custom_amo_save">Save</string>
+    <string name="feature_settings_impl_custom_amo_clear">Reset to default</string>
+
+    <!-- Private Browsing Screenshot Blocking -->
+    <string name="feature_settings_impl_block_private_screenshots">Block screenshots in Private Browsing</string>
+    <string name="feature_settings_impl_block_private_screenshots_subtitle">Hide private tabs from screenshots, screen recordings, and app switchers</string>
+
+    <!-- Cookie Banner Reduction -->
+    <string name="feature_settings_impl_cookie_banner_title">Cookie banner reduction</string>
+    <string name="feature_settings_impl_cookie_banner_subtitle">Automatically dismiss cookie consent popups</string>
+    <string name="feature_settings_impl_cookie_banner_normal_section">Normal browsing</string>
+    <string name="feature_settings_impl_cookie_banner_private_section">Private browsing</string>
+    <string name="feature_settings_impl_cookie_banner_mode_disabled">Off</string>
+    <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Do not automatically handle cookie banners</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_all">Reject all</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_all_desc">Automatically reject non-essential cookies when supported</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept">Reject or accept</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject when possible, or accept banners that cannot be rejected</string>
+
+    <!-- On-Device Page Translation Settings -->
+    <string name="feature_settings_impl_translations_title">Translations</string>
+    <string name="feature_settings_impl_translations_subtitle">On-device page translation and language packs</string>
+    <string name="feature_settings_impl_translations_offer_popup">Offer to translate pages</string>
+    <string name="feature_settings_impl_translations_offer_popup_subtitle">Suggest translation when visiting pages in another language</string>
+    <string name="feature_settings_impl_translations_languages_title">Download languages</string>
+    <string name="feature_settings_impl_translations_languages_subtitle">Manage offline translation packs</string>
+    <string name="feature_settings_impl_translations_never_sites_title">Never translate these sites</string>
+    <string name="feature_settings_impl_translations_never_sites_subtitle">Manage sites excluded from translation</string>
+    <string name="feature_settings_impl_translations_never_sites_empty">No sites excluded from translation</string>
+    <string name="feature_settings_impl_translations_download_action">Download</string>
+    <string name="feature_settings_impl_translations_delete_action">Delete</string>
+    <string name="feature_settings_impl_translations_downloaded">Downloaded</string>
+    <string name="feature_settings_impl_translations_remove_site">Remove</string>
 </resources>

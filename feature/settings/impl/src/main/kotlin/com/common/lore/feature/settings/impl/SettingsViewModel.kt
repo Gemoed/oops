@@ -19,16 +19,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
+import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.ClearBrowsingDataUseCase
 import com.common.lore.core.domain.CustomSearchValidationResult
 import com.common.lore.core.domain.SearchEngineValidator
+import com.common.lore.core.domain.extensions.InstallExtensionUseCase
 import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -91,6 +94,8 @@ class SettingsViewModel @Inject constructor(
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
     private val appIconManager: AppIconManager? = null,
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val installExtensionUseCase: InstallExtensionUseCase? = null,
+    private val extensionRepository: ExtensionRepository? = null,
 ) : ViewModel() {
 
     private data class LocalSettingsState(
@@ -322,6 +327,27 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onToggleBlockPrivateScreenshots(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setBlockPrivateScreenshotsEnabled(enabled)
+        }
+    }
+
+    fun onSelectCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+    ) {
+        viewModelScope.launch {
+            userDataRepository.setCookieBannerModes(normalMode, privateMode)
+        }
+    }
+
+    fun onToggleTranslationOfferPopup(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setTranslationOfferPopupEnabled(enabled)
+        }
+    }
+
     fun onSelectOpenLinksInAppsMode(mode: OpenLinksInAppsMode) {
         viewModelScope.launch {
             userDataRepository.setOpenLinksInAppsMode(mode)
@@ -375,6 +401,26 @@ class SettingsViewModel @Inject constructor(
             localState.update {
                 it.copy(isDefaultBrowser = isDefault)
             }
+        }
+    }
+
+    fun onToggleDeveloperOptions(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setDeveloperOptionsEnabled(enabled)
+            extensionRepository?.invalidateCatalogCache()
+        }
+    }
+
+    fun onSaveCustomAmoCollection(user: String, collection: String) {
+        viewModelScope.launch {
+            userDataRepository.setCustomAmoCollection(user, collection)
+            extensionRepository?.invalidateCatalogCache()
+        }
+    }
+
+    fun onInstallExtensionFromUri(uriString: String) {
+        viewModelScope.launch {
+            installExtensionUseCase?.fromContentUri(uriString)
         }
     }
 

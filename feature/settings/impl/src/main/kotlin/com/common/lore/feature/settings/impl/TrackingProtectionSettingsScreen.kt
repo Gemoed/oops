@@ -56,6 +56,7 @@ import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 internal fun TrackingProtectionSettingsRoute(
     onNavigateBack: () -> Unit,
     onOpenLevelInfo: (TrackingProtectionLevel) -> Unit,
+    onOpenCookieBannerSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -66,6 +67,8 @@ internal fun TrackingProtectionSettingsRoute(
         onNavigateBack = onNavigateBack,
         onSelectTrackingProtectionLevel = viewModel::onSelectTrackingProtectionLevel,
         onToggleGlobalPrivacyControl = viewModel::onToggleGlobalPrivacyControl,
+        onToggleBlockPrivateScreenshots = viewModel::onToggleBlockPrivateScreenshots,
+        onOpenCookieBannerSettings = onOpenCookieBannerSettings,
         onOpenLevelInfo = onOpenLevelInfo,
         modifier = modifier,
     )
@@ -78,6 +81,8 @@ internal fun TrackingProtectionSettingsScreen(
     onNavigateBack: () -> Unit,
     onSelectTrackingProtectionLevel: (TrackingProtectionLevel) -> Unit,
     onToggleGlobalPrivacyControl: (Boolean) -> Unit = {},
+    onToggleBlockPrivateScreenshots: (Boolean) -> Unit = {},
+    onOpenCookieBannerSettings: () -> Unit = {},
     onOpenLevelInfo: (TrackingProtectionLevel) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -210,6 +215,42 @@ internal fun TrackingProtectionSettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_gpc_title))
                             }
+                        }
+                    }
+
+                    item(key = "segment-cookie-banner") {
+                        SegmentedListItem(
+                            onClick = onOpenCookieBannerSettings,
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = itemColors,
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(uiState.userData.cookieBannerModeNormal.labelRes()))
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_cookie_banner_title))
+                        }
+                    }
+
+                    item(key = "segment-private-screenshots") {
+                        SegmentedListItem(
+                            onClick = {
+                                onToggleBlockPrivateScreenshots(!uiState.userData.blockPrivateScreenshotsEnabled)
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = itemColors,
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(R.string.feature_settings_impl_block_private_screenshots_subtitle))
+                            },
+                            trailingContent = {
+                                SettingsSwitch(
+                                    checked = uiState.userData.blockPrivateScreenshotsEnabled,
+                                    onCheckedChange = onToggleBlockPrivateScreenshots,
+                                )
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_block_private_screenshots))
                         }
                     }
                 }

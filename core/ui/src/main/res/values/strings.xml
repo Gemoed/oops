@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="core_ui_ext_perm_all_urls">Access your data for all websites</string>
+    <string name="core_ui_ext_perm_site_access">Access your data for %1$s</string>
+    <string name="core_ui_ext_perm_sites_for_domain">sites in the %1$s domain</string>
+    <string name="core_ui_ext_perm_bookmarks">Read and modify bookmarks</string>
+    <string name="core_ui_ext_perm_browser_settings">Read and modify browser settings</string>
+    <string name="core_ui_ext_perm_browsing_data">Clear recent browsing history, cookies, and related data</string>
+    <string name="core_ui_ext_perm_clipboard_read">Get data from the clipboard</string>
+    <string name="core_ui_ext_perm_clipboard_write">Input data to the clipboard</string>
+    <string name="core_ui_ext_perm_declarative_net_request">Block content on any page you visit</string>
+    <string name="core_ui_ext_perm_declarative_net_request_feedback">Read your browsing history</string>
+    <string name="core_ui_ext_perm_downloads">Download files and read and modify the browser\'s download history</string>
+    <string name="core_ui_ext_perm_downloads_open">Open files downloaded to your device</string>
+    <string name="core_ui_ext_perm_find">Read the text of all open tabs</string>
+    <string name="core_ui_ext_perm_geolocation">Access your location</string>
+    <string name="core_ui_ext_perm_history">Access browsing history</string>
+    <string name="core_ui_ext_perm_management">Monitor extension usage and manage themes</string>
+    <string name="core_ui_ext_perm_native_messaging">Exchange messages with programs other than Lore</string>
+    <string name="core_ui_ext_perm_notifications">Display notifications to you</string>
+    <string name="core_ui_ext_perm_pkcs11">Provide cryptographic authentication services</string>
+    <string name="core_ui_ext_perm_privacy">Read and modify privacy settings</string>
+    <string name="core_ui_ext_perm_proxy">Control browser proxy settings</string>
+    <string name="core_ui_ext_perm_sessions">Access recently closed tabs</string>
+    <string name="core_ui_ext_perm_tabs">Access browser tabs</string>
+    <string name="core_ui_ext_perm_top_sites">Access browsing history</string>
+    <string name="core_ui_ext_perm_unlimited_storage">Store unlimited amount of client-side data</string>
+    <string name="core_ui_ext_perm_user_scripts">Allow unverified third-party scripts to access your data</string>
+    <string name="core_ui_ext_perm_web_navigation">Access browser activity during navigation</string>
+    <string name="core_ui_ext_perm_web_request">Monitor and modify network requests</string>
+
+    <!-- Data collection permissions -->
+    <string name="core_ui_ext_data_none">No data collection required</string>
+    <string name="core_ui_ext_data_authentication_info">Authentication information</string>
+    <string name="core_ui_ext_data_bookmarks_info">Bookmarks</string>
+    <string name="core_ui_ext_data_browsing_activity">Browsing activity</string>
+    <string name="core_ui_ext_data_financial_and_payment_info">Financial and payment information</string>
+    <string name="core_ui_ext_data_health_info">Health information</string>
+    <string name="core_ui_ext_data_location_info">Location information</string>
+    <string name="core_ui_ext_data_personal_communications">Personal communications</string>
+    <string name="core_ui_ext_data_personally_identifying_info">Personally identifying information</string>
+    <string name="core_ui_ext_data_search_terms">Search terms</string>
+    <string name="core_ui_ext_data_technical_and_interaction">Technical and interaction data</string>
+    <string name="core_ui_ext_data_website_activity">Website activity</string>
+    <string name="core_ui_ext_data_website_content">Website content</string>
+</resources>

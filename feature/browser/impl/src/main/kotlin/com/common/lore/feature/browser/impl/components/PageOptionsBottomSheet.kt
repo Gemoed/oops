@@ -83,10 +83,13 @@ import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.data.Extension
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
@@ -128,6 +131,10 @@ internal fun PageOptionsBottomSheet(
     onOpenBookmarks: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    siteSecurityInfo: SiteSecurityInfo? = null,
+    onOpenSiteSecurity: () -> Unit = {},
+    onOpenTranslatePage: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
     onResetZoom: () -> Unit = {},
@@ -144,6 +151,14 @@ internal fun PageOptionsBottomSheet(
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
+    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
+    onEnsureExtensionCatalogLoaded: () -> Unit = {},
+    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
+    onOpenInstalledExtension: (String) -> Unit = {},
+    onOpenExtensionDetails: (String) -> Unit = {},
+    onQuickInstallExtension: (Extension) -> Unit = {},
+    onOpenManageExtensions: () -> Unit = {},
+    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val containerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceDim
@@ -354,6 +369,18 @@ internal fun PageOptionsBottomSheet(
                     onZoomIn = onZoomIn,
                     onResetZoom = onResetZoom,
                     onToggleDesktopMode = onToggleDesktopMode,
+                    siteSecurityInfo = siteSecurityInfo,
+                    onOpenSiteSecurity = onOpenSiteSecurity,
+                    onOpenTranslatePage = onOpenTranslatePage,
+                    onOpenDownloads = onOpenDownloads,
+                    extensionsStateFlow = extensionsStateFlow,
+                    onEnsureExtensionCatalogLoaded = onEnsureExtensionCatalogLoaded,
+                    onTriggerExtensionAction = onTriggerExtensionAction,
+                    onOpenInstalledExtension = onOpenInstalledExtension,
+                    onOpenExtensionDetails = onOpenExtensionDetails,
+                    onQuickInstallExtension = onQuickInstallExtension,
+                    onOpenManageExtensions = onOpenManageExtensions,
+                    onOpenDiscoverExtensions = onOpenDiscoverExtensions,
                 )
             }
         }

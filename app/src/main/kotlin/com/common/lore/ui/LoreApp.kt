@@ -83,6 +83,14 @@ import com.common.lore.feature.browser.api.navigateToBrowser
 import com.common.lore.feature.browser.impl.navigation.BrowserChromeOverlay
 import com.common.lore.feature.browser.impl.navigation.browserEntry
 import com.common.lore.feature.browser.impl.navigation.rememberBrowserChromeBridge
+import com.common.lore.feature.downloads.api.DownloadsNavKey
+import com.common.lore.feature.downloads.api.navigateToDownloads
+import com.common.lore.feature.downloads.impl.navigation.downloadsEntry
+import com.common.lore.feature.extensions.api.ExtensionsDestinationNavKey
+import com.common.lore.feature.extensions.api.navigateToExtensionDetails
+import com.common.lore.feature.extensions.api.navigateToExtensions
+import com.common.lore.feature.extensions.api.navigateToInstalledExtension
+import com.common.lore.feature.extensions.impl.navigation.extensionEntries
 import com.common.lore.feature.history.api.BookmarksNavKey
 import com.common.lore.feature.history.api.HistoryNavKey
 import com.common.lore.feature.history.api.navigateToBookmarks
@@ -95,6 +103,8 @@ import com.common.lore.feature.settings.impl.navigation.settingsEntries
 import com.common.lore.feature.tabs.api.TabsNavKey
 import com.common.lore.feature.tabs.api.navigateToTabs
 import com.common.lore.feature.tabs.impl.navigation.tabsEntry
+import com.common.lore.ui.extensions.ExtensionHostViewModel
+import com.common.lore.ui.extensions.ExtensionOverlayHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -126,6 +136,8 @@ fun LoreApp(
     appState: LoreAppState,
     modifier: Modifier = Modifier,
     externalLinkOpenedEvents: Flow<Unit> = emptyFlow(),
+    privateScreenshotAttemptEvents: Flow<Unit> = emptyFlow(),
+    onPrivateSurfaceVisibilityChanged: (Boolean) -> Unit = {},
     startupUserData: UserData? = null,
     hasExternalViewIntentOnLaunch: Boolean = false,
 ) {
@@ -133,8 +145,10 @@ fun LoreApp(
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val notConnectedMessage = stringResource(R.string.not_connected)
+        val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
         val chromeBridge = rememberBrowserChromeBridge()
         val settingsViewModelStoreOwner = LocalViewModelStoreOwner.current
+        val extensionHostViewModel: ExtensionHostViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
 
         LaunchedEffect(Unit) {
             withContext(Dispatchers.Default) {
@@ -179,9 +193,9 @@ fun LoreApp(
             onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
         val currentKey = appState.navigationState.currentKey
-        val isSettingsKey = currentKey is SettingsDestinationNavKey
+        val isSettingsKey = currentKey is SettingsDestinationNavKey || currentKey is ExtensionsDestinationNavKey
         val nonSettingsCurrentKey = appState.navigationState.currentSubStack
-            .lastOrNull { it !is SettingsDestinationNavKey }
+            .lastOrNull { it !is SettingsDestinationNavKey && it !is ExtensionsDestinationNavKey }
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
@@ -190,6 +204,11 @@ fun LoreApp(
             isLifecycleResumed
         SideEffect {
             fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
+            onPrivateSurfaceVisibilityChanged(
+                (isBrowserRoute || isTabSwitcherRoute) &&
+                    !isSettingsKey &&
+                    chromeBridge.isPrivateSheetOpenNow,
+            )
         }
         val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
@@ -229,6 +248,16 @@ fun LoreApp(
                 snackbarHostState.showSnackbar(
                     message = notConnectedMessage,
                     duration = Indefinite,
+                )
+            }
+        }
+
+        LaunchedEffect(privateScreenshotAttemptEvents, privateScreenshotBlockedMessage) {
+            privateScreenshotAttemptEvents.collect {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    message = privateScreenshotBlockedMessage,
+                    duration = SnackbarDuration.Short,
                 )
             }
         }
@@ -331,6 +360,14 @@ fun LoreApp(
                                     },
                                     onShowSnackbar = showSnackbar,
                                 )
+                                downloadsEntry(
+                                    onNavigateBack = {
+                                        if (appState.navigationState.currentKey == DownloadsNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onShowSnackbar = showSnackbar,
+                                )
                                 settingsEntries(
                                     onNavigateTo = appState.navigator::navigate,
                                     onNavigateBack = {
@@ -341,19 +378,32 @@ fun LoreApp(
                                     onShowSnackbar = showSnackbar,
                                     sharedViewModelStoreOwner = settingsViewModelStoreOwner,
                                 )
+                                extensionEntries(
+                                    navigator = appState.navigator,
+                                    onOpenUrlInNewTab = { url ->
+                                        chromeBridge.dismissSearchSheet()
+                                        extensionHostViewModel.openUrlInNewTab(url)
+                                        appState.navigator.navigateToBrowser()
+                                    },
+                                    onShowSnackbar = showSnackbar,
+                                )
                             }
                         }
 
                         val keyedEntries = appState.navigationState.toKeyedEntries(entryProvider)
                         val baseEntries = remember(keyedEntries) {
                             keyedEntries
-                                .filterNot { (key, _) -> key is SettingsDestinationNavKey }
+                                .filterNot { (key, _) ->
+                                    key is SettingsDestinationNavKey || key is ExtensionsDestinationNavKey
+                                }
                                 .map { it.second }
                                 .toMutableStateList()
                         }
                         val settingsEntries = remember(keyedEntries) {
                             keyedEntries
-                                .filter { (key, _) -> key is SettingsDestinationNavKey }
+                                .filter { (key, _) ->
+                                    key is SettingsDestinationNavKey || key is ExtensionsDestinationNavKey
+                                }
                                 .map { it.second }
                                 .toMutableStateList()
                         }
@@ -396,6 +446,15 @@ fun LoreApp(
                             },
                             onOpenHistory = { appState.navigator.navigateToHistory() },
                             onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
+                            onOpenDownloads = { appState.navigator.navigateToDownloads() },
+                            onOpenExtensions = { appState.navigator.navigateToExtensions() },
+                            onOpenInstalledExtension = { appState.navigator.navigateToInstalledExtension(it) },
+                            onOpenExtensionDetails = { appState.navigator.navigateToExtensionDetails(it) },
+                            onOpenUrlInNewTab = { url ->
+                                chromeBridge.dismissSearchSheet()
+                                extensionHostViewModel.openUrlInNewTab(url)
+                                appState.navigator.navigateToBrowser()
+                            },
                             onShowSnackbar = { message -> showSnackbar(message, null) },
                         )
 
@@ -480,6 +539,13 @@ fun LoreApp(
                                 }
                             }
                         }
+
+                        ExtensionOverlayHost(
+                            navigator = appState.navigator,
+                            currentKey = currentKey,
+                            onDismissSearchSheet = chromeBridge::dismissSearchSheet,
+                            viewModel = extensionHostViewModel,
+                        )
                     }
                 }
             }

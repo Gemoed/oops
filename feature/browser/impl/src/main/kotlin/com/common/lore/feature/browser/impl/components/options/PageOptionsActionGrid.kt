@@ -41,8 +41,14 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ConnectionSecurityState
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.data.Extension
 import com.common.lore.feature.browser.impl.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -59,6 +65,18 @@ internal fun PageOptionsActionGrid(
     onResetZoom: () -> Unit,
     onToggleDesktopMode: () -> Unit,
     modifier: Modifier = Modifier,
+    siteSecurityInfo: SiteSecurityInfo? = null,
+    onOpenSiteSecurity: () -> Unit = {},
+    onOpenTranslatePage: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
+    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
+    onEnsureExtensionCatalogLoaded: () -> Unit = {},
+    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
+    onOpenInstalledExtension: (String) -> Unit = {},
+    onOpenExtensionDetails: (String) -> Unit = {},
+    onQuickInstallExtension: (Extension) -> Unit = {},
+    onOpenManageExtensions: () -> Unit = {},
+    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val tileColors = ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -143,11 +161,54 @@ internal fun PageOptionsActionGrid(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
+            val securityIcon = when (siteSecurityInfo?.securityState) {
+                ConnectionSecurityState.SECURE_VERIFIED,
+                ConnectionSecurityState.SECURE_IDENTIFIED,
+                -> LoreIcons.LockFilled
+
+                ConnectionSecurityState.INSECURE,
+                ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION,
+                -> LoreIcons.Unlocked
+
+                else -> if (session.isSecure) LoreIcons.LockFilled else LoreIcons.CircleInfoFilled
+            }
+            val securitySubtitleRes = when (siteSecurityInfo?.securityState) {
+                ConnectionSecurityState.SECURE_VERIFIED,
+                ConnectionSecurityState.SECURE_IDENTIFIED,
+                -> R.string.feature_browser_impl_security_connection_secure
+
+                ConnectionSecurityState.INSECURE -> R.string.feature_browser_impl_security_connection_insecure
+
+                ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION -> R.string.feature_browser_impl_security_connection_warning
+
+                ConnectionSecurityState.INTERNAL -> R.string.feature_browser_impl_security_connection_internal
+
+                null -> if (session.isSecure) {
+                    R.string.feature_browser_impl_security_connection_secure
+                } else {
+                    R.string.feature_browser_impl_security_connection_insecure
+                }
+            }
+            SegmentedShortcutRow(
+                icon = securityIcon,
+                label = stringResource(R.string.feature_browser_impl_security_row_title),
+                index = 0,
+                count = 5,
+                colors = rowItemColors,
+                enabled = hasActivePage,
+                selected = false,
+                supportingContent = {
+                    if (hasActivePage) {
+                        Text(text = stringResource(securitySubtitleRes))
+                    }
+                },
+                onClick = onOpenSiteSecurity,
+            )
             SegmentedShortcutRow(
                 icon = LoreIcons.ArrowsZoom,
                 label = stringResource(R.string.feature_browser_impl_menu_zoom),
-                index = 0,
-                count = 2,
+                index = 1,
+                count = 5,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.zoomLevel != 100,
@@ -183,8 +244,8 @@ internal fun PageOptionsActionGrid(
             SegmentedShortcutRow(
                 icon = LoreIcons.StudioDisplay,
                 label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
-                index = 1,
-                count = 2,
+                index = 2,
+                count = 5,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.isDesktopMode,
@@ -211,7 +272,39 @@ internal fun PageOptionsActionGrid(
                 },
                 onClick = onToggleDesktopMode,
             )
+            SegmentedShortcutRow(
+                icon = LoreIcons.Translate,
+                label = stringResource(R.string.feature_browser_impl_menu_translate),
+                index = 3,
+                count = 5,
+                colors = rowItemColors,
+                enabled = hasActivePage,
+                selected = false,
+                onClick = onOpenTranslatePage,
+            )
+            SegmentedShortcutRow(
+                icon = LoreIcons.DownloadFilled,
+                label = stringResource(R.string.feature_browser_impl_menu_downloads),
+                index = 4,
+                count = 5,
+                colors = rowItemColors,
+                enabled = true,
+                selected = false,
+                onClick = onOpenDownloads,
+            )
         }
+
+        PageOptionsExtensionsSection(
+            extensionsStateFlow = extensionsStateFlow,
+            rowItemColors = rowItemColors,
+            onEnsureCatalogLoaded = onEnsureExtensionCatalogLoaded,
+            onTriggerAction = onTriggerExtensionAction,
+            onOpenInstalledExtension = onOpenInstalledExtension,
+            onOpenExtensionDetails = onOpenExtensionDetails,
+            onQuickInstallExtension = onQuickInstallExtension,
+            onOpenManageExtensions = onOpenManageExtensions,
+            onOpenDiscoverExtensions = onOpenDiscoverExtensions,
+        )
 
         Spacer(modifier = Modifier.height(8.dp + navBarBottomPadding))
     }

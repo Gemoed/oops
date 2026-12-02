@@ -23,13 +23,19 @@ import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.domain.CleanLinkUrlUseCase
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.domain.extensions.InstallExtensionUseCase
+import com.common.lore.core.domain.extensions.ObserveExtensionsOverviewUseCase
+import com.common.lore.core.domain.extensions.ObservePageOptionsExtensionsUseCase
+import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.data.Extension
 import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +65,10 @@ class BrowserViewModel private constructor(
     private val recentSearchRepository: RecentSearchRepository,
     userDataRepository: UserDataRepository,
     private val clipboardRepository: ClipboardRepository?,
+    private val observePageOptionsExtensions: ObservePageOptionsExtensionsUseCase?,
+    private val observeExtensionsOverview: ObserveExtensionsOverviewUseCase?,
+    private val installExtensionUseCase: InstallExtensionUseCase?,
+    private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     @Suppress("UNUSED_PARAMETER") diMarker: Boolean,
 ) : ViewModel() {
 
@@ -73,6 +83,10 @@ class BrowserViewModel private constructor(
         recentSearchRepository: RecentSearchRepository,
         userDataRepository: UserDataRepository,
         clipboardRepository: ClipboardRepository,
+        observePageOptionsExtensions: ObservePageOptionsExtensionsUseCase,
+        observeExtensionsOverview: ObserveExtensionsOverviewUseCase,
+        installExtensionUseCase: InstallExtensionUseCase,
+        cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     ) : this(
         controller = controller,
         resolveNavigationInput = resolveNavigationInput,
@@ -83,6 +97,10 @@ class BrowserViewModel private constructor(
         recentSearchRepository = recentSearchRepository,
         userDataRepository = userDataRepository,
         clipboardRepository = clipboardRepository,
+        observePageOptionsExtensions = observePageOptionsExtensions,
+        observeExtensionsOverview = observeExtensionsOverview,
+        installExtensionUseCase = installExtensionUseCase,
+        cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         diMarker = true,
     )
 
@@ -105,6 +123,10 @@ class BrowserViewModel private constructor(
         recentSearchRepository = recentSearchRepository,
         userDataRepository = userDataRepository,
         clipboardRepository = null,
+        observePageOptionsExtensions = null,
+        observeExtensionsOverview = null,
+        installExtensionUseCase = null,
+        cleanLinkUrlUseCase = CleanLinkUrlUseCase(),
         diMarker = false,
     )
 
@@ -116,6 +138,46 @@ class BrowserViewModel private constructor(
     val activeProgressState: StateFlow<ActiveTabProgressState> = controller.activeProgressState
     val externalUriEvents: Flow<BrowserExternalUriEvent> = controller.externalUriEvents
     val userMessages: Flow<String> = controller.userMessages
+    internal val siteSecurityCoordinator = SiteSecurityActionCoordinator(
+        controller = controller,
+        scope = viewModelScope,
+        onDismissPageOptions = { isPageOptionsOpen.value = false },
+    )
+    internal val contextMenuCoordinator = ContextMenuActionCoordinator(
+        controller = controller,
+        clipboardRepository = clipboardRepository,
+        cleanLinkUrlUseCase = cleanLinkUrlUseCase,
+        scope = viewModelScope,
+    )
+    internal val translationCoordinator = TranslationActionCoordinator(
+        controller = controller,
+        onDismissPageOptions = { isPageOptionsOpen.value = false },
+    )
+
+    val pageOptionsExtensionsState: StateFlow<PageOptionsExtensionsState> = (
+        observePageOptionsExtensions?.invoke(
+            controller.activeNavigationState.map { it.isPrivate }.distinctUntilChanged(),
+        ) ?: kotlinx.coroutines.flow.flowOf(PageOptionsExtensionsState())
+        ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = PageOptionsExtensionsState(),
+    )
+
+    fun onTriggerExtensionAction(extensionId: String, isPageAction: Boolean) {
+        observePageOptionsExtensions?.triggerAction(extensionId, isPageAction)
+    }
+
+    fun onQuickInstallExtension(extension: Extension) {
+        installExtensionUseCase?.fromCatalog(extension)
+    }
+
+    fun onEnsureExtensionCatalogLoaded() {
+        val overview = observeExtensionsOverview ?: return
+        viewModelScope.launch {
+            overview.refreshCatalog(allowCache = true)
+        }
+    }
 
     private val isCurrentPageBookmarkedFlow = controller.activeNavigationState
         .map { it.url }

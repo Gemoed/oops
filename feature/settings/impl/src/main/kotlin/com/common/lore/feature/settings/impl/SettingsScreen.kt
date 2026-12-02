@@ -52,11 +52,13 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.UserData
 import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.feature.extensions.api.ExtensionsNavKey
 import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
 import com.common.lore.feature.settings.api.ArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
+import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
 import com.common.lore.feature.settings.api.GesturesSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
@@ -64,6 +66,7 @@ import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SiteSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
+import com.common.lore.feature.settings.api.TranslationSettingsNavKey
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
@@ -208,7 +211,7 @@ internal fun SettingsScreen(
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(AppearanceSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -232,7 +235,7 @@ internal fun SettingsScreen(
 
                             SegmentedListItem(
                                 onClick = { onNavigateTo(AppIconSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -251,7 +254,7 @@ internal fun SettingsScreen(
 
                             SegmentedListItem(
                                 onClick = { onNavigateTo(GesturesSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -266,6 +269,42 @@ internal fun SettingsScreen(
                                 },
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_gestures))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(ExtensionsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                leadingContent = {
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.PuzzleFilled,
+                                        seedColor = SettingsBadgeSeeds.Extensions,
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_extensions_subtitle))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_extensions))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(TranslationSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                leadingContent = {
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.Translate,
+                                        seedColor = SettingsBadgeSeeds.Translations,
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_translations_subtitle))
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_translations_title))
                             }
                         }
                     }
@@ -421,7 +460,7 @@ internal fun SettingsScreen(
                         ) {
                             SegmentedListItem(
                                 onClick = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
                                 leadingContent = {
@@ -435,6 +474,28 @@ internal fun SettingsScreen(
                                 },
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_open_links_in_apps))
+                            }
+
+                            SegmentedListItem(
+                                onClick = { onNavigateTo(DeveloperOptionsSettingsNavKey) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                leadingContent = {
+                                    SettingsIconBadge(
+                                        iconRes = LoreIcons.SettingsGearFilled,
+                                        seedColor = SettingsBadgeSeeds.DeveloperOptions,
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_developer_options_subtitle,
+                                        ),
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_developer_options))
                             }
                         }
                     }

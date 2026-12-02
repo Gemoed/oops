@@ -26,6 +26,7 @@ import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.ExtensionController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
@@ -62,6 +63,9 @@ class LoreApplication :
     lateinit var browserController: BrowserController
 
     @Inject
+    lateinit var extensionController: ExtensionController
+
+    @Inject
     lateinit var userDataRepository: UserDataRepository
 
     @Inject
@@ -84,6 +88,7 @@ class LoreApplication :
         setStrictModePolicy()
         tabSessionSynchronizer.startObserving()
         browserController.warmUp()
+        extensionController.initialize()
 
         visualCompletenessQueue.runIfReadyOrQueue {
             Sync.initialize(context = this)

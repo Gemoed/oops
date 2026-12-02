@@ -50,6 +50,12 @@ data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
 
 /**
+ * Navigation 3 destination key for the Cookie Banner Reduction settings sub-page.
+ */
+@Serializable
+data object CookieBannerSettingsNavKey : SettingsDestinationNavKey
+
+/**
  * Navigation 3 destination key for the blocked content details sub-page of a tracking protection level.
  */
 @Serializable
@@ -130,6 +136,30 @@ data class SitePermissionDetailNavKey(
  */
 @Serializable
 data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for developer extension options.
+ */
+@Serializable
+data object DeveloperOptionsSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for root on-device translation settings.
+ */
+@Serializable
+data object TranslationSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for downloadable translation language models.
+ */
+@Serializable
+data object TranslationLanguagesNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for never-translate sites management.
+ */
+@Serializable
+data object TranslationNeverSitesNavKey : SettingsDestinationNavKey
 
 /**
  * Navigates to the root browser settings destination.
