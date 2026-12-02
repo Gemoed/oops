@@ -20,10 +20,14 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.common.lore.core.database.dao.BookmarkDao
+import com.common.lore.core.database.dao.DownloadDao
+import com.common.lore.core.database.dao.ExtensionUpdateAttemptDao
 import com.common.lore.core.database.dao.HistoryDao
 import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.dao.TabDao
 import com.common.lore.core.database.model.BookmarkEntity
+import com.common.lore.core.database.model.DownloadEntity
+import com.common.lore.core.database.model.ExtensionUpdateAttemptEntity
 import com.common.lore.core.database.model.HistoryEntity
 import com.common.lore.core.database.model.RecentSearchEntity
 import com.common.lore.core.database.model.TabEntity
@@ -34,8 +38,10 @@ import com.common.lore.core.database.model.TabEntity
         HistoryEntity::class,
         BookmarkEntity::class,
         RecentSearchEntity::class,
+        ExtensionUpdateAttemptEntity::class,
+        DownloadEntity::class,
     ],
-    version = 3,
+    version = 5,
     exportSchema = true,
 )
 internal abstract class LoreDatabase : RoomDatabase() {
@@ -43,6 +49,8 @@ internal abstract class LoreDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun recentSearchDao(): RecentSearchDao
+    abstract fun extensionUpdateAttemptDao(): ExtensionUpdateAttemptDao
+    abstract fun downloadDao(): DownloadDao
 }
 
 internal object LoreDatabaseMigrations {
@@ -96,6 +104,51 @@ internal object LoreDatabaseMigrations {
                     PRIMARY KEY(`query`)
                 )
                 """.trimIndent(),
+            )
+        }
+    }
+
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `extension_update_attempts` (
+                    `extension_id` TEXT NOT NULL,
+                    `attempt_epoch_ms` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `error_message` TEXT,
+                    PRIMARY KEY(`extension_id`)
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `downloads` (
+                    `id` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `url` TEXT NOT NULL,
+                    `mime_type` TEXT,
+                    `destination_uri` TEXT,
+                    `partial_file_path` TEXT,
+                    `bytes_downloaded` INTEGER NOT NULL,
+                    `total_bytes` INTEGER,
+                    `etag` TEXT,
+                    `supports_ranges` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `failure_reason` TEXT,
+                    `created_at_epoch_ms` INTEGER NOT NULL,
+                    `updated_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_downloads_created_at_epoch_ms` ON `downloads` (`created_at_epoch_ms`)",
             )
         }
     }

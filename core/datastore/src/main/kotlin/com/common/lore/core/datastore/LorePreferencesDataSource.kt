@@ -20,6 +20,7 @@ import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -285,6 +286,45 @@ class LorePreferencesDataSource @Inject constructor(
                     ConfigurableSitePermission.DRM_CONTENT -> siteDrmPolicy = protoPolicy
                 }
             }
+        }
+    }
+
+    suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { developerOptionsEnabled = enabled }
+        }
+    }
+
+    suspend fun setCustomAmoCollection(user: String, collection: String) {
+        userPreferences.updateData {
+            it.copy {
+                customAmoUser = user.trim()
+                customAmoCollection = collection.trim()
+            }
+        }
+    }
+
+    suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { blockPrivateScreenshotsEnabled = enabled }
+        }
+    }
+
+    suspend fun setCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+    ) {
+        userPreferences.updateData {
+            it.copy {
+                cookieBannerModeNormal = normalMode.toProto()
+                cookieBannerModePrivate = privateMode.toProto()
+            }
+        }
+    }
+
+    suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { translationOfferPopupEnabled = enabled }
         }
     }
 }

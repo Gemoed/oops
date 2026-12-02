@@ -41,6 +41,8 @@ internal object DatabaseModule {
         .addMigrations(
             LoreDatabaseMigrations.MIGRATION_1_2,
             LoreDatabaseMigrations.MIGRATION_2_3,
+            LoreDatabaseMigrations.MIGRATION_3_4,
+            LoreDatabaseMigrations.MIGRATION_4_5,
         )
         .build()
 }

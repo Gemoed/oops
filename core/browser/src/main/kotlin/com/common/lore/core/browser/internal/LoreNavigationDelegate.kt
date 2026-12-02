@@ -68,6 +68,7 @@ internal class LoreNavigationDelegate(
             controller.clearFinderForTab(tabId)
             controller.emitVisitedPageIfNormal(tabId, url, "")
         }
+        controller.onLocationSecurityUpdated(tabId, url, perms)
     }
 
     override fun onLoadRequest(

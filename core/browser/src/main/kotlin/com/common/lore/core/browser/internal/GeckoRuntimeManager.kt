@@ -16,6 +16,7 @@
 package com.common.lore.core.browser.internal
 
 import android.content.Context
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.mozilla.geckoview.GeckoRuntime
@@ -38,11 +39,18 @@ internal class GeckoRuntimeManager @Inject constructor(
             runtime?.let { return it }
             val settings = GeckoRuntimeSettings.Builder()
                 .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
+                .extensionsProcessEnabled(true)
+                .extensionsWebAPIEnabled(true)
                 .build()
 
             GeckoRuntime.create(context, settings).also { created ->
                 TrackingProtectionMapper.applyToRuntime(
                     level = TrackingProtectionLevel.STANDARD,
+                    contentBlocking = created.settings.contentBlocking,
+                )
+                RuntimeSettingsMapper.applyCookieBannerModes(
+                    normalMode = CookieBannerMode.REJECT_ALL,
+                    privateMode = CookieBannerMode.REJECT_ALL,
                     contentBlocking = created.settings.contentBlocking,
                 )
                 runtime = created

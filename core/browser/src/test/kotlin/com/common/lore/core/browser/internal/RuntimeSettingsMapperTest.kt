@@ -15,32 +15,30 @@
  */
 package com.common.lore.core.browser.internal
 
-import com.common.lore.core.model.data.DohProtectionLevel
-import com.common.lore.core.model.data.HttpsOnlyMode
+import com.common.lore.core.model.data.CookieBannerMode
+import com.common.lore.core.model.data.UserData
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
-import org.mozilla.geckoview.GeckoRuntimeSettings
-import kotlin.test.assertEquals
+import org.mozilla.geckoview.ContentBlocking
 
 class RuntimeSettingsMapperTest {
 
     @Test
-    fun `mapHttpsOnlyMode maps all modes to GeckoRuntimeSettings constants`() {
-        assertEquals(GeckoRuntimeSettings.ALLOW_ALL, RuntimeSettingsMapper.mapHttpsOnlyMode(HttpsOnlyMode.OFF))
-        assertEquals(GeckoRuntimeSettings.HTTPS_ONLY, RuntimeSettingsMapper.mapHttpsOnlyMode(HttpsOnlyMode.ALL_TABS))
-        assertEquals(
-            GeckoRuntimeSettings.HTTPS_ONLY_PRIVATE,
-            RuntimeSettingsMapper.mapHttpsOnlyMode(HttpsOnlyMode.PRIVATE_TABS),
-        )
+    fun `mapCookieBannerMode maps all modes to GeckoView CookieBannerMode`() {
+        assertThat(RuntimeSettingsMapper.mapCookieBannerMode(CookieBannerMode.DISABLED))
+            .isEqualTo(ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_DISABLED)
+        assertThat(RuntimeSettingsMapper.mapCookieBannerMode(CookieBannerMode.REJECT_ALL))
+            .isEqualTo(ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT)
+        assertThat(RuntimeSettingsMapper.mapCookieBannerMode(CookieBannerMode.REJECT_OR_ACCEPT))
+            .isEqualTo(ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT_OR_ACCEPT)
     }
 
     @Test
-    fun `mapDohMode maps all protection levels to GeckoRuntimeSettings TRR constants`() {
-        assertEquals(GeckoRuntimeSettings.TRR_MODE_OFF, RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.DEFAULT))
-        assertEquals(
-            GeckoRuntimeSettings.TRR_MODE_FIRST,
-            RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.INCREASED),
-        )
-        assertEquals(GeckoRuntimeSettings.TRR_MODE_ONLY, RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.MAX))
-        assertEquals(GeckoRuntimeSettings.TRR_MODE_DISABLED, RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.OFF))
+    fun `UserData defaults to REJECT_ALL cookie banner modes and private screenshot blocking enabled`() {
+        val defaults = UserData()
+        assertThat(defaults.cookieBannerModeNormal).isEqualTo(CookieBannerMode.REJECT_ALL)
+        assertThat(defaults.cookieBannerModePrivate).isEqualTo(CookieBannerMode.REJECT_ALL)
+        assertThat(defaults.blockPrivateScreenshotsEnabled).isTrue()
+        assertThat(defaults.translationOfferPopupEnabled).isTrue()
     }
 }

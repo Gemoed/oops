@@ -248,6 +248,41 @@ class SettingsViewModelTest {
             updated.sitePermissions.location,
         )
     }
+
+    @Test
+    fun `private screenshot blocking defaults on and cookie banner modes persist`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        val initial = userDataRepository.userData.first()
+        assertTrue(initial.blockPrivateScreenshotsEnabled)
+        assertEquals(
+            com.common.lore.core.model.data.CookieBannerMode.REJECT_ALL,
+            initial.cookieBannerModeNormal,
+        )
+        assertEquals(
+            com.common.lore.core.model.data.CookieBannerMode.REJECT_ALL,
+            initial.cookieBannerModePrivate,
+        )
+
+        viewModel.onToggleBlockPrivateScreenshots(false)
+        viewModel.onSelectCookieBannerModes(
+            normalMode = com.common.lore.core.model.data.CookieBannerMode.REJECT_OR_ACCEPT,
+            privateMode = com.common.lore.core.model.data.CookieBannerMode.DISABLED,
+        )
+
+        val updated = userDataRepository.userData.first()
+        assertFalse(updated.blockPrivateScreenshotsEnabled)
+        assertEquals(
+            com.common.lore.core.model.data.CookieBannerMode.REJECT_OR_ACCEPT,
+            updated.cookieBannerModeNormal,
+        )
+        assertEquals(
+            com.common.lore.core.model.data.CookieBannerMode.DISABLED,
+            updated.cookieBannerModePrivate,
+        )
+    }
 }
 
 private class FakeDefaultBrowserChecker : DefaultBrowserStatusChecker {

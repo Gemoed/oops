@@ -56,6 +56,10 @@ internal class SessionPermissionStore {
         }
     }
 
+    fun removeDecision(origin: String, type: SitePermissionType) {
+        decisions.remove(SitePermissionKey(origin, type))
+    }
+
     fun clear() {
         decisions.clear()
     }

@@ -92,4 +92,83 @@
     <string name="feature_browser_impl_open_action">Open</string>
     <string name="feature_browser_impl_open_links_disabled">Opening links in external apps is disabled</string>
     <string name="feature_browser_impl_clipboard_link_title">Link you copied</string>
+
+    <!-- Extensions in Page Options -->
+    <string name="feature_browser_impl_menu_extensions">Extensions</string>
+    <string name="feature_browser_impl_extensions_temporarily_disabled">Temporarily disabled</string>
+    <string name="feature_browser_impl_extensions_review_update">Review update for %1$s</string>
+    <string name="feature_browser_impl_extensions_review_settings">Review settings to update</string>
+    <string name="feature_browser_impl_extensions_try_recommended">Try a recommended extension</string>
+    <string name="feature_browser_impl_extensions_none_enabled">No extensions enabled</string>
+    <string name="feature_browser_impl_extensions_discover_more">Discover more extensions</string>
+    <string name="feature_browser_impl_extensions_manage">Manage extensions</string>
+    <string name="feature_browser_impl_extensions_install_cd">Install %1$s</string>
+    <string name="feature_browser_impl_extensions_settings_cd">%1$s settings</string>
+
+    <!-- Site Security & Connection Sheet -->
+    <string name="feature_browser_impl_security_row_title">Connection &amp; site security</string>
+    <string name="feature_browser_impl_security_connection_secure">Connection is secure</string>
+    <string name="feature_browser_impl_security_connection_insecure">Connection is not secure</string>
+    <string name="feature_browser_impl_security_connection_warning">Connection has mixed content or certificate warning</string>
+    <string name="feature_browser_impl_security_connection_internal">Internal browser page</string>
+    <string name="feature_browser_impl_security_verified_by">Verified by %1$s</string>
+    <string name="feature_browser_impl_security_etp_title">Enhanced Tracking Protection</string>
+    <string name="feature_browser_impl_security_etp_on_count">Protections are ON (%1$d trackers blocked)</string>
+    <string name="feature_browser_impl_security_etp_off">Protections are OFF for this site</string>
+    <string name="feature_browser_impl_security_cookie_banner_title">Cookie banner reduction</string>
+    <string name="feature_browser_impl_security_cookie_banner_active">Automatic rejection enabled</string>
+    <string name="feature_browser_impl_security_cookie_banner_detected">Cookie banner detected</string>
+    <string name="feature_browser_impl_security_cookie_banner_handled">Cookie banner automatically handled</string>
+    <string name="feature_browser_impl_security_cookie_banner_exempted">Disabled for this site</string>
+    <string name="feature_browser_impl_security_permissions_header">Site permissions</string>
+    <string name="feature_browser_impl_security_permission_ask">Ask to allow</string>
+    <string name="feature_browser_impl_security_perm_notifications">Notifications</string>
+    <string name="feature_browser_impl_security_perm_storage">Persistent storage</string>
+    <string name="feature_browser_impl_security_perm_drm">DRM-controlled content</string>
+    <string name="feature_browser_impl_security_perm_autoplay">Autoplay</string>
+    <string name="feature_browser_impl_security_perm_local_device">Local devices</string>
+    <string name="feature_browser_impl_security_perm_local_network">Local network</string>
+    <string name="feature_browser_impl_security_clear_site_data">Clear cookies and site data</string>
+    <string name="feature_browser_impl_security_clear_dialog_title">Clear cookies and site data?</string>
+    <string name="feature_browser_impl_security_clear_dialog_body">This will sign you out and remove stored cookies and site data for %1$s.</string>
+    <string name="feature_browser_impl_security_clear_confirm">Clear</string>
+    <string name="feature_browser_impl_security_site_data_cleared">Cleared cookies and site data</string>
+
+    <!-- Context Menu & Clean Link -->
+    <string name="feature_browser_impl_context_open_new_tab">Open link in new tab</string>
+    <string name="feature_browser_impl_context_open_private_tab">Open link in private tab</string>
+    <string name="feature_browser_impl_context_copy_link">Copy link</string>
+    <string name="feature_browser_impl_context_copy_clean_link">Copy clean link</string>
+    <string name="feature_browser_impl_context_share_link">Share link</string>
+    <string name="feature_browser_impl_context_download_link">Download link</string>
+    <string name="feature_browser_impl_context_open_image">Open image in new tab</string>
+    <string name="feature_browser_impl_context_save_image">Save image</string>
+    <string name="feature_browser_impl_context_copy_image_location">Copy image location</string>
+    <string name="feature_browser_impl_copied_clean_link">Clean link copied</string>
+    <string name="feature_browser_impl_copied_image_location">Image link copied</string>
+
+    <!-- Downloads Shortcut & Translation -->
+    <string name="feature_browser_impl_menu_downloads">Downloads</string>
+    <string name="feature_browser_impl_menu_translate">Translate page</string>
+    <string name="feature_browser_impl_translate_title">Translate page</string>
+    <string name="feature_browser_impl_translate_from">From</string>
+    <string name="feature_browser_impl_translate_to">To</string>
+    <string name="feature_browser_impl_translate_action">Translate</string>
+    <string name="feature_browser_impl_translate_show_original">Show original</string>
+    <string name="feature_browser_impl_translate_in_progress">Translating on device…</string>
+    <string name="feature_browser_impl_translate_downloading_model">Downloading language pack…</string>
+    <string name="feature_browser_impl_translate_translated_summary">Translated from %1$s to %2$s on device</string>
+    <string name="feature_browser_impl_translate_never_site">Never translate this site</string>
+    <string name="feature_browser_impl_translate_error_fallback">Unable to translate this page</string>
+
+    <!-- Voice Search -->
+    <string name="feature_browser_impl_voice_search_cd">Voice search</string>
+    <string name="feature_browser_impl_voice_listening">Listening…</string>
+    <string name="feature_browser_impl_voice_processing">Processing…</string>
+    <string name="feature_browser_impl_voice_speak_prompt">Speak a search query or web address</string>
+    <string name="feature_browser_impl_voice_retry">Try again</string>
+    <string name="feature_browser_impl_voice_open_settings">Open settings</string>
+    <string name="feature_browser_impl_voice_permission_denied">Microphone permission is required for voice search</string>
+    <string name="feature_browser_impl_voice_unavailable">Speech recognition is unavailable on this device</string>
+    <string name="feature_browser_impl_voice_no_match">Didn\'t catch that. Tap to try again.</string>
 </resources>

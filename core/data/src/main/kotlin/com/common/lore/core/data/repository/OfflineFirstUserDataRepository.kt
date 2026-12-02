@@ -20,6 +20,7 @@ import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.core.model.data.ConfigurableSitePermission
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
@@ -139,5 +140,28 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         policy: GlobalPermissionPolicy,
     ) {
         lorePreferencesDataSource.setSitePermissionPolicy(permission, policy)
+    }
+
+    override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setDeveloperOptionsEnabled(enabled)
+    }
+
+    override suspend fun setCustomAmoCollection(user: String, collection: String) {
+        lorePreferencesDataSource.setCustomAmoCollection(user, collection)
+    }
+
+    override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setBlockPrivateScreenshotsEnabled(enabled)
+    }
+
+    override suspend fun setCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+    ) {
+        lorePreferencesDataSource.setCookieBannerModes(normalMode, privateMode)
+    }
+
+    override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setTranslationOfferPopupEnabled(enabled)
     }
 }

@@ -20,9 +20,11 @@ import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
+import com.common.lore.core.data.downloads.DownloadRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
+import com.common.lore.core.model.browser.BrowserDownloadEvent
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabLifecycleRules
 import com.common.lore.core.model.browser.TabPersistenceDiff
@@ -62,6 +64,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     private val clock: () -> Long,
     private val prewarmThumbnail: suspend (tabId: String, thumbnailPath: String?) -> Unit =
         TabPreviewBitmapCache::prewarmFromDisk,
+    private val downloadRepository: DownloadRepository? = null,
 ) : TabSessionSynchronizer {
 
     @Inject
@@ -70,6 +73,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         tabRepository: TabRepository,
         userDataRepository: UserDataRepository,
         historyRepository: HistoryRepository,
+        downloadRepository: DownloadRepository,
         @ApplicationScope appScope: CoroutineScope,
         @Dispatcher(LoreDispatchers.IO) ioDispatcher: CoroutineDispatcher,
     ) : this(
@@ -81,6 +85,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         ioDispatcher = ioDispatcher,
         autoSaveDebounceMs = DEFAULT_AUTOSAVE_MIN_INTERVAL_MS,
         clock = System::currentTimeMillis,
+        downloadRepository = downloadRepository,
     )
 
     private val _isRestored = MutableStateFlow(false)
@@ -190,6 +195,18 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     if (prev == null || prev.sitePermissions != userData.sitePermissions) {
                         browserController.setSitePermissionSettings(userData.sitePermissions)
                     }
+                    if (prev == null ||
+                        prev.cookieBannerModeNormal != userData.cookieBannerModeNormal ||
+                        prev.cookieBannerModePrivate != userData.cookieBannerModePrivate
+                    ) {
+                        browserController.setCookieBannerMode(
+                            normalMode = userData.cookieBannerModeNormal,
+                            privateMode = userData.cookieBannerModePrivate,
+                        )
+                    }
+                    if (prev == null || prev.translationOfferPopupEnabled != userData.translationOfferPopupEnabled) {
+                        browserController.setTranslationOfferPopupEnabled(userData.translationOfferPopupEnabled)
+                    }
                     previous = userData
                 }
             }
@@ -204,6 +221,39 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                             visitedAtEpochMs = event.visitedAtEpochMs,
                         )
                     }
+                }
+            }
+        }
+        downloadRepository?.let { repo ->
+            appScope.launch(ioDispatcher) {
+                browserController.downloadEvents.collect { event ->
+                    when (event) {
+                        is BrowserDownloadEvent.Enqueue -> repo.enqueueDownload(event.request)
+
+                        is BrowserDownloadEvent.DirectCompleted -> repo.recordDirectCompletion(
+                            id = event.id,
+                            fileName = event.fileName,
+                            url = event.url,
+                            mimeType = event.mimeType,
+                            destinationUri = event.destinationUri,
+                            bytesDownloaded = event.bytesDownloaded,
+                            isPrivate = event.isPrivate,
+                        )
+
+                        is BrowserDownloadEvent.DirectFailed -> repo.recordDirectFailure(
+                            id = event.id,
+                            fileName = event.fileName,
+                            url = event.url,
+                            mimeType = event.mimeType,
+                            reason = event.reason,
+                            isPrivate = event.isPrivate,
+                        )
+                    }
+                }
+            }
+            appScope.launch(ioDispatcher) {
+                browserController.privateSessionEndedEvents.collect {
+                    repo.onPrivateSessionEnded()
                 }
             }
         }

@@ -17,6 +17,8 @@ package com.common.lore.core.database.di
 
 import com.common.lore.core.database.LoreDatabase
 import com.common.lore.core.database.dao.BookmarkDao
+import com.common.lore.core.database.dao.DownloadDao
+import com.common.lore.core.database.dao.ExtensionUpdateAttemptDao
 import com.common.lore.core.database.dao.HistoryDao
 import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.dao.TabDao
@@ -47,4 +49,14 @@ internal object DaosModule {
     fun providesRecentSearchDao(
         database: LoreDatabase,
     ): RecentSearchDao = database.recentSearchDao()
+
+    @Provides
+    fun providesExtensionUpdateAttemptDao(
+        database: LoreDatabase,
+    ): ExtensionUpdateAttemptDao = database.extensionUpdateAttemptDao()
+
+    @Provides
+    fun providesDownloadDao(
+        database: LoreDatabase,
+    ): DownloadDao = database.downloadDao()
 }

@@ -29,6 +29,7 @@ dependencies {
     implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.feature.browser.api)
+    implementation(projects.feature.extensions.api)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.ui)

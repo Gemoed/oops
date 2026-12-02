@@ -15,8 +15,10 @@
  */
 package com.common.lore.core.browser.internal
 
+import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.HttpsOnlyMode
+import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
 /**
@@ -57,10 +59,34 @@ internal object RuntimeSettingsMapper {
         }
     }
 
+    fun mapCookieBannerMode(mode: CookieBannerMode): Int = when (mode) {
+        CookieBannerMode.DISABLED -> ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_DISABLED
+        CookieBannerMode.REJECT_ALL -> ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT
+        CookieBannerMode.REJECT_OR_ACCEPT -> ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT_OR_ACCEPT
+    }
+
+    fun applyCookieBannerModes(
+        normalMode: CookieBannerMode,
+        privateMode: CookieBannerMode,
+        contentBlocking: ContentBlocking.Settings,
+    ) {
+        contentBlocking.setCookieBannerMode(mapCookieBannerMode(normalMode))
+        contentBlocking.setCookieBannerModePrivateBrowsing(mapCookieBannerMode(privateMode))
+        contentBlocking.setCookieBannerGlobalRulesEnabled(true)
+        contentBlocking.setCookieBannerGlobalRulesSubFramesEnabled(true)
+    }
+
     fun applyGlobalPrivacyControl(
         enabled: Boolean,
         settings: GeckoRuntimeSettings,
     ) {
         settings.setGlobalPrivacyControl(enabled)
+    }
+
+    fun applyTranslationsOfferPopup(
+        enabled: Boolean,
+        settings: GeckoRuntimeSettings,
+    ) {
+        settings.setTranslationsOfferPopup(enabled)
     }
 }

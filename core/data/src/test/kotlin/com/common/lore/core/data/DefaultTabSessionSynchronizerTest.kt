@@ -264,6 +264,14 @@ class DefaultTabSessionSynchronizerTest {
                 override suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode) = Unit
                 override suspend fun setAutoplayPolicy(policy: AutoplayPolicy) = Unit
                 override suspend fun setSitePermissionPolicy(permission: ConfigurableSitePermission, policy: GlobalPermissionPolicy) = Unit
+                override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) = Unit
+                override suspend fun setCustomAmoCollection(user: String, collection: String) = Unit
+                override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) = Unit
+                override suspend fun setCookieBannerModes(
+                    normalMode: com.common.lore.core.model.data.CookieBannerMode,
+                    privateMode: com.common.lore.core.model.data.CookieBannerMode,
+                ) = Unit
+                override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
             }
             val synchronizer = DefaultTabSessionSynchronizer(
                 browserController = controller,

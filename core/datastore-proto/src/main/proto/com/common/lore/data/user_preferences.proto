@@ -3,6 +3,7 @@ syntax = "proto3";
 import "com/common/lore/data/app_icon.proto";
 import "com/common/lore/data/auto_archive_duration.proto";
 import "com/common/lore/data/autoplay_policy.proto";
+import "com/common/lore/data/cookie_banner_mode.proto";
 import "com/common/lore/data/dark_theme_config.proto";
 import "com/common/lore/data/doh_protection_level.proto";
 import "com/common/lore/data/doh_provider_id.proto";
@@ -51,6 +52,13 @@ message UserPreferences {
   GlobalPermissionPolicyProto site_cross_site_cookies_policy = 32;
   GlobalPermissionPolicyProto site_local_network_devices_policy = 33;
   optional bool auto_open_keyboard_on_launch = 34;
+  optional bool developer_options_enabled = 35;
+  string custom_amo_user = 36;
+  string custom_amo_collection = 37;
+  optional bool block_private_screenshots_enabled = 38;
+  CookieBannerModeProto cookie_banner_mode_normal = 39;
+  CookieBannerModeProto cookie_banner_mode_private = 40;
+  optional bool translation_offer_popup_enabled = 41;
 
-  // NEXT AVAILABLE ID: 35
+  // NEXT AVAILABLE ID: 42
 }

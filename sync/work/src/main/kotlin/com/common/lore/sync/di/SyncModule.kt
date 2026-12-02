@@ -15,8 +15,10 @@
  */
 package com.common.lore.sync.di
 
+import com.common.lore.core.data.extensions.ExtensionUpdateScheduler
 import com.common.lore.core.data.util.SyncStatusMonitor
 import com.common.lore.sync.status.WorkManagerSyncMonitor
+import com.common.lore.sync.workers.WorkManagerExtensionUpdateScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -29,4 +31,9 @@ abstract class SyncModule {
     internal abstract fun bindsSyncStatusMonitor(
         syncStatusMonitor: WorkManagerSyncMonitor,
     ): SyncStatusMonitor
+
+    @Binds
+    internal abstract fun bindsExtensionUpdateScheduler(
+        scheduler: WorkManagerExtensionUpdateScheduler,
+    ): ExtensionUpdateScheduler
 }

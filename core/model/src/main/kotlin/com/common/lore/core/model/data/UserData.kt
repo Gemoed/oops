@@ -45,4 +45,14 @@ data class UserData(
     val globalPrivacyControlEnabled: Boolean = true,
     val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
     val sitePermissions: SitePermissionSettings = SitePermissionSettings(),
-)
+    val developerOptionsEnabled: Boolean = false,
+    val customAmoUser: String = "",
+    val customAmoCollection: String = "",
+    val blockPrivateScreenshotsEnabled: Boolean = true,
+    val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+    val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+    val translationOfferPopupEnabled: Boolean = true,
+) {
+    val isCustomAmoCollectionActive: Boolean
+        get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()
+}

@@ -15,87 +15,138 @@
  */
 package com.common.lore.core.browser.internal
 
-import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.content.getSystemService
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
+import com.common.lore.core.model.browser.BrowserDownloadEvent
 import com.common.lore.core.model.browser.BrowserInteractionRequest
+import com.common.lore.core.model.browser.DownloadFailureReason
+import com.common.lore.core.model.browser.EnqueueDownloadRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.WebResponse
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
- * Hands off confirmed web downloads to Android's [DownloadManager] (for HTTP/HTTPS) or
- * [MediaStore.Downloads] stream copy (for `blob:`/`data:` payloads).
+ * Routes confirmed web downloads into Lore's in-app Download Manager via [BrowserDownloadEvent]:
+ * HTTP/HTTPS transfers enqueue into OkHttp-backed [DownloadTransferRunner], while `blob:`/`data:`
+ * streams write directly from [WebResponse.body] to `MediaStore.Downloads`.
  */
+@Singleton
 internal class DownloadHandoffHandler @Inject constructor(
     @ApplicationContext private val appContext: Context,
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher,
 ) {
 
+    private val _downloadEvents = MutableSharedFlow<BrowserDownloadEvent>(extraBufferCapacity = 32)
+    val downloadEvents: Flow<BrowserDownloadEvent> = _downloadEvents.asSharedFlow()
+
+    fun emit(event: BrowserDownloadEvent) {
+        _downloadEvents.tryEmit(event)
+    }
+
     suspend fun startDownload(
         request: BrowserInteractionRequest.DownloadConfirmation,
         response: WebResponse,
+        isPrivate: Boolean = false,
+        emitEvent: (BrowserDownloadEvent) -> Unit = ::emit,
     ): Result<String> = withContext(ioDispatcher) {
         runCatching {
             val scheme = Uri.parse(request.url).scheme?.lowercase(Locale.ROOT)
+            val downloadId = UUID.randomUUID().toString()
             if (scheme == "http" || scheme == "https") {
-                enqueueSystemDownload(request, response)
+                val headers = buildMap {
+                    response.headerIgnoreCase("User-Agent")?.let { put("User-Agent", it) }
+                    response.headerIgnoreCase("Cookie")?.let { put("Cookie", it) }
+                    response.headerIgnoreCase("Referer")?.let { put("Referer", it) }
+                }
                 closeBodyQuietly(response)
+                emitEvent(
+                    BrowserDownloadEvent.Enqueue(
+                        EnqueueDownloadRequest(
+                            id = downloadId,
+                            fileName = request.fileName,
+                            url = request.url,
+                            mimeType = request.mimeType,
+                            totalBytes = request.contentLengthBytes,
+                            isPrivate = isPrivate,
+                            headers = headers,
+                        ),
+                    ),
+                )
             } else {
-                writeResponseStreamToDownloads(request, response)
+                val (uriString, bytesCopied) = writeResponseStreamToDownloads(request, response)
+                emitEvent(
+                    BrowserDownloadEvent.DirectCompleted(
+                        id = downloadId,
+                        fileName = request.fileName,
+                        url = request.url,
+                        mimeType = request.mimeType,
+                        destinationUri = uriString,
+                        bytesDownloaded = bytesCopied,
+                        isPrivate = isPrivate,
+                    ),
+                )
             }
             "Downloading ${request.fileName}"
         }.onFailure {
             closeBodyQuietly(response)
+            emitEvent(
+                BrowserDownloadEvent.DirectFailed(
+                    id = UUID.randomUUID().toString(),
+                    fileName = request.fileName,
+                    url = request.url,
+                    mimeType = request.mimeType,
+                    reason = DownloadFailureReason.UNKNOWN,
+                    isPrivate = isPrivate,
+                ),
+            )
         }
+    }
+
+    fun enqueueDirectUrl(
+        url: String,
+        fileName: String?,
+        isPrivate: Boolean,
+        emitEvent: (BrowserDownloadEvent) -> Unit,
+    ) {
+        val resolvedName = fileName?.takeIf { it.isNotBlank() }
+            ?: DownloadUtils.extractFileNameFromUrl(contentDisposition = null, url = url, mimeType = null)
+        emitEvent(
+            BrowserDownloadEvent.Enqueue(
+                EnqueueDownloadRequest(
+                    id = UUID.randomUUID().toString(),
+                    fileName = resolvedName,
+                    url = url,
+                    mimeType = null,
+                    totalBytes = null,
+                    isPrivate = isPrivate,
+                ),
+            ),
+        )
     }
 
     suspend fun discardDownload(response: WebResponse) = withContext(ioDispatcher) {
         closeBodyQuietly(response)
     }
 
-    private fun enqueueSystemDownload(
-        request: BrowserInteractionRequest.DownloadConfirmation,
-        response: WebResponse,
-    ) {
-        val downloadManager = appContext.getSystemService<DownloadManager>()
-            ?: error("DownloadManager unavailable")
-
-        val androidRequest = DownloadManager.Request(Uri.parse(request.url))
-            .setTitle(request.fileName)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, request.fileName)
-
-        request.mimeType?.takeIf { it.isNotBlank() }?.let { androidRequest.setMimeType(it) }
-
-        response.headerIgnoreCase("User-Agent")?.let {
-            androidRequest.addRequestHeader("User-Agent", it)
-        }
-        response.headerIgnoreCase("Cookie")?.let {
-            androidRequest.addRequestHeader("Cookie", it)
-        }
-        response.headerIgnoreCase("Referer")?.let {
-            androidRequest.addRequestHeader("Referer", it)
-        }
-
-        downloadManager.enqueue(androidRequest)
-    }
-
     private fun writeResponseStreamToDownloads(
         request: BrowserInteractionRequest.DownloadConfirmation,
         response: WebResponse,
-    ) {
+    ): Pair<String, Long> {
         val body = response.body ?: error("Download body unavailable")
         val mime = request.mimeType ?: "application/octet-stream"
 
@@ -111,7 +162,7 @@ internal class DownloadHandoffHandler @Inject constructor(
             val uri = resolver.insert(collection, values)
                 ?: error("Unable to access Downloads directory")
 
-            try {
+            val copied = try {
                 resolver.openOutputStream(uri)?.use { out ->
                     body.use { input -> input.copyTo(out) }
                 } ?: error("Failed to open download output stream")
@@ -120,6 +171,7 @@ internal class DownloadHandoffHandler @Inject constructor(
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
             }
+            return uri.toString() to copied
         } else {
             @Suppress("DEPRECATION")
             val downloadsDir =
@@ -128,9 +180,10 @@ internal class DownloadHandoffHandler @Inject constructor(
                 downloadsDir.mkdirs()
             }
             val target = File(downloadsDir, request.fileName)
-            FileOutputStream(target).use { out ->
+            val copied = FileOutputStream(target).use { out ->
                 body.use { input -> input.copyTo(out) }
             }
+            return target.toURI().toString() to copied
         }
     }
 

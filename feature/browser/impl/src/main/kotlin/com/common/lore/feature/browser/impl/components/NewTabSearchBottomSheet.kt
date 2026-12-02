@@ -15,6 +15,16 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
@@ -27,18 +37,23 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
@@ -50,6 +65,10 @@ import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
+import com.common.lore.feature.browser.impl.components.voice.AndroidSpeechRecognizerClient
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchCoordinator
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchOverlay
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
 
 /**
  * New Tab / Search Bottom Sheet opened from the bottom bar `+` button (or URL edit tap in Page Options).
@@ -78,6 +97,7 @@ internal fun NewTabSearchBottomSheet(
     onCommitNavigation: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -94,18 +114,58 @@ internal fun NewTabSearchBottomSheet(
         onClearQuery = onClearQuery,
     )
 
-    LaunchedEffect(focusRequester, exitMode) {
-        if (!isInspectionMode && exitMode == null) {
-            focusRequester.requestFocus()
-            keyboardController?.show()
-        }
-    }
-
     val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
         keyboardController?.hide()
         focusManager.clearFocus()
         onCommitNavigation?.invoke()
         action()
+    }
+
+    val voiceCoordinator = remember(context) {
+        VoiceSearchCoordinator(
+            client = AndroidSpeechRecognizerClient(context.applicationContext),
+            onRecognizedQuery = { query ->
+                dispatchCommit { onSubmit(query) }
+            },
+        )
+    }
+    DisposableEffect(voiceCoordinator) {
+        onDispose { voiceCoordinator.dispose() }
+    }
+    val voiceState by voiceCoordinator.uiState.collectAsStateWithLifecycle()
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val activity = context.findActivity()
+        val rationale = activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
+        voiceCoordinator.onPermissionResult(
+            granted = granted,
+            shouldShowRationale = rationale,
+        )
+    }
+
+    val startVoiceSearch: () -> Unit = {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        voiceCoordinator.requestStart(
+            hasAudioPermission = hasPermission,
+            requestPermission = {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
+        )
+    }
+
+    LaunchedEffect(focusRequester, exitMode) {
+        if (!isInspectionMode && exitMode == null && voiceState.status == VoiceSearchStatus.IDLE) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
     }
 
     val sheetContainerColor by animateColorAsState(
@@ -135,6 +195,7 @@ internal fun NewTabSearchBottomSheet(
             focusRequester = focusRequester,
             onClearQuery = inputController::clear,
             onTogglePrivateMode = onTogglePrivateMode,
+            onVoiceSearchClick = startVoiceSearch,
             onSubmit = {
                 val raw = inputController.textFieldState.text.toString()
                 if (raw.isNotBlank()) {
@@ -147,41 +208,65 @@ internal fun NewTabSearchBottomSheet(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        SearchSheetSuggestionsContent(
-            state = state,
-            textFieldTextProvider = { inputController.textFieldState.text.toString() },
-            onSubmit = { raw ->
-                if (raw.isNotBlank()) {
-                    dispatchCommit { onSubmit(raw) }
-                }
-            },
-            onHistoryItemClick = { entry ->
-                if (entry.url.isNotBlank()) {
-                    dispatchCommit { onHistoryItemClick(entry) }
-                }
-            },
-            onDeleteHistoryItem = onDeleteHistoryItem,
-            onBookmarkClick = { bookmark ->
-                if (bookmark.url.isNotBlank()) {
-                    dispatchCommit { onBookmarkClick(bookmark) }
-                }
-            },
-            onSelectSearchSuggestion = { query ->
-                if (query.isNotBlank()) {
-                    dispatchCommit { onSelectSearchSuggestion(query) }
-                }
-            },
-            onDeleteRecentSearch = onDeleteRecentSearch,
-            onOpenClipboardLink = { url ->
-                if (url.isNotBlank()) {
-                    dispatchCommit { onOpenClipboardLink(url) }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        )
+        if (voiceState.status != VoiceSearchStatus.IDLE) {
+            VoiceSearchOverlay(
+                uiState = voiceState,
+                rmsLevelFlow = voiceCoordinator.rmsLevelFlow,
+                onRetry = startVoiceSearch,
+                onStopAndFinish = voiceCoordinator::stopAndFinish,
+                onOpenSettings = {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    )
+                    context.startActivity(intent)
+                },
+                onDismiss = voiceCoordinator::dismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            SearchSheetSuggestionsContent(
+                state = state,
+                textFieldTextProvider = { inputController.textFieldState.text.toString() },
+                onSubmit = { raw ->
+                    if (raw.isNotBlank()) {
+                        dispatchCommit { onSubmit(raw) }
+                    }
+                },
+                onHistoryItemClick = { entry ->
+                    if (entry.url.isNotBlank()) {
+                        dispatchCommit { onHistoryItemClick(entry) }
+                    }
+                },
+                onDeleteHistoryItem = onDeleteHistoryItem,
+                onBookmarkClick = { bookmark ->
+                    if (bookmark.url.isNotBlank()) {
+                        dispatchCommit { onBookmarkClick(bookmark) }
+                    }
+                },
+                onSelectSearchSuggestion = { query ->
+                    if (query.isNotBlank()) {
+                        dispatchCommit { onSelectSearchSuggestion(query) }
+                    }
+                },
+                onDeleteRecentSearch = onDeleteRecentSearch,
+                onOpenClipboardLink = { url ->
+                    if (url.isNotBlank()) {
+                        dispatchCommit { onOpenClipboardLink(url) }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+        }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 internal class SearchSheetPreviewParameterProvider : PreviewParameterProvider<SearchSheetState> {

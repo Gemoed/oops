@@ -76,6 +76,7 @@ internal class LoreProgressDelegate(
         controller.updateTabSessionState(tabId) { state ->
             state.copy(isSecure = securityInfo.isSecure)
         }
+        controller.onSecurityChanged(tabId, securityInfo)
     }
 
     override fun onSessionStateChange(

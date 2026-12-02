@@ -19,13 +19,17 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.data.Extension
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class PageOptionsSnapshot(
@@ -67,11 +71,23 @@ internal fun SearchCommitOverlayLayer(
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenSettings: () -> Unit,
+    siteSecurityInfo: SiteSecurityInfo? = null,
+    onOpenSiteSecurity: () -> Unit = {},
+    onOpenTranslatePage: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
     onCommitTransitionStarted: () -> Unit = {},
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
+    onEnsureExtensionCatalogLoaded: () -> Unit = {},
+    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
+    onOpenInstalledExtension: (String) -> Unit = {},
+    onOpenExtensionDetails: (String) -> Unit = {},
+    onQuickInstallExtension: (Extension) -> Unit = {},
+    onOpenManageExtensions: () -> Unit = {},
+    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
@@ -147,6 +163,10 @@ internal fun SearchCommitOverlayLayer(
             onOpenHistory = onOpenHistory,
             onOpenBookmarks = onOpenBookmarks,
             onOpenSettings = onOpenSettings,
+            siteSecurityInfo = siteSecurityInfo,
+            onOpenSiteSecurity = onOpenSiteSecurity,
+            onOpenTranslatePage = onOpenTranslatePage,
+            onOpenDownloads = onOpenDownloads,
             onZoomIn = onZoomIn,
             onZoomOut = onZoomOut,
             onResetZoom = onResetZoom,
@@ -175,6 +195,14 @@ internal fun SearchCommitOverlayLayer(
                 )
                 pageOptionsExitState.triggerCommitExit(snapshot)
             },
+            extensionsStateFlow = extensionsStateFlow,
+            onEnsureExtensionCatalogLoaded = onEnsureExtensionCatalogLoaded,
+            onTriggerExtensionAction = onTriggerExtensionAction,
+            onOpenInstalledExtension = onOpenInstalledExtension,
+            onOpenExtensionDetails = onOpenExtensionDetails,
+            onQuickInstallExtension = onQuickInstallExtension,
+            onOpenManageExtensions = onOpenManageExtensions,
+            onOpenDiscoverExtensions = onOpenDiscoverExtensions,
         )
     }
 }

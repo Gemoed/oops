@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+option java_package = "com.common.lore.core.datastore";
+option java_multiple_files = true;
+
+enum CookieBannerModeProto {
+  COOKIE_BANNER_MODE_UNSPECIFIED = 0;
+  COOKIE_BANNER_MODE_DISABLED = 1;
+  COOKIE_BANNER_MODE_REJECT_ALL = 2;
+  COOKIE_BANNER_MODE_REJECT_OR_ACCEPT = 3;
+}

@@ -24,9 +24,11 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.browser)
     implementation(projects.core.data)
     implementation(projects.core.domain)
     implementation(projects.core.model)
+    implementation(projects.feature.extensions.api)
     implementation(projects.feature.settings.api)
 
     implementation(libs.androidx.activity.compose)

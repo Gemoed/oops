@@ -84,6 +84,9 @@ object LoreIcons {
     val CircleX = R.drawable.core_designsystem_ic_circle_x
 
     @DrawableRes
+    val Clipboard = R.drawable.core_designsystem_ic_clipboard
+
+    @DrawableRes
     val CookiesFilled = R.drawable.core_designsystem_ic_cookies_filled
 
     @DrawableRes
@@ -91,6 +94,15 @@ object LoreIcons {
 
     @DrawableRes
     val DatabaseFilled = R.drawable.core_designsystem_ic_database_filled
+
+    @DrawableRes
+    val DownloadFilled = R.drawable.core_designsystem_ic_download_filled
+
+    @DrawableRes
+    val ExclamationTriangle = R.drawable.core_designsystem_ic_exclamation_triangle
+
+    @DrawableRes
+    val ExclamationTriangleFilled = R.drawable.core_designsystem_ic_exclamation_triangle_filled
 
     @DrawableRes
     val FormsCircleSquareFilled = R.drawable.core_designsystem_ic_forms_circle_square_filled
@@ -112,6 +124,9 @@ object LoreIcons {
 
     @DrawableRes
     val LocationOffFilled = R.drawable.core_designsystem_ic_location_off_filled
+
+    @DrawableRes
+    val LockFilled = R.drawable.core_designsystem_ic_lock_filled
 
     @DrawableRes
     val LogoBrave = R.drawable.logo_brave
@@ -150,6 +165,9 @@ object LoreIcons {
     val PaintBrushFilled = R.drawable.core_designsystem_ic_paint_brush_filled
 
     @DrawableRes
+    val PauseFilled = R.drawable.core_designsystem_ic_pause_filled
+
+    @DrawableRes
     val Pin = R.drawable.core_designsystem_ic_pin
 
     @DrawableRes
@@ -169,6 +187,12 @@ object LoreIcons {
 
     @DrawableRes
     val PointerFilled = R.drawable.core_designsystem_ic_pointer_filled
+
+    @DrawableRes
+    val Puzzle = R.drawable.core_designsystem_ic_puzzle
+
+    @DrawableRes
+    val PuzzleFilled = R.drawable.core_designsystem_ic_puzzle_filled
 
     @DrawableRes
     val RouterFilled = R.drawable.core_designsystem_ic_router_filled
@@ -204,13 +228,25 @@ object LoreIcons {
     val SquareArrowTopRight = R.drawable.core_designsystem_ic_square_arrow_top_right
 
     @DrawableRes
+    val Star = R.drawable.core_designsystem_ic_star
+
+    @DrawableRes
+    val StarFilled = R.drawable.core_designsystem_ic_star_filled
+
+    @DrawableRes
     val StudioDisplay = R.drawable.core_designsystem_ic_studio_display
+
+    @DrawableRes
+    val Translate = R.drawable.core_designsystem_ic_translate
 
     @DrawableRes
     val TrashCan = R.drawable.core_designsystem_ic_trash_can
 
     @DrawableRes
     val TrashPermanently = R.drawable.core_designsystem_ic_trash_permanently
+
+    @DrawableRes
+    val Unlocked = R.drawable.core_designsystem_ic_unlocked
 
     @DrawableRes
     val VideoClipFilled = R.drawable.core_designsystem_ic_video_clip_filled
