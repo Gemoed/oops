@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -95,8 +97,8 @@ internal fun horizontalSegmentedShapes(
     count: Int,
 ): ListItemShapes {
     val defaultShapes = ListItemDefaults.shapes()
-    val outerRadius = 16.dp
-    val innerRadius = 4.dp
+    val outerRadius = 18.dp
+    val innerRadius = 6.dp
     val baseShape = when {
         count <= 1 -> RoundedCornerShape(outerRadius)
 
@@ -116,7 +118,7 @@ internal fun horizontalSegmentedShapes(
 
         else -> RoundedCornerShape(innerRadius)
     }
-    val activeShape = RoundedCornerShape(12.dp)
+    val activeShape = RoundedCornerShape(14.dp)
     return defaultShapes.copy(
         shape = baseShape,
         selectedShape = activeShape,
@@ -165,10 +167,21 @@ internal fun SegmentedShortcutRow(
     supportingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val resolvedShapes = if (index == count - 1) {
+        val bottomCorner = CornerSize(24.dp)
+        val concentricBottomShape = (baseShapes.shape as? CornerBasedShape)?.copy(
+            bottomStart = bottomCorner,
+            bottomEnd = bottomCorner,
+        ) ?: baseShapes.shape
+        baseShapes.copy(shape = concentricBottomShape)
+    } else {
+        baseShapes
+    }
     SegmentedListItem(
         selected = selected,
         onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        shapes = resolvedShapes,
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         colors = colors,

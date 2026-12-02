@@ -15,8 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,23 +22,29 @@ import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
-import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import com.common.lore.feature.browser.impl.components.chrome.BrowserSlidingBarContainer
-import com.common.lore.feature.browser.impl.components.chrome.NewTabSearchPillButton
+import com.common.lore.feature.browser.impl.components.chrome.FloatingBrowserBottomBar
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 
 /** Maximum height of the compact browser bottom bar (`<= 64.dp`). */
 val BrowserBottomBarHeight = 64.dp
+
+/**
+ * Resting visual configurations of the persistent floating bottom bar.
+ */
+enum class FloatingBottomChromeMode {
+    BROWSER,
+    TWO_BUTTON_OVERVIEW,
+}
 
 /**
  * Shared state driving [com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome] across `BrowserNavKey` and `TabsNavKey`.
@@ -53,41 +57,38 @@ data class BrowserChromeVisibilityState(
     val isPrivate: Boolean = false,
     val activeTabCount: Int = 0,
     val tabPreviews: List<TabSummary> = emptyList(),
-    val isCommitRevealPending: Boolean = false,
-)
+    val currentUrl: String = "",
+) {
+    val mode: FloatingBottomChromeMode
+        get() = if (isTabSwitcherOpen || !hasOpenTabs) {
+            FloatingBottomChromeMode.TWO_BUTTON_OVERVIEW
+        } else {
+            FloatingBottomChromeMode.BROWSER
+        }
+
+    val isTwoButtonMode: Boolean
+        get() = mode == FloatingBottomChromeMode.TWO_BUTTON_OVERVIEW
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserBottomBar(
     activeTabCount: Int,
     tabPreviews: List<TabSummary>,
+    currentUrl: String = "",
     isPrivate: Boolean = false,
+    onEditCurrentUrl: () -> Unit = {},
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
-    isCommitRevealPending: Boolean = false,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
-    val animationsEnabled = rememberAreAnimationsEnabled()
-    val commitRevealAlpha = remember {
-        Animatable(if (isCommitRevealPending) 0f else 1f)
-    }
-    LaunchedEffect(isCommitRevealPending, animationsEnabled) {
-        if (isCommitRevealPending) {
-            commitRevealAlpha.snapTo(0f)
-        } else if (!animationsEnabled) {
-            commitRevealAlpha.snapTo(1f)
-        } else if (commitRevealAlpha.value < 1f) {
-            commitRevealAlpha.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = REVEAL_FADE_DURATION_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        }
+    val displayHost = remember(currentUrl) {
+        if (currentUrl.isBlank()) "" else LoreUrlUtils.extractDisplayHost(currentUrl)
     }
 
     Box(
@@ -98,24 +99,25 @@ internal fun BrowserBottomBar(
                 scrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
             }
             .graphicsLayer {
-                alpha = commitRevealAlpha.value
                 translationY = -(scrollBehavior?.state?.heightOffset ?: 0f)
             },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        BrowserSlidingBarContainer(
-            activeTabCount = activeTabCount,
+        FloatingBrowserBottomBar(
+            displayHost = displayHost,
             tabPreviews = tabPreviews,
+            activeTabCount = activeTabCount,
             isPrivate = isPrivate,
-            navBottomPadding = 0.dp,
-            onOpenTabs = onOpenTabs,
+            isTwoButtonMode = false,
+            morphProgressProvider = { 0f },
+            activeSheetOriginProvider = activeSheetOriginProvider,
+            sheetMorphProgressProvider = sheetMorphProgressProvider,
+            onEditCurrentUrl = onEditCurrentUrl,
             onOpenPageOptions = onOpenPageOptions,
+            onOpenTabs = onOpenTabs,
+            onOpenNewTabSearch = onOpenNewTabSearch,
+            onOpenSettings = {},
             onSwipeToAdjacentTab = onSwipeToAdjacentTab,
-            scrollBehavior = scrollBehavior,
-        )
-        NewTabSearchPillButton(
-            isPrivate = isPrivate,
-            onClick = onOpenNewTabSearch,
         )
     }
 }
@@ -128,7 +130,9 @@ private fun BrowserBottomBarEmptyPreview() {
         BrowserBottomBar(
             activeTabCount = 0,
             tabPreviews = emptyList(),
+            currentUrl = "",
             isPrivate = false,
+            onEditCurrentUrl = {},
             onOpenTabs = {},
             onOpenNewTabSearch = {},
             onOpenPageOptions = {},
@@ -152,7 +156,9 @@ private fun BrowserBottomBarSingleTabPreview() {
                     lastAccessedAtEpochMs = 1_700_000_000_000L,
                 ),
             ),
+            currentUrl = "https://kotlinlang.org/docs/home.html",
             isPrivate = false,
+            onEditCurrentUrl = {},
             onOpenTabs = {},
             onOpenNewTabSearch = {},
             onOpenPageOptions = {},
@@ -183,7 +189,9 @@ private fun BrowserBottomBarMultipleTabsPreview() {
                     lastAccessedAtEpochMs = 1_700_000_001_000L,
                 ),
             ),
+            currentUrl = "https://developer.android.com/compose",
             isPrivate = false,
+            onEditCurrentUrl = {},
             onOpenTabs = {},
             onOpenNewTabSearch = {},
             onOpenPageOptions = {},
@@ -216,7 +224,9 @@ private fun BrowserBottomBarPrivatePreview() {
                     isPrivate = true,
                 ),
             ),
+            currentUrl = "https://wikipedia.org/wiki/Mozilla",
             isPrivate = true,
+            onEditCurrentUrl = {},
             onOpenTabs = {},
             onOpenNewTabSearch = {},
             onOpenPageOptions = {},

@@ -23,11 +23,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,10 +51,13 @@ import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilitySt
 import com.common.lore.feature.browser.impl.components.BrowserExternalUriEffect
 import com.common.lore.feature.browser.impl.components.BrowserInteractionDialogs
 import com.common.lore.feature.browser.impl.components.BrowserPlatformEffects
+import com.common.lore.feature.browser.impl.components.LoreFloatingSheetScrimColor
 import com.common.lore.feature.browser.impl.components.NoOpenTabsScreen
 import com.common.lore.feature.browser.impl.components.PostSplashEntryOverlay
 import com.common.lore.feature.browser.impl.components.SearchCommitOverlayLayer
 import com.common.lore.feature.browser.impl.components.SearchCommitTransitionEffect
+import com.common.lore.feature.browser.impl.components.SearchCommitTransitionVeil
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.rememberSearchCommitTransitionCoordinator
 import com.common.lore.feature.browser.impl.components.sharePageLink
@@ -294,6 +297,9 @@ internal fun BrowserScreen(
         )
     }
 
+    var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
+    val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
+
     Box(modifier = modifier.fillMaxSize()) {
         if (!activeState.hasOpenTabs) {
             NoOpenTabsScreen(
@@ -301,6 +307,9 @@ internal fun BrowserScreen(
                 onEmblemEntryConsumed = { animateLogoEntry = false },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (!useExternalBottomChrome && localCommitCoordinator != null) {
+                SearchCommitTransitionVeil(coordinator = localCommitCoordinator)
+            }
             if (!useExternalBottomChrome) {
                 PersistentBrowserBottomChrome(
                     state = BrowserChromeVisibilityState(
@@ -310,12 +319,15 @@ internal fun BrowserScreen(
                         isPrivate = false,
                         activeTabCount = 0,
                         tabPreviews = emptyList(),
-                        isCommitRevealPending = localCommitCoordinator?.isCommitRevealPending == true,
+                        currentUrl = "",
                     ),
+                    onEditCurrentUrl = onEditCurrentUrl,
                     onOpenTabs = onOpenTabs,
                     onOpenNewTabSearch = onOpenNewTabSearch,
                     onOpenPageOptions = onOpenPageOptions,
                     onOpenSettings = onOpenSettings,
+                    activeSheetOriginProvider = { activeSheetOrigin },
+                    sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -328,13 +340,16 @@ internal fun BrowserScreen(
                 onOpenTabs = onOpenTabs,
                 onOpenNewTabSearch = onOpenNewTabSearch,
                 onOpenPageOptions = onOpenPageOptions,
+                onEditCurrentUrl = onEditCurrentUrl,
                 onSwitchToAdjacentTab = onSwitchToAdjacentTab,
                 onFindInPageQueryChanged = onFindInPageQueryChanged,
                 onFindNextInPage = onFindNextInPage,
                 onClearFindInPage = onClearFindInPage,
                 onRetryLoad = onRetryLoad,
                 onContinueToHttpSite = onContinueToHttpSite,
-                isCommitRevealPending = localCommitCoordinator?.isCommitRevealPending == true,
+                commitCoordinator = if (!useExternalBottomChrome) localCommitCoordinator else null,
+                activeSheetOriginProvider = { activeSheetOrigin },
+                sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             )
         }
 
@@ -343,8 +358,15 @@ internal fun BrowserScreen(
                 activeState = activeState,
                 progressStateFlow = controller.activeProgressState,
                 commitCoordinator = localCommitCoordinator,
-                scrimColor = BottomSheetDefaults.ScrimColor,
+                isTwoButtonMode = !activeState.hasOpenTabs,
+                scrimColor = LoreFloatingSheetScrimColor,
                 startExpanded = false,
+                onSheetMorphStateChanged = { origin, progress ->
+                    if (activeSheetOrigin != origin) {
+                        activeSheetOrigin = origin
+                    }
+                    sheetMorphProgress.floatValue = progress
+                },
                 onDismissSearchSheet = onDismissSearchSheet,
                 onSearchQueryChanged = onSearchQueryChanged,
                 onClearSearchQuery = onClearSearchQuery,

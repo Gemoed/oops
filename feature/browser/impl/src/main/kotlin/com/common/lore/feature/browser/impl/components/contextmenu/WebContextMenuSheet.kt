@@ -104,6 +104,7 @@ internal fun WebContextMenuSheet(
 
     LoreBottomSheet(
         onDismiss = onDismiss,
+        fillMaxHeightFraction = null,
         containerColor = if (target.isPrivate) {
             MaterialTheme.colorScheme.surfaceDim
         } else {
@@ -114,7 +115,6 @@ internal fun WebContextMenuSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

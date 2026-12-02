@@ -72,6 +72,7 @@ import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.BrowserUiState
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -89,13 +90,16 @@ internal fun ActiveBrowserViewport(
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
+    onEditCurrentUrl: () -> Unit = {},
     onSwitchToAdjacentTab: (Boolean) -> Unit,
     onFindInPageQueryChanged: (String) -> Unit,
     onFindNextInPage: (Boolean) -> Unit,
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
-    isCommitRevealPending: Boolean = false,
+    commitCoordinator: SearchCommitTransitionCoordinator? = null,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
+    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -266,10 +270,20 @@ internal fun ActiveBrowserViewport(
                 activeState.hasActivePage
             val pullToRefreshState = rememberPullToRefreshState()
 
+            val recessShiftPx = with(density) { 6.dp.toPx() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        val morph = sheetMorphProgressProvider().coerceIn(0f, 1f)
+                        if (morph > 0.001f) {
+                            val recessScale = 1f - 0.024f * morph
+                            scaleX = recessScale
+                            scaleY = recessScale
+                            translationY = -recessShiftPx * morph
+                        }
+                    }
                     .sharedTabViewportBounds(
                         tabId = activeState.selectedTabId,
                         cornerRadius = transitionCornerRadius,
@@ -366,6 +380,10 @@ internal fun ActiveBrowserViewport(
                     )
                 }
 
+                if (commitCoordinator != null) {
+                    SearchCommitTransitionVeil(coordinator = commitCoordinator)
+                }
+
                 if (!session.isFullscreen) {
                     ViewportBrowserLoadingBar(
                         progressStateFlow = progressFlow,
@@ -399,7 +417,9 @@ internal fun ActiveBrowserViewport(
                     BrowserBottomBar(
                         activeTabCount = activeState.activeTabCount,
                         tabPreviews = activeState.tabPreviews,
+                        currentUrl = session.url,
                         isPrivate = session.isPrivate,
+                        onEditCurrentUrl = onEditCurrentUrl,
                         onOpenTabs = onOpenTabs,
                         onOpenNewTabSearch = onOpenNewTabSearch,
                         onOpenPageOptions = onOpenPageOptions,
@@ -408,7 +428,8 @@ internal fun ActiveBrowserViewport(
                         } else {
                             null
                         },
-                        isCommitRevealPending = isCommitRevealPending,
+                        activeSheetOriginProvider = activeSheetOriginProvider,
+                        sheetMorphProgressProvider = sheetMorphProgressProvider,
                         scrollBehavior = bottomBarScrollBehavior,
                     )
                 }

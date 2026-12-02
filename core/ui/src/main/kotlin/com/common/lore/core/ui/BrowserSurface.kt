@@ -66,7 +66,9 @@ fun BrowserSurface(
         factory = { context ->
             createSurfaceView(context).apply {
                 visibility = if (isContentVisible) View.VISIBLE else View.INVISIBLE
-                applyFirstPaintCover(this, coverColor.toArgb())
+                if (!hasPaintedFirstFrame) {
+                    applyFirstPaintCover(this, coverColor.toArgb())
+                }
                 lastAttachedTabId = selectedTabId
                 lastPaintedFirstFrame = hasPaintedFirstFrame
                 lastContentVisible = isContentVisible

@@ -18,12 +18,12 @@ package com.common.lore.feature.browser.impl.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomAppBarScrollBehavior
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.BrowserViewModel
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuSheet
 import com.common.lore.feature.browser.impl.components.security.SiteSecuritySheet
@@ -85,6 +86,8 @@ fun BrowserPersistentChromeHost(
     val translationState by viewModel.translationCoordinator.activeTranslationState.collectAsStateWithLifecycle()
     val isTranslateSheetOpen by viewModel.translationCoordinator.isSheetOpen.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
+    var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
+    val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
     DisposableEffect(commitCoordinator, onSearchCommitActiveChanged) {
@@ -109,6 +112,8 @@ fun BrowserPersistentChromeHost(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        SearchCommitTransitionVeil(coordinator = commitCoordinator)
+
         PersistentBrowserBottomChrome(
             state = BrowserChromeVisibilityState(
                 isVisible = isChromeVisible,
@@ -117,8 +122,9 @@ fun BrowserPersistentChromeHost(
                 isPrivate = activeState.session.isPrivate,
                 activeTabCount = activeState.activeTabCount,
                 tabPreviews = activeState.tabPreviews,
-                isCommitRevealPending = commitCoordinator.isCommitRevealPending,
+                currentUrl = activeState.session.url,
             ),
+            onEditCurrentUrl = viewModel::onEditCurrentUrl,
             onOpenTabs = {
                 if (!isPreparingTabsTransition && !isTabSwitcherOpen) {
                     isPreparingTabsTransition = true
@@ -141,6 +147,8 @@ fun BrowserPersistentChromeHost(
                 null
             },
             scrollBehavior = scrollBehavior,
+            activeSheetOriginProvider = { activeSheetOrigin },
+            sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -148,11 +156,18 @@ fun BrowserPersistentChromeHost(
             activeState = activeState,
             progressStateFlow = viewModel.activeProgressState,
             commitCoordinator = commitCoordinator,
+            isTwoButtonMode = isTabSwitcherOpen || !activeState.hasOpenTabs,
             onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
+            onSheetMorphStateChanged = { origin, progress ->
+                if (activeSheetOrigin != origin) {
+                    activeSheetOrigin = origin
+                }
+                sheetMorphProgress.floatValue = progress
+            },
             scrimColor = if (isColdLaunchSearchGlowActive) {
-                Color.Black.copy(alpha = 0.20f)
+                Color.Black.copy(alpha = 0.24f)
             } else {
-                BottomSheetDefaults.ScrimColor
+                LoreFloatingSheetScrimColor
             },
             startExpanded = isColdLaunchSearchGlowActive,
             onDismissSearchSheet = viewModel::onDismissSearchSheet,
