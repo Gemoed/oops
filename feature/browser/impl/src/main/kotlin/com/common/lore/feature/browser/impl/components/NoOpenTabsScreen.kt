@@ -71,6 +71,7 @@ private fun NoOpenTabsScreenWithBottomChromePreview() {
                     isPrivate = false,
                     activeTabCount = 0,
                 ),
+                onEditCurrentUrl = {},
                 onOpenTabs = {},
                 onOpenNewTabSearch = {},
                 onOpenPageOptions = {},

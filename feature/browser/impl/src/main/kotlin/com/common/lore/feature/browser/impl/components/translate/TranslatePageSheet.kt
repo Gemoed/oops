@@ -97,6 +97,7 @@ internal fun TranslatePageSheet(
 
     LoreBottomSheet(
         onDismiss = onDismiss,
+        fillMaxHeightFraction = null,
         containerColor = if (isPrivate) {
             MaterialTheme.colorScheme.surfaceDim
         } else {
@@ -107,7 +108,6 @@ internal fun TranslatePageSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

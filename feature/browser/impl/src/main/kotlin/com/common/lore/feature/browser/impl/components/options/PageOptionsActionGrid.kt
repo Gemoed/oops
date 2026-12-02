@@ -18,9 +18,7 @@ package com.common.lore.feature.browser.impl.components.options
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -56,7 +53,6 @@ internal fun PageOptionsActionGrid(
     session: ActiveTabNavigationState,
     hasActivePage: Boolean,
     isCurrentPageBookmarked: Boolean,
-    navBarBottomPadding: Dp,
     onToggleBookmark: () -> Unit,
     onFindInPage: () -> Unit,
     onShareLink: () -> Unit,
@@ -78,19 +74,24 @@ internal fun PageOptionsActionGrid(
     onOpenManageExtensions: () -> Unit = {},
     onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
+    val baseContainerColor = if (session.isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
     val tileColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
     )
     val rowItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -99,7 +100,7 @@ internal fun PageOptionsActionGrid(
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
@@ -109,8 +110,8 @@ internal fun PageOptionsActionGrid(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -293,7 +294,6 @@ internal fun PageOptionsActionGrid(
                 onClick = onOpenDownloads,
             )
         }
-
         PageOptionsExtensionsSection(
             extensionsStateFlow = extensionsStateFlow,
             rowItemColors = rowItemColors,
@@ -305,8 +305,6 @@ internal fun PageOptionsActionGrid(
             onOpenManageExtensions = onOpenManageExtensions,
             onOpenDiscoverExtensions = onOpenDiscoverExtensions,
         )
-
-        Spacer(modifier = Modifier.height(8.dp + navBarBottomPadding))
     }
 }
 
@@ -321,7 +319,6 @@ private fun PageOptionsActionGridPreview() {
             ),
             hasActivePage = true,
             isCurrentPageBookmarked = true,
-            navBarBottomPadding = 0.dp,
             onToggleBookmark = {},
             onFindInPage = {},
             onShareLink = {},

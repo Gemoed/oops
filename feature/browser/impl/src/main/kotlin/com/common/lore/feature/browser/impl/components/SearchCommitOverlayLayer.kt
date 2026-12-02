@@ -15,10 +15,15 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
@@ -29,6 +34,7 @@ import com.common.lore.core.model.data.Extension
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
+import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -78,8 +84,10 @@ internal fun SearchCommitOverlayLayer(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
+    isTwoButtonMode: Boolean = !activeState.hasOpenTabs,
     onCommitTransitionStarted: () -> Unit = {},
-    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    onSheetMorphStateChanged: (FloatingSheetAnchorOrigin?, Float) -> Unit = { _, _ -> },
+    scrimColor: Color = LoreFloatingSheetScrimColor,
     extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
     onEnsureExtensionCatalogLoaded: () -> Unit = {},
     onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
@@ -93,6 +101,24 @@ internal fun SearchCommitOverlayLayer(
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
 
     val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
+    var searchOpeningOrigin by remember { mutableStateOf(FloatingSheetAnchorOrigin.SearchPill) }
+    var searchOriginDisplayHost by remember { mutableStateOf("") }
+    var wasSearchSheetOpen by remember { mutableStateOf(false) }
+    val isSearchSheetActive = currentSearchSheet != null
+    if (isSearchSheetActive && !wasSearchSheetOpen) {
+        searchOpeningOrigin = if (isTwoButtonMode) {
+            FloatingSheetAnchorOrigin.SettingsButton
+        } else {
+            FloatingSheetAnchorOrigin.SearchPill
+        }
+        searchOriginDisplayHost = if (activeState.hasOpenTabs && activeState.session.url.isNotBlank()) {
+            LoreUrlUtils.extractDisplayHost(activeState.session.url)
+        } else {
+            ""
+        }
+    }
+    wasSearchSheetOpen = isSearchSheetActive
+
     val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
 
     val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
@@ -106,13 +132,21 @@ internal fun SearchCommitOverlayLayer(
         null
     }
     val displayedPageOptions = pageOptionsExitState.resolveDisplayed(currentPageOptions)
+    val anySheetDisplayed = displayedSearchSheet != null || displayedPageOptions != null
 
-    SearchCommitTransitionVeil(coordinator = commitCoordinator)
+    LaunchedEffect(anySheetDisplayed) {
+        if (!anySheetDisplayed) {
+            onSheetMorphStateChanged(null, 0f)
+        }
+    }
 
     displayedSearchSheet?.let { sheetState ->
         NewTabSearchBottomSheet(
             state = sheetState,
-            onDismiss = onDismissSearchSheet,
+            onDismiss = {
+                searchExitState.markInternalDismiss()
+                onDismissSearchSheet()
+            },
             onQueryChanged = onSearchQueryChanged,
             onClearQuery = onClearSearchQuery,
             onTogglePrivateMode = onToggleSearchPrivateMode,
@@ -125,6 +159,8 @@ internal fun SearchCommitOverlayLayer(
             onOpenClipboardLink = onOpenClipboardLink,
             scrimColor = scrimColor,
             startExpanded = startExpanded,
+            anchorOrigin = searchOpeningOrigin,
+            originDisplayHost = searchOriginDisplayHost,
             exitMode = searchExitState.exitMode,
             onExitAnimationFinished = {
                 searchExitState.finishCommitExit()
@@ -140,6 +176,9 @@ internal fun SearchCommitOverlayLayer(
                 )
                 searchExitState.triggerCommitExit(sheetState)
             },
+            onMorphStateChanged = { origin, progress ->
+                onSheetMorphStateChanged(origin, progress)
+            },
         )
     }
 
@@ -149,7 +188,10 @@ internal fun SearchCommitOverlayLayer(
             progressStateFlow = progressStateFlow,
             hasActivePage = snapshot.hasActivePage,
             isCurrentPageBookmarked = snapshot.isCurrentPageBookmarked,
-            onDismiss = onDismissPageOptions,
+            onDismiss = {
+                pageOptionsExitState.markInternalDismiss()
+                onDismissPageOptions()
+            },
             onGoBack = onGoBack,
             onGoForward = onGoForward,
             onEditCurrentUrl = onEditCurrentUrl,
@@ -180,6 +222,7 @@ internal fun SearchCommitOverlayLayer(
             onSelectSearchSuggestion = onSelectSearchSuggestion,
             onDeleteRecentSearch = onDeleteRecentSearch,
             onOpenClipboardLink = onOpenClipboardLink,
+            anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
             exitMode = pageOptionsExitState.exitMode,
             onExitAnimationFinished = {
                 pageOptionsExitState.finishCommitExit()
@@ -194,6 +237,9 @@ internal fun SearchCommitOverlayLayer(
                     isPrivate = snapshot.session.isPrivate,
                 )
                 pageOptionsExitState.triggerCommitExit(snapshot)
+            },
+            onMorphStateChanged = { origin, progress ->
+                onSheetMorphStateChanged(origin, progress)
             },
             extensionsStateFlow = extensionsStateFlow,
             onEnsureExtensionCatalogLoaded = onEnsureExtensionCatalogLoaded,

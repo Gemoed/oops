@@ -87,6 +87,7 @@ internal fun SiteSecuritySheet(
 
     LoreBottomSheet(
         onDismiss = onDismiss,
+        fillMaxHeightFraction = null,
         containerColor = if (securityInfo.isPrivate) {
             MaterialTheme.colorScheme.surfaceDim
         } else {
@@ -97,7 +98,6 @@ internal fun SiteSecuritySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
