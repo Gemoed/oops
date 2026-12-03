@@ -102,7 +102,7 @@ internal fun DeveloperOptionsScreen(
     var showCollectionDialog by remember { mutableStateOf(false) }
 
     SettingsSubPageScaffold(
-        title = stringResource(R.string.feature_settings_impl_developer_options),
+        title = stringResource(R.string.feature_settings_impl_root_advanced_title),
         subtitle = stringResource(R.string.feature_settings_impl_developer_options_page_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,

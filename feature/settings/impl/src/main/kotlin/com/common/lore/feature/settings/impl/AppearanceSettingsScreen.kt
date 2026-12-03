@@ -50,6 +50,7 @@ import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 @Composable
 internal fun AppearanceSettingsRoute(
     onNavigateBack: () -> Unit,
+    onNavigateToAppIcon: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -58,8 +59,12 @@ internal fun AppearanceSettingsRoute(
     AppearanceSettingsScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
+        onNavigateToAppIcon = onNavigateToAppIcon,
         onSelectDarkThemeConfig = viewModel::onSelectDarkThemeConfig,
         onToggleDynamicColor = viewModel::onToggleDynamicColor,
+        onTogglePullToRefresh = viewModel::onTogglePullToRefresh,
+        onToggleScrollToHideToolbar = viewModel::onToggleScrollToHideToolbar,
+        onToggleSwipeAddressBarToSwitchTabs = viewModel::onToggleSwipeAddressBarToSwitchTabs,
         modifier = modifier,
     )
 }
@@ -71,10 +76,14 @@ internal fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onSelectDarkThemeConfig: (DarkThemeConfig) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
+    onNavigateToAppIcon: () -> Unit = {},
+    onTogglePullToRefresh: (Boolean) -> Unit = {},
+    onToggleScrollToHideToolbar: (Boolean) -> Unit = {},
+    onToggleSwipeAddressBarToSwitchTabs: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
-        title = stringResource(R.string.feature_settings_impl_section_appearance),
+        title = stringResource(R.string.feature_settings_impl_root_appearance_title),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -157,6 +166,92 @@ internal fun AppearanceSettingsScreen(
                                 ) {
                                     Text(text = stringResource(R.string.feature_settings_impl_dynamic_color))
                                 }
+                            }
+                        }
+                    }
+
+                    item(key = "segment-app-icon") {
+                        SegmentedListItem(
+                            onClick = onNavigateToAppIcon,
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                            colors = itemColors,
+                            contentPadding = SettingsSegmentedContentPadding,
+                            supportingContent = {
+                                Text(text = stringResource(uiState.userData.appIcon.labelRes()))
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.feature_settings_impl_app_icon))
+                        }
+                    }
+
+                    item(key = "segment-gestures") {
+                        SettingsSectionGroup(
+                            title = stringResource(R.string.feature_settings_impl_appearance_subsection_gestures),
+                        ) {
+                            SegmentedListItem(
+                                onClick = { onTogglePullToRefresh(!uiState.userData.pullToRefreshEnabled) },
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.pullToRefreshEnabled,
+                                        onCheckedChange = onTogglePullToRefresh,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleScrollToHideToolbar(!uiState.userData.scrollToHideToolbarEnabled)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.scrollToHideToolbarEnabled,
+                                        onCheckedChange = onToggleScrollToHideToolbar,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleSwipeAddressBarToSwitchTabs(
+                                        !uiState.userData.swipeAddressBarToSwitchTabsEnabled,
+                                    )
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.swipeAddressBarToSwitchTabsEnabled,
+                                        onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
                             }
                         }
                     }

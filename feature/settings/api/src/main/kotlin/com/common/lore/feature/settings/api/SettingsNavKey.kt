@@ -44,6 +44,24 @@ data object SearchEngineSettingsNavKey : SettingsDestinationNavKey
 data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 
 /**
+ * Navigation 3 destination key for the Privacy & security settings hub sub-page.
+ */
+@Serializable
+data object PrivacySecuritySettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the Websites settings hub sub-page.
+ */
+@Serializable
+data object WebsitesSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the Tabs & browsing settings hub sub-page.
+ */
+@Serializable
+data object TabsAndBrowsingSettingsNavKey : SettingsDestinationNavKey
+
+/**
  * Navigation 3 destination key for the tracking protection settings sub-page.
  */
 @Serializable

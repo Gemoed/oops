@@ -328,8 +328,38 @@
     <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts from the address bar</string>
 
     <!-- Help & Support -->
-    <string name="feature_settings_impl_help_and_settings">Help &amp; support</string>
-    <string name="feature_settings_impl_help_and_settings_subtitle">Support, legal, open source licenses, and app info</string>
+    <string name="feature_settings_impl_help_and_settings">About &amp; support</string>
+    <string name="feature_settings_impl_help_and_settings_subtitle">Feedback, legal information, app details</string>
+    <string name="feature_settings_impl_about_support_section">Support</string>
+    <string name="feature_settings_impl_about_legal_section">Legal &amp; licenses</string>
+    <string name="feature_settings_impl_about_app_info_section">App information</string>
+
+    <!-- Recommended IA Root & Subsection Strings -->
+    <string name="feature_settings_impl_root_search_title">Search &amp; address bar</string>
+    <string name="feature_settings_impl_root_search_subtitle">Search engines, suggestions, address bar</string>
+    <string name="feature_settings_impl_root_appearance_title">Appearance &amp; behavior</string>
+    <string name="feature_settings_impl_root_appearance_subtitle">Theme, app icon, gestures, toolbar</string>
+    <string name="feature_settings_impl_root_privacy_title">Privacy &amp; security</string>
+    <string name="feature_settings_impl_root_privacy_subtitle">Tracking, secure connections, private browsing, data</string>
+    <string name="feature_settings_impl_root_websites_title">Websites</string>
+    <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, translation</string>
+    <string name="feature_settings_impl_root_tabs_title">Tabs &amp; browsing</string>
+    <string name="feature_settings_impl_root_tabs_subtitle">Tab archiving and app links</string>
+    <string name="feature_settings_impl_root_advanced_title">Advanced</string>
+    <string name="feature_settings_impl_root_advanced_subtitle">Developer options</string>
+    <string name="feature_settings_impl_search_subsection_engine">Search engine</string>
+    <string name="feature_settings_impl_search_subsection_suggestions">Suggestions</string>
+    <string name="feature_settings_impl_search_subsection_address_bar">Address bar behavior</string>
+    <string name="feature_settings_impl_appearance_subsection_gestures">Gestures &amp; toolbar</string>
+    <string name="feature_settings_impl_privacy_subsection_tracking">Tracking &amp; cookies</string>
+    <string name="feature_settings_impl_privacy_subsection_connections">Secure connections</string>
+    <string name="feature_settings_impl_privacy_subsection_private_browsing">Private browsing</string>
+    <string name="feature_settings_impl_privacy_subsection_data">Browsing data</string>
+    <string name="feature_settings_impl_websites_subsection_permissions">Permissions</string>
+    <string name="feature_settings_impl_websites_subsection_media">Media</string>
+    <string name="feature_settings_impl_websites_subsection_translation">Page translation</string>
+    <string name="feature_settings_impl_tabs_subsection_management">Tab management</string>
+    <string name="feature_settings_impl_tabs_subsection_open_links">Open links</string>
     <string name="feature_settings_impl_help_contact_team">Send feedback</string>
     <string name="feature_settings_impl_help_contact_team_subtitle">Send feedback or report an issue by email</string>
     <string name="feature_settings_impl_help_contact_email_subject">Lore Browser Feedback (%1$s)</string>

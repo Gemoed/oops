@@ -36,12 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
@@ -153,85 +155,99 @@ internal fun HelpAndSettingsScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item(key = "item-contact-team") {
-                SegmentedListItem(
-                    onClick = onContactTeam,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(LoreIcons.BugFilled),
-                            contentDescription = null,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_contact_team_subtitle))
-                    },
+            item(key = "segment-support") {
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_about_support_section),
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_help_contact_team))
+                    SegmentedListItem(
+                        onClick = onContactTeam,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.BugFilled),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(R.string.feature_settings_impl_help_contact_team_subtitle))
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_contact_team))
+                    }
                 }
             }
 
-            item(key = "item-terms-privacy") {
-                SegmentedListItem(
-                    onClick = onOpenTermsAndPrivacy,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(LoreIcons.FileTextFilled),
-                            contentDescription = null,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy_subtitle))
-                    },
+            item(key = "segment-legal-licenses") {
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_about_legal_section),
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy))
+                    SegmentedListItem(
+                        onClick = onOpenTermsAndPrivacy,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.FileTextFilled),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy_subtitle))
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy))
+                    }
+
+                    SegmentedListItem(
+                        onClick = onOpenLicenses,
+                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.HandshakeFilled),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(
+                                    R.string.feature_settings_impl_help_open_source_licenses_subtitle,
+                                ),
+                            )
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_open_source_licenses))
+                    }
                 }
             }
 
-            item(key = "item-open-source-licenses") {
-                SegmentedListItem(
-                    onClick = onOpenLicenses,
-                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(LoreIcons.HandshakeFilled),
-                            contentDescription = null,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_open_source_licenses_subtitle))
-                    },
+            item(key = "segment-app-info") {
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_about_app_info_section),
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_help_open_source_licenses))
-                }
-            }
-
-            item(key = "item-app-info") {
-                SegmentedListItem(
-                    onClick = {},
-                    shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(LoreIcons.CircleInfoFilled),
-                            contentDescription = null,
-                        )
-                    },
-                    supportingContent = {
-                        Text(text = versionLabel)
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_help_app_info))
+                    SegmentedListItem(
+                        onClick = {},
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.CircleInfoFilled),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = versionLabel)
+                        },
+                    ) {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_app_info))
+                    }
                 }
             }
         }
