@@ -19,6 +19,7 @@ import com.common.lore.core.model.data.SearchEngineId
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class SearchEngineCatalogTest {
 
@@ -99,5 +100,59 @@ class SearchEngineCatalogTest {
                 customSearchUrl = "https://search.example.org/q?term=%s",
             ),
         )
+    }
+
+    @Test
+    fun `parseSearchUrl extracts decoded query for preset, regional, generic, and custom engines`() {
+        val google = SearchEngineCatalog.parseSearchUrl(
+            "https://www.google.com/search?q=hg+full+form&oq=hg+full+form",
+        )
+        assertEquals("hg full form", google?.query)
+        assertEquals(SearchEngineId.GOOGLE, google?.searchEngineId)
+        assertEquals("https://www.google.com/favicon.ico", google?.faviconUrl)
+
+        val googleRegional = SearchEngineCatalog.parseSearchUrl(
+            "https://www.google.co.in/search?q=kotlin%20coroutines",
+        )
+        assertEquals("kotlin coroutines", googleRegional?.query)
+        assertEquals(SearchEngineId.GOOGLE, googleRegional?.searchEngineId)
+
+        val ddg = SearchEngineCatalog.parseSearchUrl("https://duckduckgo.com/?q=privacy+browser&ia=web")
+        assertEquals("privacy browser", ddg?.query)
+        assertEquals(SearchEngineId.DUCKDUCKGO, ddg?.searchEngineId)
+
+        val kagi = SearchEngineCatalog.parseSearchUrl("https://kagi.com/search?q=lore")
+        assertEquals("lore", kagi?.query)
+        assertEquals(SearchEngineId.KAGI, kagi?.searchEngineId)
+
+        val brave = SearchEngineCatalog.parseSearchUrl("https://search.brave.com/search?q=android")
+        assertEquals("android", brave?.query)
+        assertEquals(SearchEngineId.BRAVE, brave?.searchEngineId)
+
+        val bing = SearchEngineCatalog.parseSearchUrl("https://www.bing.com/search?q=compose+canvas")
+        assertEquals("compose canvas", bing?.query)
+        assertNull(bing?.searchEngineId)
+        assertEquals("https://www.bing.com/favicon.ico", bing?.faviconUrl)
+
+        val yahoo = SearchEngineCatalog.parseSearchUrl("https://search.yahoo.com/search?p=firefox+android")
+        assertEquals("firefox android", yahoo?.query)
+        assertNull(yahoo?.searchEngineId)
+
+        val custom = SearchEngineCatalog.parseSearchUrl(
+            url = "https://search.example.org/q?term=custom%20query&lang=en",
+            searchEngineId = SearchEngineId.CUSTOM,
+            customSearchUrl = "https://search.example.org/q?term=%s",
+        )
+        assertEquals("custom query", custom?.query)
+        assertEquals(SearchEngineId.CUSTOM, custom?.searchEngineId)
+    }
+
+    @Test
+    fun `parseSearchUrl returns null for search homepages, subdomains, and regular websites`() {
+        assertNull(SearchEngineCatalog.parseSearchUrl("https://www.google.com/"))
+        assertNull(SearchEngineCatalog.parseSearchUrl("https://www.google.com/search?q="))
+        assertNull(SearchEngineCatalog.parseSearchUrl("https://docs.google.com/document/d/123"))
+        assertNull(SearchEngineCatalog.parseSearchUrl("https://kotlinlang.org/docs/home.html"))
+        assertNull(SearchEngineCatalog.parseSearchUrl("not a url"))
     }
 }

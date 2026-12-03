@@ -109,7 +109,7 @@ private class MorphConstraintsHolder {
 
 /**
  * Floating four-corner rounded modal sheet container supporting origin-anchored morphing from
- * either [FloatingSheetAnchorOrigin.SettingsButton] or [FloatingSheetAnchorOrigin.SearchPill],
+ * either [FloatingSheetAnchorOrigin.CenterWidePlusButton] or [FloatingSheetAnchorOrigin.SearchPill],
  * symmetric cancel collapse ([SheetExitMode.CANCEL]), and downward commit collapse into the
  * active browsing search pill ([SheetExitMode.COMMIT]).
  */
@@ -139,10 +139,14 @@ internal fun LoreBottomSheet(
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
+    val mediumWideSize = IconButtonDefaults.mediumContainerSize(
+        widthOption = IconButtonDefaults.IconButtonWidthOption.Wide,
+    )
     val smallSize = IconButtonDefaults.smallContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
     val mediumButtonPx = with(density) { mediumSize.width.roundToPx() }
+    val wideButtonPx = with(density) { mediumWideSize.width.roundToPx() }
     val innerButtonPx = with(density) { smallSize.width.roundToPx() }
     val innerInsetPx = ((mediumButtonPx - innerButtonPx) / 2).coerceAtLeast(0)
     val horizontalPaddingPx = with(density) { FloatingBarHorizontalPadding.roundToPx() }
@@ -170,6 +174,7 @@ internal fun LoreBottomSheet(
             sheetInnerPadding = LoreFloatingSheetInnerPadding,
             sheetHeaderBodyGap = SheetHeaderBodyGap,
             mediumButtonPx = mediumButtonPx,
+            wideButtonPx = wideButtonPx,
             innerButtonPx = innerButtonPx,
             innerInsetPx = innerInsetPx,
             horizontalPaddingPx = horizontalPaddingPx,
@@ -412,11 +417,7 @@ internal fun LoreBottomSheet(
                                     val bodyScale = 0.94f + 0.06f * metrics.progress
                                     scaleX = bodyScale
                                     scaleY = bodyScale
-                                    transformOrigin = if (effectiveOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
-                                        TransformOrigin(0f, 0f)
-                                    } else {
-                                        TransformOrigin(0.5f, 0f)
-                                    }
+                                    transformOrigin = TransformOrigin(0.5f, 0f)
                                 },
                             content = content,
                         )
@@ -479,6 +480,7 @@ internal fun LoreBottomSheet(
                         bottomMarginPx = bottomMarginPx,
                         targetBottomMarginPx = targetBottomMarginPx,
                         mediumButtonPx = mediumButtonPx,
+                        wideButtonPx = wideButtonPx,
                         innerButtonPx = innerButtonPx,
                         innerInsetPx = innerInsetPx,
                         gapPx = gapPx,
@@ -539,7 +541,7 @@ private fun fallbackMetrics(
     trailingControlAlpha = 0f,
     pageActionsRevealAlpha = 0f,
     originChevronAlpha = 1f,
-    originSettingsAlpha = 1f,
+    originPlusAlpha = 1f,
     originUrlCrossfadeOutAlpha = 1f,
 )
 

@@ -91,7 +91,7 @@ internal fun NewTabSearchBottomSheet(
     onClearActiveBang: () -> Unit = {},
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
-    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
+    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
     originDisplayHost: String = "",
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},

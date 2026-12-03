@@ -25,13 +25,14 @@ class FloatingSheetMorphMathTest {
         containerWidthPx: Int = 1096, // 1000 + 2*48
         containerHeightPx: Int = 2000,
         targetSheetHeightPx: Int = 1400,
-        origin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
+        origin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
     ) = FloatingSheetMorphConstraints(
         containerWidthPx = containerWidthPx,
         containerHeightPx = containerHeightPx,
         horizontalPaddingPx = 48, // 16dp @ 3x
         bottomMarginPx = 24, // 8dp @ 3x
         mediumButtonPx = 168, // 56dp @ 3x
+        wideButtonPx = 216, // 72dp @ 3x
         innerButtonPx = 120, // 40dp @ 3x
         innerInsetPx = 24, // 8dp @ 3x
         gapPx = 24, // 8dp @ 3x
@@ -41,8 +42,8 @@ class FloatingSheetMorphMathTest {
     )
 
     @Test
-    fun `0f endpoint matches SettingsButton origin bounds`() {
-        val constraints = baseConstraints(origin = FloatingSheetAnchorOrigin.SettingsButton)
+    fun `0f endpoint matches CenterWidePlusButton origin bounds`() {
+        val constraints = baseConstraints(origin = FloatingSheetAnchorOrigin.CenterWidePlusButton)
         val metrics = computeFloatingSheetMorphMetrics(
             constraints = constraints,
             morphProgress = 0f,
@@ -51,18 +52,19 @@ class FloatingSheetMorphMathTest {
         )
 
         val expectedAnchorTop = 2000 - 24 - 168 // 1808
+        val expectedCenterLeft = 48 + (1000 - 216) / 2 // 440
         assertEquals(0f, metrics.progress)
-        assertEquals(48, metrics.sheetLeftPx)
-        assertEquals(168, metrics.sheetWidthPx)
+        assertEquals(expectedCenterLeft, metrics.sheetLeftPx)
+        assertEquals(216, metrics.sheetWidthPx)
         assertEquals(168, metrics.sheetHeightPx)
         assertEquals(expectedAnchorTop, metrics.sheetTopPx)
         assertEquals(84f, metrics.sheetCornerRadiusPx)
-        assertEquals(48, metrics.headerPillLeftPx)
+        assertEquals(expectedCenterLeft, metrics.headerPillLeftPx)
         assertEquals(expectedAnchorTop, metrics.headerPillTopPx)
-        assertEquals(168, metrics.headerPillWidthPx)
+        assertEquals(216, metrics.headerPillWidthPx)
         assertEquals(0f, metrics.bodyContentAlpha)
         assertEquals(0f, metrics.trailingControlAlpha)
-        assertEquals(1f, metrics.originSettingsAlpha)
+        assertEquals(1f, metrics.originPlusAlpha)
     }
 
     @Test
@@ -118,8 +120,27 @@ class FloatingSheetMorphMathTest {
         assertEquals(1f, metrics.bodyContentAlpha)
         assertEquals(1f, metrics.trailingControlAlpha)
         assertEquals(0f, metrics.originChevronAlpha)
-        assertEquals(0f, metrics.originSettingsAlpha)
+        assertEquals(0f, metrics.originPlusAlpha)
         assertEquals(0f, metrics.originUrlCrossfadeOutAlpha)
+    }
+
+    @Test
+    fun `CenterWidePlusButton expands symmetrically around container horizontal center`() {
+        val constraints = baseConstraints(origin = FloatingSheetAnchorOrigin.CenterWidePlusButton)
+        for (step in 0..100) {
+            val metrics = computeFloatingSheetMorphMetrics(
+                constraints = constraints,
+                morphProgress = step / 100f,
+                mode = FloatingSheetMorphMode.NewSearch,
+                sheetCornerPx = 84f,
+            )
+            val leftMargin = metrics.sheetLeftPx
+            val rightMargin = constraints.containerWidthPx - (metrics.sheetLeftPx + metrics.sheetWidthPx)
+            assertTrue(
+                kotlin.math.abs(leftMargin - rightMargin) <= 1,
+                "Expected symmetric margins at step=$step, got left=$leftMargin right=$rightMargin",
+            )
+        }
     }
 
     @Test

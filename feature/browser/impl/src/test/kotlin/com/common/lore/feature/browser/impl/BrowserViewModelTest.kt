@@ -459,6 +459,41 @@ class BrowserViewModelTest {
     }
 
     @Test
+    fun `search results url displays query and search engine metadata and seeds edit with query`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.tabs.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "tab-search",
+                    title = "hg full form - Google Search",
+                    url = "https://www.google.com/search?q=hg+full+form",
+                    faviconUrl = "https://www.google.com/favicon.ico",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+            ),
+            selectedTabId = "tab-search",
+        )
+        controller.state.value = ActiveTabNavigationState(
+            tabId = "tab-search",
+            url = "https://www.google.com/search?q=hg+full+form",
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertEquals("hg full form", active.addressBarDisplayText)
+        assertEquals("https://www.google.com/favicon.ico", active.addressBarFaviconUrl)
+        assertEquals(SearchEngineId.GOOGLE, active.addressBarSearchEngineId)
+        assertTrue(active.isAddressBarSearchQuery)
+
+        viewModel.onEditCurrentUrl()
+        val editSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals("hg full form", editSheet.query)
+    }
+
+    @Test
     fun `onStartPageOptionsUrlEdit keeps page options open for inline morph and clears on dismiss or submit`() = runTest {
         controller.state.value = ActiveTabNavigationState(
             url = "https://example.org",

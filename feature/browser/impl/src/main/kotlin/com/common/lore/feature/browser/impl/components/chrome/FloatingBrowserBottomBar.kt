@@ -16,10 +16,7 @@
 package com.common.lore.feature.browser.impl.components.chrome
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,16 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -51,27 +44,26 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.browser.impl.R
-import kotlin.math.abs
+import kotlinx.coroutines.flow.StateFlow
 
 internal val FloatingBarHorizontalPadding = 12.dp
 internal val FloatingBarBottomMargin = 8.dp
 internal val FloatingBarInterControlGap = 8.dp
-private val SearchPillTextStartPadding = 20.dp
-private val SearchPillTextEndPadding = 56.dp
-private val FloatingControlShadowElevation = 4.dp
+internal val FloatingControlShadowElevation = 4.dp
 
 /**
  * Floating bottom chrome bar supporting smooth continuous morphing between:
  * - `BROWSER` (`morphProgress = 0f`): Search pill (no leading icon, inset `40.dp` chevron-up tonal
  *   button) + medium round `56.dp` stacked tab preview button + medium round `56.dp` `+` button.
- * - `TWO_BUTTON_OVERVIEW` (`morphProgress = 1f`): Far-left medium round `56.dp` Settings tonal
- *   button + far-right medium round `56.dp` `+` button.
+ * - `TWO_BUTTON_OVERVIEW` (`morphProgress = 1f`): Centered wide (`72.dp` x `56.dp`) `+` button
+ *   + far-right medium round `56.dp` Settings tonal button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -88,6 +80,10 @@ internal fun FloatingBrowserBottomBar(
     onOpenNewTabSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
+    faviconUrl: String? = null,
+    searchEngineId: SearchEngineId? = null,
+    isSearchQuery: Boolean = false,
+    progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
@@ -96,10 +92,14 @@ internal fun FloatingBrowserBottomBar(
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
+    val mediumWideSize = IconButtonDefaults.mediumContainerSize(
+        widthOption = IconButtonDefaults.IconButtonWidthOption.Wide,
+    )
     val smallSize = IconButtonDefaults.smallContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
     val mediumButtonPx = with(density) { mediumSize.width.roundToPx() }
+    val wideButtonPx = with(density) { mediumWideSize.width.roundToPx() }
     val innerButtonPx = with(density) { smallSize.width.roundToPx() }
     val innerInsetPx = ((mediumButtonPx - innerButtonPx) / 2).coerceAtLeast(0)
     val gapPx = with(density) { FloatingBarInterControlGap.roundToPx() }
@@ -116,6 +116,10 @@ internal fun FloatingBrowserBottomBar(
         content = {
             FloatingSearchPillSlot(
                 displayHost = displayHost,
+                faviconUrl = faviconUrl,
+                searchEngineId = searchEngineId,
+                isSearchQuery = isSearchQuery,
+                progressStateFlow = progressStateFlow,
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
@@ -130,47 +134,38 @@ internal fun FloatingBrowserBottomBar(
                 tabPreviews = tabPreviews,
                 totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
                 isPrivate = isPrivate,
-                enabled = !isTwoButtonMode,
+                isSettingsMode = isTwoButtonMode,
+                cardsScaleProvider = { morphStackedButtonScale(morphProgressProvider()) },
+                cardsAlphaProvider = { morphStackedButtonAlpha(morphProgressProvider()) },
+                settingsAlphaProvider = { morphSettingsAlpha(morphProgressProvider()) },
                 onClick = {
-                    if (!isTwoButtonMode) {
+                    if (isTwoButtonMode) {
+                        onOpenSettings()
+                    } else {
                         onOpenTabs()
                     }
                 },
-                modifier = Modifier
-                    .graphicsLayer {
-                        val progress = morphProgressProvider()
-                        val scale = morphStackedButtonScale(progress)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = morphStackedButtonAlpha(progress)
-                        transformOrigin = TransformOrigin.Center
-                    }
-                    .shadow(
-                        elevation = FloatingControlShadowElevation,
-                        shape = IconButtonDefaults.mediumRoundShape,
-                        clip = false,
-                    )
-                    .then(
-                        if (isTwoButtonMode) {
-                            Modifier.clearAndSetSemantics {}
-                        } else {
-                            Modifier
-                        },
-                    ),
+                modifier = Modifier.shadow(
+                    elevation = FloatingControlShadowElevation,
+                    shape = IconButtonDefaults.mediumRoundShape,
+                    clip = false,
+                ),
             )
 
-            MorphingTonalActionButton(
+            InsetPageOptionsButton(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
                 activeSheetOriginProvider = activeSheetOriginProvider,
                 sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onOpenPageOptions = onOpenPageOptions,
-                onOpenSettings = onOpenSettings,
             )
 
             NewTabPlusIconButton(
                 isPrivate = isPrivate,
+                morphProgressProvider = morphProgressProvider,
+                activeSheetOriginProvider = activeSheetOriginProvider,
+                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onClick = onOpenNewTabSearch,
             )
         },
@@ -179,6 +174,7 @@ internal fun FloatingBrowserBottomBar(
         val layoutConstraints = FloatingBottomBarConstraints(
             totalWidthPx = totalWidthPx,
             mediumButtonPx = mediumButtonPx,
+            wideButtonPx = wideButtonPx,
             innerButtonPx = innerButtonPx,
             innerInsetPx = innerInsetPx,
             gapPx = gapPx,
@@ -198,11 +194,11 @@ internal fun FloatingBrowserBottomBar(
             Constraints.fixed(metrics.tonalButtonSizePx, metrics.tonalButtonSizePx),
         )
         val plusPlaceable = measurables[3].measure(
-            Constraints.fixed(mediumButtonPx, mediumButtonPx),
+            Constraints.fixed(metrics.plusButtonWidthPx, mediumButtonPx),
         )
 
         layout(totalWidthPx, mediumButtonPx) {
-            pillPlaceable.placeRelative(0, 0)
+            pillPlaceable.placeRelative(metrics.pillX, 0)
             stackedPlaceable.placeRelative(metrics.stackedButtonX, 0)
             tonalPlaceable.placeRelative(metrics.tonalButtonX, metrics.tonalButtonY)
             plusPlaceable.placeRelative(metrics.plusButtonX, 0)
@@ -210,140 +206,15 @@ internal fun FloatingBrowserBottomBar(
     }
 }
 
-@Composable
-private fun FloatingSearchPillSlot(
-    displayHost: String,
-    isPrivate: Boolean,
-    isTwoButtonMode: Boolean,
-    morphProgressProvider: () -> Float,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
-    sheetMorphProgressProvider: () -> Float,
-    onClick: () -> Unit,
-    onOpenPageOptions: () -> Unit,
-    onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
-) {
-    val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-    val pillBorderColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
-    }
-    val hasDisplayHost = displayHost.isNotBlank()
-    val pillText = if (hasDisplayHost) {
-        displayHost
-    } else {
-        stringResource(R.string.feature_browser_impl_address_bar_placeholder)
-    }
-    val pillTextColor = if (hasDisplayHost) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val editUrlDescription = stringResource(R.string.feature_browser_impl_edit_url)
-
-    val interactiveModifier = if (!isTwoButtonMode) {
-        Modifier
-            .pointerInput(onOpenPageOptions, onSwipeToAdjacentTab) {
-                var totalDx = 0f
-                var totalDy = 0f
-                var triggered = false
-                detectDragGestures(
-                    onDragStart = {
-                        totalDx = 0f
-                        totalDy = 0f
-                        triggered = false
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDx += dragAmount.x
-                        totalDy += dragAmount.y
-                        if (!triggered && totalDy < -60f && abs(totalDy) > abs(totalDx)) {
-                            triggered = true
-                            onOpenPageOptions()
-                        } else if (!triggered &&
-                            onSwipeToAdjacentTab != null &&
-                            abs(totalDx) > 96f &&
-                            abs(totalDx) > abs(totalDy)
-                        ) {
-                            triggered = true
-                            onSwipeToAdjacentTab(totalDx < 0f)
-                        }
-                    },
-                )
-            }
-            .clickable(
-                role = Role.Button,
-                onClickLabel = editUrlDescription,
-                onClick = onClick,
-            )
-            .semantics {
-                contentDescription = if (hasDisplayHost) {
-                    "$displayHost, $editUrlDescription"
-                } else {
-                    pillText
-                }
-            }
-    } else {
-        Modifier.clearAndSetSemantics {}
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val suppressAnchor = activeSheetOriginProvider() == FloatingSheetAnchorOrigin.SearchPill &&
-                    sheetMorphProgressProvider() > 0.001f
-                alpha = if (suppressAnchor) 0f else 1f
-            }
-            .shadow(
-                elevation = FloatingControlShadowElevation,
-                shape = CircleShape,
-                clip = false,
-            )
-            .clip(CircleShape)
-            .then(interactiveModifier),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    alpha = morphPillSurfaceAlpha(morphProgressProvider())
-                }
-                .background(pillContainerColor)
-                .border(width = 0.75.dp, color = pillBorderColor, shape = CircleShape),
-        )
-        Text(
-            text = pillText,
-            style = MaterialTheme.typography.bodyLarge,
-            color = pillTextColor,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = SearchPillTextStartPadding, end = SearchPillTextEndPadding)
-                .graphicsLayer {
-                    alpha = morphPillTextAlpha(morphProgressProvider())
-                },
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MorphingTonalActionButton(
+private fun InsetPageOptionsButton(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
     morphProgressProvider: () -> Float,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
     sheetMorphProgressProvider: () -> Float,
     onOpenPageOptions: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val containerColor = if (isPrivate) {
@@ -357,7 +228,19 @@ private fun MorphingTonalActionButton(
         cs.onSecondaryContainer
     }
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
-    val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
+
+    val interactiveModifier = if (!isTwoButtonMode) {
+        Modifier
+            .clickable(
+                role = Role.Button,
+                onClick = onOpenPageOptions,
+            )
+            .semantics {
+                contentDescription = pageOptionsDescription
+            }
+    } else {
+        Modifier.clearAndSetSemantics {}
+    }
 
     Surface(
         modifier = Modifier
@@ -366,34 +249,16 @@ private fun MorphingTonalActionButton(
                 val sheetProgress = sheetMorphProgressProvider()
                 val activeOrigin = activeSheetOriginProvider()
                 val barProgress = morphProgressProvider()
-                val suppressAnchor = sheetProgress > 0.001f && (
-                    (activeOrigin == FloatingSheetAnchorOrigin.SettingsButton && barProgress > 0.5f) ||
-                        (activeOrigin == FloatingSheetAnchorOrigin.SearchPill && barProgress <= 0.5f)
-                    )
-                alpha = if (suppressAnchor) 0f else 1f
+                val suppressAnchor = sheetProgress > 0.001f &&
+                    activeOrigin == FloatingSheetAnchorOrigin.SearchPill &&
+                    barProgress <= 0.5f
+                alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
             }
-            .clip(IconButtonDefaults.mediumRoundShape)
-            .clickable(
-                role = Role.Button,
-                onClick = {
-                    if (isTwoButtonMode) {
-                        onOpenSettings()
-                    } else {
-                        onOpenPageOptions()
-                    }
-                },
-            )
-            .semantics {
-                contentDescription = if (isTwoButtonMode) {
-                    settingsDescription
-                } else {
-                    pageOptionsDescription
-                }
-            },
-        shape = IconButtonDefaults.mediumRoundShape,
+            .clip(CircleShape)
+            .then(interactiveModifier),
+        shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
-        shadowElevation = FloatingControlShadowElevation,
         border = BorderStroke(
             width = 0.75.dp,
             color = cs.outlineVariant.copy(alpha = 0.28f),
@@ -406,28 +271,7 @@ private fun MorphingTonalActionButton(
             Icon(
                 painter = painterResource(LoreIcons.ChevronUp),
                 contentDescription = null,
-                modifier = Modifier
-                    .size(IconButtonDefaults.smallIconSize)
-                    .graphicsLayer {
-                        val chevronAlpha = morphChevronAlpha(morphProgressProvider())
-                        alpha = chevronAlpha
-                        val scale = 0.85f + 0.15f * chevronAlpha
-                        scaleX = scale
-                        scaleY = scale
-                    },
-            )
-            Icon(
-                painter = painterResource(LoreIcons.SettingsGearFilled),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(IconButtonDefaults.mediumIconSize)
-                    .graphicsLayer {
-                        val settingsAlpha = morphSettingsAlpha(morphProgressProvider())
-                        alpha = settingsAlpha
-                        val scale = 0.85f + 0.15f * settingsAlpha
-                        scaleX = scale
-                        scaleY = scale
-                    },
+                modifier = Modifier.size(IconButtonDefaults.smallIconSize),
             )
         }
     }
@@ -437,6 +281,9 @@ private fun MorphingTonalActionButton(
 @Composable
 private fun NewTabPlusIconButton(
     isPrivate: Boolean,
+    morphProgressProvider: () -> Float,
+    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
+    sheetMorphProgressProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -454,11 +301,16 @@ private fun NewTabPlusIconButton(
     FilledIconButton(
         onClick = onClick,
         modifier = modifier
-            .size(
-                IconButtonDefaults.mediumContainerSize(
-                    widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
-                ),
-            )
+            .fillMaxSize()
+            .graphicsLayer {
+                val sheetProgress = sheetMorphProgressProvider()
+                val activeOrigin = activeSheetOriginProvider()
+                val barProgress = morphProgressProvider()
+                val suppressAnchor = sheetProgress > 0.001f &&
+                    activeOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton &&
+                    barProgress > 0.5f
+                alpha = if (suppressAnchor) 0f else 1f
+            }
             .shadow(
                 elevation = FloatingControlShadowElevation,
                 shape = IconButtonDefaults.mediumRoundShape,

@@ -383,25 +383,6 @@ internal fun ActiveBrowserViewport(
                 if (commitCoordinator != null) {
                     SearchCommitTransitionVeil(coordinator = commitCoordinator)
                 }
-
-                if (!session.isFullscreen) {
-                    ViewportBrowserLoadingBar(
-                        progressStateFlow = progressFlow,
-                        isPrivate = session.isPrivate,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                if (useDynamicToolbarClipping) {
-                                    val visibleBarPx = (
-                                        baseBarHeightPx +
-                                            (bottomBarScrollBehavior?.state?.heightOffset ?: 0f)
-                                        ).coerceIn(0f, baseBarHeightPx.toFloat())
-                                    translationY = -visibleBarPx
-                                }
-                            },
-                    )
-                }
             }
 
             if (!session.isFullscreen) {
@@ -419,6 +400,11 @@ internal fun ActiveBrowserViewport(
                         tabPreviews = activeState.tabPreviews,
                         currentUrl = session.url,
                         isPrivate = session.isPrivate,
+                        addressBarDisplayText = activeState.addressBarDisplayText,
+                        addressBarFaviconUrl = activeState.addressBarFaviconUrl,
+                        addressBarSearchEngineId = activeState.addressBarSearchEngineId,
+                        isAddressBarSearchQuery = activeState.isAddressBarSearchQuery,
+                        progressStateFlow = progressFlow,
                         onEditCurrentUrl = onEditCurrentUrl,
                         onOpenTabs = onOpenTabs,
                         onOpenNewTabSearch = onOpenNewTabSearch,

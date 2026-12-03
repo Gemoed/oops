@@ -47,6 +47,7 @@ import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -54,6 +55,7 @@ import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 private val BottomChromeMorphSpring = spring<Float>(
@@ -66,8 +68,8 @@ private val BottomChromeMorphSpring = spring<Float>(
  * Tab Preview Sheet (`TWO_BUTTON_OVERVIEW`), and No Open Tabs (`TWO_BUTTON_OVERVIEW`).
  *
  * Drives a single interruptible [Animatable] spring (`0f` = 3-control floating browser bar,
- * `1f` = 2-control Settings + `+` overview bar) inside [FloatingBrowserBottomBar], ensuring
- * symmetric forward/reverse transitions, zero Phase-1 composition reads, and scroll-offset reset.
+ * `1f` = 2-control Settings + centered wide `+` overview bar) inside [FloatingBrowserBottomBar],
+ * ensuring symmetric forward/reverse transitions, zero Phase-1 composition reads, and scroll-offset reset.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -80,6 +82,7 @@ internal fun PersistentBrowserBottomChrome(
     onOpenSettings: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
+    progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
@@ -141,11 +144,18 @@ internal fun PersistentBrowserBottomChrome(
             }
         }
 
-        val displayHost = remember(state.currentUrl, state.hasOpenTabs) {
-            if (!state.hasOpenTabs || state.currentUrl.isBlank()) {
-                ""
-            } else {
-                LoreUrlUtils.extractDisplayHost(state.currentUrl)
+        val displayHost = remember(state.addressBarDisplayText, state.currentUrl, state.hasOpenTabs) {
+            when {
+                !state.hasOpenTabs || state.currentUrl.isBlank() -> ""
+                state.addressBarDisplayText.isNotBlank() -> state.addressBarDisplayText
+                else -> LoreUrlUtils.extractDisplayHost(state.currentUrl)
+            }
+        }
+        val resolvedFaviconUrl = remember(state.addressBarFaviconUrl, state.currentUrl, state.hasOpenTabs) {
+            when {
+                !state.hasOpenTabs || state.currentUrl.isBlank() -> null
+                !state.addressBarFaviconUrl.isNullOrBlank() -> state.addressBarFaviconUrl
+                else -> LoreUrlUtils.deriveDefaultFaviconUrl(state.currentUrl)
             }
         }
 
@@ -168,6 +178,10 @@ internal fun PersistentBrowserBottomChrome(
                 isPrivate = state.isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = { morphProgress.value },
+                faviconUrl = resolvedFaviconUrl,
+                searchEngineId = state.addressBarSearchEngineId,
+                isSearchQuery = state.isAddressBarSearchQuery,
+                progressStateFlow = progressStateFlow,
                 activeSheetOriginProvider = activeSheetOriginProvider,
                 sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onEditCurrentUrl = onEditCurrentUrl,

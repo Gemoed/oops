@@ -110,14 +110,14 @@ internal fun SearchCommitOverlayLayer(
     val isSearchSheetActive = currentSearchSheet != null
     if (isSearchSheetActive && !wasSearchSheetOpen) {
         searchOpeningOrigin = if (isTwoButtonMode) {
-            FloatingSheetAnchorOrigin.SettingsButton
+            FloatingSheetAnchorOrigin.CenterWidePlusButton
         } else {
             FloatingSheetAnchorOrigin.SearchPill
         }
-        searchOriginDisplayHost = if (activeState.hasOpenTabs && activeState.session.url.isNotBlank()) {
-            LoreUrlUtils.extractDisplayHost(activeState.session.url)
-        } else {
-            ""
+        searchOriginDisplayHost = when {
+            !activeState.hasOpenTabs || activeState.session.url.isBlank() -> ""
+            activeState.addressBarDisplayText.isNotBlank() -> activeState.addressBarDisplayText
+            else -> LoreUrlUtils.extractDisplayHost(activeState.session.url)
         }
     }
     wasSearchSheetOpen = isSearchSheetActive

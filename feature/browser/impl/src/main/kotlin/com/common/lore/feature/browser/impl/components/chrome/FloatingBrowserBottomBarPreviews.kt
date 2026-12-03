@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.SearchEngineId
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @ThemePreviews
 @Composable
@@ -55,6 +58,29 @@ private fun FloatingBrowserBottomBarRestingPreview() {
                 onOpenSettings = {},
             )
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun FloatingBrowserBottomBarSearchQueryLoadingPreview() {
+    LoreTheme {
+        FloatingBrowserBottomBar(
+            displayHost = "hg full form",
+            tabPreviews = emptyList(),
+            activeTabCount = 1,
+            isPrivate = false,
+            isTwoButtonMode = false,
+            morphProgressProvider = { 0f },
+            searchEngineId = SearchEngineId.GOOGLE,
+            isSearchQuery = true,
+            progressStateFlow = MutableStateFlow(ActiveTabProgressState(isLoading = true, progress = 45)),
+            onEditCurrentUrl = {},
+            onOpenPageOptions = {},
+            onOpenTabs = {},
+            onOpenNewTabSearch = {},
+            onOpenSettings = {},
+        )
     }
 }
 

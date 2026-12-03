@@ -31,9 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBrowserBottomBar
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import kotlinx.coroutines.flow.StateFlow
 
 /** Maximum height of the compact browser bottom bar (`<= 64.dp`). */
 val BrowserBottomBarHeight = 64.dp
@@ -58,6 +61,10 @@ data class BrowserChromeVisibilityState(
     val activeTabCount: Int = 0,
     val tabPreviews: List<TabSummary> = emptyList(),
     val currentUrl: String = "",
+    val addressBarDisplayText: String = "",
+    val addressBarFaviconUrl: String? = null,
+    val addressBarSearchEngineId: SearchEngineId? = null,
+    val isAddressBarSearchQuery: Boolean = false,
 ) {
     val mode: FloatingBottomChromeMode
         get() = if (isTabSwitcherOpen || !hasOpenTabs) {
@@ -77,6 +84,11 @@ internal fun BrowserBottomBar(
     tabPreviews: List<TabSummary>,
     currentUrl: String = "",
     isPrivate: Boolean = false,
+    addressBarDisplayText: String = "",
+    addressBarFaviconUrl: String? = null,
+    addressBarSearchEngineId: SearchEngineId? = null,
+    isAddressBarSearchQuery: Boolean = false,
+    progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     onEditCurrentUrl: () -> Unit = {},
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
@@ -87,8 +99,16 @@ internal fun BrowserBottomBar(
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
-    val displayHost = remember(currentUrl) {
-        if (currentUrl.isBlank()) "" else LoreUrlUtils.extractDisplayHost(currentUrl)
+    val displayHost = remember(addressBarDisplayText, currentUrl) {
+        when {
+            addressBarDisplayText.isNotBlank() -> addressBarDisplayText
+            currentUrl.isBlank() -> ""
+            else -> LoreUrlUtils.extractDisplayHost(currentUrl)
+        }
+    }
+    val resolvedFaviconUrl = remember(addressBarFaviconUrl, currentUrl) {
+        addressBarFaviconUrl?.takeIf { it.isNotBlank() }
+            ?: currentUrl.takeIf { it.isNotBlank() }?.let(LoreUrlUtils::deriveDefaultFaviconUrl)
     }
 
     Box(
@@ -110,6 +130,10 @@ internal fun BrowserBottomBar(
             isPrivate = isPrivate,
             isTwoButtonMode = false,
             morphProgressProvider = { 0f },
+            faviconUrl = resolvedFaviconUrl,
+            searchEngineId = addressBarSearchEngineId,
+            isSearchQuery = isAddressBarSearchQuery,
+            progressStateFlow = progressStateFlow,
             activeSheetOriginProvider = activeSheetOriginProvider,
             sheetMorphProgressProvider = sheetMorphProgressProvider,
             onEditCurrentUrl = onEditCurrentUrl,

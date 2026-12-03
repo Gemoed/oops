@@ -28,6 +28,7 @@ import com.common.lore.core.domain.CleanLinkUrlUseCase
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
+import com.common.lore.core.domain.SearchEngineCatalog
 import com.common.lore.core.domain.extensions.InstallExtensionUseCase
 import com.common.lore.core.domain.extensions.ObserveExtensionsOverviewUseCase
 import com.common.lore.core.domain.extensions.ObservePageOptionsExtensionsUseCase
@@ -272,7 +273,7 @@ class BrowserViewModel private constructor(
         isPageOptionsOpen.value = false
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.EDIT_CURRENT_TAB,
-            query = session.url,
+            query = resolveEditSeedQuery(session.url),
             isPrivate = session.isPrivate,
         )
     }
@@ -281,9 +282,18 @@ class BrowserViewModel private constructor(
         val session = controller.activeNavigationState.value
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.EDIT_CURRENT_TAB,
-            query = session.url,
+            query = resolveEditSeedQuery(session.url),
             isPrivate = session.isPrivate,
         )
+    }
+
+    private fun resolveEditSeedQuery(url: String): String {
+        val parsed = SearchEngineCatalog.parseSearchUrl(
+            url = url,
+            searchEngineId = latestUserData.searchEngineId,
+            customSearchUrl = latestUserData.customSearchEngineUrl,
+        )
+        return parsed?.query ?: url
     }
 
     fun onDismissSearchSheet() {
