@@ -39,6 +39,13 @@ interface UserDataRepository {
     val userData: Flow<UserData>
 
     /**
+     * Latest cached [UserData] snapshot in memory once loaded, or `null` if not yet initialized.
+     * Allows UI state holders to seed initial state synchronously without a loading flash.
+     */
+    val cachedUserData: UserData?
+        get() = null
+
+    /**
      * Sets the desired theme brand.
      */
     suspend fun setThemeBrand(themeBrand: ThemeBrand)

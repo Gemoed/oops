@@ -18,7 +18,8 @@ package com.common.lore.feature.settings.impl
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -29,44 +30,53 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.common.lore.core.model.data.UserData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal object SettingsBadgeSeeds {
     val DefaultBrowser = Color(0xFF2E7D32)
     val Search = Color(0xFF1976D2)
+    val AddressBar = Color(0xFF00838F)
     val Appearance = Color(0xFF7B1FA2)
     val AppIcon = Color(0xFF5E35B1)
+    val Privacy = Color(0xFF3949AB)
+    val SecureConnections = Color(0xFF1E88E5)
+    val Websites = Color(0xFF00695C)
+    val TabsAndLinks = Color(0xFFE65100)
+    val Advanced = Color(0xFF546E7A)
+    val About = Color(0xFF0277BD)
     val Extensions = Color(0xFF00897B)
     val Translations = Color(0xFF00796B)
     val Gestures = Color(0xFFC2185B)
-    val TrackingProtection = Color(0xFF3949AB)
-    val HttpsOnly = Color(0xFF1E88E5)
+    val TrackingProtection = Privacy
+    val HttpsOnly = SecureConnections
     val Doh = Color(0xFF00838F)
-    val SiteSettings = Color(0xFF00695C)
+    val SiteSettings = Websites
     val Archive = Color(0xFFEF6C00)
-    val AutoArchive = Color(0xFFE65100)
+    val AutoArchive = TabsAndLinks
     val ClearBrowsingData = Color(0xFFC62828)
     val OpenLinksInApps = Color(0xFF455A64)
-    val DeveloperOptions = Color(0xFF546E7A)
-    val HelpAndSettings = Color(0xFF0277BD)
+    val DeveloperOptions = Advanced
+    val HelpAndSettings = About
 
     val all: List<Color> = listOf(
         DefaultBrowser,
         Search,
+        AddressBar,
         Appearance,
         AppIcon,
+        Privacy,
+        SecureConnections,
+        Websites,
+        TabsAndLinks,
+        Advanced,
+        About,
         Extensions,
         Translations,
         Gestures,
-        TrackingProtection,
-        HttpsOnly,
-        Doh,
-        SiteSettings,
-        Archive,
-        AutoArchive,
         ClearBrowsingData,
         OpenLinksInApps,
-        DeveloperOptions,
-        HelpAndSettings,
+        Archive,
     )
 }
 
@@ -74,28 +84,36 @@ internal object SettingsBadgeSeeds {
 internal fun appearanceSummary(
     userData: UserData,
     supportsDynamicColor: Boolean,
-): String {
-    val themeLabel = stringResource(userData.darkThemeConfig.labelRes())
-    return if (supportsDynamicColor && userData.useDynamicColor) {
-        "$themeLabel · ${stringResource(R.string.feature_settings_impl_dynamic_color)}"
-    } else {
-        themeLabel
-    }
+): String = appearanceSummary(
+    themeLabel = stringResource(userData.darkThemeConfig.labelRes()),
+    useDynamicColor = userData.useDynamicColor,
+    supportsDynamicColor = supportsDynamicColor,
+)
+
+@Composable
+internal fun appearanceSummary(
+    themeLabel: String,
+    useDynamicColor: Boolean,
+    supportsDynamicColor: Boolean,
+): String = if (supportsDynamicColor && useDynamicColor) {
+    "$themeLabel · ${stringResource(R.string.feature_settings_impl_dynamic_color)}"
+} else {
+    themeLabel
 }
 
 @Composable
 internal fun adaptiveIconPainterResource(@DrawableRes id: Int): Painter {
     val context = LocalContext.current
-    val res = context.resources
-    val theme = context.theme
-    val drawable = remember(id, res, theme) {
-        ResourcesCompat.getDrawable(res, id, theme)
-    }
-    return if (drawable is AdaptiveIconDrawable) {
-        remember(drawable) {
-            BitmapPainter(drawable.toBitmap().asImageBitmap())
+    val fallback = painterResource(com.common.lore.core.designsystem.R.drawable.ic_launcher_preview)
+    val asyncPainter by produceState<Painter?>(initialValue = null, id, context) {
+        value = withContext(Dispatchers.IO) {
+            val drawable = ResourcesCompat.getDrawable(context.resources, id, context.theme)
+            if (drawable is AdaptiveIconDrawable) {
+                BitmapPainter(drawable.toBitmap().asImageBitmap())
+            } else {
+                null
+            }
         }
-    } else {
-        painterResource(id)
     }
+    return asyncPainter ?: fallback
 }

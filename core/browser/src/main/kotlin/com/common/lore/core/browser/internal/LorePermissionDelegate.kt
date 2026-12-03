@@ -36,8 +36,11 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_LOCAL_DEVICE_ACCESS
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_LOCAL_NETWORK_ACCESS
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -128,28 +131,40 @@ internal class LorePermissionDelegate(
             }
 
             PERMISSION_DESKTOP_NOTIFICATION -> {
-                val value = if (settings.notifications == GlobalPermissionPolicy.BLOCKED) {
-                    ContentPermission.VALUE_DENY
-                } else {
-                    ContentPermission.VALUE_PROMPT
+                if (settings.notifications == GlobalPermissionPolicy.BLOCKED) {
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
                 }
-                return GeckoResult.fromValue(value)
+                return handlePromptedContentPermission(perm, setOf(SitePermissionType.NOTIFICATIONS))
             }
 
             PERMISSION_PERSISTENT_STORAGE -> {
-                val value = if (settings.persistentStorage == GlobalPermissionPolicy.BLOCKED) {
-                    ContentPermission.VALUE_DENY
-                } else {
-                    ContentPermission.VALUE_PROMPT
+                if (settings.persistentStorage == GlobalPermissionPolicy.BLOCKED) {
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
                 }
-                return GeckoResult.fromValue(value)
+                return handlePromptedContentPermission(perm, setOf(SitePermissionType.PERSISTENT_STORAGE))
+            }
+
+            PERMISSION_STORAGE_ACCESS -> {
+                if (settings.crossSiteCookies == GlobalPermissionPolicy.BLOCKED) {
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+                }
+                return handlePromptedContentPermission(perm, setOf(SitePermissionType.CROSS_SITE_COOKIES))
+            }
+
+            PERMISSION_LOCAL_DEVICE_ACCESS,
+            PERMISSION_LOCAL_NETWORK_ACCESS,
+            -> {
+                if (settings.localNetworkDevices == GlobalPermissionPolicy.BLOCKED) {
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+                }
+                return handlePromptedContentPermission(perm, setOf(SitePermissionType.LOCAL_NETWORK_DEVICES))
             }
 
             PERMISSION_MEDIA_KEY_SYSTEM_ACCESS -> {
-                val value = if (settings.drmContent == GlobalPermissionPolicy.BLOCKED) {
-                    ContentPermission.VALUE_DENY
-                } else {
-                    ContentPermission.VALUE_PROMPT
+                val value = when (settings.drmContent) {
+                    GlobalPermissionPolicy.ALLOWED -> ContentPermission.VALUE_ALLOW
+                    GlobalPermissionPolicy.BLOCKED -> ContentPermission.VALUE_DENY
+                    GlobalPermissionPolicy.ASK_TO_ALLOW -> ContentPermission.VALUE_PROMPT
                 }
                 return GeckoResult.fromValue(value)
             }

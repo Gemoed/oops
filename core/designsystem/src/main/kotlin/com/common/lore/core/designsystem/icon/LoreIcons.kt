@@ -132,10 +132,10 @@ object LoreIcons {
     val HandshakeFilled = R.drawable.core_designsystem_ic_handshake_filled
 
     @DrawableRes
-    val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
+    val History = R.drawable.core_designsystem_ic_history
 
     @DrawableRes
-    val History = R.drawable.core_designsystem_ic_history
+    val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
 
     @DrawableRes
     val ImagesFilled = R.drawable.core_designsystem_ic_images_filled

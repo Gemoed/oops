@@ -1,0 +1,64 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.feature.settings.impl.privacy
+
+import app.cash.turbine.test
+import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
+import com.common.lore.core.data.test.repository.TestHistoryRepository
+import com.common.lore.core.domain.ClearBrowsingDataUseCase
+import com.common.lore.core.model.data.BrowsingDataCategory
+import com.common.lore.core.testing.util.TestDispatcherRule
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ClearBrowsingDataViewModelTest {
+
+    @get:Rule
+    val dispatcherRule = TestDispatcherRule()
+
+    @Test
+    fun `clear browsing data clears selected categories and emits result event`() = runTest {
+        val historyRepository = TestHistoryRepository()
+        val cleanupPort = TestBrowsingDataCleanupPort()
+        val viewModel = ClearBrowsingDataViewModel(
+            clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, cleanupPort),
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.events.test {
+            viewModel.onOpenClearDataDialog()
+            assertTrue(viewModel.uiState.value.isClearDataDialogOpen)
+
+            viewModel.onConfirmClearData(
+                setOf(BrowsingDataCategory.HISTORY, BrowsingDataCategory.CACHE),
+            )
+            assertEquals(ClearBrowsingDataEvent.ShowClearDataResult(success = true), awaitItem())
+            assertFalse(viewModel.uiState.value.isClearDataDialogOpen)
+            assertEquals(1, historyRepository.clearAllCallCount)
+            assertEquals(listOf(setOf(BrowsingDataCategory.CACHE)), cleanupPort.clearedBatches)
+        }
+    }
+}

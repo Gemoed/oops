@@ -145,6 +145,14 @@ class SearchEngineCatalogTest {
         )
         assertEquals("custom query", custom?.query)
         assertEquals(SearchEngineId.CUSTOM, custom?.searchEngineId)
+
+        val customPath = SearchEngineCatalog.parseSearchUrl(
+            url = "https://search.example.org/search/kotlin%20multiplatform",
+            searchEngineId = SearchEngineId.CUSTOM,
+            customSearchUrl = "https://search.example.org/search/%s",
+        )
+        assertEquals("kotlin multiplatform", customPath?.query)
+        assertEquals(SearchEngineId.CUSTOM, customPath?.searchEngineId)
     }
 
     @Test

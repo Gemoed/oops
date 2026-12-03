@@ -17,6 +17,7 @@ package com.common.lore.core.browser.internal
 
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -44,6 +45,7 @@ import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DohProtectionLevel
+import com.common.lore.core.model.data.GlobalPermissionPolicy
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.SitePermissionSettings
 import com.common.lore.core.model.data.TrackingProtectionLevel
@@ -193,6 +195,9 @@ internal class GeckoBrowserController @Inject constructor(
 
     @Volatile
     private var currentHttpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS
+
+    @Volatile
+    private var bypassedHttpsOnlyHost: String? = null
 
     @Volatile
     private var currentSitePermissionSettings: SitePermissionSettings = SitePermissionSettings()
@@ -371,6 +376,7 @@ internal class GeckoBrowserController @Inject constructor(
 
     override fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
         currentHttpsOnlyMode = mode
+        bypassedHttpsOnlyHost = null
         runOnMainThread { RuntimeSettingsMapper.applyHttpsOnlyMode(mode, runtime.get().settings) }
     }
 
@@ -384,6 +390,9 @@ internal class GeckoBrowserController @Inject constructor(
             sessionHolders.values.mapNotNull { it.session }
         }
         runOnMainThread {
+            val runtimeSettings = runtime.get().settings
+            runtimeSettings.setLnaEnabled(true)
+            runtimeSettings.setLnaBlocking(settings.localNetworkDevices == GlobalPermissionPolicy.BLOCKED)
             for (session in sessions) {
                 (session.permissionDelegate as? LorePermissionDelegate)?.sitePermissionSettings = settings
             }
@@ -448,6 +457,7 @@ internal class GeckoBrowserController @Inject constructor(
         } else {
             failingUrl
         }
+        bypassedHttpsOnlyHost = Uri.parse(httpUrl).host?.lowercase()
         runOnMainThread {
             RuntimeSettingsMapper.applyHttpsOnlyMode(HttpsOnlyMode.OFF, runtime.get().settings)
             session.loadUri(httpUrl)
@@ -470,6 +480,10 @@ internal class GeckoBrowserController @Inject constructor(
 
     override fun selectTab(tabId: String) {
         val previousSelectedId = synchronized(stateLock) { stateStore.selectedTabId }
+        if (previousSelectedId != null && previousSelectedId != tabId && bypassedHttpsOnlyHost != null) {
+            bypassedHttpsOnlyHost = null
+            runOnMainThread { RuntimeSettingsMapper.applyHttpsOnlyMode(currentHttpsOnlyMode, runtime.get().settings) }
+        }
         val previousSession = if (previousSelectedId != null && previousSelectedId != tabId) {
             thumbnailHelper.capture(previousSelectedId)
             val prev = synchronized(stateLock) {
@@ -716,10 +730,6 @@ internal class GeckoBrowserController @Inject constructor(
         sessionHolders[tabId]?.pageLoadingUrl
     }
 
-    internal fun isTabPrivate(tabId: String): Boolean = synchronized(stateLock) {
-        stateStore.getTab(tabId)?.isPrivate ?: false
-    }
-
     internal fun onContextMenuRequested(target: ContextMenuTarget) {
         _contextMenuRequest.value = target
     }
@@ -901,11 +911,23 @@ internal class GeckoBrowserController @Inject constructor(
         sessionHolders[selectedId]?.session
     }
 
+    internal fun isTabPrivate(tabId: String): Boolean = synchronized(stateLock) { stateStore.getTab(tabId)?.isPrivate == true }
+
     internal fun onLocationSecurityUpdated(
         tabId: String,
         url: String,
         perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
     ) {
+        val bypassedHost = bypassedHttpsOnlyHost
+        if (bypassedHost != null) {
+            val currentHost = Uri.parse(url).host?.lowercase()
+            if (currentHost != bypassedHost) {
+                bypassedHttpsOnlyHost = null
+                runOnMainThread {
+                    RuntimeSettingsMapper.applyHttpsOnlyMode(currentHttpsOnlyMode, runtime.get().settings)
+                }
+            }
+        }
         val isPrivate = synchronized(stateLock) { stateStore.getTab(tabId)?.isPrivate ?: false }
         siteSecurityController.onLocationChange(tabId, url, perms, isPrivate)
     }

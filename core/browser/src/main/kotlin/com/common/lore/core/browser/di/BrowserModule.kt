@@ -16,7 +16,7 @@
 package com.common.lore.core.browser.di
 
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserTranslationsPort
+import com.common.lore.core.browser.BrowserTranslationsDelegate
 import com.common.lore.core.browser.ExtensionController
 import com.common.lore.core.browser.internal.GeckoBrowserController
 import com.common.lore.core.browser.internal.GeckoRuntimeManager
@@ -48,9 +48,9 @@ internal abstract class BrowserModule {
 
     @Binds
     @Singleton
-    abstract fun bindBrowserTranslationsPort(
+    abstract fun bindBrowserTranslationsDelegate(
         impl: GeckoTranslationController,
-    ): BrowserTranslationsPort
+    ): BrowserTranslationsDelegate
 
     companion object {
         @Provides

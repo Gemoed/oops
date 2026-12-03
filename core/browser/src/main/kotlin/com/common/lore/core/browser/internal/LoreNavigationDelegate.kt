@@ -77,7 +77,12 @@ internal class LoreNavigationDelegate(
     ): GeckoResult<AllowOrDeny> {
         val scheme = Uri.parse(request.uri).scheme?.lowercase(Locale.ROOT)
         if (scheme != null && scheme !in BROWSER_SCHEMES) {
-            externalUriEvents.tryEmit(BrowserExternalUriEvent(uri = request.uri))
+            externalUriEvents.tryEmit(
+                BrowserExternalUriEvent(
+                    uri = request.uri,
+                    isPrivate = controller.isTabPrivate(tabId),
+                ),
+            )
             return GeckoResult.deny()
         }
         if (request.uri != ABOUT_BLANK) {
@@ -98,7 +103,12 @@ internal class LoreNavigationDelegate(
         if (uri.isNotBlank()) {
             val scheme = Uri.parse(uri).scheme?.lowercase(Locale.ROOT)
             if (scheme != null && scheme !in BROWSER_SCHEMES) {
-                externalUriEvents.tryEmit(BrowserExternalUriEvent(uri = uri))
+                externalUriEvents.tryEmit(
+                    BrowserExternalUriEvent(
+                        uri = uri,
+                        isPrivate = controller.isTabPrivate(tabId),
+                    ),
+                )
                 return GeckoResult.fromValue(null)
             }
         }

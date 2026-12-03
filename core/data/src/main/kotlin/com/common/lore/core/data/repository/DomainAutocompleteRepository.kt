@@ -90,6 +90,7 @@ class DomainAutocompleteRepository private constructor(
     fun autocomplete(
         input: String,
         historyUrls: List<String> = emptyList(),
+        useHistoryDomains: Boolean = true,
     ): UrlAutocompleteResult? {
         if (input.isEmpty() || input.contains(' ')) return null
         val trimmed = input.lowercase()
@@ -100,7 +101,9 @@ class DomainAutocompleteRepository private constructor(
             .let { if (hasWwwPrefix) it else it.removePrefix("www.") }
         if (normalized.length < 2 || normalized.contains('/')) return null
 
-        val historyDomains = if (historyUrls.isNotEmpty()) {
+        val historyDomains = if (!useHistoryDomains) {
+            emptyList()
+        } else if (historyUrls.isNotEmpty()) {
             resolveCachedDomains(historyUrls)
         } else {
             preindexedHistoryDomains

@@ -26,52 +26,52 @@ import kotlinx.serialization.Serializable
 sealed interface SettingsDestinationNavKey : NavKey
 
 /**
- * Navigation 3 destination key for the browser settings screen.
+ * Navigation 3 destination key for the root browser settings screen.
  */
 @Serializable
 data object SettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the search engine settings sub-page.
+ * Navigation 3 destination key for the Search settings destination.
+ */
+@Serializable
+data object SearchSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the search engine selection sub-page.
  */
 @Serializable
 data object SearchEngineSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the appearance settings sub-page.
+ * Navigation 3 destination key for the Address bar settings destination.
+ */
+@Serializable
+data object AddressBarSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the Appearance & behavior settings destination.
  */
 @Serializable
 data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the Privacy & security settings hub sub-page.
+ * Navigation 3 destination key for the custom app icon settings sub-page.
  */
 @Serializable
-data object PrivacySecuritySettingsNavKey : SettingsDestinationNavKey
+data object AppIconSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the Websites settings hub sub-page.
+ * Navigation 3 destination key for the Privacy settings destination.
  */
 @Serializable
-data object WebsitesSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Tabs & browsing settings hub sub-page.
- */
-@Serializable
-data object TabsAndBrowsingSettingsNavKey : SettingsDestinationNavKey
+data object PrivacySettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the tracking protection settings sub-page.
  */
 @Serializable
 data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Cookie Banner Reduction settings sub-page.
- */
-@Serializable
-data object CookieBannerSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the blocked content details sub-page of a tracking protection level.
@@ -82,16 +82,10 @@ data class TrackingProtectionInfoSettingsNavKey(
 ) : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the auto-archive inactive tabs settings sub-page.
+ * Navigation 3 destination key for the Cookie Banner Handling settings sub-page.
  */
 @Serializable
-data object AutoArchiveSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the archived tabs settings sub-page.
- */
-@Serializable
-data object ArchiveSettingsNavKey : SettingsDestinationNavKey
+data object CookieBannerSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the clear browsing data settings sub-page.
@@ -100,22 +94,10 @@ data object ArchiveSettingsNavKey : SettingsDestinationNavKey
 data object ClearBrowsingDataSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the search & address bar settings sub-page.
+ * Navigation 3 destination key for the Secure connections settings destination.
  */
 @Serializable
-data object SearchSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the custom app icon settings sub-page.
- */
-@Serializable
-data object AppIconSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the gestures settings sub-page.
- */
-@Serializable
-data object GesturesSettingsNavKey : SettingsDestinationNavKey
+data object SecureConnectionsSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
@@ -130,16 +112,10 @@ data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
 data object DohSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the global site permissions settings sub-page.
+ * Navigation 3 destination key for the Websites settings destination.
  */
 @Serializable
-data object SiteSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the autoplay policy settings sub-page.
- */
-@Serializable
-data object SiteAutoplaySettingsNavKey : SettingsDestinationNavKey
+data object WebsitesSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for a single site permission detail settings sub-page.
@@ -150,25 +126,13 @@ data class SitePermissionDetailNavKey(
 ) : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the open links in apps settings sub-page.
+ * Navigation 3 destination key for the autoplay policy settings sub-page.
  */
 @Serializable
-data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
+data object SiteAutoplaySettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for developer extension options.
- */
-@Serializable
-data object DeveloperOptionsSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for root on-device translation settings.
- */
-@Serializable
-data object TranslationSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for downloadable translation language models.
+ * Navigation 3 destination key for downloadable translation language packs.
  */
 @Serializable
 data object TranslationLanguagesNavKey : SettingsDestinationNavKey
@@ -180,10 +144,34 @@ data object TranslationLanguagesNavKey : SettingsDestinationNavKey
 data object TranslationNeverSitesNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the help and settings sub-page.
+ * Navigation 3 destination key for the Tabs & links settings destination.
  */
 @Serializable
-data object HelpAndSettingsNavKey : SettingsDestinationNavKey
+data object TabsAndLinksSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the auto-archive inactive tabs settings sub-page.
+ */
+@Serializable
+data object AutoArchiveSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the open links in apps settings sub-page.
+ */
+@Serializable
+data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the Advanced (Developer options) settings destination.
+ */
+@Serializable
+data object DeveloperOptionsSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the About & support settings destination.
+ */
+@Serializable
+data object AboutSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the open source licenses sub-page.

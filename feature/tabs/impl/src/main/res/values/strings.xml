@@ -21,4 +21,15 @@
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>
     <string name="feature_tabs_impl_lore_emblem_description">Lore logo</string>
     <string name="feature_tabs_impl_swipe_up_clear_all">Swipe up to clear all tabs</string>
+    <string name="feature_tabs_impl_archived_tabs">Archived tabs</string>
+    <string name="feature_tabs_impl_archived_tabs_subtitle">Your archived tabs</string>
+    <string name="feature_tabs_impl_archived_tabs_empty">No archived tabs yet</string>
+    <string name="feature_tabs_impl_archived_tabs_untitled">Untitled tab</string>
+    <string name="feature_tabs_impl_archived_tabs_delete">Delete archived tab</string>
+    <string name="feature_tabs_impl_archived_tabs_clear_all">Clear archive</string>
+    <string name="feature_tabs_impl_archived_tabs_clear_dialog_title">Clear archive?</string>
+    <string name="feature_tabs_impl_archived_tabs_clear_dialog_body">This permanently deletes all archived tabs.</string>
+    <string name="feature_tabs_impl_archived_tabs_clear_action">Clear</string>
+    <string name="feature_tabs_impl_archived_tabs_cancel_action">Cancel</string>
+    <string name="feature_tabs_impl_archived_tabs_back">Back</string>
 </resources>

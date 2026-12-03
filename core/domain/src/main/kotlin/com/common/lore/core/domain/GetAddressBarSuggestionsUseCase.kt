@@ -131,13 +131,13 @@ class GetAddressBarSuggestionsUseCase private constructor(
     ): Flow<AddressBarSuggestionsResult> {
         val trimmed = query.trim()
 
-        val recentFlow = if (userData.showRecentSearches) {
+        val recentFlow = if (userData.showRecentSearches && !isPrivate) {
             recentSearchRepository.observeRecentSearches()
         } else {
             flowOf(emptyList())
         }
 
-        val historyFlow = if (userData.searchBrowsingHistory && !(trimmed.isEmpty() && isPrivate)) {
+        val historyFlow = if (userData.searchBrowsingHistory && !isPrivate) {
             historyRepository.observeHistory(trimmed, limit = SUGGESTION_HISTORY_LIMIT)
         } else {
             flowOf(emptyList())
@@ -218,8 +218,10 @@ class GetAddressBarSuggestionsUseCase private constructor(
             localAndRemoteFlow,
             bangCatalogFlow,
         ) { combined, bangCatalog ->
-            val filteredRecent = if (trimmed.isEmpty()) {
-                if (isPrivate) emptyList() else combined.recent
+            val filteredRecent = if (isPrivate) {
+                emptyList()
+            } else if (trimmed.isEmpty()) {
+                combined.recent
             } else {
                 val lowered = trimmed.lowercase()
                 combined.recent.filter { it.query.lowercase().contains(lowered) }
@@ -243,6 +245,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
                     userData = userData,
                     dedupedHistory = dedupedHistory,
                     domainAutocompleteRepository = domainAutocompleteRepository,
+                    isPrivate = isPrivate,
                 )
             }
             AddressBarSuggestionsResult(

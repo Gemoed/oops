@@ -54,6 +54,9 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
     private val currentUserData
         get() = _userData.replayCache.firstOrNull() ?: emptyUserData
 
+    override val cachedUserData: UserData?
+        get() = _userData.replayCache.firstOrNull()
+
     override val userData: Flow<UserData> = _userData.filterNotNull()
 
     init {

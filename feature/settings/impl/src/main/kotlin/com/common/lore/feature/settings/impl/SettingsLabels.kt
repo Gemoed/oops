@@ -32,6 +32,7 @@ import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
+import com.common.lore.feature.settings.impl.search.CustomSearchUrlError
 
 @Composable
 internal fun UserData.activeSearchEngineLabel(): String = when (searchEngineId) {
@@ -160,7 +161,7 @@ internal fun OpenLinksInAppsMode.descRes(): Int = when (this) {
 @StringRes
 internal fun AutoplayPolicy.labelRes(): Int = when (this) {
     AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> R.string.feature_settings_impl_autoplay_allow_all
-    AutoplayPolicy.ALLOW_AUDIO_ONLY -> R.string.feature_settings_impl_autoplay_allow_audio_only
+    AutoplayPolicy.ALLOW_AUDIO_ONLY -> R.string.feature_settings_impl_autoplay_block_audio_only
     AutoplayPolicy.BLOCK_ON_CELLULAR -> R.string.feature_settings_impl_autoplay_block_cellular
     AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> R.string.feature_settings_impl_autoplay_block_all
 }

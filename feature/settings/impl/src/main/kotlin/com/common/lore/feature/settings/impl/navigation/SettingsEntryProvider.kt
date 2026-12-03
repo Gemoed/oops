@@ -16,92 +16,66 @@
 package com.common.lore.feature.settings.impl.navigation
 
 import androidx.annotation.RawRes
-import androidx.compose.runtime.Composable
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.TrackingProtectionLevel
+import com.common.lore.feature.settings.api.AboutSettingsNavKey
+import com.common.lore.feature.settings.api.AddressBarSettingsNavKey
 import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
-import com.common.lore.feature.settings.api.ArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.CookieBannerSettingsNavKey
 import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
-import com.common.lore.feature.settings.api.GesturesSettingsNavKey
-import com.common.lore.feature.settings.api.HelpAndSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.OpenSourceLicenseDetailNavKey
 import com.common.lore.feature.settings.api.OpenSourceLicensesNavKey
-import com.common.lore.feature.settings.api.PrivacySecuritySettingsNavKey
+import com.common.lore.feature.settings.api.PrivacySettingsNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
+import com.common.lore.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.lore.feature.settings.api.SettingsNavKey
 import com.common.lore.feature.settings.api.SiteAutoplaySettingsNavKey
 import com.common.lore.feature.settings.api.SitePermissionDetailNavKey
-import com.common.lore.feature.settings.api.SiteSettingsNavKey
-import com.common.lore.feature.settings.api.TabsAndBrowsingSettingsNavKey
+import com.common.lore.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionInfoSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.lore.feature.settings.api.TranslationLanguagesNavKey
 import com.common.lore.feature.settings.api.TranslationNeverSitesNavKey
-import com.common.lore.feature.settings.api.TranslationSettingsNavKey
 import com.common.lore.feature.settings.api.WebsitesSettingsNavKey
-import com.common.lore.feature.settings.impl.AppIconSettingsRoute
-import com.common.lore.feature.settings.impl.AppearanceSettingsRoute
-import com.common.lore.feature.settings.impl.ArchiveSettingsRoute
-import com.common.lore.feature.settings.impl.AutoArchiveSettingsRoute
-import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
-import com.common.lore.feature.settings.impl.CookieBannerSettingsRoute
-import com.common.lore.feature.settings.impl.DohSettingsRoute
-import com.common.lore.feature.settings.impl.GesturesSettingsRoute
-import com.common.lore.feature.settings.impl.HelpAndSettingsRoute
-import com.common.lore.feature.settings.impl.HttpsOnlySettingsRoute
-import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
-import com.common.lore.feature.settings.impl.OpenSourceLicenseDetailRoute
-import com.common.lore.feature.settings.impl.OpenSourceLicensesRoute
-import com.common.lore.feature.settings.impl.PrivacySecuritySettingsRoute
-import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
-import com.common.lore.feature.settings.impl.SearchSettingsRoute
-import com.common.lore.feature.settings.impl.SettingsRoute
-import com.common.lore.feature.settings.impl.SettingsViewModel
-import com.common.lore.feature.settings.impl.SiteAutoplaySettingsRoute
-import com.common.lore.feature.settings.impl.SitePermissionDetailRoute
-import com.common.lore.feature.settings.impl.SiteSettingsRoute
-import com.common.lore.feature.settings.impl.TabsAndBrowsingSettingsRoute
-import com.common.lore.feature.settings.impl.TrackingProtectionInfoSettingsRoute
-import com.common.lore.feature.settings.impl.TrackingProtectionSettingsRoute
-import com.common.lore.feature.settings.impl.TranslationLanguagesRoute
-import com.common.lore.feature.settings.impl.TranslationNeverSitesRoute
-import com.common.lore.feature.settings.impl.TranslationSettingsRoute
-import com.common.lore.feature.settings.impl.TranslationSettingsViewModel
-import com.common.lore.feature.settings.impl.WebsitesSettingsRoute
+import com.common.lore.feature.settings.impl.about.AboutSettingsRoute
+import com.common.lore.feature.settings.impl.about.OpenSourceLicenseDetailRoute
+import com.common.lore.feature.settings.impl.about.OpenSourceLicensesRoute
+import com.common.lore.feature.settings.impl.addressbar.AddressBarSettingsRoute
+import com.common.lore.feature.settings.impl.appearance.AppIconSettingsRoute
+import com.common.lore.feature.settings.impl.appearance.AppearanceSettingsRoute
+import com.common.lore.feature.settings.impl.connections.DohSettingsRoute
+import com.common.lore.feature.settings.impl.connections.HttpsOnlySettingsRoute
+import com.common.lore.feature.settings.impl.connections.SecureConnectionsSettingsRoute
 import com.common.lore.feature.settings.impl.developer.DeveloperOptionsRoute
-
-@Composable
-private fun rememberSharedTranslationViewModel(
-    sharedViewModelStoreOwner: ViewModelStoreOwner?,
-): TranslationSettingsViewModel = if (sharedViewModelStoreOwner != null) {
-    hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner)
-} else {
-    hiltViewModel()
-}
-
-@Composable
-private fun rememberSharedSettingsViewModel(
-    sharedViewModelStoreOwner: ViewModelStoreOwner?,
-): SettingsViewModel = if (sharedViewModelStoreOwner != null) {
-    hiltViewModel(viewModelStoreOwner = sharedViewModelStoreOwner)
-} else {
-    hiltViewModel()
-}
+import com.common.lore.feature.settings.impl.privacy.ClearBrowsingDataSettingsRoute
+import com.common.lore.feature.settings.impl.privacy.CookieBannerSettingsRoute
+import com.common.lore.feature.settings.impl.privacy.PrivacySettingsRoute
+import com.common.lore.feature.settings.impl.privacy.TrackingProtectionInfoSettingsRoute
+import com.common.lore.feature.settings.impl.privacy.TrackingProtectionSettingsRoute
+import com.common.lore.feature.settings.impl.root.SettingsRoute
+import com.common.lore.feature.settings.impl.search.SearchEngineSettingsRoute
+import com.common.lore.feature.settings.impl.search.SearchSettingsRoute
+import com.common.lore.feature.settings.impl.tabslinks.AutoArchiveSettingsRoute
+import com.common.lore.feature.settings.impl.tabslinks.OpenLinksInAppsSettingsRoute
+import com.common.lore.feature.settings.impl.tabslinks.TabsAndLinksSettingsRoute
+import com.common.lore.feature.settings.impl.websites.SiteAutoplaySettingsRoute
+import com.common.lore.feature.settings.impl.websites.SitePermissionDetailRoute
+import com.common.lore.feature.settings.impl.websites.TranslationLanguagesRoute
+import com.common.lore.feature.settings.impl.websites.TranslationNeverSitesRoute
+import com.common.lore.feature.settings.impl.websites.WebsitesSettingsRoute
 
 /**
- * Registers the Settings root and sub-page destinations in Navigation 3's [EntryProviderScope].
+ * Registers the Settings root, 9 top-level destinations, and sub-pages in Navigation 3's
+ * [EntryProviderScope]. Each destination owns its own scoped ViewModel and DataStore slice.
  */
 fun EntryProviderScope<NavKey>.settingsEntries(
     onNavigateTo: (NavKey) -> Unit,
@@ -109,20 +83,11 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     onOpenUrlInNewTab: (String) -> Unit = {},
     @RawRes aboutLibrariesResId: Int = 0,
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
-    sharedViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
     entry<SettingsNavKey> {
         SettingsRoute(
             onNavigateTo = onNavigateTo,
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<SearchEngineSettingsNavKey> {
-        SearchEngineSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -130,7 +95,18 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         SearchSettingsRoute(
             onNavigateToSearchEngine = { onNavigateTo(SearchEngineSettingsNavKey) },
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<SearchEngineSettingsNavKey> {
+        SearchEngineSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<AddressBarSettingsNavKey> {
+        AddressBarSettingsRoute(
+            onNavigateBack = onNavigateBack,
         )
     }
 
@@ -138,56 +114,21 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         AppearanceSettingsRoute(
             onNavigateBack = onNavigateBack,
             onNavigateToAppIcon = { onNavigateTo(AppIconSettingsNavKey) },
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<PrivacySecuritySettingsNavKey> {
-        PrivacySecuritySettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenTrackingProtection = { onNavigateTo(TrackingProtectionSettingsNavKey) },
-            onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
-            onOpenHttpsOnly = { onNavigateTo(HttpsOnlySettingsNavKey) },
-            onOpenDoh = { onNavigateTo(DohSettingsNavKey) },
-            onOpenClearBrowsingData = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<WebsitesSettingsNavKey> {
-        WebsitesSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenAutoplay = { onNavigateTo(SiteAutoplaySettingsNavKey) },
-            onOpenPermission = { permission ->
-                onNavigateTo(SitePermissionDetailNavKey(permission.name))
-            },
-            onOpenTranslationLanguages = { onNavigateTo(TranslationLanguagesNavKey) },
-            onOpenTranslationNeverSites = { onNavigateTo(TranslationNeverSitesNavKey) },
-            settingsViewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-            translationViewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<TabsAndBrowsingSettingsNavKey> {
-        TabsAndBrowsingSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenAutoArchive = { onNavigateTo(AutoArchiveSettingsNavKey) },
-            onOpenLinksInApps = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<AppIconSettingsNavKey> {
         AppIconSettingsRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
-    entry<GesturesSettingsNavKey> {
-        GesturesSettingsRoute(
+    entry<PrivacySettingsNavKey> {
+        PrivacySettingsRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+            onOpenTrackingProtection = { onNavigateTo(TrackingProtectionSettingsNavKey) },
+            onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
+            onOpenClearBrowsingData = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
         )
     }
 
@@ -197,15 +138,6 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onOpenLevelInfo = { level ->
                 onNavigateTo(TrackingProtectionInfoSettingsNavKey(level.name))
             },
-            onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<CookieBannerSettingsNavKey> {
-        CookieBannerSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -218,35 +150,54 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 
+    entry<CookieBannerSettingsNavKey> {
+        CookieBannerSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<ClearBrowsingDataSettingsNavKey> {
+        ClearBrowsingDataSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onShowSnackbar = onShowSnackbar,
+        )
+    }
+
+    entry<SecureConnectionsSettingsNavKey> {
+        SecureConnectionsSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenHttpsOnly = { onNavigateTo(HttpsOnlySettingsNavKey) },
+            onOpenDoh = { onNavigateTo(DohSettingsNavKey) },
+        )
+    }
+
     entry<HttpsOnlySettingsNavKey> {
         HttpsOnlySettingsRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<DohSettingsNavKey> {
         DohSettingsRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
-    entry<SiteSettingsNavKey> {
-        SiteSettingsRoute(
+    entry<WebsitesSettingsNavKey> {
+        WebsitesSettingsRoute(
             onNavigateBack = onNavigateBack,
             onOpenAutoplay = { onNavigateTo(SiteAutoplaySettingsNavKey) },
             onOpenPermission = { permission ->
                 onNavigateTo(SitePermissionDetailNavKey(permission.name))
             },
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
+            onOpenTranslationLanguages = { onNavigateTo(TranslationLanguagesNavKey) },
+            onOpenTranslationNeverSites = { onNavigateTo(TranslationNeverSitesNavKey) },
         )
     }
 
     entry<SiteAutoplaySettingsNavKey> {
         SiteAutoplaySettingsRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
         )
     }
 
@@ -256,70 +207,52 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         SitePermissionDetailRoute(
             permission = permission,
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<AutoArchiveSettingsNavKey> {
-        AutoArchiveSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<ArchiveSettingsNavKey> {
-        ArchiveSettingsRoute(
-            onNavigateBack = onNavigateBack,
-        )
-    }
-
-    entry<ClearBrowsingDataSettingsNavKey> {
-        ClearBrowsingDataSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onShowSnackbar = onShowSnackbar,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<OpenLinksInAppsSettingsNavKey> {
-        OpenLinksInAppsSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<DeveloperOptionsSettingsNavKey> {
-        DeveloperOptionsRoute(
-            onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedSettingsViewModel(sharedViewModelStoreOwner),
-        )
-    }
-
-    entry<TranslationSettingsNavKey> {
-        TranslationSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenLanguages = { onNavigateTo(TranslationLanguagesNavKey) },
-            onOpenNeverSites = { onNavigateTo(TranslationNeverSitesNavKey) },
-            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
         )
     }
 
     entry<TranslationLanguagesNavKey> {
         TranslationLanguagesRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
+            onShowSnackbar = onShowSnackbar,
         )
     }
 
     entry<TranslationNeverSitesNavKey> {
         TranslationNeverSitesRoute(
             onNavigateBack = onNavigateBack,
-            viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
+            onShowSnackbar = onShowSnackbar,
         )
     }
 
-    entry<HelpAndSettingsNavKey> {
-        HelpAndSettingsRoute(
+    entry<TabsAndLinksSettingsNavKey> {
+        TabsAndLinksSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenAutoArchive = { onNavigateTo(AutoArchiveSettingsNavKey) },
+            onOpenLinksInApps = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
+        )
+    }
+
+    entry<AutoArchiveSettingsNavKey> {
+        AutoArchiveSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<OpenLinksInAppsSettingsNavKey> {
+        OpenLinksInAppsSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<DeveloperOptionsSettingsNavKey> {
+        DeveloperOptionsRoute(
+            onNavigateBack = onNavigateBack,
+            onShowSnackbar = onShowSnackbar,
+        )
+    }
+
+    entry<AboutSettingsNavKey> {
+        AboutSettingsRoute(
             onNavigateBack = onNavigateBack,
             onOpenTermsAndPrivacy = onOpenUrlInNewTab,
             onOpenLicenses = { onNavigateTo(OpenSourceLicensesNavKey) },

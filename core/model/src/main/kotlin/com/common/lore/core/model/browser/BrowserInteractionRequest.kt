@@ -19,6 +19,10 @@ enum class SitePermissionType {
     LOCATION,
     CAMERA,
     MICROPHONE,
+    NOTIFICATIONS,
+    PERSISTENT_STORAGE,
+    CROSS_SITE_COOKIES,
+    LOCAL_NETWORK_DEVICES,
 }
 
 enum class PermissionDecision {

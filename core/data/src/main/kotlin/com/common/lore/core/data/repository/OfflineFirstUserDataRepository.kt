@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.data.repository
 
+import com.common.lore.core.common.network.di.ApplicationScope
 import com.common.lore.core.datastore.LorePreferencesDataSource
 import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
@@ -31,13 +32,38 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.ThemeBrand
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.model.data.UserData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 internal class OfflineFirstUserDataRepository @Inject constructor(
     private val lorePreferencesDataSource: LorePreferencesDataSource,
+    @ApplicationScope appScope: CoroutineScope,
 ) : UserDataRepository {
-    override val userData: Flow<UserData> = lorePreferencesDataSource.userData
+    constructor(lorePreferencesDataSource: LorePreferencesDataSource) : this(
+        lorePreferencesDataSource = lorePreferencesDataSource,
+        appScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
+
+    private val warmUserData: StateFlow<UserData?> = lorePreferencesDataSource.userData
+        .stateIn(
+            scope = appScope,
+            started = SharingStarted.Eagerly,
+            initialValue = null,
+        )
+
+    override val cachedUserData: UserData?
+        get() = warmUserData.value
+
+    override val userData: Flow<UserData> = warmUserData.filterNotNull()
 
     override suspend fun setThemeBrand(themeBrand: ThemeBrand) {
         lorePreferencesDataSource.setThemeBrand(themeBrand)

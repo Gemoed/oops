@@ -299,7 +299,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun `onOpenNewTabSearch from private tab defaults isPrivate true and hides history while query is blank`() = runTest {
+    fun `onOpenNewTabSearch from private tab defaults isPrivate true and hides history until toggled normal`() = runTest {
         userDataRepository.setSearchBrowsingHistory(true)
         historyRepository.sendHistory(
             listOf(
@@ -320,7 +320,7 @@ class BrowserViewModelTest {
 
         viewModel.onSearchQueryChanged("kot")
         val typedPrivateSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
-        assertEquals(listOf("https://kotlinlang.org"), typedPrivateSheet.historyItems.map { it.url })
+        assertTrue(typedPrivateSheet.historyItems.isEmpty())
 
         viewModel.onClearSearchQuery()
         val clearedPrivateSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
