@@ -87,7 +87,7 @@ internal fun SearchSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
-        title = stringResource(R.string.feature_settings_impl_section_search),
+        title = stringResource(R.string.feature_settings_impl_root_search_title),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
@@ -114,13 +114,12 @@ internal fun SearchSettingsScreen(
                 ) {
                     item(key = "segment-search-engines") {
                         SettingsSectionGroup(
-                            title = stringResource(R.string.feature_settings_impl_section_search_engines),
+                            title = stringResource(R.string.feature_settings_impl_search_subsection_engine),
                         ) {
                             SegmentedListItem(
                                 onClick = onNavigateToSearchEngine,
                                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(text = uiState.userData.activeSearchEngineLabel())
@@ -131,19 +130,18 @@ internal fun SearchSettingsScreen(
                         }
                     }
 
-                    item(key = "segment-search-engine-suggestions") {
+                    item(key = "segment-suggestions") {
                         SettingsSectionGroup(
                             title = stringResource(
-                                R.string.feature_settings_impl_section_search_engine_suggestions,
+                                R.string.feature_settings_impl_search_subsection_suggestions,
                             ),
                         ) {
                             SegmentedListItem(
                                 onClick = {
                                     onToggleShowSearchSuggestions(!uiState.userData.showSearchSuggestions)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -166,9 +164,8 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleShowRecentSearches(!uiState.userData.showRecentSearches)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -186,20 +183,13 @@ internal fun SearchSettingsScreen(
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_show_recent_searches))
                             }
-                        }
-                    }
 
-                    item(key = "segment-address-bar") {
-                        SettingsSectionGroup(
-                            title = stringResource(R.string.feature_settings_impl_section_address_bar),
-                        ) {
                             SegmentedListItem(
                                 onClick = {
                                     onToggleSearchBrowsingHistory(!uiState.userData.searchBrowsingHistory)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 6),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -222,9 +212,8 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBookmarks(!uiState.userData.searchBookmarks)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 6),
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -245,11 +234,40 @@ internal fun SearchSettingsScreen(
 
                             SegmentedListItem(
                                 onClick = {
+                                    onToggleShowClipboardSuggestions(!uiState.userData.showClipboardSuggestions)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+                                colors = itemColors,
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.showClipboardSuggestions,
+                                        onCheckedChange = onToggleShowClipboardSuggestions,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_show_clipboard_suggestions))
+                            }
+                        }
+                    }
+
+                    item(key = "segment-address-bar") {
+                        SettingsSectionGroup(
+                            title = stringResource(R.string.feature_settings_impl_search_subsection_address_bar),
+                        ) {
+                            SegmentedListItem(
+                                onClick = {
                                     onToggleAutocompleteUrls(!uiState.userData.autocompleteUrls)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 6),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -270,38 +288,12 @@ internal fun SearchSettingsScreen(
 
                             SegmentedListItem(
                                 onClick = {
-                                    onToggleShowClipboardSuggestions(!uiState.userData.showClipboardSuggestions)
-                                },
-                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 6),
-                                colors = itemColors,
-
-                                contentPadding = SettingsSegmentedContentPadding,
-                                supportingContent = {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
-                                        ),
-                                    )
-                                },
-                                trailingContent = {
-                                    SettingsSwitch(
-                                        checked = uiState.userData.showClipboardSuggestions,
-                                        onCheckedChange = onToggleShowClipboardSuggestions,
-                                    )
-                                },
-                            ) {
-                                Text(text = stringResource(R.string.feature_settings_impl_show_clipboard_suggestions))
-                            }
-
-                            SegmentedListItem(
-                                onClick = {
                                     onToggleAutoOpenKeyboardOnLaunch(
                                         !uiState.userData.autoOpenKeyboardOnLaunch,
                                     )
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 6),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
@@ -324,9 +316,8 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleBangsEnabled(!uiState.userData.bangsEnabled)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 5, count = 6),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                                 colors = itemColors,
-
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
                                     Text(
