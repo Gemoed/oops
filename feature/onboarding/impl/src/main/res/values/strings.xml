@@ -22,19 +22,19 @@
     <string name="feature_onboarding_impl_set_default">Set default</string>
 
     <!-- Step 1: Welcome -->
-    <string name="feature_onboarding_impl_welcome_line_one">Get what you</string>
+    <string name="feature_onboarding_impl_welcome_line_one">Get where you</string>
     <string name="feature_onboarding_impl_welcome_want">want</string>
-    <string name="feature_onboarding_impl_welcome_emphasis">twice</string>
-    <string name="feature_onboarding_impl_welcome_line_three">as fast.</string>
+    <string name="feature_onboarding_impl_welcome_emphasis">with less</string>
+    <string name="feature_onboarding_impl_welcome_line_three">friction.</string>
 
     <!-- Step 2: Highlights -->
-    <string name="feature_onboarding_impl_highlights_title">Meet your new\nfavorite browser</string>
+    <string name="feature_onboarding_impl_highlights_title">Meet your new\nbrowser</string>
     <string name="feature_onboarding_impl_highlight_privacy_title">Protect your privacy</string>
-    <string name="feature_onboarding_impl_highlight_privacy_desc">Lore blocks all creepy trackers</string>
-    <string name="feature_onboarding_impl_highlight_archive_title">Auto-archive old tabs</string>
-    <string name="feature_onboarding_impl_highlight_archive_desc">No more virtual dust bunnies</string>
-    <string name="feature_onboarding_impl_highlight_bangs_title">Jump straight with !bangs</string>
-    <string name="feature_onboarding_impl_highlight_bangs_desc">Search sites and AI in one keystroke</string>
+    <string name="feature_onboarding_impl_highlight_privacy_desc">Block known trackers as you browse</string>
+    <string name="feature_onboarding_impl_highlight_archive_title">Archive inactive tabs</string>
+    <string name="feature_onboarding_impl_highlight_archive_desc">Keep inactive tabs out of the way</string>
+    <string name="feature_onboarding_impl_highlight_bangs_title">Search or ask with !bangs</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Send searches to sites and questions to AI tools</string>
     <string name="feature_onboarding_impl_highlight_navigate_title">Navigate faster</string>
     <string name="feature_onboarding_impl_highlight_navigate_desc">Swipe anywhere to go back</string>
 
@@ -42,16 +42,16 @@
     <string name="feature_onboarding_impl_bangs_prefix">Search</string>
     <string name="feature_onboarding_impl_bangs_emphasis">anywhere</string>
     <string name="feature_onboarding_impl_bangs_suffix">with !bangs</string>
-    <string name="feature_onboarding_impl_bangs_try_it">Try it!</string>
+    <string name="feature_onboarding_impl_bangs_try_it">Try it</string>
     <string name="feature_onboarding_impl_bangs_try_another">Try another</string>
-    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or enter URL</string>
+    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or enter an address</string>
     <string name="feature_onboarding_impl_bangs_checked_cd">Bang tried</string>
     <string name="feature_onboarding_impl_bangs_direct_jump">Direct jump • !%1$s</string>
     <string name="feature_onboarding_impl_bangs_action_search">Search %1$s</string>
     <string name="feature_onboarding_impl_bangs_action_ask">Ask %1$s</string>
 
     <!-- Step 4: Block Ads -->
-    <string name="feature_onboarding_impl_block_ads_title">Get what you need,\nwithout the noise</string>
+    <string name="feature_onboarding_impl_block_ads_title">Browse with less\nnoise</string>
     <string name="feature_onboarding_impl_block_ads_switch_label">Block ads</string>
     <string name="feature_onboarding_impl_article_advertisement">ADVERTISEMENT</string>
     <string name="feature_onboarding_impl_article_ad_brand">ElevateSound.</string>
@@ -66,6 +66,6 @@
     <string name="feature_onboarding_impl_simulated_cookie_copy">We use cookies to enhance your browsing experience and serve personalized content.</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Never see\nanother ad.</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Make sure links from messages and other apps also open in Lore, with adblock, every time.</string>
+    <string name="feature_onboarding_impl_set_default_title">Browse with fewer ads</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Open links from messages and other apps in Lore, with ad blocking.</string>
 </resources>

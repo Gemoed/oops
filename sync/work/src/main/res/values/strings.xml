@@ -17,5 +17,5 @@
 <resources>
     <string name="sync_work_notification_title">Syncing Lore data</string>
     <string name="sync_work_notification_channel_name">Sync</string>
-    <string name="sync_work_notification_channel_description">Background synchronization tasks for Lore</string>
+    <string name="sync_work_notification_channel_description">Notifications for Lore sync activity</string>
 </resources>

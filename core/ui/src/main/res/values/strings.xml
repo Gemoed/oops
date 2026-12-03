@@ -15,34 +15,34 @@
      limitations under the License.
 -->
 <resources>
-    <string name="core_ui_ext_perm_all_urls">Access your data for all websites</string>
-    <string name="core_ui_ext_perm_site_access">Access your data for %1$s</string>
+    <string name="core_ui_ext_perm_all_urls">Access your data on all websites</string>
+    <string name="core_ui_ext_perm_site_access">Access your data on %1$s</string>
     <string name="core_ui_ext_perm_sites_for_domain">sites in the %1$s domain</string>
     <string name="core_ui_ext_perm_bookmarks">Read and modify bookmarks</string>
     <string name="core_ui_ext_perm_browser_settings">Read and modify browser settings</string>
-    <string name="core_ui_ext_perm_browsing_data">Clear recent browsing history, cookies, and related data</string>
-    <string name="core_ui_ext_perm_clipboard_read">Get data from the clipboard</string>
-    <string name="core_ui_ext_perm_clipboard_write">Input data to the clipboard</string>
+    <string name="core_ui_ext_perm_browsing_data">Clear browsing history, cookies, and site data</string>
+    <string name="core_ui_ext_perm_clipboard_read">Read data from your clipboard</string>
+    <string name="core_ui_ext_perm_clipboard_write">Write data to your clipboard</string>
     <string name="core_ui_ext_perm_declarative_net_request">Block content on any page you visit</string>
     <string name="core_ui_ext_perm_declarative_net_request_feedback">Read your browsing history</string>
-    <string name="core_ui_ext_perm_downloads">Download files and read and modify the browser\'s download history</string>
+    <string name="core_ui_ext_perm_downloads">Download files and view or change download history</string>
     <string name="core_ui_ext_perm_downloads_open">Open files downloaded to your device</string>
-    <string name="core_ui_ext_perm_find">Read the text of all open tabs</string>
+    <string name="core_ui_ext_perm_find">Read text in all open tabs</string>
     <string name="core_ui_ext_perm_geolocation">Access your location</string>
     <string name="core_ui_ext_perm_history">Access browsing history</string>
     <string name="core_ui_ext_perm_management">Monitor extension usage and manage themes</string>
     <string name="core_ui_ext_perm_native_messaging">Exchange messages with programs other than Lore</string>
-    <string name="core_ui_ext_perm_notifications">Display notifications to you</string>
-    <string name="core_ui_ext_perm_pkcs11">Provide cryptographic authentication services</string>
+    <string name="core_ui_ext_perm_notifications">Show notifications</string>
+    <string name="core_ui_ext_perm_pkcs11">Use cryptographic authentication services</string>
     <string name="core_ui_ext_perm_privacy">Read and modify privacy settings</string>
     <string name="core_ui_ext_perm_proxy">Control browser proxy settings</string>
     <string name="core_ui_ext_perm_sessions">Access recently closed tabs</string>
     <string name="core_ui_ext_perm_tabs">Access browser tabs</string>
-    <string name="core_ui_ext_perm_top_sites">Access browsing history</string>
-    <string name="core_ui_ext_perm_unlimited_storage">Store unlimited amount of client-side data</string>
-    <string name="core_ui_ext_perm_user_scripts">Allow unverified third-party scripts to access your data</string>
-    <string name="core_ui_ext_perm_web_navigation">Access browser activity during navigation</string>
-    <string name="core_ui_ext_perm_web_request">Monitor and modify network requests</string>
+    <string name="core_ui_ext_perm_top_sites">Access your most visited websites</string>
+    <string name="core_ui_ext_perm_unlimited_storage">Store data without the usual browser storage limit</string>
+    <string name="core_ui_ext_perm_user_scripts">Let unverified third-party scripts access your data</string>
+    <string name="core_ui_ext_perm_web_navigation">See your browsing activity as pages load</string>
+    <string name="core_ui_ext_perm_web_request">Monitor and change network requests</string>
 
     <!-- Data collection permissions -->
     <string name="core_ui_ext_data_none">No data collection required</string>

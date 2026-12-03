@@ -30,32 +30,32 @@
     <string name="feature_settings_impl_add_search_engine_name_label">Name</string>
     <string name="feature_settings_impl_add_search_engine_url_label">URL</string>
     <string name="feature_settings_impl_add_search_engine_confirm">Add</string>
-    <string name="feature_settings_impl_add_search_engine_name_error_blank">Name cannot be empty</string>
+    <string name="feature_settings_impl_add_search_engine_name_error_blank">Enter a name</string>
     <string name="feature_settings_impl_clear_text_field">Clear</string>
-    <string name="feature_settings_impl_custom_url_label">Custom search URL template</string>
+    <string name="feature_settings_impl_custom_url_label">Custom search URL</string>
     <string name="feature_settings_impl_custom_url_placeholder">https://example.com/search?q=%s</string>
     <string name="feature_settings_impl_custom_url_save">Save custom URL</string>
-    <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid http:// or https:// URL template</string>
-    <string name="feature_settings_impl_custom_url_error_placeholder">Include %s where the search query should go</string>
-    <string name="feature_settings_impl_custom_url_error_blank">Enter a search URL template</string>
+    <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid HTTP or HTTPS URL template</string>
+    <string name="feature_settings_impl_custom_url_error_placeholder">Add %s where the search query should go</string>
+    <string name="feature_settings_impl_custom_url_error_blank">Enter a search URL</string>
     <string name="feature_settings_impl_section_appearance">Appearance</string>
     <string name="feature_settings_impl_theme_mode">Theme</string>
     <string name="feature_settings_impl_theme_system">System default</string>
-    <string name="feature_settings_impl_theme_system_subtitle">Turn on dark theme when your device\'s dark theme is on</string>
+    <string name="feature_settings_impl_theme_system_subtitle">Follow your device\'s dark theme setting</string>
     <string name="feature_settings_impl_theme_light">Light</string>
     <string name="feature_settings_impl_theme_dark">Dark</string>
     <string name="feature_settings_impl_dynamic_color">Dynamic colors</string>
-    <string name="feature_settings_impl_dynamic_color_subtitle">Use wallpaper-based Material You colors</string>
-    <string name="feature_settings_impl_section_privacy">Privacy &amp; Tabs</string>
+    <string name="feature_settings_impl_dynamic_color_subtitle">Use colors based on your wallpaper</string>
+    <string name="feature_settings_impl_section_privacy">Privacy &amp; tabs</string>
     <string name="feature_settings_impl_tracking_protection">Tracking protection</string>
-    <string name="feature_settings_impl_tracking_protection_subtitle">Block trackers across websites</string>
-    <string name="feature_settings_impl_tracking_protection_toggle_subtitle">Enable enhanced tracking protection</string>
+    <string name="feature_settings_impl_tracking_protection_subtitle">Block known trackers as you browse</string>
+    <string name="feature_settings_impl_tracking_protection_toggle_subtitle">Turn on Enhanced Tracking Protection</string>
     <string name="feature_settings_impl_etp_standard">Standard</string>
-    <string name="feature_settings_impl_etp_standard_desc">Pages will load normally, but block fewer trackers.</string>
+    <string name="feature_settings_impl_etp_standard_desc">Blocks common trackers while keeping most sites working as expected.</string>
     <string name="feature_settings_impl_etp_strict">Strict</string>
-    <string name="feature_settings_impl_etp_strict_desc">Stronger tracking protection and faster performance, but some sites may not work properly.</string>
+    <string name="feature_settings_impl_etp_strict_desc">Blocks more trackers and tracking content, but some sites may not work as expected.</string>
     <string name="feature_settings_impl_etp_off">No protection (not recommended)</string>
-    <string name="feature_settings_impl_etp_off_desc">Sites may load faster, but trackers will not be blocked.</string>
+    <string name="feature_settings_impl_etp_off_desc">Trackers won\'t be blocked.</string>
     <string name="feature_settings_impl_etp_details_action">View blocked content</string>
     <string name="feature_settings_impl_etp_protection_section">Protection level</string>
     <string name="feature_settings_impl_gpc_section">Global Privacy Control</string>
@@ -64,45 +64,45 @@
     <string name="feature_settings_impl_etp_block_social">Social media trackers</string>
     <string name="feature_settings_impl_etp_block_social_desc">Blocks scripts from social networks that track you across websites.</string>
     <string name="feature_settings_impl_etp_block_cookies">Cross-site tracking cookies</string>
-    <string name="feature_settings_impl_etp_block_cookies_standard_desc">Limits cookies from third parties that follow you from site to site.</string>
-    <string name="feature_settings_impl_etp_block_cookies_strict_desc">Isolates and blocks third-party tracking cookies across all websites.</string>
+    <string name="feature_settings_impl_etp_block_cookies_standard_desc">Limits cookies that track you across websites.</string>
+    <string name="feature_settings_impl_etp_block_cookies_strict_desc">Isolates third-party cookies to limit cross-site tracking.</string>
     <string name="feature_settings_impl_etp_block_content">Tracking content</string>
-    <string name="feature_settings_impl_etp_block_content_standard_desc">Blocks tracking ads, videos, and other content in Private tabs.</string>
+    <string name="feature_settings_impl_etp_block_content_standard_desc">Blocks tracking ads, videos, and other content in private tabs.</string>
     <string name="feature_settings_impl_etp_block_content_strict_desc">Blocks tracking ads, videos, and other content in all tabs.</string>
     <string name="feature_settings_impl_etp_block_cryptominers">Cryptominers</string>
-    <string name="feature_settings_impl_etp_block_cryptominers_desc">Blocks scripts that use your device\'s computing power to mine digital currency.</string>
+    <string name="feature_settings_impl_etp_block_cryptominers_desc">Blocks scripts that use your device to mine cryptocurrency.</string>
     <string name="feature_settings_impl_etp_block_fingerprinters">Fingerprinters</string>
-    <string name="feature_settings_impl_etp_block_fingerprinters_desc">Blocks scripts that collect unique device settings to identify you.</string>
+    <string name="feature_settings_impl_etp_block_fingerprinters_desc">Blocks scripts that use your device and browser settings to identify you.</string>
     <string name="feature_settings_impl_etp_block_redirects">Redirect trackers</string>
     <string name="feature_settings_impl_etp_block_redirects_desc">Clears cookies from sites that redirect you through tracking domains.</string>
     <string name="feature_settings_impl_auto_archive">Archive inactive tabs</string>
-    <string name="feature_settings_impl_auto_archive_subtitle">Tabs will automatically archive after…</string>
-    <string name="feature_settings_impl_auto_archive_toggle_subtitle">Automatically move inactive tabs to archive</string>
+    <string name="feature_settings_impl_auto_archive_subtitle">Automatically archive inactive tabs after…</string>
+    <string name="feature_settings_impl_auto_archive_toggle_subtitle">Automatically move inactive tabs to the archive</string>
     <string name="feature_settings_impl_auto_archive_section">Archive after</string>
     <string name="feature_settings_impl_archive">Archive</string>
-    <string name="feature_settings_impl_archive_subtitle">View archived stories and tabs</string>
-    <string name="feature_settings_impl_archive_page_subtitle">Previously archived tabs</string>
-    <string name="feature_settings_impl_archive_empty">No archived tabs</string>
+    <string name="feature_settings_impl_archive_subtitle">View archived tabs</string>
+    <string name="feature_settings_impl_archive_page_subtitle">Your archived tabs</string>
+    <string name="feature_settings_impl_archive_empty">No archived tabs yet</string>
     <string name="feature_settings_impl_archive_untitled">Untitled tab</string>
     <string name="feature_settings_impl_archive_delete">Delete archived tab</string>
     <string name="feature_settings_impl_archive_clear_all">Clear archive</string>
     <string name="feature_settings_impl_archive_clear_dialog_title">Clear archive?</string>
-    <string name="feature_settings_impl_archive_clear_dialog_body">All archived tabs will be permanently removed.</string>
+    <string name="feature_settings_impl_archive_clear_dialog_body">This permanently deletes all archived tabs.</string>
     <string name="feature_settings_impl_archive_12h">12 hours</string>
     <string name="feature_settings_impl_archive_24h">24 hours</string>
     <string name="feature_settings_impl_archive_7d">7 days</string>
     <string name="feature_settings_impl_archive_30d">30 days</string>
     <string name="feature_settings_impl_archive_never">Never</string>
     <string name="feature_settings_impl_clear_browsing_data">Clear browsing data</string>
-    <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, or site storage</string>
-    <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Choose data to delete</string>
+    <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, and site data</string>
+    <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Choose what to delete</string>
     <string name="feature_settings_impl_clear_dialog_title">Clear browsing data</string>
     <string name="feature_settings_impl_clear_open_tabs">Open tabs</string>
     <string name="feature_settings_impl_clear_history">Browsing history</string>
     <string name="feature_settings_impl_clear_cookies">Cookies and site data</string>
-    <string name="feature_settings_impl_clear_cookies_subtitle">You’ll be logged out of most sites</string>
+    <string name="feature_settings_impl_clear_cookies_subtitle">You\'ll be signed out of most sites</string>
     <string name="feature_settings_impl_clear_cache">Cached images and files</string>
-    <string name="feature_settings_impl_clear_cache_subtitle">Frees up storage space</string>
+    <string name="feature_settings_impl_clear_cache_subtitle">Free up storage space</string>
     <string name="feature_settings_impl_clear_site_permissions">Site permissions</string>
     <string name="feature_settings_impl_delete_data_action">Delete data</string>
     <plurals name="feature_settings_impl_clear_tabs_count">
@@ -116,7 +116,7 @@
     <string name="feature_settings_impl_clear_action">Clear</string>
     <string name="feature_settings_impl_cancel_action">Cancel</string>
     <string name="feature_settings_impl_clear_success">Selected browsing data cleared</string>
-    <string name="feature_settings_impl_clear_error">Unable to clear some browsing data</string>
+    <string name="feature_settings_impl_clear_error">Couldn\'t clear some browsing data</string>
     <string name="feature_settings_impl_section_system">System</string>
     <string name="feature_settings_impl_default_browser">Default browser</string>
     <string name="feature_settings_impl_default_browser_is_default">Lore is your default browser</string>
@@ -125,26 +125,26 @@
     <!-- Search Settings -->
     <string name="feature_settings_impl_section_search_engines">Search engines</string>
     <string name="feature_settings_impl_default_search_engine">Default search engine</string>
-    <string name="feature_settings_impl_section_search_engine_suggestions">Suggestions from the search engines</string>
+    <string name="feature_settings_impl_section_search_engine_suggestions">Search engine suggestions</string>
     <string name="feature_settings_impl_section_address_bar">Address bar</string>
     <string name="feature_settings_impl_search_settings">Search settings</string>
-    <string name="feature_settings_impl_search_settings_subtitle">Suggestions, recent searches, history, and URL autocomplete</string>
+    <string name="feature_settings_impl_search_settings_subtitle">Suggestions, recent searches, history, and address autocomplete</string>
     <string name="feature_settings_impl_show_search_suggestions">Show search suggestions</string>
-    <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your active search engine</string>
+    <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your selected search engine</string>
     <string name="feature_settings_impl_show_recent_searches">Show recent searches</string>
     <string name="feature_settings_impl_show_recent_searches_subtitle">Display your recent searches in the address bar</string>
     <string name="feature_settings_impl_clear_recent_searches">Clear recent searches</string>
-    <string name="feature_settings_impl_clear_recent_searches_subtitle">Remove saved search queries from this device</string>
+    <string name="feature_settings_impl_clear_recent_searches_subtitle">Remove saved searches from this device</string>
     <string name="feature_settings_impl_search_browsing_history">Search browsing history</string>
-    <string name="feature_settings_impl_search_browsing_history_subtitle">Include previously visited pages in address bar suggestions</string>
+    <string name="feature_settings_impl_search_browsing_history_subtitle">Include visited pages in address bar suggestions</string>
     <string name="feature_settings_impl_search_bookmarks">Search bookmarks</string>
-    <string name="feature_settings_impl_search_bookmarks_subtitle">Include saved bookmarks in address bar suggestions</string>
+    <string name="feature_settings_impl_search_bookmarks_subtitle">Include bookmarks in address bar suggestions</string>
     <string name="feature_settings_impl_show_clipboard_suggestions">Show clipboard suggestions</string>
     <string name="feature_settings_impl_show_clipboard_suggestions_subtitle">Suggest copied links when you open the address bar</string>
     <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
-    <string name="feature_settings_impl_autocomplete_urls_subtitle">Automatically complete matching domains as you type</string>
+    <string name="feature_settings_impl_autocomplete_urls_subtitle">Complete matching website addresses as you type</string>
     <string name="feature_settings_impl_auto_open_keyboard">Auto-open keyboard</string>
-    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open search and keyboard automatically when launching Lore</string>
+    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Lore starts</string>
 
     <!-- Customize -->
     <string name="feature_settings_impl_section_customize">Customize</string>
@@ -167,24 +167,24 @@
     <!-- Privacy & Security -->
     <string name="feature_settings_impl_section_privacy_security">Privacy &amp; Security</string>
     <string name="feature_settings_impl_https_only_mode">HTTPS-Only Mode</string>
-    <string name="feature_settings_impl_https_only_mode_subtitle">Upgrade connections to HTTPS</string>
+    <string name="feature_settings_impl_https_only_mode_subtitle">Try HTTPS before using an unencrypted connection</string>
     <string name="feature_settings_impl_https_only_scope_section">Apply to</string>
     <string name="feature_settings_impl_https_only_off">Off</string>
-    <string name="feature_settings_impl_https_only_off_desc">Allow unencrypted HTTP connections without upgrading</string>
+    <string name="feature_settings_impl_https_only_off_desc">Allow unencrypted HTTP connections without trying HTTPS first</string>
     <string name="feature_settings_impl_https_only_all_tabs">Enable in all tabs</string>
-    <string name="feature_settings_impl_https_only_all_tabs_desc">Automatically upgrade connections to HTTPS in all tabs</string>
+    <string name="feature_settings_impl_https_only_all_tabs_desc">Try HTTPS first in all tabs</string>
     <string name="feature_settings_impl_https_only_private_tabs">Enable only in private tabs</string>
-    <string name="feature_settings_impl_https_only_private_tabs_desc">Upgrade connections to HTTPS only in private tabs</string>
+    <string name="feature_settings_impl_https_only_private_tabs_desc">Try HTTPS first in private tabs only</string>
 
     <string name="feature_settings_impl_doh">DNS over HTTPS</string>
-    <string name="feature_settings_impl_doh_subtitle">Encrypt DNS queries for privacy</string>
+    <string name="feature_settings_impl_doh_subtitle">Encrypt DNS queries with HTTPS</string>
     <string name="feature_settings_impl_doh_toggle_subtitle">Use secure DNS instead of your system resolver</string>
     <string name="feature_settings_impl_doh_protection_section">Protection level</string>
     <string name="feature_settings_impl_doh_provider_section">Choose provider</string>
     <string name="feature_settings_impl_doh_default">Default Protection</string>
-    <string name="feature_settings_impl_doh_default_desc">Let the browser decide when to use secure DNS</string>
+    <string name="feature_settings_impl_doh_default_desc">Let Lore decide when to use secure DNS</string>
     <string name="feature_settings_impl_doh_increased">Increased Protection</string>
-    <string name="feature_settings_impl_doh_increased_desc">Use secure DNS when available, falling back to system DNS</string>
+    <string name="feature_settings_impl_doh_increased_desc">Use secure DNS when available, with system DNS as a fallback</string>
     <string name="feature_settings_impl_doh_max">Max Protection</string>
     <string name="feature_settings_impl_doh_max_desc">Always use secure DNS without falling back to system DNS</string>
     <string name="feature_settings_impl_doh_off">Off</string>
@@ -195,11 +195,11 @@
     <string name="feature_settings_impl_doh_custom_dialog_title">Custom DNS over HTTPS provider</string>
     <string name="feature_settings_impl_doh_custom_url_label">Provider URL</string>
     <string name="feature_settings_impl_doh_custom_url_placeholder">https://dns.example.com/dns-query</string>
-    <string name="feature_settings_impl_doh_custom_url_error">Enter a valid https:// URL</string>
+    <string name="feature_settings_impl_doh_custom_url_error">Enter a valid HTTPS URL</string>
     <string name="feature_settings_impl_doh_custom_url_save">Save</string>
 
-    <string name="feature_settings_impl_gpc_title">Tell websites not to share &amp; sell data</string>
-    <string name="feature_settings_impl_gpc_subtitle">Send Global Privacy Control signal to websites</string>
+    <string name="feature_settings_impl_gpc_title">Ask websites not to sell or share your data</string>
+    <string name="feature_settings_impl_gpc_subtitle">Send a Global Privacy Control signal to websites</string>
 
     <string name="feature_settings_impl_site_settings">Site settings</string>
     <string name="feature_settings_impl_site_settings_subtitle">Manage website permissions</string>
@@ -213,38 +213,38 @@
     <string name="feature_settings_impl_site_notifications">Notifications</string>
     <string name="feature_settings_impl_site_persistent_storage">Persistent storage</string>
     <string name="feature_settings_impl_site_drm">DRM-controlled content</string>
-    <string name="feature_settings_impl_site_camera_usage">Used for video calls and capture</string>
+    <string name="feature_settings_impl_site_camera_usage">Used for video calls, photos, and video recording</string>
     <string name="feature_settings_impl_site_camera_allow">Sites can ask to use your camera</string>
     <string name="feature_settings_impl_site_camera_blocked">Do not allow sites to use your camera</string>
     <string name="feature_settings_impl_site_camera_blocked_desc">Features that need a camera won\'t work</string>
-    <string name="feature_settings_impl_site_camera_android_settings">To let Lore access your camera, also turn on Camera in Android settings</string>
-    <string name="feature_settings_impl_site_cookies_usage">Used for cross-site sign-in and prefs</string>
+    <string name="feature_settings_impl_site_camera_android_settings">To let Lore use your camera, allow Camera access in Android settings</string>
+    <string name="feature_settings_impl_site_cookies_usage">Used for sign-in and preferences across websites</string>
     <string name="feature_settings_impl_site_cookies_allow">Sites can ask to use cross-site cookies</string>
-    <string name="feature_settings_impl_site_cookies_blocked">Do not allow sites to use cross-site cookies</string>
+    <string name="feature_settings_impl_site_cookies_blocked">Block sites from using cross-site cookies</string>
     <string name="feature_settings_impl_site_cookies_blocked_desc">Features that need cross-site cookies won\'t work</string>
     <string name="feature_settings_impl_site_local_network_usage">Used to find and cast to nearby devices</string>
-    <string name="feature_settings_impl_site_local_network_allow">Sites can ask to connect to local network devices</string>
-    <string name="feature_settings_impl_site_local_network_blocked">Do not allow sites to connect to local network devices</string>
+    <string name="feature_settings_impl_site_local_network_allow">Sites can ask to connect to devices on your local network</string>
+    <string name="feature_settings_impl_site_local_network_blocked">Block sites from connecting to devices on your local network</string>
     <string name="feature_settings_impl_site_local_network_blocked_desc">Features that need local network access won\'t work</string>
     <string name="feature_settings_impl_site_local_network_android_settings">To let Lore access local network devices, also turn on Nearby devices in Android settings</string>
-    <string name="feature_settings_impl_site_location_usage">Used for local info and nearby places</string>
+    <string name="feature_settings_impl_site_location_usage">Used for local information and nearby places</string>
     <string name="feature_settings_impl_site_location_allow">Sites can ask for your location</string>
-    <string name="feature_settings_impl_site_location_blocked">Do not allow sites to see your location</string>
+    <string name="feature_settings_impl_site_location_blocked">Block sites from accessing your location</string>
     <string name="feature_settings_impl_site_location_blocked_desc">Features that need your location won\'t work</string>
     <string name="feature_settings_impl_site_location_android_settings">To let Lore access your location, also turn on Location in Android settings</string>
     <string name="feature_settings_impl_site_microphone_usage">Used for voice calls and audio</string>
     <string name="feature_settings_impl_site_microphone_allow">Sites can ask to use your microphone</string>
     <string name="feature_settings_impl_site_microphone_blocked">Do not allow sites to use your microphone</string>
     <string name="feature_settings_impl_site_microphone_blocked_desc">Features that need a microphone won\'t work</string>
-    <string name="feature_settings_impl_site_microphone_android_settings">To let Lore access your microphone, also turn on Microphone in Android settings</string>
+    <string name="feature_settings_impl_site_microphone_android_settings">To let Lore use your microphone, allow Microphone access in Android settings</string>
     <string name="feature_settings_impl_site_notifications_usage">Used for site alerts and updates</string>
     <string name="feature_settings_impl_site_notifications_allow">Sites can ask to send notifications</string>
     <string name="feature_settings_impl_site_notifications_blocked">Do not allow sites to send notifications</string>
     <string name="feature_settings_impl_site_notifications_blocked_desc">Sites won\'t be able to send you notifications</string>
-    <string name="feature_settings_impl_site_notifications_android_settings">To let Lore send notifications, also turn on Notifications in Android settings</string>
-    <string name="feature_settings_impl_site_storage_usage">Used to save site data offline</string>
+    <string name="feature_settings_impl_site_notifications_android_settings">To receive site notifications, allow Notifications for Lore in Android settings</string>
+    <string name="feature_settings_impl_site_storage_usage">Used to keep site data between visits</string>
     <string name="feature_settings_impl_site_storage_allow">Sites can ask to store data persistently</string>
-    <string name="feature_settings_impl_site_storage_blocked">Do not allow sites to store data persistently</string>
+    <string name="feature_settings_impl_site_storage_blocked">Block sites from storing data persistently</string>
     <string name="feature_settings_impl_site_storage_blocked_desc">Features that need persistent storage won\'t work</string>
     <string name="feature_settings_impl_site_drm_usage">Used to play protected media</string>
     <string name="feature_settings_impl_site_drm_allow">Sites can ask to play DRM-controlled content</string>
@@ -262,28 +262,28 @@
     <string name="feature_settings_impl_autoplay_block_all">Block audio and video</string>
 
     <!-- Stories & Tabs -->
-    <string name="feature_settings_impl_section_tabs">Stories &amp; Tabs</string>
+    <string name="feature_settings_impl_section_tabs">Browsing &amp; tabs</string>
 
     <!-- System -->
     <string name="feature_settings_impl_open_links_in_apps">Open links in apps</string>
-    <string name="feature_settings_impl_open_links_subtitle">Handle links for installed apps</string>
-    <string name="feature_settings_impl_open_links_toggle_subtitle">Allow websites to open in external apps</string>
+    <string name="feature_settings_impl_open_links_subtitle">Choose how links for installed apps are handled</string>
+    <string name="feature_settings_impl_open_links_toggle_subtitle">Allow links to open in other apps</string>
     <string name="feature_settings_impl_open_links_section">Opening behavior</string>
     <string name="feature_settings_impl_open_links_ask">Ask before opening</string>
-    <string name="feature_settings_impl_open_links_ask_desc">Prompt before opening links in external apps</string>
+    <string name="feature_settings_impl_open_links_ask_desc">Ask before opening links in other apps</string>
     <string name="feature_settings_impl_open_links_always">Always</string>
-    <string name="feature_settings_impl_open_links_always_desc">Open supported links directly in external apps</string>
+    <string name="feature_settings_impl_open_links_always_desc">Open supported links in other apps automatically</string>
     <string name="feature_settings_impl_open_links_never">Never</string>
-    <string name="feature_settings_impl_open_links_never_desc">Keep links inside Lore without launching external apps</string>
+    <string name="feature_settings_impl_open_links_never_desc">Keep links in Lore instead of opening other apps</string>
 
     <!-- Extensions & Developer Options -->
     <string name="feature_settings_impl_extensions">Extensions</string>
-    <string name="feature_settings_impl_extensions_subtitle">Install and manage browser add-ons</string>
+    <string name="feature_settings_impl_extensions_subtitle">Install and manage browser extensions</string>
     <string name="feature_settings_impl_developer_options">Developer options</string>
-    <string name="feature_settings_impl_developer_options_subtitle">Local extension packages and custom collections</string>
-    <string name="feature_settings_impl_developer_options_page_subtitle">Configure developer extension tools</string>
+    <string name="feature_settings_impl_developer_options_subtitle">Install local extensions and use custom collections</string>
+    <string name="feature_settings_impl_developer_options_page_subtitle">Manage developer tools for extensions</string>
     <string name="feature_settings_impl_install_extension_from_file">Install extension from file</string>
-    <string name="feature_settings_impl_install_extension_from_file_subtitle">Install a local .xpi or .zip extension package</string>
+    <string name="feature_settings_impl_install_extension_from_file_subtitle">Install a local .xpi or .zip extension file</string>
     <string name="feature_settings_impl_custom_amo_collection">Custom extension collection</string>
     <string name="feature_settings_impl_custom_amo_collection_subtitle">Use a custom addons.mozilla.org collection</string>
     <string name="feature_settings_impl_custom_amo_collection_active">%1$s / %2$s</string>
@@ -294,27 +294,27 @@
 
     <!-- Private Browsing Screenshot Blocking -->
     <string name="feature_settings_impl_block_private_screenshots">Block screenshots in Private Browsing</string>
-    <string name="feature_settings_impl_block_private_screenshots_subtitle">Hide private tabs from screenshots, screen recordings, and app switchers</string>
+    <string name="feature_settings_impl_block_private_screenshots_subtitle">Hide private tabs in screenshots, screen recordings, and the app switcher</string>
 
     <!-- Cookie Banner Reduction -->
-    <string name="feature_settings_impl_cookie_banner_title">Cookie banner reduction</string>
-    <string name="feature_settings_impl_cookie_banner_subtitle">Automatically dismiss cookie consent popups</string>
+    <string name="feature_settings_impl_cookie_banner_title">Cookie banner handling</string>
+    <string name="feature_settings_impl_cookie_banner_subtitle">Automatically handle cookie consent banners</string>
     <string name="feature_settings_impl_cookie_banner_normal_section">Normal browsing</string>
     <string name="feature_settings_impl_cookie_banner_private_section">Private browsing</string>
     <string name="feature_settings_impl_cookie_banner_mode_disabled">Off</string>
-    <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Do not automatically handle cookie banners</string>
+    <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Leave cookie banners unchanged</string>
     <string name="feature_settings_impl_cookie_banner_mode_reject_all">Reject all</string>
-    <string name="feature_settings_impl_cookie_banner_mode_reject_all_desc">Automatically reject non-essential cookies when supported</string>
-    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept">Reject or accept</string>
-    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject when possible, or accept banners that cannot be rejected</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_all_desc">Reject non-essential cookies automatically when the site allows it</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept">Reject when possible</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject banners when possible; accept them when rejection isn\'t available</string>
 
     <!-- On-Device Page Translation Settings -->
     <string name="feature_settings_impl_translations_title">Translations</string>
-    <string name="feature_settings_impl_translations_subtitle">On-device page translation and language packs</string>
+    <string name="feature_settings_impl_translations_subtitle">Translate pages on your device with downloaded language packs</string>
     <string name="feature_settings_impl_translations_offer_popup">Offer to translate pages</string>
-    <string name="feature_settings_impl_translations_offer_popup_subtitle">Suggest translation when visiting pages in another language</string>
-    <string name="feature_settings_impl_translations_languages_title">Download languages</string>
-    <string name="feature_settings_impl_translations_languages_subtitle">Manage offline translation packs</string>
+    <string name="feature_settings_impl_translations_offer_popup_subtitle">Suggest translation for pages in other languages</string>
+    <string name="feature_settings_impl_translations_languages_title">Language packs</string>
+    <string name="feature_settings_impl_translations_languages_subtitle">Manage downloaded language packs for offline translation</string>
     <string name="feature_settings_impl_translations_never_sites_title">Never translate these sites</string>
     <string name="feature_settings_impl_translations_never_sites_subtitle">Manage sites excluded from translation</string>
     <string name="feature_settings_impl_translations_never_sites_empty">No sites excluded from translation</string>
@@ -325,5 +325,22 @@
 
     <!-- Native !Bangs -->
     <string name="feature_settings_impl_enable_bangs">Enable !bangs</string>
-    <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts directly in the address bar</string>
+    <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts from the address bar</string>
+
+    <!-- Help & Support -->
+    <string name="feature_settings_impl_help_and_settings">Help &amp; support</string>
+    <string name="feature_settings_impl_help_and_settings_subtitle">Support, legal, open source licenses, and app info</string>
+    <string name="feature_settings_impl_help_contact_team">Send feedback</string>
+    <string name="feature_settings_impl_help_contact_team_subtitle">Send feedback or report an issue by email</string>
+    <string name="feature_settings_impl_help_contact_email_subject">Lore Browser Feedback (%1$s)</string>
+    <string name="feature_settings_impl_help_contact_email_body">Tell us what happened or what we can improve:\n\n\n---\nApp version: %1$s\nDevice: %2$s\nAndroid: %3$s</string>
+    <string name="feature_settings_impl_help_contact_no_email_app">No email app found on this device</string>
+    <string name="feature_settings_impl_help_terms_privacy">Terms and privacy policy</string>
+    <string name="feature_settings_impl_help_terms_privacy_subtitle">Read our terms of service and privacy policy</string>
+    <string name="feature_settings_impl_help_open_source_licenses">Open source licenses</string>
+    <string name="feature_settings_impl_help_open_source_licenses_subtitle">View third-party libraries and license notices</string>
+    <string name="feature_settings_impl_help_open_source_licenses_empty">Open source license information is unavailable.</string>
+    <string name="feature_settings_impl_help_open_source_license_unavailable">Full license text is not bundled for this library.</string>
+    <string name="feature_settings_impl_help_app_info">App info</string>
+    <string name="feature_settings_impl_help_app_info_version">%1$s (%2$d)</string>
 </resources>

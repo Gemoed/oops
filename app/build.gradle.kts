@@ -21,6 +21,7 @@ plugins {
     alias(libs.plugins.lore.android.application.compose)
     alias(libs.plugins.lore.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.aboutlibraries.android)
 }
 
 android {

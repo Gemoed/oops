@@ -162,6 +162,26 @@ data object TranslationLanguagesNavKey : SettingsDestinationNavKey
 data object TranslationNeverSitesNavKey : SettingsDestinationNavKey
 
 /**
+ * Navigation 3 destination key for the help and settings sub-page.
+ */
+@Serializable
+data object HelpAndSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the open source licenses sub-page.
+ */
+@Serializable
+data object OpenSourceLicensesNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for a single open source library license detail page.
+ */
+@Serializable
+data class OpenSourceLicenseDetailNavKey(
+    val libraryUniqueId: String,
+) : SettingsDestinationNavKey
+
+/**
  * Navigates to the root browser settings destination.
  */
 fun Navigator.navigateToSettings() = navigate(SettingsNavKey)

@@ -31,6 +31,8 @@ dependencies {
     implementation(projects.feature.extensions.api)
     implementation(projects.feature.settings.api)
 
+    implementation(libs.aboutlibraries.compose.m3)
+    implementation(libs.aboutlibraries.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.kt.compose)
 
