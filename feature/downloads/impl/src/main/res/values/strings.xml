@@ -19,7 +19,7 @@
     <string name="feature_downloads_impl_back">Back</string>
     <string name="feature_downloads_impl_clear_completed">Clear completed</string>
     <string name="feature_downloads_impl_empty_title">No downloads yet</string>
-    <string name="feature_downloads_impl_empty_subtitle">Files you download from the web will appear here.</string>
+    <string name="feature_downloads_impl_empty_subtitle">Downloaded files will appear here.</string>
     <string name="feature_downloads_impl_status_queued">Queued</string>
     <string name="feature_downloads_impl_status_downloading">Downloading</string>
     <string name="feature_downloads_impl_status_paused">Paused</string>
@@ -36,5 +36,5 @@
     <string name="feature_downloads_impl_copy_link">Copy link</string>
     <string name="feature_downloads_impl_delete">Delete</string>
     <string name="feature_downloads_impl_copied_link">Download link copied</string>
-    <string name="feature_downloads_impl_open_failed">No app found to open this file</string>
+    <string name="feature_downloads_impl_open_failed">No app can open this file</string>
 </resources>

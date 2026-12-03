@@ -15,7 +15,7 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_tabs_impl_untitled_tab">New Tab</string>
+    <string name="feature_tabs_impl_untitled_tab">New tab</string>
     <string name="feature_tabs_impl_close_tab">Close tab</string>
     <string name="feature_tabs_impl_undo">Undo</string>
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>

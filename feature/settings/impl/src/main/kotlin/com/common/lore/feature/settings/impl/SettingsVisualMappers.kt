@@ -47,6 +47,7 @@ internal object SettingsBadgeSeeds {
     val ClearBrowsingData = Color(0xFFC62828)
     val OpenLinksInApps = Color(0xFF455A64)
     val DeveloperOptions = Color(0xFF546E7A)
+    val HelpAndSettings = Color(0xFF0277BD)
 
     val all: List<Color> = listOf(
         DefaultBrowser,
@@ -65,6 +66,7 @@ internal object SettingsBadgeSeeds {
         ClearBrowsingData,
         OpenLinksInApps,
         DeveloperOptions,
+        HelpAndSettings,
     )
 }
 

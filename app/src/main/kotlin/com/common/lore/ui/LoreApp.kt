@@ -408,6 +408,12 @@ fun LoreApp(
                                             appState.navigator.goBack()
                                         }
                                     },
+                                    onOpenUrlInNewTab = { url ->
+                                        chromeBridge.dismissSearchSheet()
+                                        extensionHostViewModel.openUrlInNewTab(url)
+                                        appState.navigator.navigateToBrowser()
+                                    },
+                                    aboutLibrariesResId = com.common.lore.R.raw.aboutlibraries,
                                     onShowSnackbar = showSnackbar,
                                     sharedViewModelStoreOwner = settingsViewModelStoreOwner,
                                 )

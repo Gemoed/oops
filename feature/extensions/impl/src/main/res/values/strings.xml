@@ -16,7 +16,7 @@
 -->
 <resources>
     <string name="feature_extensions_impl_title">Extensions</string>
-    <string name="feature_extensions_impl_subtitle">Manage browser extensions and permissions</string>
+    <string name="feature_extensions_impl_subtitle">Manage extensions and their permissions</string>
     <string name="feature_extensions_impl_navigate_back">Back</string>
     <string name="feature_extensions_impl_close">Close</string>
     <string name="feature_extensions_impl_section_enabled">Enabled</string>
@@ -24,20 +24,20 @@
     <string name="feature_extensions_impl_section_recommended">Recommended</string>
     <string name="feature_extensions_impl_find_more">Find more extensions</string>
     <string name="feature_extensions_impl_install_action">Install %1$s</string>
-    <string name="feature_extensions_impl_empty">No extensions installed yet</string>
+    <string name="feature_extensions_impl_empty">No extensions added yet</string>
     <string name="feature_extensions_impl_private_browsing_badge">Allowed in private browsing</string>
     <string name="feature_extensions_impl_rating_reviews">%1$.1f (%2$d)</string>
     <string name="feature_extensions_impl_rating_cd">Rated %1$.1f out of 5 stars from %2$d reviews</string>
 
     <!-- Process crash banner -->
     <string name="feature_extensions_impl_process_disabled_title">Extensions are temporarily disabled</string>
-    <string name="feature_extensions_impl_process_disabled_body">Extensions stopped working after repeated crashes. Restart them to resume.</string>
+    <string name="feature_extensions_impl_process_disabled_body">Extensions stopped working after repeated crashes. Restart them to use them again.</string>
     <string name="feature_extensions_impl_restart_extensions">Restart extensions</string>
 
     <!-- Installed Extension Management -->
     <string name="feature_extensions_impl_enabled_toggle">Enabled</string>
     <string name="feature_extensions_impl_run_in_private">Run in private browsing</string>
-    <string name="feature_extensions_impl_not_allowed_in_private">Not allowed in private windows</string>
+    <string name="feature_extensions_impl_not_allowed_in_private">Not allowed in Private Browsing</string>
     <string name="feature_extensions_impl_settings_row">Settings</string>
     <string name="feature_extensions_impl_permissions_row">Permissions</string>
     <string name="feature_extensions_impl_details_row">Details</string>
@@ -46,15 +46,15 @@
 
     <!-- Remove dialog -->
     <string name="feature_extensions_impl_remove_dialog_title">Remove %1$s?</string>
-    <string name="feature_extensions_impl_remove_dialog_body">This extension and all of its settings and data will be removed from Lore.</string>
+    <string name="feature_extensions_impl_remove_dialog_body">This extension and its settings and data will be removed from Lore.</string>
     <string name="feature_extensions_impl_remove_confirm">Remove</string>
     <string name="feature_extensions_impl_cancel">Cancel</string>
 
     <!-- Disabled & Pending Update Banners -->
     <string name="feature_extensions_impl_banner_blocklisted">%1$s violates Mozilla\'s add-on policies and has been disabled.</string>
-    <string name="feature_extensions_impl_banner_soft_blocked_disabled">%1$s has been restricted for causing stability or security issues. You can still enable it at your own risk.</string>
+    <string name="feature_extensions_impl_banner_soft_blocked_disabled">%1$s is restricted because it may affect browser stability or security. You can still enable it.</string>
     <string name="feature_extensions_impl_banner_soft_blocked_enabled">%1$s is restricted and may cause stability or security issues.</string>
-    <string name="feature_extensions_impl_banner_not_signed">%1$s could not be verified for use in Lore and has been disabled.</string>
+    <string name="feature_extensions_impl_banner_not_signed">%1$s couldn\'t be verified for use in Lore and has been disabled.</string>
     <string name="feature_extensions_impl_banner_incompatible">%1$s is not compatible with this version of Lore.</string>
     <string name="feature_extensions_impl_banner_unsupported">%1$s is not supported on this version of Lore yet.</string>
     <string name="feature_extensions_impl_banner_learn_more">Learn more</string>
@@ -71,10 +71,10 @@
     <string name="feature_extensions_impl_details_homepage">Homepage</string>
     <string name="feature_extensions_impl_details_rating">Rating</string>
     <string name="feature_extensions_impl_details_more_about">More about this extension</string>
-    <string name="feature_extensions_impl_updater_info_title">Updater Information</string>
+    <string name="feature_extensions_impl_updater_info_title">Update information</string>
     <string name="feature_extensions_impl_updater_last_attempt">Last update check</string>
     <string name="feature_extensions_impl_updater_status">Status</string>
-    <string name="feature_extensions_impl_updater_status_updated">Successfully updated</string>
+    <string name="feature_extensions_impl_updater_status_updated">Updated successfully</string>
     <string name="feature_extensions_impl_updater_status_no_update">No update available</string>
     <string name="feature_extensions_impl_updater_status_error">Error</string>
     <string name="feature_extensions_impl_updater_status_not_installed">Not checked yet</string>
@@ -86,9 +86,9 @@
     <string name="feature_extensions_impl_permissions_optional">Optional</string>
     <string name="feature_extensions_impl_permissions_allow_all_sites">Allow for all sites</string>
     <string name="feature_extensions_impl_permissions_required_data">Required data collection</string>
-    <string name="feature_extensions_impl_permissions_no_required_data">This extension doesn\'t require collecting any data.</string>
+    <string name="feature_extensions_impl_permissions_no_required_data">This extension doesn\'t require data collection.</string>
     <string name="feature_extensions_impl_permissions_optional_data">Optional data collection</string>
     <string name="feature_extensions_impl_permissions_empty">This extension doesn\'t require any permissions.</string>
     <string name="feature_extensions_impl_permissions_learn_more">Learn more about permissions</string>
-    <string name="feature_extensions_impl_permissions_error">Failed to update permission</string>
+    <string name="feature_extensions_impl_permissions_error">Couldn\'t update permission</string>
 </resources>

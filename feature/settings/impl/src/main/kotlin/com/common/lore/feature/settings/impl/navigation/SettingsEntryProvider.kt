@@ -15,6 +15,7 @@
  */
 package com.common.lore.feature.settings.impl.navigation
 
+import androidx.annotation.RawRes
 import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModelStoreOwner
@@ -31,8 +32,11 @@ import com.common.lore.feature.settings.api.CookieBannerSettingsNavKey
 import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
 import com.common.lore.feature.settings.api.DohSettingsNavKey
 import com.common.lore.feature.settings.api.GesturesSettingsNavKey
+import com.common.lore.feature.settings.api.HelpAndSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
+import com.common.lore.feature.settings.api.OpenSourceLicenseDetailNavKey
+import com.common.lore.feature.settings.api.OpenSourceLicensesNavKey
 import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SettingsNavKey
@@ -52,8 +56,11 @@ import com.common.lore.feature.settings.impl.ClearBrowsingDataSettingsRoute
 import com.common.lore.feature.settings.impl.CookieBannerSettingsRoute
 import com.common.lore.feature.settings.impl.DohSettingsRoute
 import com.common.lore.feature.settings.impl.GesturesSettingsRoute
+import com.common.lore.feature.settings.impl.HelpAndSettingsRoute
 import com.common.lore.feature.settings.impl.HttpsOnlySettingsRoute
 import com.common.lore.feature.settings.impl.OpenLinksInAppsSettingsRoute
+import com.common.lore.feature.settings.impl.OpenSourceLicenseDetailRoute
+import com.common.lore.feature.settings.impl.OpenSourceLicensesRoute
 import com.common.lore.feature.settings.impl.SearchEngineSettingsRoute
 import com.common.lore.feature.settings.impl.SearchSettingsRoute
 import com.common.lore.feature.settings.impl.SettingsRoute
@@ -93,6 +100,8 @@ private fun rememberSharedSettingsViewModel(
 fun EntryProviderScope<NavKey>.settingsEntries(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
+    onOpenUrlInNewTab: (String) -> Unit = {},
+    @RawRes aboutLibrariesResId: Int = 0,
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
     sharedViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
@@ -264,6 +273,33 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         TranslationNeverSitesRoute(
             onNavigateBack = onNavigateBack,
             viewModel = rememberSharedTranslationViewModel(sharedViewModelStoreOwner),
+        )
+    }
+
+    entry<HelpAndSettingsNavKey> {
+        HelpAndSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenTermsAndPrivacy = onOpenUrlInNewTab,
+            onOpenLicenses = { onNavigateTo(OpenSourceLicensesNavKey) },
+            onShowSnackbar = onShowSnackbar,
+        )
+    }
+
+    entry<OpenSourceLicensesNavKey> {
+        OpenSourceLicensesRoute(
+            aboutLibrariesResId = aboutLibrariesResId,
+            onNavigateBack = onNavigateBack,
+            onOpenLibrary = { libraryUniqueId ->
+                onNavigateTo(OpenSourceLicenseDetailNavKey(libraryUniqueId))
+            },
+        )
+    }
+
+    entry<OpenSourceLicenseDetailNavKey> { key ->
+        OpenSourceLicenseDetailRoute(
+            aboutLibrariesResId = aboutLibrariesResId,
+            libraryUniqueId = key.libraryUniqueId,
+            onNavigateBack = onNavigateBack,
         )
     }
 }

@@ -48,6 +48,9 @@ object LoreIcons {
     val BellOffFilled = R.drawable.core_designsystem_ic_bell_off_filled
 
     @DrawableRes
+    val BookSimpleFilled = R.drawable.core_designsystem_ic_book_simple_filled
+
+    @DrawableRes
     val BrowserTabsFilled = R.drawable.core_designsystem_ic_browser_tabs_filled
 
     @DrawableRes
@@ -55,6 +58,9 @@ object LoreIcons {
 
     @DrawableRes
     val BroomSparkleFilled = R.drawable.core_designsystem_ic_broom_sparkle_filled
+
+    @DrawableRes
+    val BugFilled = R.drawable.core_designsystem_ic_bug_filled
 
     @DrawableRes
     val ChainLink = R.drawable.core_designsystem_ic_chain_link
@@ -90,6 +96,9 @@ object LoreIcons {
     val Clipboard = R.drawable.core_designsystem_ic_clipboard
 
     @DrawableRes
+    val CodeBracketsFilled = R.drawable.core_designsystem_ic_code_brackets_filled
+
+    @DrawableRes
     val CookiesFilled = R.drawable.core_designsystem_ic_cookies_filled
 
     @DrawableRes
@@ -102,16 +111,25 @@ object LoreIcons {
     val DownloadFilled = R.drawable.core_designsystem_ic_download_filled
 
     @DrawableRes
+    val EmailFilled = R.drawable.core_designsystem_ic_email_filled
+
+    @DrawableRes
     val ExclamationTriangle = R.drawable.core_designsystem_ic_exclamation_triangle
 
     @DrawableRes
     val ExclamationTriangleFilled = R.drawable.core_designsystem_ic_exclamation_triangle_filled
 
     @DrawableRes
+    val FileTextFilled = R.drawable.core_designsystem_ic_file_text_filled
+
+    @DrawableRes
     val FormsCircleSquareFilled = R.drawable.core_designsystem_ic_forms_circle_square_filled
 
     @DrawableRes
     val Globe = R.drawable.core_designsystem_ic_globe
+
+    @DrawableRes
+    val HandshakeFilled = R.drawable.core_designsystem_ic_handshake_filled
 
     @DrawableRes
     val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
@@ -205,6 +223,9 @@ object LoreIcons {
 
     @DrawableRes
     val PuzzleFilled = R.drawable.core_designsystem_ic_puzzle_filled
+
+    @DrawableRes
+    val QuestionmarkCircleFilled = R.drawable.core_designsystem_ic_questionmark_circle_filled
 
     @DrawableRes
     val RouterFilled = R.drawable.core_designsystem_ic_router_filled
