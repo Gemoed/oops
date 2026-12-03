@@ -53,6 +53,7 @@ import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangShortcut
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.SearchSheetState
@@ -93,6 +94,9 @@ internal fun NewTabSearchBottomSheet(
     startExpanded: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
     originDisplayHost: String = "",
+    originFaviconUrl: String? = null,
+    originSearchEngineId: SearchEngineId? = null,
+    originIsSearchQuery: Boolean = false,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
@@ -218,6 +222,9 @@ internal fun NewTabSearchBottomSheet(
                 metricsProvider = metricsProvider,
                 textFieldState = inputController.textFieldState,
                 originDisplayHost = originDisplayHost,
+                originFaviconUrl = originFaviconUrl,
+                originSearchEngineId = originSearchEngineId,
+                originIsSearchQuery = originIsSearchQuery,
                 isPrivate = state.isPrivate,
                 canTogglePrivate = state.canTogglePrivate,
                 focusRequester = focusRequester,
@@ -307,7 +314,12 @@ internal class SearchSheetPreviewParameterProvider : PreviewParameterProvider<Se
             canTogglePrivate = true,
             clipboardLink = AddressBarSuggestion.ClipboardLink("https://developer.android.com/jetpack/compose"),
             recentSearches = listOf(
-                AddressBarSuggestion.RecentSearch("jetpack compose listitem", 1_795_778_400_000L),
+                AddressBarSuggestion.RecentSearch(
+                    query = "jetpack compose listitem",
+                    timestampMs = 1_795_778_400_000L,
+                    searchEngineId = SearchEngineId.GOOGLE,
+                    faviconUrl = "https://www.google.com/favicon.ico",
+                ),
             ),
             historyItems = LorePreviewParameterData.sampleHistoryEntries,
             searchEngineName = "Google",

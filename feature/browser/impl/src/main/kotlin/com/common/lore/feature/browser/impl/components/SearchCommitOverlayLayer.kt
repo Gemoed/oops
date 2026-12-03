@@ -32,6 +32,7 @@ import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.Extension
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
@@ -44,6 +45,10 @@ internal data class PageOptionsSnapshot(
     val hasActivePage: Boolean,
     val isCurrentPageBookmarked: Boolean,
     val editSheetState: SearchSheetState?,
+    val originDisplayHost: String,
+    val originFaviconUrl: String?,
+    val originSearchEngineId: SearchEngineId?,
+    val originIsSearchQuery: Boolean,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +111,9 @@ internal fun SearchCommitOverlayLayer(
     val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
     var searchOpeningOrigin by remember { mutableStateOf(FloatingSheetAnchorOrigin.SearchPill) }
     var searchOriginDisplayHost by remember { mutableStateOf("") }
+    var searchOriginFaviconUrl by remember { mutableStateOf<String?>(null) }
+    var searchOriginSearchEngineId by remember { mutableStateOf<SearchEngineId?>(null) }
+    var searchOriginIsSearchQuery by remember { mutableStateOf(false) }
     var wasSearchSheetOpen by remember { mutableStateOf(false) }
     val isSearchSheetActive = currentSearchSheet != null
     if (isSearchSheetActive && !wasSearchSheetOpen) {
@@ -114,22 +122,43 @@ internal fun SearchCommitOverlayLayer(
         } else {
             FloatingSheetAnchorOrigin.SearchPill
         }
+        val hasUrl = activeState.hasOpenTabs && activeState.session.url.isNotBlank()
         searchOriginDisplayHost = when {
-            !activeState.hasOpenTabs || activeState.session.url.isBlank() -> ""
+            !hasUrl -> ""
             activeState.addressBarDisplayText.isNotBlank() -> activeState.addressBarDisplayText
             else -> LoreUrlUtils.extractDisplayHost(activeState.session.url)
         }
+        searchOriginFaviconUrl = when {
+            !hasUrl -> null
+            !activeState.addressBarFaviconUrl.isNullOrBlank() -> activeState.addressBarFaviconUrl
+            else -> LoreUrlUtils.deriveDefaultFaviconUrl(activeState.session.url)
+        }
+        searchOriginSearchEngineId = if (hasUrl) activeState.addressBarSearchEngineId else null
+        searchOriginIsSearchQuery = hasUrl && activeState.isAddressBarSearchQuery
     }
     wasSearchSheetOpen = isSearchSheetActive
 
     val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
 
     val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
+        val hasUrl = activeState.session.url.isNotBlank()
         PageOptionsSnapshot(
             session = activeState.session,
             hasActivePage = activeState.hasActivePage,
             isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
             editSheetState = activeState.searchSheet,
+            originDisplayHost = when {
+                !hasUrl -> ""
+                activeState.addressBarDisplayText.isNotBlank() -> activeState.addressBarDisplayText
+                else -> LoreUrlUtils.extractDisplayHost(activeState.session.url)
+            },
+            originFaviconUrl = when {
+                !hasUrl -> null
+                !activeState.addressBarFaviconUrl.isNullOrBlank() -> activeState.addressBarFaviconUrl
+                else -> LoreUrlUtils.deriveDefaultFaviconUrl(activeState.session.url)
+            },
+            originSearchEngineId = if (hasUrl) activeState.addressBarSearchEngineId else null,
+            originIsSearchQuery = hasUrl && activeState.isAddressBarSearchQuery,
         )
     } else {
         null
@@ -166,6 +195,9 @@ internal fun SearchCommitOverlayLayer(
             startExpanded = startExpanded,
             anchorOrigin = searchOpeningOrigin,
             originDisplayHost = searchOriginDisplayHost,
+            originFaviconUrl = searchOriginFaviconUrl,
+            originSearchEngineId = searchOriginSearchEngineId,
+            originIsSearchQuery = searchOriginIsSearchQuery,
             exitMode = searchExitState.exitMode,
             onExitAnimationFinished = {
                 searchExitState.finishCommitExit()
@@ -230,6 +262,10 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
+            originDisplayHost = snapshot.originDisplayHost,
+            originFaviconUrl = snapshot.originFaviconUrl,
+            originSearchEngineId = snapshot.originSearchEngineId,
+            originIsSearchQuery = snapshot.originIsSearchQuery,
             exitMode = pageOptionsExitState.exitMode,
             onExitAnimationFinished = {
                 pageOptionsExitState.finishCommitExit()

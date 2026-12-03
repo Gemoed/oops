@@ -111,6 +111,9 @@ object LoreIcons {
     val FormsCircleSquareFilled = R.drawable.core_designsystem_ic_forms_circle_square_filled
 
     @DrawableRes
+    val Globe = R.drawable.core_designsystem_ic_globe
+
+    @DrawableRes
     val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
 
     @DrawableRes
@@ -148,6 +151,9 @@ object LoreIcons {
 
     @DrawableRes
     val MagnifyingGlass = R.drawable.core_designsystem_ic_magnifying_glass
+
+    @DrawableRes
+    val Microphone = R.drawable.core_designsystem_ic_microphone
 
     @DrawableRes
     val MicrophoneFilled = R.drawable.core_designsystem_ic_microphone_filled

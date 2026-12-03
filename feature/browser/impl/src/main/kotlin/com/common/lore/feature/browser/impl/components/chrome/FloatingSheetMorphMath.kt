@@ -167,11 +167,11 @@ internal fun computeFloatingSheetMorphMetrics(
     val headerPillTopPx = rawHeaderPillTopPx.coerceIn(sheetTopPx, maxHeaderPillTopPx)
 
     val bodyContentAlpha = when (mode) {
-        FloatingSheetMorphMode.PageOptions -> ((progress - 0.15f) / 0.80f).coerceIn(0f, 1f)
+        FloatingSheetMorphMode.PageOptions -> smoothStep(0.15f, 0.95f, progress)
 
         FloatingSheetMorphMode.EditSearch,
         FloatingSheetMorphMode.NewSearch,
-        -> ((progress - 0.30f) / 0.70f).coerceIn(0f, 1f)
+        -> smoothStep(0.28f, 0.98f, progress)
     }
 
     val trailingControlAlpha = when (mode) {
@@ -181,16 +181,16 @@ internal fun computeFloatingSheetMorphMetrics(
     }
 
     val pageActionsRevealAlpha = when (mode) {
-        FloatingSheetMorphMode.PageOptions -> ((progress - 0.18f) / 0.65f).coerceIn(0f, 1f)
+        FloatingSheetMorphMode.PageOptions -> smoothStep(0.18f, 0.88f, progress)
 
         FloatingSheetMorphMode.EditSearch,
         FloatingSheetMorphMode.NewSearch,
         -> 0f
     }
 
-    val originChevronAlpha = (1f - progress * 3.2f).coerceIn(0f, 1f)
-    val originPlusAlpha = (1f - progress * 3.4f).coerceIn(0f, 1f)
-    val originUrlCrossfadeOutAlpha = (1f - progress * 4.0f).coerceIn(0f, 1f)
+    val originChevronAlpha = 1f - smoothStep(0f, 0.34f, progress)
+    val originPlusAlpha = 1f - smoothStep(0f, 0.36f, progress)
+    val originUrlCrossfadeOutAlpha = 1f - smoothStep(0f, 0.38f, progress)
 
     return FloatingSheetMorphMetrics(
         progress = progress,
@@ -209,6 +209,12 @@ internal fun computeFloatingSheetMorphMetrics(
         originPlusAlpha = originPlusAlpha,
         originUrlCrossfadeOutAlpha = originUrlCrossfadeOutAlpha,
     )
+}
+
+private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 private fun easeOutQuad(t: Float): Float {

@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -56,7 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal val FloatingBarHorizontalPadding = 12.dp
 internal val FloatingBarBottomMargin = 8.dp
 internal val FloatingBarInterControlGap = 8.dp
-internal val FloatingControlShadowElevation = 4.dp
+internal val FloatingControlShadowElevation = GlassSurfaceTokens.FloatingControlGlassShadowElevation
 
 /**
  * Floating bottom chrome bar supporting smooth continuous morphing between:
@@ -242,6 +243,12 @@ private fun InsetPageOptionsButton(
         Modifier.clearAndSetSemantics {}
     }
 
+    val borderBaseColor = if (isPrivate) {
+        cs.tertiary.copy(alpha = 0.24f)
+    } else {
+        cs.outlineVariant.copy(alpha = 0.28f)
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxSize()
@@ -255,14 +262,16 @@ private fun InsetPageOptionsButton(
                 alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
             }
             .clip(CircleShape)
+            .frostedGlassOverlay(
+                shape = CircleShape,
+                isDarkSurface = containerColor.luminance() < 0.5f,
+                borderBaseColor = borderBaseColor,
+                borderWidth = 0.85.dp,
+            )
             .then(interactiveModifier),
         shape = CircleShape,
-        color = containerColor,
+        color = containerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA),
         contentColor = contentColor,
-        border = BorderStroke(
-            width = 0.75.dp,
-            color = cs.outlineVariant.copy(alpha = 0.28f),
-        ),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -271,7 +280,13 @@ private fun InsetPageOptionsButton(
             Icon(
                 painter = painterResource(LoreIcons.ChevronUp),
                 contentDescription = null,
-                modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+                modifier = Modifier
+                    .size(IconButtonDefaults.smallIconSize)
+                    .graphicsLayer {
+                        val scale = 0.5f + 0.5f * morphChevronAlpha(morphProgressProvider())
+                        scaleX = scale
+                        scaleY = scale
+                    },
             )
         }
     }
@@ -291,11 +306,14 @@ private fun NewTabPlusIconButton(
     val description = stringResource(R.string.feature_browser_impl_new_tab_search_button)
     val colors = if (isPrivate) {
         IconButtonDefaults.filledIconButtonColors(
-            containerColor = cs.tertiary,
+            containerColor = cs.tertiary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA),
             contentColor = cs.onTertiary,
         )
     } else {
-        IconButtonDefaults.filledIconButtonColors()
+        IconButtonDefaults.filledIconButtonColors(
+            containerColor = cs.primary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA),
+            contentColor = cs.onPrimary,
+        )
     }
 
     FilledIconButton(
@@ -315,6 +333,14 @@ private fun NewTabPlusIconButton(
                 elevation = FloatingControlShadowElevation,
                 shape = IconButtonDefaults.mediumRoundShape,
                 clip = false,
+            )
+            .clip(IconButtonDefaults.mediumRoundShape)
+            .frostedGlassOverlay(
+                shape = IconButtonDefaults.mediumRoundShape,
+                isDarkSurface = cs.surface.luminance() < 0.5f,
+                borderBaseColor = Color.White.copy(alpha = 0.22f),
+                borderWidth = 1.dp,
+                sheenAlphaScale = 0.8f,
             )
             .semantics { contentDescription = description },
         shape = IconButtonDefaults.mediumRoundShape,

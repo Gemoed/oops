@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -83,6 +84,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.BangCategory
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
 import kotlin.math.roundToInt
 
 /**
@@ -128,13 +130,18 @@ internal fun SearchInputPill(
     onVoiceSearchClick: (() -> Unit)? = null,
     activeBang: ActiveBangSelection? = null,
     onClearActiveBang: () -> Unit = {},
+    containerColorOverride: Color? = null,
     trailingActionAlphaProvider: () -> Float = { 1f },
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
 ) {
-    val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val pillContainerColor = containerColorOverride ?: if (isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+            alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
+        )
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+            alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
+        )
     }
     val colors = TextFieldDefaults.tonalColors().copy(
         focusedContainerColor = pillContainerColor,
@@ -337,7 +344,7 @@ internal fun SearchInputPill(
                                 if (onVoiceSearchClick != null) {
                                     IconButton(onClick = onVoiceSearchClick) {
                                         Icon(
-                                            painter = painterResource(LoreIcons.MicrophoneFilled),
+                                            painter = painterResource(LoreIcons.Microphone),
                                             contentDescription = stringResource(
                                                 R.string.feature_browser_impl_voice_search_cd,
                                             ),

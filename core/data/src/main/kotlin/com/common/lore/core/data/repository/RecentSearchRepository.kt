@@ -16,6 +16,7 @@
 package com.common.lore.core.data.repository
 
 import com.common.lore.core.model.browser.AddressBarSuggestion
+import com.common.lore.core.model.data.SearchEngineId
 import kotlinx.coroutines.flow.Flow
 
 interface RecentSearchRepository {
@@ -24,6 +25,8 @@ interface RecentSearchRepository {
     suspend fun recordSearch(
         query: String,
         isPrivate: Boolean,
+        searchEngineId: SearchEngineId? = null,
+        faviconUrl: String? = null,
         timestampMs: Long = System.currentTimeMillis(),
     )
 

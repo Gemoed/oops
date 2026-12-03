@@ -18,7 +18,6 @@ package com.common.lore.feature.browser.impl.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -66,6 +65,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -86,7 +86,9 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
+import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
+import com.common.lore.feature.browser.impl.components.chrome.frostedGlassDynamicRoundedOverlay
 import kotlin.math.roundToInt
 
 private val BottomSheetMorphSpring = spring<Float>(
@@ -101,7 +103,7 @@ internal val LoreFloatingSheetScrimColor = Color.Black.copy(alpha = 0.42f)
 private val SheetHeaderBodyGap = 10.dp
 private val SheetDragDismissThreshold = 112.dp
 private val MinSearchSheetHeightWithIme = 220.dp
-private val SheetShadowElevation = 14.dp
+private val SheetShadowElevation = GlassSurfaceTokens.FloatingSheetGlassShadowElevation
 
 private class MorphConstraintsHolder {
     var current: FloatingSheetMorphConstraints? = null
@@ -361,6 +363,10 @@ internal fun LoreBottomSheet(
                 .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Bottom)),
             contentAlignment = Alignment.TopStart,
         ) {
+            val isDarkSheet = containerColor.luminance() < 0.5f
+            val glassContainerColor = containerColor.copy(
+                alpha = containerColor.alpha * GlassSurfaceTokens.FLOATING_SHEET_CONTAINER_ALPHA,
+            )
             Surface(
                 modifier = Modifier
                     .offset {
@@ -375,8 +381,29 @@ internal fun LoreBottomSheet(
                         if (constraintsHolder.current != null) {
                             shadowElevation = sheetShadowElevationPx * readMetrics().progress
                             this.shape = animatedSurfaceShape
+                            clip = true
                         }
                     }
+                    .frostedGlassDynamicRoundedOverlay(
+                        cornerRadiusProvider = {
+                            if (constraintsHolder.current != null) {
+                                readMetrics().sheetCornerRadiusPx
+                            } else {
+                                sheetCornerPx
+                            }
+                        },
+                        isDarkSurface = isDarkSheet,
+                        borderBaseColor = borderColor ?: Color.Transparent,
+                        borderWidth = 1.dp,
+                        sheenAlphaScale = 0.85f,
+                        overlayAlphaProvider = {
+                            if (constraintsHolder.current != null) {
+                                readMetrics().progress
+                            } else {
+                                0f
+                            }
+                        },
+                    )
                     .nestedScroll(nestedScrollConnection)
                     .draggable(
                         state = draggableState,
@@ -388,10 +415,8 @@ internal fun LoreBottomSheet(
                         detectTapGestures(onTap = {})
                     },
                 shape = animatedSurfaceShape,
-                color = containerColor,
+                color = glassContainerColor,
                 contentColor = contentColor,
-                border = borderColor?.let { BorderStroke(1.dp, it) },
-                tonalElevation = 1.dp,
             ) {
                 Layout(
                     content = {

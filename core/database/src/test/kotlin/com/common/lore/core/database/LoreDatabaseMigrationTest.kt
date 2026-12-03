@@ -83,6 +83,7 @@ class LoreDatabaseMigrationTest {
                 LoreDatabaseMigrations.MIGRATION_2_3,
                 LoreDatabaseMigrations.MIGRATION_3_4,
                 LoreDatabaseMigrations.MIGRATION_4_5,
+                LoreDatabaseMigrations.MIGRATION_5_6,
             )
             .allowMainThreadQueries()
             .build()
@@ -113,8 +114,16 @@ class LoreDatabaseMigrationTest {
             )
             assertEquals(1, migratedDb.bookmarkDao().observeBookmarks().first().size)
 
-            migratedDb.recentSearchDao().upsertAndTrim("kotlin", 5_000L)
-            assertEquals(1, migratedDb.recentSearchDao().observeRecentSearches(10).first().size)
+            migratedDb.recentSearchDao().upsertAndTrim(
+                query = "kotlin",
+                timestampMs = 5_000L,
+                searchEngineId = "GOOGLE",
+                faviconUrl = "https://www.google.com/favicon.ico",
+            )
+            val recentSearches = migratedDb.recentSearchDao().observeRecentSearches(10).first()
+            assertEquals(1, recentSearches.size)
+            assertEquals("GOOGLE", recentSearches.single().searchEngineId)
+            assertEquals("https://www.google.com/favicon.ico", recentSearches.single().faviconUrl)
 
             migratedDb.extensionUpdateAttemptDao().upsert(
                 ExtensionUpdateAttemptEntity(

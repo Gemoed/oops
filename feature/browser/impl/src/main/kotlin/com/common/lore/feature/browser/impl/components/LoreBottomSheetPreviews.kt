@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,9 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
+import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
+import com.common.lore.feature.browser.impl.components.chrome.frostedGlassOverlay
 import kotlin.math.roundToInt
 
 @Composable
@@ -117,6 +120,9 @@ internal fun FloatingBottomSheetPreviewShell(
             mode = morphMode,
             sheetCornerPx = sheetCornerPx,
         )
+        val glassContainerColor = containerColor.copy(
+            alpha = containerColor.alpha * GlassSurfaceTokens.FLOATING_SHEET_CONTAINER_ALPHA,
+        )
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -126,13 +132,19 @@ internal fun FloatingBottomSheetPreviewShell(
                     } else {
                         Modifier
                     },
+                )
+                .clip(resolvedShape)
+                .frostedGlassOverlay(
+                    shape = resolvedShape,
+                    isDarkSurface = containerColor.luminance() < 0.5f,
+                    borderBaseColor = borderColor ?: Color.Transparent,
+                    borderWidth = 1.dp,
+                    sheenAlphaScale = 0.85f,
                 ),
             shape = resolvedShape,
-            color = containerColor,
+            color = glassContainerColor,
             contentColor = contentColor,
-            border = borderColor?.let { BorderStroke(1.dp, it) },
-            shadowElevation = 14.dp,
-            tonalElevation = 1.dp,
+            shadowElevation = GlassSurfaceTokens.FloatingSheetGlassShadowElevation,
         ) {
             Column(
                 modifier = Modifier

@@ -43,6 +43,7 @@ internal object DatabaseModule {
             LoreDatabaseMigrations.MIGRATION_2_3,
             LoreDatabaseMigrations.MIGRATION_3_4,
             LoreDatabaseMigrations.MIGRATION_4_5,
+            LoreDatabaseMigrations.MIGRATION_5_6,
         )
         .build()
 }

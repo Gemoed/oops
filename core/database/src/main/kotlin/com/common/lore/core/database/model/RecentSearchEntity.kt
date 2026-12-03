@@ -18,6 +18,8 @@ package com.common.lore.core.database.model
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.common.lore.core.model.browser.AddressBarSuggestion
+import com.common.lore.core.model.data.SearchEngineId
 
 @Entity(tableName = "recent_searches")
 data class RecentSearchEntity(
@@ -25,9 +27,20 @@ data class RecentSearchEntity(
     val query: String,
     @ColumnInfo(name = "last_searched_at_ms")
     val lastSearchedAtMs: Long,
+    @ColumnInfo(name = "search_engine_id")
+    val searchEngineId: String? = null,
+    @ColumnInfo(name = "favicon_url")
+    val faviconUrl: String? = null,
 )
 
-fun RecentSearchEntity.asExternalModel() = com.common.lore.core.model.browser.AddressBarSuggestion.RecentSearch(
-    query = query,
-    timestampMs = lastSearchedAtMs,
-)
+fun RecentSearchEntity.asExternalModel(): AddressBarSuggestion.RecentSearch {
+    val parsedEngineId = searchEngineId?.let { raw ->
+        runCatching { SearchEngineId.valueOf(raw) }.getOrNull()
+    }
+    return AddressBarSuggestion.RecentSearch(
+        query = query,
+        timestampMs = lastSearchedAtMs,
+        searchEngineId = parsedEngineId,
+        faviconUrl = faviconUrl?.takeIf { it.isNotBlank() },
+    )
+}

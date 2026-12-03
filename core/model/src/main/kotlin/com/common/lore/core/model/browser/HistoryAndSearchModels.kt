@@ -16,6 +16,7 @@
 package com.common.lore.core.model.browser
 
 import com.common.lore.core.model.data.BangShortcut
+import com.common.lore.core.model.data.SearchEngineId
 
 /**
  * Recorded normal-mode daily page visit keyed by web address and local calendar day.
@@ -84,6 +85,8 @@ sealed interface AddressBarSuggestion {
     data class RecentSearch(
         val query: String,
         val timestampMs: Long,
+        val searchEngineId: SearchEngineId? = null,
+        val faviconUrl: String? = null,
     ) : AddressBarSuggestion
 
     data class SearchSuggestion(val query: String) : AddressBarSuggestion

@@ -17,7 +17,6 @@ package com.common.lore.feature.browser.impl.components.chrome
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -163,12 +163,18 @@ internal fun FloatingSearchPillSlot(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(pillContainerColor)
-                .border(width = 0.75.dp, color = pillBorderColor, shape = CircleShape),
+                .background(pillContainerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA))
+                .frostedGlassOverlay(
+                    shape = CircleShape,
+                    isDarkSurface = pillContainerColor.luminance() < 0.5f,
+                    borderBaseColor = pillBorderColor,
+                    borderWidth = 1.dp,
+                ),
         )
         SearchPillLoadingGlow(
             progressStateFlow = progressStateFlow,
             isPrivate = isPrivate,
+            enabled = hasDisplayHost && !isTwoButtonMode,
             modifier = Modifier.matchParentSize(),
         )
         if (hasDisplayHost) {
@@ -223,7 +229,7 @@ internal fun FloatingSearchPillSlot(
 }
 
 @DrawableRes
-private fun searchBarFallbackIcon(
+internal fun searchBarFallbackIcon(
     searchEngineId: SearchEngineId?,
     isSearchQuery: Boolean,
 ): Int = when (searchEngineId) {
@@ -233,11 +239,11 @@ private fun searchBarFallbackIcon(
     SearchEngineId.BRAVE -> LoreIcons.LogoBrave
     SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
     SearchEngineId.CUSTOM -> LoreIcons.MagnifyingGlass
-    null -> if (isSearchQuery) LoreIcons.MagnifyingGlass else LoreIcons.Window
+    null -> if (isSearchQuery) LoreIcons.MagnifyingGlass else LoreIcons.Globe
 }
 
 @Composable
-private fun searchBarFallbackTint(searchEngineId: SearchEngineId?): Color = when (searchEngineId) {
+internal fun searchBarFallbackTint(searchEngineId: SearchEngineId?): Color = when (searchEngineId) {
     SearchEngineId.GOOGLE,
     SearchEngineId.DUCKDUCKGO,
     SearchEngineId.KAGI,
