@@ -164,4 +164,12 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
     override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
         lorePreferencesDataSource.setTranslationOfferPopupEnabled(enabled)
     }
+
+    override suspend fun setBangsEnabled(enabled: Boolean) {
+        lorePreferencesDataSource.setBangsEnabled(enabled)
+    }
+
+    override suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        lorePreferencesDataSource.setHasCompletedOnboarding(completed)
+    }
 }

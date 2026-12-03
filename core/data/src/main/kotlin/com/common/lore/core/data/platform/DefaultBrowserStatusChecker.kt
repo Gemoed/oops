@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.lore.feature.settings.impl
+package com.common.lore.core.data.platform
 
 import android.app.role.RoleManager
 import android.content.Context

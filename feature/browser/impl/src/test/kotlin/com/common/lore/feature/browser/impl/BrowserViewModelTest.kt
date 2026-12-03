@@ -17,6 +17,7 @@ package com.common.lore.feature.browser.impl
 
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
+import com.common.lore.core.data.test.repository.FakeBangRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
@@ -72,6 +73,7 @@ class BrowserViewModelTest {
     private lateinit var historyRepository: TestHistoryRepository
     private lateinit var recentSearchRepository: TestRecentSearchRepository
     private lateinit var userDataRepository: TestUserDataRepository
+    private lateinit var bangRepository: FakeBangRepository
     private lateinit var viewModel: BrowserViewModel
 
     @Before
@@ -81,6 +83,7 @@ class BrowserViewModelTest {
         historyRepository = TestHistoryRepository()
         recentSearchRepository = TestRecentSearchRepository()
         userDataRepository = TestUserDataRepository()
+        bangRepository = FakeBangRepository()
         viewModel = BrowserViewModel(
             controller = controller,
             resolveNavigationInput = ResolveNavigationInputUseCase(),
@@ -90,11 +93,13 @@ class BrowserViewModelTest {
                 historyRepository = historyRepository,
                 domainAutocompleteRepository = DomainAutocompleteRepository(),
                 bookmarkRepository = bookmarkRepository,
+                bangRepository = bangRepository,
             ),
             bookmarkRepository = bookmarkRepository,
             historyRepository = historyRepository,
             recentSearchRepository = recentSearchRepository,
             userDataRepository = userDataRepository,
+            bangRepository = bangRepository,
         )
     }
 
@@ -647,6 +652,43 @@ class BrowserViewModelTest {
         assertEquals((1..100).toList(), progressValues)
         uiJob.cancel()
         progressJob.cancel()
+    }
+
+    @Test
+    fun `bang space activates inline chip, clear restores input, and bang submit skips recent searches`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onOpenNewTabSearch()
+        viewModel.onSearchQueryChanged("!w")
+        testScheduler.advanceUntilIdle()
+        val withSuggestions = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertTrue(withSuggestions.searchSheet?.bangSuggestions?.any { it.shortcut.trigger == "w" } == true)
+
+        // Trailing space activates inline chip atomically
+        viewModel.onSearchQueryChanged("!w ")
+        testScheduler.advanceUntilIdle()
+        val chipActive = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertEquals("w", chipActive.searchSheet?.activeBang?.trigger)
+        assertEquals("", chipActive.searchSheet?.query)
+
+        // Clearing active bang returns to standard search input
+        viewModel.onClearActiveBang()
+        testScheduler.advanceUntilIdle()
+        val chipCleared = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertNull(chipCleared.searchSheet?.activeBang)
+
+        // Selecting AI bang suggestion activates chip and submits directly without recent search write
+        val claudeShortcut = bangRepository.catalog.value.byTrigger.getValue("claude")
+        viewModel.onSearchQueryChanged("!cla")
+        viewModel.onSelectBangSuggestion(claudeShortcut)
+        viewModel.onSearchQueryChanged("kotlin")
+        viewModel.onSubmitSearchInput("kotlin")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("https://claude.ai/new?q=kotlin", controller.newTabCalls.last().url)
+        assertTrue(recentSearchRepository.observeRecentSearches().first().isEmpty())
     }
 
     private data class FakeNewTabCall(

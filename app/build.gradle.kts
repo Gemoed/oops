@@ -70,6 +70,8 @@ dependencies {
     implementation(projects.feature.extensions.impl)
     implementation(projects.feature.history.api)
     implementation(projects.feature.history.impl)
+    implementation(projects.feature.onboarding.api)
+    implementation(projects.feature.onboarding.impl)
     implementation(projects.feature.settings.api)
     implementation(projects.feature.settings.impl)
     implementation(projects.feature.tabs.api)

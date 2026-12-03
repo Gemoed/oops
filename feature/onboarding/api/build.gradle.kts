@@ -13,20 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.lore.feature.settings.impl.di
 
-import com.common.lore.feature.settings.impl.AndroidDefaultBrowserStatusChecker
-import com.common.lore.feature.settings.impl.DefaultBrowserStatusChecker
-import dagger.Binds
-import dagger.Module
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
+plugins {
+    alias(libs.plugins.lore.android.feature.api)
+}
 
-@Module
-@InstallIn(SingletonComponent::class)
-internal abstract class SettingsModule {
-    @Binds
-    abstract fun bindsDefaultBrowserStatusChecker(
-        impl: AndroidDefaultBrowserStatusChecker,
-    ): DefaultBrowserStatusChecker
+android {
+    namespace = "com.common.lore.feature.onboarding.api"
 }

@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.data.repository.BangRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.HistoryRepository
@@ -35,6 +36,8 @@ import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.data.BangCatalogSnapshot
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.Extension
 import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -69,6 +73,7 @@ class BrowserViewModel private constructor(
     private val observeExtensionsOverview: ObserveExtensionsOverviewUseCase?,
     private val installExtensionUseCase: InstallExtensionUseCase?,
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
+    private val bangRepository: BangRepository?,
     @Suppress("UNUSED_PARAMETER") diMarker: Boolean,
 ) : ViewModel() {
 
@@ -87,6 +92,7 @@ class BrowserViewModel private constructor(
         observeExtensionsOverview: ObserveExtensionsOverviewUseCase,
         installExtensionUseCase: InstallExtensionUseCase,
         cleanLinkUrlUseCase: CleanLinkUrlUseCase,
+        bangRepository: BangRepository,
     ) : this(
         controller = controller,
         resolveNavigationInput = resolveNavigationInput,
@@ -101,6 +107,7 @@ class BrowserViewModel private constructor(
         observeExtensionsOverview = observeExtensionsOverview,
         installExtensionUseCase = installExtensionUseCase,
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
+        bangRepository = bangRepository,
         diMarker = true,
     )
 
@@ -113,6 +120,7 @@ class BrowserViewModel private constructor(
         historyRepository: HistoryRepository,
         recentSearchRepository: RecentSearchRepository,
         userDataRepository: UserDataRepository,
+        bangRepository: BangRepository? = null,
     ) : this(
         controller = controller,
         resolveNavigationInput = resolveNavigationInput,
@@ -127,12 +135,14 @@ class BrowserViewModel private constructor(
         observeExtensionsOverview = null,
         installExtensionUseCase = null,
         cleanLinkUrlUseCase = CleanLinkUrlUseCase(),
+        bangRepository = bangRepository,
         diMarker = false,
     )
 
     private val searchDraft = MutableStateFlow<SearchDraft?>(null)
     private val isPageOptionsOpen = MutableStateFlow(false)
     private var latestUserData = UserData()
+    private var latestBangCatalog = bangRepository?.catalog?.value ?: BangCatalogSnapshot.EmptyDisabled
     private var coldLaunchHandled = false
 
     val activeProgressState: StateFlow<ActiveTabProgressState> = controller.activeProgressState
@@ -192,14 +202,25 @@ class BrowserViewModel private constructor(
         getAddressBarSuggestions = getAddressBarSuggestions,
     )
 
+    private val bangCatalogFlow: Flow<BangCatalogSnapshot> =
+        bangRepository?.catalog ?: flowOf(BangCatalogSnapshot.EmptyDisabled)
+
     private val coreInputsFlow = combine(
         controller.activeNavigationState,
         controller.tabsState,
         controller.interactionRequest,
         userDataRepository.userData.onStart { emit(latestUserData) },
-    ) { session, tabsSnapshot, interaction, userData ->
+        bangCatalogFlow,
+    ) { session, tabsSnapshot, interaction, userData, bangCatalog ->
         latestUserData = userData
-        BrowserCoreInputs(session, tabsSnapshot, interaction, userData)
+        latestBangCatalog = bangCatalog
+        BrowserCoreInputs(
+            session = session,
+            tabsSnapshot = tabsSnapshot,
+            interaction = interaction,
+            userData = userData,
+            bangCatalog = bangCatalog,
+        )
     }
 
     private val overlayInputsFlow = combine(
@@ -271,14 +292,29 @@ class BrowserViewModel private constructor(
     }
 
     fun onSearchQueryChanged(query: String) {
+        val catalog = effectiveBangCatalog()
+        val bangsEnabled = latestUserData.bangsEnabled
         searchDraft.update { current ->
-            current?.copy(previousQuery = current.query, query = query)
+            current?.let { applySearchQueryChange(it, query, bangsEnabled, catalog) }
         }
     }
 
     fun onClearSearchQuery() {
         searchDraft.update { current ->
-            current?.copy(previousQuery = current.query, query = "")
+            current?.copy(previousQuery = current.query, query = "", activeBang = null)
+        }
+    }
+
+    fun onSelectBangSuggestion(shortcut: BangShortcut) {
+        if (!latestUserData.bangsEnabled) return
+        searchDraft.update { current ->
+            current?.let { applyBangSelection(it, shortcut) }
+        }
+    }
+
+    fun onClearActiveBang() {
+        searchDraft.update { current ->
+            current?.copy(activeBang = null)
         }
     }
 
@@ -304,6 +340,8 @@ class BrowserViewModel private constructor(
             rawInput = rawInput,
             userData = latestUserData,
             resolveNavigationInput = resolveNavigationInput,
+            activeBang = draft.activeBang,
+            bangCatalog = effectiveBangCatalog(),
         ) ?: return
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
         if (searchQuery != null) {
@@ -314,6 +352,12 @@ class BrowserViewModel private constructor(
                 )
             }
         }
+    }
+
+    private fun effectiveBangCatalog(): BangCatalogSnapshot = if (latestUserData.bangsEnabled) {
+        bangRepository?.catalog?.value ?: latestBangCatalog
+    } else {
+        BangCatalogSnapshot.EmptyDisabled
     }
 
     fun onSelectSearchSuggestion(query: String) {

@@ -51,6 +51,7 @@ internal fun rememberSearchInputController(
     enabled: Boolean,
     onQueryChanged: (String) -> Unit,
     onClearQuery: () -> Unit,
+    activeBangKey: String? = null,
 ): SearchInputController {
     val initialSelection = remember(sessionKey) {
         if (selectAllOnInit) {
@@ -66,6 +67,7 @@ internal fun rememberSearchInputController(
     var isDeleting by remember(sessionKey) { mutableStateOf(false) }
     var programmaticText by remember(sessionKey) { mutableStateOf<String?>(initialQuery) }
     var programmaticSelection by remember(sessionKey) { mutableStateOf<TextRange?>(initialSelection) }
+    var lastActiveBangKey by remember(sessionKey) { mutableStateOf(activeBangKey) }
     val latestQuery by rememberUpdatedState(syncedQuery)
     val latestEnabled by rememberUpdatedState(enabled)
 
@@ -102,12 +104,24 @@ internal fun rememberSearchInputController(
             }
     }
 
-    LaunchedEffect(enabled, syncedQuery, urlAutocomplete) {
+    LaunchedEffect(enabled, syncedQuery, urlAutocomplete, activeBangKey) {
         if (!enabled) return@LaunchedEffect
+        val bangChanged = activeBangKey != lastActiveBangKey
+        lastActiveBangKey = activeBangKey
         val autocomplete = urlAutocomplete
         val currentText = textFieldState.text.toString()
         val currentSelection = textFieldState.selection
-        if (!isDeleting &&
+        if (bangChanged && currentText != syncedQuery) {
+            isDeleting = false
+            lastUserTypedLength = syncedQuery.length
+            val targetSelection = TextRange(syncedQuery.length)
+            programmaticText = syncedQuery
+            programmaticSelection = targetSelection
+            textFieldState.edit {
+                replace(0, length, syncedQuery)
+                selection = targetSelection
+            }
+        } else if (!isDeleting &&
             autocomplete != null &&
             autocomplete.input == syncedQuery &&
             syncedQuery.isNotEmpty()

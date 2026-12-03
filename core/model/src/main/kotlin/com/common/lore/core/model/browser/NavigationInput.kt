@@ -29,6 +29,15 @@ sealed interface NavigationInput {
         val searchUrl: String,
     ) : NavigationInput
 
+    data class Bang(
+        override val rawInput: String,
+        val trigger: String,
+        val siteName: String,
+        val query: String,
+        val resolvedUrl: String,
+        val isEmptyQuery: Boolean,
+    ) : NavigationInput
+
     data object Empty : NavigationInput {
         override val rawInput: String = ""
     }

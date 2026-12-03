@@ -23,13 +23,17 @@ import com.common.lore.core.data.downloads.DownloadRepository
 import com.common.lore.core.data.downloads.DownloadRepositoryImpl
 import com.common.lore.core.data.downloads.DownloadTransferPort
 import com.common.lore.core.data.extensions.ExtensionUpdateScheduler
+import com.common.lore.core.data.platform.AndroidDefaultBrowserStatusChecker
+import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.AndroidClipboardRepository
+import com.common.lore.core.data.repository.BangRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.DefaultExtensionRepository
 import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.NetworkSearchSuggestionsRepository
+import com.common.lore.core.data.repository.OfflineFirstBangRepository
 import com.common.lore.core.data.repository.OfflineFirstBookmarkRepository
 import com.common.lore.core.data.repository.OfflineFirstHistoryRepository
 import com.common.lore.core.data.repository.OfflineFirstRecentSearchRepository
@@ -115,4 +119,14 @@ abstract class DataModule {
 
     @BindsOptionalOf
     internal abstract fun optionalDownloadTransferPort(): DownloadTransferPort
+
+    @Binds
+    internal abstract fun bindsDefaultBrowserStatusChecker(
+        impl: AndroidDefaultBrowserStatusChecker,
+    ): DefaultBrowserStatusChecker
+
+    @Binds
+    internal abstract fun bindsBangRepository(
+        impl: OfflineFirstBangRepository,
+    ): BangRepository
 }

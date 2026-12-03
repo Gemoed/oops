@@ -17,6 +17,7 @@ package com.common.lore.feature.settings.impl
 
 import android.content.Intent
 import app.cash.turbine.test
+import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository

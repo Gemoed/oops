@@ -52,6 +52,7 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.SearchSheetState
@@ -86,6 +87,8 @@ internal fun NewTabSearchBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmit,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    onSelectBangSuggestion: (BangShortcut) -> Unit = {},
+    onClearActiveBang: () -> Unit = {},
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
@@ -111,6 +114,7 @@ internal fun NewTabSearchBottomSheet(
         enabled = exitMode == null,
         onQueryChanged = onQueryChanged,
         onClearQuery = onClearQuery,
+        activeBangKey = state.activeBang?.trigger,
     )
 
     val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
@@ -221,12 +225,14 @@ internal fun NewTabSearchBottomSheet(
                 onTogglePrivateMode = onTogglePrivateMode,
                 onSubmit = {
                     val raw = inputController.textFieldState.text.toString()
-                    if (raw.isNotBlank()) {
+                    if (raw.isNotBlank() || state.activeBang != null) {
                         dispatchCommit { onSubmit(raw) }
                     }
                 },
                 enabled = exitMode == null,
                 onVoiceSearchClick = startVoiceSearch,
+                activeBang = state.activeBang,
+                onClearActiveBang = onClearActiveBang,
             )
         },
     ) {
@@ -251,7 +257,7 @@ internal fun NewTabSearchBottomSheet(
                 state = state,
                 textFieldTextProvider = { inputController.textFieldState.text.toString() },
                 onSubmit = { raw ->
-                    if (raw.isNotBlank()) {
+                    if (raw.isNotBlank() || state.activeBang != null) {
                         dispatchCommit { onSubmit(raw) }
                     }
                 },
@@ -277,6 +283,7 @@ internal fun NewTabSearchBottomSheet(
                         dispatchCommit { onOpenClipboardLink(url) }
                     }
                 },
+                onSelectBangSuggestion = onSelectBangSuggestion,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

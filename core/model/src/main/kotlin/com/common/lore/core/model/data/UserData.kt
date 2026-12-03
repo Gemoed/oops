@@ -52,6 +52,8 @@ data class UserData(
     val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val translationOfferPopupEnabled: Boolean = true,
+    val bangsEnabled: Boolean = true,
+    val hasCompletedOnboarding: Boolean = false,
 ) {
     val isCustomAmoCollectionActive: Boolean
         get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()

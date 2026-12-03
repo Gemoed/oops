@@ -322,4 +322,8 @@
     <string name="feature_settings_impl_translations_delete_action">Delete</string>
     <string name="feature_settings_impl_translations_downloaded">Downloaded</string>
     <string name="feature_settings_impl_translations_remove_site">Remove</string>
+
+    <!-- Native !Bangs -->
+    <string name="feature_settings_impl_enable_bangs">Enable !bangs</string>
+    <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts directly in the address bar</string>
 </resources>

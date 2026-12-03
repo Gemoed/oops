@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.feature.browser.api.PostSplashEntryMode
 import com.common.lore.feature.browser.impl.components.ActiveBrowserViewport
@@ -119,6 +120,8 @@ internal fun BrowserRoute(
         onSelectSearchSuggestion = viewModel::onSelectSearchSuggestion,
         onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
         onOpenClipboardLink = viewModel::onOpenClipboardLink,
+        onSelectBangSuggestion = viewModel::onSelectBangSuggestion,
+        onClearActiveBang = viewModel::onClearActiveBang,
         onOpenPageOptions = viewModel::onOpenPageOptions,
         onDismissPageOptions = viewModel::onDismissPageOptions,
         onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
@@ -198,6 +201,8 @@ internal fun BrowserScreen(
     onSelectSearchSuggestion: (String) -> Unit = onSubmitSearchInput,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    onSelectBangSuggestion: (BangShortcut) -> Unit = {},
+    onClearActiveBang: () -> Unit = {},
     onOpenPageOptions: () -> Unit,
     onDismissPageOptions: () -> Unit,
     onEditCurrentUrl: () -> Unit,
@@ -378,6 +383,8 @@ internal fun BrowserScreen(
                 onSelectSearchSuggestion = onSelectSearchSuggestion,
                 onDeleteRecentSearch = onDeleteRecentSearch,
                 onOpenClipboardLink = onOpenClipboardLink,
+                onSelectBangSuggestion = onSelectBangSuggestion,
+                onClearActiveBang = onClearActiveBang,
                 onDismissPageOptions = onDismissPageOptions,
                 onGoBack = onGoBack,
                 onGoForward = onGoForward,

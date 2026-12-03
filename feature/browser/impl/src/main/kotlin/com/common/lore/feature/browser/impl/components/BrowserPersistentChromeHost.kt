@@ -202,6 +202,8 @@ fun BrowserPersistentChromeHost(
                 }
                 viewModel.onOpenClipboardLink(url)
             },
+            onSelectBangSuggestion = viewModel::onSelectBangSuggestion,
+            onClearActiveBang = viewModel::onClearActiveBang,
             onDismissPageOptions = viewModel::onDismissPageOptions,
             onGoBack = viewModel::onGoBack,
             onGoForward = viewModel::onGoForward,

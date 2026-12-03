@@ -55,6 +55,7 @@ import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.Extension
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -113,6 +114,8 @@ internal fun PageOptionsBottomSheet(
     onSelectSearchSuggestion: (String) -> Unit = onSubmitUrlOrSearch,
     onDeleteRecentSearch: (String) -> Unit = {},
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
+    onSelectBangSuggestion: (BangShortcut) -> Unit = {},
+    onClearActiveBang: () -> Unit = {},
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
@@ -164,6 +167,7 @@ internal fun PageOptionsBottomSheet(
         enabled = isEditing && exitMode == null,
         onQueryChanged = onQueryChanged,
         onClearQuery = onClearQuery,
+        activeBangKey = activeEditSheet?.activeBang?.trigger,
     )
 
     LaunchedEffect(isEditing, exitMode) {
@@ -239,11 +243,13 @@ internal fun PageOptionsBottomSheet(
                 onTogglePrivateMode = {},
                 onSubmit = {
                     val raw = inputController.textFieldState.text.toString()
-                    if (raw.isNotBlank()) {
+                    if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
                         dispatchCommit { onSubmitUrlOrSearch(raw) }
                     }
                 },
                 isEditing = isEditing,
+                activeBang = if (isEditing) activeEditSheet?.activeBang else null,
+                onClearActiveBang = onClearActiveBang,
                 pageActions = PageOptionsPillActions(
                     canGoBack = hasActivePage && session.canGoBack,
                     canGoForward = hasActivePage && session.canGoForward,
@@ -306,7 +312,7 @@ internal fun PageOptionsBottomSheet(
                     state = resolvedSheetState,
                     textFieldTextProvider = { inputController.textFieldState.text.toString() },
                     onSubmit = { raw ->
-                        if (raw.isNotBlank()) {
+                        if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
                             dispatchCommit { onSubmitUrlOrSearch(raw) }
                         }
                     },
@@ -332,6 +338,7 @@ internal fun PageOptionsBottomSheet(
                             dispatchCommit { onOpenClipboardLink(url) }
                         }
                     },
+                    onSelectBangSuggestion = onSelectBangSuggestion,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

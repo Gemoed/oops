@@ -272,6 +272,8 @@ class DefaultTabSessionSynchronizerTest {
                     privateMode: com.common.lore.core.model.data.CookieBannerMode,
                 ) = Unit
                 override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
+                override suspend fun setBangsEnabled(enabled: Boolean) = Unit
+                override suspend fun setHasCompletedOnboarding(completed: Boolean) = Unit
             }
             val synchronizer = DefaultTabSessionSynchronizer(
                 browserController = controller,
