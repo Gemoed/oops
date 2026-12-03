@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -45,9 +46,10 @@ internal fun FaviconLeadingIcon(
     faviconUrl: String?,
     @DrawableRes fallbackIcon: Int,
     fallbackTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    iconSize: Dp = 24.dp,
 ) {
     if (faviconUrl.isNullOrBlank()) {
-        LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint)
+        LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint, iconSize = iconSize)
         return
     }
     val context = LocalContext.current
@@ -59,11 +61,11 @@ internal fun FaviconLeadingIcon(
     }
     var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
     Box(
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(iconSize),
         contentAlignment = Alignment.Center,
     ) {
         if (!isLoaded) {
-            LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint)
+            LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint, iconSize = iconSize)
         }
         AsyncImage(
             model = request,
@@ -71,7 +73,7 @@ internal fun FaviconLeadingIcon(
             contentScale = ContentScale.Fit,
             onSuccess = { isLoaded = true },
             modifier = Modifier
-                .size(24.dp)
+                .size(iconSize)
                 .clip(RoundedCornerShape(6.dp)),
         )
     }
@@ -81,12 +83,13 @@ internal fun FaviconLeadingIcon(
 internal fun LeadingDrawableIcon(
     @DrawableRes icon: Int,
     tint: Color,
+    iconSize: Dp = 24.dp,
 ) {
     Icon(
         painter = painterResource(icon),
         contentDescription = null,
         tint = tint,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(iconSize),
     )
 }
 

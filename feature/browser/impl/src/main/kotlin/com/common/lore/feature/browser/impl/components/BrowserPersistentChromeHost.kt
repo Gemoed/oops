@@ -123,6 +123,10 @@ fun BrowserPersistentChromeHost(
                 activeTabCount = activeState.activeTabCount,
                 tabPreviews = activeState.tabPreviews,
                 currentUrl = activeState.session.url,
+                addressBarDisplayText = activeState.addressBarDisplayText,
+                addressBarFaviconUrl = activeState.addressBarFaviconUrl,
+                addressBarSearchEngineId = activeState.addressBarSearchEngineId,
+                isAddressBarSearchQuery = activeState.isAddressBarSearchQuery,
             ),
             onEditCurrentUrl = viewModel::onEditCurrentUrl,
             onOpenTabs = {
@@ -147,6 +151,7 @@ fun BrowserPersistentChromeHost(
                 null
             },
             scrollBehavior = scrollBehavior,
+            progressStateFlow = viewModel.activeProgressState,
             activeSheetOriginProvider = { activeSheetOrigin },
             sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             modifier = Modifier.align(Alignment.BottomCenter),

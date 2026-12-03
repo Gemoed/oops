@@ -16,6 +16,7 @@
 package com.common.lore.feature.browser.impl
 
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.AddressBarSuggestionsResult
 import com.common.lore.core.domain.BangQueryResolver
@@ -210,6 +211,29 @@ internal fun mapToBrowserUiState(
         tabs = currentModeTabs,
         selectedTabId = partitioned.selectedTabId,
     )
+    val selectedTab = currentModeTabs
+        .firstOrNull { it.id == partitioned.selectedTabId }
+        ?.takeIf { it.url == session.url }
+    val currentUrl = session.url
+    val parsedSearch = if (hasOpenTabs && currentUrl.isNotBlank()) {
+        SearchEngineCatalog.parseSearchUrl(
+            url = currentUrl,
+            searchEngineId = userData.searchEngineId,
+            customSearchUrl = userData.customSearchEngineUrl,
+        )
+    } else {
+        null
+    }
+    val addressBarDisplayText = when {
+        !hasOpenTabs || currentUrl.isBlank() -> ""
+        parsedSearch != null -> parsedSearch.query
+        else -> LoreUrlUtils.extractDisplayHost(currentUrl)
+    }
+    val addressBarFaviconUrl = when {
+        !hasOpenTabs || currentUrl.isBlank() -> null
+        parsedSearch != null -> selectedTab?.faviconUrl?.takeIf { it.isNotBlank() } ?: parsedSearch.faviconUrl
+        else -> selectedTab?.faviconUrl?.takeIf { it.isNotBlank() } ?: LoreUrlUtils.deriveDefaultFaviconUrl(currentUrl)
+    }
     return BrowserUiState.Active(
         session = session,
         selectedTabId = tabsSnapshot.selectedTabId,
@@ -225,6 +249,10 @@ internal fun mapToBrowserUiState(
         scrollToHideToolbarEnabled = userData.scrollToHideToolbarEnabled,
         swipeAddressBarToSwitchTabsEnabled = userData.swipeAddressBarToSwitchTabsEnabled,
         openLinksInAppsMode = userData.openLinksInAppsMode,
+        addressBarDisplayText = addressBarDisplayText,
+        addressBarFaviconUrl = addressBarFaviconUrl,
+        addressBarSearchEngineId = parsedSearch?.searchEngineId,
+        isAddressBarSearchQuery = parsedSearch != null,
     )
 }
 

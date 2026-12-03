@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
  * collapses.
  */
 internal enum class FloatingSheetAnchorOrigin {
-    SettingsButton,
+    CenterWidePlusButton,
     SearchPill,
 }
 
@@ -52,6 +52,7 @@ internal data class FloatingSheetMorphConstraints(
     val targetSheetHeightPx: Int,
     val origin: FloatingSheetAnchorOrigin,
     val targetBottomMarginPx: Int = bottomMarginPx,
+    val wideButtonPx: Int = mediumButtonPx,
 )
 
 /**
@@ -72,7 +73,7 @@ internal data class FloatingSheetMorphMetrics(
     val trailingControlAlpha: Float,
     val pageActionsRevealAlpha: Float,
     val originChevronAlpha: Float,
-    val originSettingsAlpha: Float,
+    val originPlusAlpha: Float,
     val originUrlCrossfadeOutAlpha: Float,
 )
 
@@ -81,7 +82,7 @@ internal data class FloatingSheetMorphMetrics(
  *
  * Guarantees that:
  * - At `0f`, `(sheetLeftPx, sheetTopPx, sheetWidthPx, sheetHeightPx)` and the rising header pill
- *   match the originating `SettingsButton` or `SearchPill` footprint pixel-for-pixel.
+ *   match the originating `CenterWidePlusButton` or `SearchPill` footprint pixel-for-pixel.
  * - At `1f`, the floating sheet spans `containerWidthPx - 2 * horizontalPaddingPx` with bottom edge
  *   anchored at `containerHeightPx - bottomMarginPx`, and the header pill spans
  *   `fullSheetWidthPx - 2 * sheetInnerPaddingPx`.
@@ -112,6 +113,7 @@ internal fun computeFloatingSheetMorphMetrics(
     val safeGap = constraints.gapPx.coerceAtLeast(0)
 
     val fullSheetWidthPx = maxBarWidth.coerceAtLeast(safeMedium)
+    val safeWide = constraints.wideButtonPx.coerceIn(safeMedium, fullSheetWidthPx)
     val safeSheetInnerPadding = constraints.sheetInnerPaddingPx
         .coerceIn(0, fullSheetWidthPx / 2)
 
@@ -119,7 +121,7 @@ internal fun computeFloatingSheetMorphMetrics(
         .coerceIn(safeMedium.coerceAtMost(fullSheetWidthPx), fullSheetWidthPx)
 
     val originWidthPx = when (constraints.origin) {
-        FloatingSheetAnchorOrigin.SettingsButton -> safeMedium.coerceAtMost(fullSheetWidthPx)
+        FloatingSheetAnchorOrigin.CenterWidePlusButton -> safeWide
         FloatingSheetAnchorOrigin.SearchPill -> expandedPillWidthPx
     }
 
@@ -135,9 +137,15 @@ internal fun computeFloatingSheetMorphMetrics(
     val widthProgress = easeOutQuad(progress)
     val heightProgress = progress
 
-    val sheetLeftPx = safeHorizontalPadding
     val sheetWidthPx = lerpInt(originWidthPx, fullSheetWidthPx, widthProgress)
         .coerceIn(originWidthPx, fullSheetWidthPx)
+    val sheetLeftPx = when (constraints.origin) {
+        FloatingSheetAnchorOrigin.CenterWidePlusButton ->
+            (safeHorizontalPadding + ((fullSheetWidthPx - sheetWidthPx) / 2f).roundToInt())
+                .coerceIn(safeHorizontalPadding, safeHorizontalPadding + fullSheetWidthPx - sheetWidthPx)
+
+        FloatingSheetAnchorOrigin.SearchPill -> safeHorizontalPadding
+    }
     val sheetHeightPx = lerpInt(safeMedium, clampedTargetSheetHeightPx, heightProgress)
         .coerceIn(safeMedium, clampedTargetSheetHeightPx)
     val sheetTopPx = (bottomAnchorBottomPx - sheetHeightPx).coerceAtLeast(0)
@@ -181,7 +189,7 @@ internal fun computeFloatingSheetMorphMetrics(
     }
 
     val originChevronAlpha = (1f - progress * 3.2f).coerceIn(0f, 1f)
-    val originSettingsAlpha = (1f - progress * 3.4f).coerceIn(0f, 1f)
+    val originPlusAlpha = (1f - progress * 3.4f).coerceIn(0f, 1f)
     val originUrlCrossfadeOutAlpha = (1f - progress * 4.0f).coerceIn(0f, 1f)
 
     return FloatingSheetMorphMetrics(
@@ -198,7 +206,7 @@ internal fun computeFloatingSheetMorphMetrics(
         trailingControlAlpha = trailingControlAlpha,
         pageActionsRevealAlpha = pageActionsRevealAlpha,
         originChevronAlpha = originChevronAlpha,
-        originSettingsAlpha = originSettingsAlpha,
+        originPlusAlpha = originPlusAlpha,
         originUrlCrossfadeOutAlpha = originUrlCrossfadeOutAlpha,
     )
 }

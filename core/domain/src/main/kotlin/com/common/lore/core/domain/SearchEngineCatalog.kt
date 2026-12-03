@@ -15,9 +15,21 @@
  */
 package com.common.lore.core.domain
 
+import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.model.data.SearchEngineId
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
+import java.util.Locale
+
+/**
+ * Search query and originating engine metadata extracted from a search results URL.
+ */
+data class ParsedSearchUrl(
+    val query: String,
+    val searchEngineId: SearchEngineId?,
+    val faviconUrl: String,
+)
 
 /**
  * Validation outcome for a user-supplied custom search engine URL template.
@@ -103,7 +115,157 @@ object SearchEngineCatalog {
     ): String {
         val template = templateFor(searchEngineId, customSearchUrl)
         val probe = template.replace(SearchEngineValidator.QUERY_PLACEHOLDER, "test")
-        return com.common.lore.core.common.url.LoreUrlUtils.deriveDefaultFaviconUrl(probe)
+        return LoreUrlUtils.deriveDefaultFaviconUrl(probe)
             ?: "https://www.google.com/favicon.ico"
     }
+
+    /**
+     * Parses [url] against the configured custom template and known search engine formats
+     * (following Firefox for Android's search-term extraction rules).
+     *
+     * Returns `null` when [url] is not a search results URL or contains no non-blank query term.
+     */
+    fun parseSearchUrl(
+        url: String,
+        searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
+        customSearchUrl: String = "",
+    ): ParsedSearchUrl? {
+        if (!LoreUrlUtils.isHttpOrHttpsUrl(url)) return null
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        val rawHost = uri.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: return null
+        val normalizedHost = rawHost.removePrefix("www.")
+        val path = uri.path.orEmpty().ifEmpty { "/" }.trimEnd('/').ifEmpty { "/" }
+        val rawQuery = uri.rawQuery?.takeIf { it.isNotBlank() } ?: return null
+
+        if (searchEngineId == SearchEngineId.CUSTOM) {
+            parseAgainstCustomTemplate(
+                uri = uri,
+                normalizedHost = normalizedHost,
+                path = path,
+                rawQuery = rawQuery,
+                customSearchUrl = customSearchUrl,
+            )?.let { return it }
+        }
+
+        val knownMatch = matchKnownSearchEngine(normalizedHost = normalizedHost, path = path)
+        if (knownMatch != null) {
+            for (paramName in knownMatch.queryParams) {
+                val decoded = extractQueryParam(rawQuery = rawQuery, paramName = paramName)
+                if (!decoded.isNullOrBlank()) {
+                    val favicon = knownMatch.engineId?.let { faviconUrlFor(it) }
+                        ?: LoreUrlUtils.deriveDefaultFaviconUrl(url)
+                        ?: "https://$rawHost/favicon.ico"
+                    return ParsedSearchUrl(
+                        query = decoded,
+                        searchEngineId = knownMatch.engineId,
+                        faviconUrl = favicon,
+                    )
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parseAgainstCustomTemplate(
+        uri: URI,
+        normalizedHost: String,
+        path: String,
+        rawQuery: String,
+        customSearchUrl: String,
+    ): ParsedSearchUrl? {
+        val valid = SearchEngineValidator.validateCustomTemplate(customSearchUrl)
+            as? CustomSearchValidationResult.Valid ?: return null
+        val sentinel = "__LORE_SEARCH_TERM__"
+        val probeUri = runCatching {
+            URI(valid.normalizedTemplate.replace(SearchEngineValidator.QUERY_PLACEHOLDER, sentinel))
+        }.getOrNull() ?: return null
+        val templateHost = probeUri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: return null
+        if (normalizedHost != templateHost) return null
+        val templatePath = probeUri.path.orEmpty().ifEmpty { "/" }.trimEnd('/').ifEmpty { "/" }
+        if (path != templatePath) return null
+
+        val templateQuery = probeUri.rawQuery ?: return null
+        val paramName = templateQuery
+            .split('&')
+            .firstNotNullOfOrNull { pair ->
+                val eq = pair.indexOf('=')
+                if (eq > 0 && pair.substring(eq + 1) == sentinel) {
+                    pair.substring(0, eq)
+                } else {
+                    null
+                }
+            } ?: return null
+
+        val decoded = extractQueryParam(rawQuery = rawQuery, paramName = paramName)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return ParsedSearchUrl(
+            query = decoded,
+            searchEngineId = SearchEngineId.CUSTOM,
+            faviconUrl = LoreUrlUtils.deriveDefaultFaviconUrl(uri.toString())
+                ?: faviconUrlFor(SearchEngineId.CUSTOM, customSearchUrl),
+        )
+    }
+
+    private fun matchKnownSearchEngine(
+        normalizedHost: String,
+        path: String,
+    ): KnownSearchEngineSpec? = when {
+        GOOGLE_HOST_REGEX.matches(normalizedHost) && (path == "/search" || path == "/") ->
+            KnownSearchEngineSpec(SearchEngineId.GOOGLE, listOf("q"))
+
+        (normalizedHost == "duckduckgo.com" || normalizedHost == "html.duckduckgo.com" || normalizedHost == "lite.duckduckgo.com") &&
+            (path == "/" || path == "/html" || path == "/lite") ->
+            KnownSearchEngineSpec(SearchEngineId.DUCKDUCKGO, listOf("q"))
+
+        normalizedHost == "kagi.com" && path == "/search" ->
+            KnownSearchEngineSpec(SearchEngineId.KAGI, listOf("q"))
+
+        normalizedHost == "search.brave.com" && (path == "/search" || path == "/images" || path == "/news" || path == "/videos") ->
+            KnownSearchEngineSpec(SearchEngineId.BRAVE, listOf("q"))
+
+        normalizedHost == "perplexity.ai" && (path == "/search" || path.startsWith("/search/")) ->
+            KnownSearchEngineSpec(SearchEngineId.PERPLEXITY, listOf("q"))
+
+        normalizedHost == "bing.com" && path == "/search" ->
+            KnownSearchEngineSpec(null, listOf("q"))
+
+        (normalizedHost == "search.yahoo.com" || normalizedHost.endsWith(".search.yahoo.com")) && path.startsWith("/search") ->
+            KnownSearchEngineSpec(null, listOf("p"))
+
+        normalizedHost == "ecosia.org" && path == "/search" ->
+            KnownSearchEngineSpec(null, listOf("q"))
+
+        normalizedHost == "startpage.com" && (path == "/sp/search" || path == "/do/search") ->
+            KnownSearchEngineSpec(null, listOf("query", "q"))
+
+        normalizedHost == "qwant.com" && path == "/" ->
+            KnownSearchEngineSpec(null, listOf("q"))
+
+        else -> null
+    }
+
+    private fun extractQueryParam(
+        rawQuery: String,
+        paramName: String,
+    ): String? {
+        for (segment in rawQuery.split('&')) {
+            if (segment.isEmpty()) continue
+            val eqIndex = segment.indexOf('=')
+            val key = if (eqIndex >= 0) segment.substring(0, eqIndex) else segment
+            if (key != paramName) continue
+            val rawValue = if (eqIndex >= 0) segment.substring(eqIndex + 1) else ""
+            val decoded = runCatching {
+                URLDecoder.decode(rawValue, Charsets.UTF_8.name())
+            }.getOrElse { rawValue.replace('+', ' ') }
+            return decoded.trim()
+        }
+        return null
+    }
+
+    private data class KnownSearchEngineSpec(
+        val engineId: SearchEngineId?,
+        val queryParams: List<String>,
+    )
+
+    private val GOOGLE_HOST_REGEX = Regex("""^google\.[a-z]{2,3}(\.[a-z]{2})?$""")
 }

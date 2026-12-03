@@ -20,40 +20,40 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.common.lore.core.browser.TabPreviewBitmapCache
-import com.common.lore.core.common.url.LoreUrlUtils
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
@@ -61,12 +61,18 @@ import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.feature.browser.impl.R
 import java.io.File
 
-private val MiniCardShape = RoundedCornerShape(6.dp)
-private val MiniCardInnerShape = RoundedCornerShape(4.5.dp)
+private val MiniCardCornerRadius = 5.dp
+private val MiniCardCutoutStrokeWidth = 2.dp
+private val MiniCardShape = RoundedCornerShape(MiniCardCornerRadius)
+private val MiniCardCutoutShape = RoundedCornerShape(MiniCardCornerRadius + MiniCardCutoutStrokeWidth)
+private val MiniCardWidth = 19.dp
+private val MiniCardHeight = 20.dp
 
 /**
- * Medium round tonal button rendering a centered miniature tab card for 1 tab, or up to two
- * angled miniature tab preview cards inside its circular tonal container without clipping.
+ * Medium round tonal button rendering two diagonally stacked miniature tab preview cards inside its
+ * circular tonal container, with a crisp container-colored cutout separator and high-contrast card
+ * outlines. During overview transitions, its stacked cards collapse into the center while revealing
+ * the Settings icon at its core.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -77,8 +83,14 @@ internal fun StackedTabPreviewsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isSettingsMode: Boolean = false,
+    cardsScaleProvider: () -> Float = { 1f },
+    cardsAlphaProvider: () -> Float = { 1f },
+    settingsAlphaProvider: () -> Float = { 0f },
 ) {
-    val description = stringResource(R.string.feature_browser_impl_tabs_button, totalCount)
+    val tabsDescription = stringResource(R.string.feature_browser_impl_tabs_button, totalCount)
+    val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
+    val description = if (isSettingsMode) settingsDescription else tabsDescription
     val cs = MaterialTheme.colorScheme
     val containerColor = if (isPrivate) {
         cs.surfaceContainerHigh
@@ -118,31 +130,39 @@ internal fun StackedTabPreviewsButton(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            val isStacked = totalCount >= 2 || tabPreviews.size >= 2
             val frontTab = tabPreviews.lastOrNull()
+            val backTab = if (tabPreviews.size >= 2) {
+                tabPreviews[tabPreviews.size - 2]
+            } else {
+                null
+            }
 
-            if (isStacked) {
-                val cardWidth = 20.dp
-                val cardHeight = 25.dp
-                val backTab = if (tabPreviews.size >= 2) {
-                    tabPreviews[tabPreviews.size - 2]
-                } else {
-                    null
-                }
-
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = cardsScaleProvider()
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = cardsAlphaProvider()
+                        transformOrigin = TransformOrigin.Center
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 MiniTabPreviewCard(
                     tab = backTab,
                     isFront = false,
                     isPrivate = isPrivate,
                     containerColor = containerColor,
-                    cardWidth = cardWidth,
-                    cardHeight = cardHeight,
+                    contentColor = contentColor,
+                    cardWidth = MiniCardWidth,
+                    cardHeight = MiniCardHeight,
                     modifier = Modifier
-                        .offset(x = (-4.5).dp, y = 1.dp)
+                        .offset(x = (-3.5).dp, y = 3.dp)
                         .graphicsLayer {
-                            rotationZ = -10f
-                            scaleX = 0.90f
-                            scaleY = 0.90f
+                            rotationZ = -13f
+                            scaleX = 0.94f
+                            scaleY = 0.94f
                         },
                 )
                 MiniTabPreviewCard(
@@ -150,22 +170,29 @@ internal fun StackedTabPreviewsButton(
                     isFront = true,
                     isPrivate = isPrivate,
                     containerColor = containerColor,
-                    cardWidth = cardWidth,
-                    cardHeight = cardHeight,
+                    contentColor = contentColor,
+                    cardWidth = MiniCardWidth,
+                    cardHeight = MiniCardHeight,
                     modifier = Modifier
-                        .offset(x = 4.dp, y = (-1).dp)
-                        .graphicsLayer { rotationZ = 7f },
-                )
-            } else {
-                MiniTabPreviewCard(
-                    tab = frontTab,
-                    isFront = true,
-                    isPrivate = isPrivate,
-                    containerColor = containerColor,
-                    cardWidth = 21.dp,
-                    cardHeight = 26.dp,
+                        .offset(x = 3.5.dp, y = (-3).dp)
+                        .graphicsLayer { rotationZ = 11f },
                 )
             }
+
+            Icon(
+                painter = painterResource(LoreIcons.SettingsGearFilled),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(IconButtonDefaults.mediumIconSize)
+                    .graphicsLayer {
+                        val settingsAlpha = settingsAlphaProvider()
+                        alpha = settingsAlpha
+                        val scale = 0.65f + 0.35f * settingsAlpha
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin.Center
+                    },
+            )
         }
     }
 }
@@ -176,45 +203,46 @@ private fun MiniTabPreviewCard(
     isFront: Boolean,
     isPrivate: Boolean,
     containerColor: Color,
+    contentColor: Color,
     cardWidth: Dp,
     cardHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val fallbackContainer = when {
-        isFront && isPrivate -> cs.surfaceContainer
+    val isDarkContainer = containerColor.luminance() < 0.5f
+    val cardFill = when {
+        isPrivate && isFront -> lerp(containerColor, cs.tertiary, 0.42f)
+        isPrivate -> lerp(containerColor, cs.tertiary, 0.20f)
+        isFront && isDarkContainer -> lerp(containerColor, contentColor, 0.46f)
         isFront -> cs.surfaceContainerLowest
-        isPrivate -> cs.surfaceContainerLow
-        else -> cs.surfaceContainerHigh
+        isDarkContainer -> lerp(containerColor, contentColor, 0.24f)
+        else -> lerp(containerColor, contentColor, 0.22f)
     }
-    val headerAccentColor = when {
-        isFront && isPrivate -> cs.tertiary
-        isFront -> cs.primary
-        isPrivate -> cs.tertiary.copy(alpha = 0.45f)
-        else -> cs.outlineVariant
-    }
-    val fallbackContent = when {
-        isFront -> cs.onSurface
-        else -> cs.onSurfaceVariant
-    }
-    val innerBorderColor = if (isPrivate) {
-        cs.tertiary.copy(alpha = if (isFront) 0.35f else 0.2f)
-    } else {
-        cs.outlineVariant.copy(alpha = if (isFront) 0.55f else 0.35f)
+    val cardOutlineColor = when {
+        isPrivate -> cs.tertiary.copy(alpha = if (isFront) 0.68f else 0.42f)
+        isFront -> contentColor.copy(alpha = if (isDarkContainer) 0.56f else 0.44f)
+        else -> contentColor.copy(alpha = if (isDarkContainer) 0.34f else 0.32f)
     }
 
-    Surface(
-        modifier = modifier.size(width = cardWidth, height = cardHeight),
-        shape = MiniCardShape,
-        color = fallbackContainer,
-        border = BorderStroke(1.5.dp, containerColor),
-        shadowElevation = if (isFront) 3.dp else 1.dp,
-    ) {
+    val outerModifier = if (isFront) {
+        modifier
+            .size(
+                width = cardWidth + MiniCardCutoutStrokeWidth * 2,
+                height = cardHeight + MiniCardCutoutStrokeWidth * 2,
+            )
+            .background(containerColor, MiniCardCutoutShape)
+            .padding(MiniCardCutoutStrokeWidth)
+    } else {
+        modifier.size(width = cardWidth, height = cardHeight)
+    }
+
+    Box(modifier = outerModifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(MiniCardInnerShape)
-                .border(0.75.dp, innerBorderColor, MiniCardInnerShape),
+                .clip(MiniCardShape)
+                .background(cardFill)
+                .border(1.dp, cardOutlineColor, MiniCardShape),
         ) {
             if (tab != null) {
                 val thumbnailFlow = remember(tab.id) { TabPreviewBitmapCache.observeThumbnail(tab.id) }
@@ -241,84 +269,30 @@ private fun MiniTabPreviewCard(
                                 .data(File(thumbPath))
                                 .build()
                         }
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            MiniTabFallbackContent(
-                                url = tab.url,
-                                containerColor = fallbackContainer,
-                                headerAccentColor = headerAccentColor,
-                                contentColor = fallbackContent,
-                            )
-                            AsyncImage(
-                                model = request,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                alignment = Alignment.TopCenter,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    } else {
-                        MiniTabFallbackContent(
-                            url = tab.url,
-                            containerColor = fallbackContainer,
-                            headerAccentColor = headerAccentColor,
-                            contentColor = fallbackContent,
+                        AsyncImage(
+                            model = request,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
-            } else {
-                MiniTabFallbackContent(
-                    url = "",
-                    containerColor = fallbackContainer,
-                    headerAccentColor = headerAccentColor,
-                    contentColor = fallbackContent,
-                )
             }
         }
     }
 }
 
+@ThemePreviews
 @Composable
-private fun MiniTabFallbackContent(
-    url: String,
-    containerColor: Color,
-    headerAccentColor: Color,
-    contentColor: Color,
-) {
-    val initial = remember(url) {
-        if (url.isBlank()) {
-            null
-        } else {
-            LoreUrlUtils.extractDisplayHost(url)
-                .firstOrNull()
-                ?.uppercase()
-        }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(containerColor),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .background(headerAccentColor),
+private fun StackedTabPreviewsButtonEmptyPreview() {
+    LoreTheme {
+        StackedTabPreviewsButton(
+            tabPreviews = emptyList(),
+            totalCount = 0,
+            isPrivate = false,
+            onClick = {},
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!initial.isNullOrBlank()) {
-                Text(
-                    text = initial,
-                    color = contentColor,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
     }
 }
 

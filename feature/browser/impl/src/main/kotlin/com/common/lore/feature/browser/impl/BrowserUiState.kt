@@ -24,6 +24,7 @@ import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.browser.UrlAutocompleteResult
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.OpenLinksInAppsMode
+import com.common.lore.core.model.data.SearchEngineId
 
 enum class SearchSheetTarget {
     NEW_TAB,
@@ -64,5 +65,9 @@ sealed interface BrowserUiState {
         val scrollToHideToolbarEnabled: Boolean = true,
         val swipeAddressBarToSwitchTabsEnabled: Boolean = true,
         val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
+        val addressBarDisplayText: String = "",
+        val addressBarFaviconUrl: String? = null,
+        val addressBarSearchEngineId: SearchEngineId? = null,
+        val isAddressBarSearchQuery: Boolean = false,
     ) : BrowserUiState
 }

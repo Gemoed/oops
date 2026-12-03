@@ -109,6 +109,16 @@ internal fun MorphingSheetHeaderPill(
     } else {
         cs.onSecondaryContainer
     }
+    val plusButtonColor = if (isPrivate) {
+        cs.tertiary
+    } else {
+        cs.primary
+    }
+    val plusContentColor = if (isPrivate) {
+        cs.onTertiary
+    } else {
+        cs.onPrimary
+    }
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
@@ -127,9 +137,9 @@ internal fun MorphingSheetHeaderPill(
             .height(mediumSize.height)
             .clip(CircleShape)
             .drawBehind {
-                val color = if (anchorOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
+                val color = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
                     val t = (metricsProvider().progress * 2.5f).coerceIn(0f, 1f)
-                    lerp(tonalButtonColor, pillContainerColor, t)
+                    lerp(plusButtonColor, pillContainerColor, t)
                 } else {
                     pillContainerColor
                 }
@@ -138,7 +148,7 @@ internal fun MorphingSheetHeaderPill(
             .drawWithContent {
                 drawContent()
                 val progress = metricsProvider().progress
-                val borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
+                val borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
                     ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f)
                 } else {
                     1f
@@ -176,8 +186,8 @@ internal fun MorphingSheetHeaderPill(
                 .graphicsLayer {
                     val metrics = metricsProvider()
                     alpha = when {
-                        anchorOrigin == FloatingSheetAnchorOrigin.SettingsButton ->
-                            (1f - metrics.originSettingsAlpha).coerceIn(0f, 1f)
+                        anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton ->
+                            (1f - metrics.originPlusAlpha).coerceIn(0f, 1f)
 
                         morphMode == FloatingSheetMorphMode.PageOptions ||
                             morphMode == FloatingSheetMorphMode.NewSearch ->
@@ -188,19 +198,19 @@ internal fun MorphingSheetHeaderPill(
                 },
         )
 
-        if (anchorOrigin == FloatingSheetAnchorOrigin.SettingsButton) {
+        if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(LoreIcons.SettingsGearFilled),
+                    painter = painterResource(LoreIcons.Plus),
                     contentDescription = null,
-                    tint = tonalContentColor,
+                    tint = plusContentColor,
                     modifier = Modifier
                         .size(IconButtonDefaults.mediumIconSize)
                         .graphicsLayer {
-                            val a = metricsProvider().originSettingsAlpha
+                            val a = metricsProvider().originPlusAlpha
                             alpha = a
                             val scale = 0.85f + 0.15f * a
                             scaleX = scale
@@ -277,13 +287,13 @@ private fun MorphingSheetHeaderPillSettledPreview() {
         trailingControlAlpha = 1f,
         pageActionsRevealAlpha = 0f,
         originChevronAlpha = 0f,
-        originSettingsAlpha = 0f,
+        originPlusAlpha = 0f,
         originUrlCrossfadeOutAlpha = 0f,
     )
     LoreTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             MorphingSheetHeaderPill(
-                anchorOrigin = FloatingSheetAnchorOrigin.SettingsButton,
+                anchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
                 morphMode = FloatingSheetMorphMode.NewSearch,
                 metricsProvider = { metrics },
                 textFieldState = state,

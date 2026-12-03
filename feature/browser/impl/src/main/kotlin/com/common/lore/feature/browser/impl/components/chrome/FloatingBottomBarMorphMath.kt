@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 internal data class FloatingBottomBarConstraints(
     val totalWidthPx: Int,
     val mediumButtonPx: Int,
+    val wideButtonPx: Int,
     val innerButtonPx: Int,
     val innerInsetPx: Int,
     val gapPx: Int,
@@ -35,6 +36,7 @@ internal data class FloatingBottomBarConstraints(
 internal data class SearchToSettingsMorphMetrics(
     val progress: Float,
     val expandedPillWidthPx: Int,
+    val pillX: Int,
     val pillWidthPx: Int,
     val pillSurfaceAlpha: Float,
     val pillTextAlpha: Float,
@@ -47,14 +49,18 @@ internal data class SearchToSettingsMorphMetrics(
     val stackedButtonScale: Float,
     val stackedButtonAlpha: Float,
     val plusButtonX: Int,
+    val plusButtonWidthPx: Int,
 )
 
 /**
  * Computes pure frame metrics for [morphProgress] in `[0f, 1f]`.
  *
- * Guarantees that the expanding tonal button stays strictly enclosed inside the shrinking search
- * pill (`tonalButtonX + tonalButtonSizePx <= pillWidthPx`), the `+` button stays anchored at
- * `totalWidthPx - mediumButtonPx`, and the stacked preview button scales on its fixed horizontal axis.
+ * - The search pill translates to the horizontal center while shrinking to
+ *   [FloatingBottomBarConstraints.wideButtonPx] and fading beneath the `+` button.
+ * - The `+` button moves from the far right to the horizontal center on top of the shrinking
+ *   search pill while expanding from `mediumButtonPx` to `wideButtonPx`.
+ * - The stacked preview button slides right into the vacated far-right `+` slot while its card
+ *   content collapses into its center and the Settings gear appears at its core.
  */
 internal fun computeSearchToSettingsMorphMetrics(
     constraints: FloatingBottomBarConstraints,
@@ -63,29 +69,44 @@ internal fun computeSearchToSettingsMorphMetrics(
     val progress = morphProgress.coerceIn(0f, 1f)
     val safeTotalWidth = constraints.totalWidthPx.coerceAtLeast(0)
     val safeMedium = constraints.mediumButtonPx.coerceAtLeast(0)
+    val safeWide = constraints.wideButtonPx.coerceAtLeast(safeMedium)
+        .coerceAtMost(safeTotalWidth.coerceAtLeast(safeMedium))
     val safeInner = constraints.innerButtonPx.coerceIn(0, safeMedium)
     val safeInset = constraints.innerInsetPx.coerceIn(0, (safeMedium - safeInner) / 2)
     val safeGap = constraints.gapPx.coerceAtLeast(0)
 
     val expandedPillWidthPx = (safeTotalWidth - 2 * safeMedium - 2 * safeGap)
-        .coerceAtLeast(safeMedium)
-    val pillWidthPx = lerpInt(expandedPillWidthPx, safeMedium, progress)
-        .coerceAtLeast(safeMedium)
+        .coerceAtLeast(safeWide)
+    val centerX = ((safeTotalWidth - safeWide) / 2f).roundToInt().coerceAtLeast(0)
 
-    val tonalButtonSizePx = lerpInt(safeInner, safeMedium, progress)
+    val pillWidthPx = lerpInt(expandedPillWidthPx, safeWide, progress)
+        .coerceIn(safeWide, safeTotalWidth.coerceAtLeast(safeWide))
+    val pillX = lerpInt(0, centerX, progress)
+        .coerceIn(0, (safeTotalWidth - pillWidthPx).coerceAtLeast(0))
+
+    val insetShrinkProgress = smoothStep(0f, 0.45f, progress)
+    val tonalButtonSizePx = lerpInt(safeInner, 0, insetShrinkProgress)
         .coerceIn(0, pillWidthPx)
-    val startTonalX = (expandedPillWidthPx - safeInset - safeInner).coerceAtLeast(0)
-    val maxTonalX = (pillWidthPx - tonalButtonSizePx).coerceAtLeast(0)
-    val tonalButtonX = lerpInt(startTonalX, 0, progress).coerceIn(0, maxTonalX)
-    val maxTonalY = (safeMedium - tonalButtonSizePx).coerceAtLeast(0)
-    val tonalButtonY = lerpInt(safeInset, 0, progress).coerceIn(0, maxTonalY)
+    val maxTonalX = (pillX + pillWidthPx - tonalButtonSizePx).coerceAtLeast(pillX)
+    val tonalButtonX = (pillX + pillWidthPx - safeInset - tonalButtonSizePx)
+        .coerceIn(pillX, maxTonalX)
+    val tonalButtonY = ((safeMedium - tonalButtonSizePx) / 2f)
+        .roundToInt()
+        .coerceIn(0, (safeMedium - tonalButtonSizePx).coerceAtLeast(0))
 
-    val stackedButtonX = (safeTotalWidth - 2 * safeMedium - safeGap).coerceAtLeast(0)
-    val plusButtonX = (safeTotalWidth - safeMedium).coerceAtLeast(0)
+    val plusStartX = (safeTotalWidth - safeMedium).coerceAtLeast(0)
+    val plusButtonWidthPx = lerpInt(safeMedium, safeWide, progress)
+        .coerceIn(0, safeTotalWidth.coerceAtLeast(safeMedium))
+    val plusButtonX = lerpInt(plusStartX, centerX, progress)
+        .coerceIn(0, (safeTotalWidth - plusButtonWidthPx).coerceAtLeast(0))
+
+    val stackedStartX = (safeTotalWidth - 2 * safeMedium - safeGap).coerceAtLeast(0)
+    val stackedButtonX = lerpInt(stackedStartX, plusStartX, progress)
 
     return SearchToSettingsMorphMetrics(
         progress = progress,
         expandedPillWidthPx = expandedPillWidthPx,
+        pillX = pillX,
         pillWidthPx = pillWidthPx,
         pillSurfaceAlpha = morphPillSurfaceAlpha(progress),
         pillTextAlpha = morphPillTextAlpha(progress),
@@ -98,20 +119,21 @@ internal fun computeSearchToSettingsMorphMetrics(
         stackedButtonScale = morphStackedButtonScale(progress),
         stackedButtonAlpha = morphStackedButtonAlpha(progress),
         plusButtonX = plusButtonX,
+        plusButtonWidthPx = plusButtonWidthPx,
     )
 }
 
-internal fun morphPillSurfaceAlpha(morphProgress: Float): Float = 1f - smoothStep(0.75f, 1f, morphProgress.coerceIn(0f, 1f))
+internal fun morphPillSurfaceAlpha(morphProgress: Float): Float = 1f - smoothStep(0.55f, 0.95f, morphProgress.coerceIn(0f, 1f))
 
 internal fun morphPillTextAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 2.8f).coerceIn(0f, 1f)
 
-internal fun morphChevronAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 2.2f).coerceIn(0f, 1f)
+internal fun morphChevronAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 2.8f).coerceIn(0f, 1f)
 
-internal fun morphSettingsAlpha(morphProgress: Float): Float = ((morphProgress.coerceIn(0f, 1f) - 0.35f) / 0.55f).coerceIn(0f, 1f)
+internal fun morphSettingsAlpha(morphProgress: Float): Float = smoothStep(0.35f, 0.90f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphStackedButtonScale(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 1.15f).coerceIn(0f, 1f)
+internal fun morphStackedButtonScale(morphProgress: Float): Float = 1f - smoothStep(0f, 0.55f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphStackedButtonAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 1.35f).coerceIn(0f, 1f)
+internal fun morphStackedButtonAlpha(morphProgress: Float): Float = 1f - smoothStep(0.05f, 0.45f, morphProgress.coerceIn(0f, 1f))
 
 private fun lerpInt(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()
 
