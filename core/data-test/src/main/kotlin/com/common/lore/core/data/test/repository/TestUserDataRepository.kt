@@ -235,6 +235,14 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(translationOfferPopupEnabled = enabled))
     }
 
+    override suspend fun setBangsEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(bangsEnabled = enabled))
+    }
+
+    override suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        _userData.tryEmit(currentUserData.copy(hasCompletedOnboarding = completed))
+    }
+
     /**
      * A test-only API to emit specific [UserData] states.
      */

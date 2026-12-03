@@ -30,6 +30,7 @@ import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.Extension
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.SearchSheetState
@@ -63,6 +64,8 @@ internal fun SearchCommitOverlayLayer(
     onSelectSearchSuggestion: (String) -> Unit,
     onDeleteRecentSearch: (String) -> Unit,
     onOpenClipboardLink: (String) -> Unit,
+    onSelectBangSuggestion: (BangShortcut) -> Unit = {},
+    onClearActiveBang: () -> Unit = {},
     onDismissPageOptions: () -> Unit,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
@@ -157,6 +160,8 @@ internal fun SearchCommitOverlayLayer(
             onSelectSearchSuggestion = onSelectSearchSuggestion,
             onDeleteRecentSearch = onDeleteRecentSearch,
             onOpenClipboardLink = onOpenClipboardLink,
+            onSelectBangSuggestion = onSelectBangSuggestion,
+            onClearActiveBang = onClearActiveBang,
             scrimColor = scrimColor,
             startExpanded = startExpanded,
             anchorOrigin = searchOpeningOrigin,
@@ -222,6 +227,8 @@ internal fun SearchCommitOverlayLayer(
             onSelectSearchSuggestion = onSelectSearchSuggestion,
             onDeleteRecentSearch = onDeleteRecentSearch,
             onOpenClipboardLink = onOpenClipboardLink,
+            onSelectBangSuggestion = onSelectBangSuggestion,
+            onClearActiveBang = onClearActiveBang,
             anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
             exitMode = pageOptionsExitState.exitMode,
             onExitAnimationFinished = {

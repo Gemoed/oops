@@ -29,6 +29,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -43,6 +44,8 @@ class MainActivityViewModel @Inject constructor(
     browserController: BrowserController? = null,
 ) : ViewModel() {
     private val isPrivateSurfaceRouteVisible = MutableStateFlow(false)
+    private val _pendingExternalUrl = MutableStateFlow<String?>(null)
+    val pendingExternalUrl: StateFlow<String?> = _pendingExternalUrl.asStateFlow()
 
     val uiState: StateFlow<MainActivityUiState> = combine(
         userDataRepository.userData,
@@ -74,6 +77,16 @@ class MainActivityViewModel @Inject constructor(
 
     fun setPrivateSurfaceRouteVisible(visible: Boolean) {
         isPrivateSurfaceRouteVisible.value = visible
+    }
+
+    fun setPendingExternalUrl(url: String) {
+        _pendingExternalUrl.value = url
+    }
+
+    fun consumePendingExternalUrl(): String? {
+        val url = _pendingExternalUrl.value ?: return null
+        _pendingExternalUrl.value = null
+        return url
     }
 
     companion object {

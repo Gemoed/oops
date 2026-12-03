@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
@@ -44,6 +45,7 @@ import com.common.lore.util.darkScrim
 import com.common.lore.util.lightScrim
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val startupUserData = (uiState as? MainActivityUiState.Success)?.userData
+            val pendingExternalUrl by viewModel.pendingExternalUrl.collectAsStateWithLifecycle()
 
             LoreTheme(
                 darkTheme = darkTheme,
@@ -140,6 +143,9 @@ class MainActivity : ComponentActivity() {
                     onPrivateSurfaceVisibilityChanged = viewModel::setPrivateSurfaceRouteVisible,
                     startupUserData = startupUserData,
                     hasExternalViewIntentOnLaunch = hasColdStartExternalViewIntent,
+                    pendingExternalUrl = pendingExternalUrl,
+                    onConsumePendingExternalUrl = viewModel::consumePendingExternalUrl,
+                    onOpenPendingExternalUrl = { url -> openExternalUrlInNewTab(url) },
                 )
             }
         }
@@ -189,8 +195,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (ExternalIntentHandler.extractSanitizedWebUrl(intent) == null) return
+        val url = ExternalIntentHandler.extractSanitizedWebUrl(intent) ?: return
         lifecycleScope.launch {
+            val startupSuccess = viewModel.uiState.first { it is MainActivityUiState.Success } as MainActivityUiState.Success
+            if (!startupSuccess.userData.hasCompletedOnboarding) {
+                viewModel.setPendingExternalUrl(url)
+                intent?.data = null
+                return@launch
+            }
             val handled = ExternalIntentHandler.handleViewIntent(
                 intent = intent,
                 tabSessionSynchronizer = tabSessionSynchronizer,
@@ -200,6 +212,19 @@ class MainActivity : ComponentActivity() {
                 intent?.data = null
                 externalLinkOpenedEvents.tryEmit(Unit)
             }
+        }
+    }
+
+    private fun openExternalUrlInNewTab(url: String) {
+        lifecycleScope.launch {
+            tabSessionSynchronizer.ensureRestored()
+            browserController.openNewTab(
+                url = url,
+                parentTabId = null,
+                select = true,
+                isPrivate = false,
+            )
+            externalLinkOpenedEvents.tryEmit(Unit)
         }
     }
 }

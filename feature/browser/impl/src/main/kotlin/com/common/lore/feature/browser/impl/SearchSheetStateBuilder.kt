@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.AddressBarSuggestionsResult
+import com.common.lore.core.domain.BangQueryResolver
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
@@ -26,7 +27,11 @@ import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.NavigationInput
+import com.common.lore.core.model.data.ActiveBangSelection
+import com.common.lore.core.model.data.BangCatalogSnapshot
+import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.UserData
+import com.common.lore.core.model.data.toActiveSelection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -47,6 +52,7 @@ internal data class BrowserCoreInputs(
     val tabsSnapshot: BrowserTabsSnapshot,
     val interaction: BrowserInteractionRequest?,
     val userData: UserData,
+    val bangCatalog: BangCatalogSnapshot = BangCatalogSnapshot.EmptyDisabled,
 )
 
 internal data class BrowserOverlayInputs(
@@ -67,6 +73,7 @@ internal fun composeBrowserUiState(
             draft = draft,
             suggestions = overlay.suggestions,
             userData = core.userData,
+            bangCatalog = core.bangCatalog,
             resolveNavigationInput = resolveNavigationInput,
         )
     }
@@ -87,14 +94,56 @@ internal data class SearchDraft(
     val query: String,
     val previousQuery: String = "",
     val isPrivate: Boolean,
+    val activeBang: ActiveBangSelection? = null,
 )
+
+internal fun applySearchQueryChange(
+    current: SearchDraft,
+    newQuery: String,
+    bangsEnabled: Boolean,
+    catalog: BangCatalogSnapshot,
+): SearchDraft {
+    if (!bangsEnabled) {
+        return current.copy(
+            previousQuery = current.query,
+            query = newQuery,
+            activeBang = null,
+        )
+    }
+    if (current.activeBang == null) {
+        val activated = BangQueryResolver.extractLeadingActivatedBang(newQuery, catalog)
+        if (activated != null) {
+            return current.copy(
+                previousQuery = "",
+                query = activated.remainingQuery,
+                activeBang = activated.shortcut.toActiveSelection(),
+            )
+        }
+    }
+    return current.copy(previousQuery = current.query, query = newQuery)
+}
+
+internal fun applyBangSelection(
+    current: SearchDraft,
+    shortcut: BangShortcut,
+): SearchDraft {
+    val remaining = BangQueryResolver.stripActiveBangToken(current.query)
+    return current.copy(
+        previousQuery = "",
+        query = remaining,
+        activeBang = shortcut.toActiveSelection(),
+    )
+}
 
 internal fun buildSearchSheetState(
     draft: SearchDraft,
     suggestions: AddressBarSuggestionsResult,
     userData: UserData,
     resolveNavigationInput: ResolveNavigationInputUseCase,
+    bangCatalog: BangCatalogSnapshot = BangCatalogSnapshot.EmptyDisabled,
 ): SearchSheetState {
+    val effectiveCatalog = if (userData.bangsEnabled) bangCatalog else BangCatalogSnapshot.EmptyDisabled
+    val effectiveActiveBang = if (userData.bangsEnabled) draft.activeBang else null
     val trimmed = draft.query.trim()
     val dedupedHistory = suggestions.historyMatches.map { it.entry }
     val bookmarkMatches = if (trimmed.isEmpty() || !userData.searchBookmarks) {
@@ -102,7 +151,7 @@ internal fun buildSearchSheetState(
     } else {
         suggestions.bookmarkMatches
     }
-    val directUrl = if (trimmed.isEmpty()) {
+    val directUrl = if (trimmed.isEmpty() || effectiveActiveBang != null) {
         null
     } else {
         (
@@ -110,6 +159,8 @@ internal fun buildSearchSheetState(
                 rawInput = draft.query,
                 searchEngineId = userData.searchEngineId,
                 customSearchUrl = userData.customSearchEngineUrl,
+                activeBang = null,
+                bangCatalog = effectiveCatalog,
             ) as? NavigationInput.Url
             )?.normalizedUrl
     }
@@ -123,6 +174,12 @@ internal fun buildSearchSheetState(
         bookmarkMatches = bookmarkMatches,
         clipboardLink = suggestions.clipboardLink,
         searchSuggestions = suggestions.searchSuggestions,
+        bangSuggestions = if (userData.bangsEnabled && effectiveActiveBang == null) {
+            suggestions.bangSuggestions
+        } else {
+            emptyList()
+        },
+        activeBang = effectiveActiveBang,
         urlAutocomplete = suggestions.urlAutocomplete,
         directNavigationUrl = directUrl,
         searchEngineName = userData.searchEngineId.displayName(),
@@ -213,13 +270,14 @@ internal fun buildSearchSuggestionsFlow(
                 flowOf(null to AddressBarSuggestionsResult())
             }
 
-            draft.query.isBlank() -> {
+            draft.query.isBlank() && draft.activeBang == null -> {
                 retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
                 getAddressBarSuggestions(
                     query = draft.query,
                     isPrivate = draft.isPrivate,
                     userData = userData,
                     previousQuery = draft.previousQuery,
+                    activeBang = null,
                 ).map { suggestions -> draft to suggestions }
             }
 
@@ -230,7 +288,12 @@ internal fun buildSearchSuggestionsFlow(
                     isPrivate = draft.isPrivate,
                     userData = userData,
                     previousQuery = draft.previousQuery,
-                    initialSearchSuggestions = priorSuggestions.searchSuggestions,
+                    initialSearchSuggestions = if (draft.activeBang == null) {
+                        priorSuggestions.searchSuggestions
+                    } else {
+                        emptyList()
+                    },
+                    activeBang = draft.activeBang,
                 )
                     .onEach { retainedNonBlankSuggestions.set(it) }
                     .map { suggestions -> draft to suggestions }
@@ -243,13 +306,20 @@ internal fun resolveSearchSubmissionUrl(
     rawInput: String,
     userData: UserData,
     resolveNavigationInput: ResolveNavigationInputUseCase,
+    activeBang: ActiveBangSelection? = null,
+    bangCatalog: BangCatalogSnapshot = BangCatalogSnapshot.EmptyDisabled,
 ): Pair<String, String?>? {
+    val effectiveCatalog = if (userData.bangsEnabled) bangCatalog else BangCatalogSnapshot.EmptyDisabled
+    val effectiveActiveBang = if (userData.bangsEnabled) activeBang else null
     val resolved = resolveNavigationInput(
         rawInput = rawInput,
         searchEngineId = userData.searchEngineId,
         customSearchUrl = userData.customSearchEngineUrl,
+        activeBang = effectiveActiveBang,
+        bangCatalog = effectiveCatalog,
     )
     return when (resolved) {
+        is NavigationInput.Bang -> resolved.resolvedUrl to null
         is NavigationInput.Url -> resolved.normalizedUrl to null
         is NavigationInput.Search -> resolved.searchUrl to resolved.query
         NavigationInput.Empty -> null

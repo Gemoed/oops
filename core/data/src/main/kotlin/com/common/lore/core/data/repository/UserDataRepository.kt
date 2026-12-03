@@ -123,4 +123,8 @@ interface UserDataRepository {
     )
 
     suspend fun setTranslationOfferPopupEnabled(enabled: Boolean)
+
+    suspend fun setBangsEnabled(enabled: Boolean)
+
+    suspend fun setHasCompletedOnboarding(completed: Boolean)
 }

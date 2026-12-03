@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
+import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.UserDataRepository
@@ -275,6 +276,12 @@ class SettingsViewModel @Inject constructor(
     fun onToggleAutoOpenKeyboardOnLaunch(enabled: Boolean) {
         viewModelScope.launch {
             userDataRepository.setAutoOpenKeyboardOnLaunch(enabled)
+        }
+    }
+
+    fun onToggleBangsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setBangsEnabled(enabled)
         }
     }
 

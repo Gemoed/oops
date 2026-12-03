@@ -32,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MainActivityViewModelTest {
@@ -103,5 +104,18 @@ class MainActivityViewModelTest {
         tabSessionSynchronizer.setRestored(true)
         assertEquals(Success(emptyUserData), viewModel.uiState.value)
         assertFalse(viewModel.uiState.value.shouldKeepSplashScreen())
+    }
+
+    @Test
+    fun pendingExternalUrlIsHeldAndConsumedAtomically() {
+        assertNull(viewModel.pendingExternalUrl.value)
+        assertNull(viewModel.consumePendingExternalUrl())
+
+        viewModel.setPendingExternalUrl("https://example.com/welcome")
+        assertEquals("https://example.com/welcome", viewModel.pendingExternalUrl.value)
+
+        assertEquals("https://example.com/welcome", viewModel.consumePendingExternalUrl())
+        assertNull(viewModel.pendingExternalUrl.value)
+        assertNull(viewModel.consumePendingExternalUrl())
     }
 }

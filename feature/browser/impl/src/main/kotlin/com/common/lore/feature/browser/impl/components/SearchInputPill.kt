@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -60,9 +61,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.data.ActiveBangSelection
+import com.common.lore.core.model.data.BangCategory
 import com.common.lore.feature.browser.impl.R
 import kotlin.math.roundToInt
 
@@ -117,6 +126,8 @@ internal fun SearchInputPill(
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
     onVoiceSearchClick: (() -> Unit)? = null,
+    activeBang: ActiveBangSelection? = null,
+    onClearActiveBang: () -> Unit = {},
     trailingActionAlphaProvider: () -> Float = { 1f },
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
 ) {
@@ -156,38 +167,18 @@ internal fun SearchInputPill(
 
     val trailingMode = when {
         showPageActions -> PillTrailingMode.PAGE_ACTIONS
-        state.text.isNotEmpty() -> PillTrailingMode.CLEAR
+        state.text.isNotEmpty() || activeBang != null -> PillTrailingMode.CLEAR
         canTogglePrivate || onVoiceSearchClick != null -> PillTrailingMode.IDLE_ACTIONS
         else -> PillTrailingMode.NONE
     }
     val hasTrailingSlot = pageActions != null ||
         state.text.isNotEmpty() ||
+        activeBang != null ||
         canTogglePrivate ||
         onVoiceSearchClick != null
 
-    TextField(
-        state = state,
-        modifier = modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester),
-        enabled = enabled,
-        readOnly = showPageActions,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
-        ),
-        placeholder = {
-            Text(
-                text = stringResource(
-                    id = R.string.feature_browser_impl_address_bar_placeholder,
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
-            )
-        },
-        leadingIcon = if (pageActions != null && (leadingVisibleState.currentState || leadingVisibleState.targetState)) {
+    val leadingSlot: (@Composable () -> Unit)? = when {
+        pageActions != null && (leadingVisibleState.currentState || leadingVisibleState.targetState) -> {
             {
                 AnimatedVisibility(
                     visibleState = leadingVisibleState,
@@ -216,9 +207,64 @@ internal fun SearchInputPill(
                     }
                 }
             }
-        } else {
-            null
+        }
+
+        !showPageActions && activeBang != null -> {
+            {
+                ActiveBangChip(
+                    activeBang = activeBang,
+                    onClick = onClearActiveBang,
+                    modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+                )
+            }
+        }
+
+        else -> null
+    }
+
+    TextField(
+        state = state,
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onPreviewKeyEvent { event ->
+                if (
+                    activeBang != null &&
+                    state.text.isEmpty() &&
+                    event.type == KeyEventType.KeyDown &&
+                    event.key == Key.Backspace
+                ) {
+                    onClearActiveBang()
+                    true
+                } else {
+                    false
+                }
+            },
+        enabled = enabled,
+        readOnly = showPageActions,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
+        ),
+        placeholder = {
+            val placeholderText = when {
+                activeBang != null && activeBang.category == BangCategory.AI ->
+                    stringResource(R.string.feature_browser_impl_bang_placeholder_ask, activeBang.siteName)
+
+                activeBang != null ->
+                    stringResource(R.string.feature_browser_impl_bang_placeholder_search, activeBang.siteName)
+
+                else -> stringResource(R.string.feature_browser_impl_address_bar_placeholder)
+            }
+            Text(
+                text = placeholderText,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
+            )
         },
+        leadingIcon = leadingSlot,
         trailingIcon = if (hasTrailingSlot) {
             {
                 AnimatedContent(
@@ -350,6 +396,64 @@ internal fun SearchInputPill(
     )
 }
 
+@Composable
+private fun ActiveBangChip(
+    activeBang: ActiveBangSelection,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isAi = activeBang.category == BangCategory.AI
+    val containerColor = if (isAi) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val contentColor = if (isAi) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    val label = stringResource(
+        if (isAi) {
+            R.string.feature_browser_impl_bang_ask_label
+        } else {
+            R.string.feature_browser_impl_bang_search_label
+        },
+        activeBang.siteName,
+    )
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier.widthIn(max = 176.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (isAi) LoreIcons.SearchIntelligence else LoreIcons.MagnifyingGlass,
+                ),
+                contentDescription = stringResource(
+                    R.string.feature_browser_impl_bang_clear_cd,
+                    activeBang.siteName,
+                ),
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PillActionIconButton(
@@ -398,6 +502,7 @@ private data class SearchInputPillPreviewState(
     val canTogglePrivate: Boolean,
     val isEditing: Boolean = true,
     val showPageActions: Boolean = false,
+    val activeBang: ActiveBangSelection? = null,
 )
 
 private class SearchInputPillPreviewParameterProvider : PreviewParameterProvider<SearchInputPillPreviewState> {
@@ -408,9 +513,26 @@ private class SearchInputPillPreviewParameterProvider : PreviewParameterProvider
             canTogglePrivate = true,
         ),
         SearchInputPillPreviewState(
-            query = "https://developer.android.com/compose",
+            query = "kotlin coroutines",
             isPrivate = false,
             canTogglePrivate = false,
+            activeBang = ActiveBangSelection(
+                trigger = "w",
+                siteName = "Wikipedia",
+                templateUrl = "https://en.wikipedia.org/w/index.php?search={searchTerms}",
+                category = BangCategory.SEARCH,
+            ),
+        ),
+        SearchInputPillPreviewState(
+            query = "",
+            isPrivate = false,
+            canTogglePrivate = false,
+            activeBang = ActiveBangSelection(
+                trigger = "chatgpt",
+                siteName = "ChatGPT",
+                templateUrl = "https://chatgpt.com/?q={searchTerms}",
+                category = BangCategory.AI,
+            ),
         ),
         SearchInputPillPreviewState(
             query = "developer.android.com",
@@ -472,6 +594,7 @@ private fun SearchInputPillPreview(
                     onSubmit = {},
                     isEditing = previewState.isEditing,
                     pageActions = pageActions,
+                    activeBang = previewState.activeBang,
                 )
             }
         }

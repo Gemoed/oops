@@ -65,6 +65,7 @@ internal fun SearchSettingsRoute(
         onToggleAutocompleteUrls = viewModel::onToggleAutocompleteUrls,
         onToggleShowClipboardSuggestions = viewModel::onToggleShowClipboardSuggestions,
         onToggleAutoOpenKeyboardOnLaunch = viewModel::onToggleAutoOpenKeyboardOnLaunch,
+        onToggleBangsEnabled = viewModel::onToggleBangsEnabled,
         modifier = modifier,
     )
 }
@@ -82,6 +83,7 @@ internal fun SearchSettingsScreen(
     onToggleAutocompleteUrls: (Boolean) -> Unit,
     onToggleShowClipboardSuggestions: (Boolean) -> Unit = {},
     onToggleAutoOpenKeyboardOnLaunch: (Boolean) -> Unit = {},
+    onToggleBangsEnabled: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -195,7 +197,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBrowsingHistory(!uiState.userData.searchBrowsingHistory)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 6),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -220,7 +222,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleSearchBookmarks(!uiState.userData.searchBookmarks)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 1, count = 6),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -245,7 +247,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleAutocompleteUrls(!uiState.userData.autocompleteUrls)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = 6),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -270,7 +272,7 @@ internal fun SearchSettingsScreen(
                                 onClick = {
                                     onToggleShowClipboardSuggestions(!uiState.userData.showClipboardSuggestions)
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 3, count = 6),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -297,7 +299,7 @@ internal fun SearchSettingsScreen(
                                         !uiState.userData.autoOpenKeyboardOnLaunch,
                                     )
                                 },
-                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 5),
+                                shapes = ListItemDefaults.segmentedShapes(index = 4, count = 6),
                                 colors = itemColors,
 
                                 contentPadding = SettingsSegmentedContentPadding,
@@ -316,6 +318,31 @@ internal fun SearchSettingsScreen(
                                 },
                             ) {
                                 Text(text = stringResource(R.string.feature_settings_impl_auto_open_keyboard))
+                            }
+
+                            SegmentedListItem(
+                                onClick = {
+                                    onToggleBangsEnabled(!uiState.userData.bangsEnabled)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(index = 5, count = 6),
+                                colors = itemColors,
+
+                                contentPadding = SettingsSegmentedContentPadding,
+                                supportingContent = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.feature_settings_impl_enable_bangs_subtitle,
+                                        ),
+                                    )
+                                },
+                                trailingContent = {
+                                    SettingsSwitch(
+                                        checked = uiState.userData.bangsEnabled,
+                                        onCheckedChange = onToggleBangsEnabled,
+                                    )
+                                },
+                            ) {
+                                Text(text = stringResource(R.string.feature_settings_impl_enable_bangs))
                             }
                         }
                     }

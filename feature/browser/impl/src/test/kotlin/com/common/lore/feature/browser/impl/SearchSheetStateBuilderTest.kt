@@ -17,11 +17,13 @@ package com.common.lore.feature.browser.impl
 
 import app.cash.turbine.test
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
+import com.common.lore.core.data.test.repository.FakeBangRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
+import com.common.lore.core.model.data.BangCategory
 import com.common.lore.core.model.data.UserData
 import com.common.lore.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.delay
@@ -126,6 +128,45 @@ class SearchSheetStateBuilderTest {
             assertEquals("", cleared.first?.query)
             assertTrue(cleared.second.searchSuggestions.isEmpty())
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `bang prefix suppresses OpenSearch network calls and surfaces AI vs Search suggestions`() = runTest {
+        val userDataRepo = TestUserDataRepository()
+        userDataRepo.setShowSearchSuggestions(true)
+        var remoteCalls = 0
+        val searchDraft = MutableStateFlow<SearchDraft?>(
+            SearchDraft(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "!c",
+                isPrivate = false,
+            ),
+        )
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = TestRecentSearchRepository(),
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = TestBookmarkRepository(),
+            bangRepository = FakeBangRepository(),
+            fetchRemoteSuggestions = { _, _ ->
+                remoteCalls++
+                listOf("leaked")
+            },
+        )
+
+        buildSearchSuggestionsFlow(
+            searchDraft = searchDraft,
+            userDataRepository = userDataRepo,
+            latestUserDataProvider = { UserData() },
+            getAddressBarSuggestions = useCase,
+        ).test {
+            val emission = awaitItem()
+            assertTrue(emission.second.bangSuggestions.any { it.shortcut.category == BangCategory.AI })
+            assertTrue(emission.second.searchSuggestions.isEmpty())
+            testScheduler.advanceTimeBy(300L)
+            assertEquals(0, remoteCalls)
             cancelAndIgnoreRemainingEvents()
         }
     }

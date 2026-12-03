@@ -59,6 +59,8 @@ message UserPreferences {
   CookieBannerModeProto cookie_banner_mode_normal = 39;
   CookieBannerModeProto cookie_banner_mode_private = 40;
   optional bool translation_offer_popup_enabled = 41;
+  optional bool bangs_enabled = 42;
+  optional bool has_completed_onboarding = 43;
 
-  // NEXT AVAILABLE ID: 42
+  // NEXT AVAILABLE ID: 44
 }

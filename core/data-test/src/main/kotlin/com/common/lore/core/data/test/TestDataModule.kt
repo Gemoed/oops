@@ -19,6 +19,8 @@ import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.di.DataModule
 import com.common.lore.core.data.downloads.DownloadRepository
+import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
+import com.common.lore.core.data.repository.BangRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.data.repository.ExtensionRepository
@@ -29,6 +31,8 @@ import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.lore.core.data.test.browser.TestTabSessionSynchronizer
+import com.common.lore.core.data.test.platform.FakeDefaultBrowserStatusChecker
+import com.common.lore.core.data.test.repository.FakeBangRepository
 import com.common.lore.core.data.test.repository.FakeDownloadRepository
 import com.common.lore.core.data.test.repository.FakeExtensionRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
@@ -110,4 +114,14 @@ internal interface TestDataModule {
     fun bindsDownloadRepository(
         downloadRepository: FakeDownloadRepository,
     ): DownloadRepository
+
+    @Binds
+    fun bindsDefaultBrowserStatusChecker(
+        defaultBrowserStatusChecker: FakeDefaultBrowserStatusChecker,
+    ): DefaultBrowserStatusChecker
+
+    @Binds
+    fun bindsBangRepository(
+        bangRepository: FakeBangRepository,
+    ): BangRepository
 }

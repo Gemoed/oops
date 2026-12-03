@@ -172,4 +172,11 @@
     <string name="feature_browser_impl_voice_permission_denied">Microphone permission is required for voice search</string>
     <string name="feature_browser_impl_voice_unavailable">Speech recognition is unavailable on this device</string>
     <string name="feature_browser_impl_voice_no_match">Didn\'t catch that. Tap to try again.</string>
+
+    <!-- Native !Bangs -->
+    <string name="feature_browser_impl_bang_search_label">Search %1$s</string>
+    <string name="feature_browser_impl_bang_ask_label">Ask %1$s</string>
+    <string name="feature_browser_impl_bang_placeholder_search">Search %1$s…</string>
+    <string name="feature_browser_impl_bang_placeholder_ask">Ask %1$s…</string>
+    <string name="feature_browser_impl_bang_clear_cd">Clear %1$s shortcut</string>
 </resources>

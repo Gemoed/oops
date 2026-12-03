@@ -22,6 +22,7 @@ import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.browser.UrlAutocompleteResult
+import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 
 enum class SearchSheetTarget {
@@ -39,6 +40,8 @@ data class SearchSheetState(
     val bookmarkMatches: List<BookmarkItem> = emptyList(),
     val clipboardLink: AddressBarSuggestion.ClipboardLink? = null,
     val searchSuggestions: List<AddressBarSuggestion.SearchSuggestion> = emptyList(),
+    val bangSuggestions: List<AddressBarSuggestion.BangSuggestion> = emptyList(),
+    val activeBang: ActiveBangSelection? = null,
     val urlAutocomplete: UrlAutocompleteResult? = null,
     val directNavigationUrl: String? = null,
     val searchEngineName: String = "Google",

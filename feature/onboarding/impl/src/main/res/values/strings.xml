@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Lore Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="feature_onboarding_impl_emblem_cd">Lore emblem</string>
+    <string name="feature_onboarding_impl_lets_go">Let\'s go</string>
+    <string name="feature_onboarding_impl_next">Next</string>
+    <string name="feature_onboarding_impl_skip">Skip</string>
+    <string name="feature_onboarding_impl_set_default">Set default</string>
+
+    <!-- Step 1: Welcome -->
+    <string name="feature_onboarding_impl_welcome_line_one">Get what you</string>
+    <string name="feature_onboarding_impl_welcome_want">want</string>
+    <string name="feature_onboarding_impl_welcome_emphasis">twice</string>
+    <string name="feature_onboarding_impl_welcome_line_three">as fast.</string>
+
+    <!-- Step 2: Highlights -->
+    <string name="feature_onboarding_impl_highlights_title">Meet your new\nfavorite browser</string>
+    <string name="feature_onboarding_impl_highlight_privacy_title">Protect your privacy</string>
+    <string name="feature_onboarding_impl_highlight_privacy_desc">Lore blocks all creepy trackers</string>
+    <string name="feature_onboarding_impl_highlight_archive_title">Auto-archive old tabs</string>
+    <string name="feature_onboarding_impl_highlight_archive_desc">No more virtual dust bunnies</string>
+    <string name="feature_onboarding_impl_highlight_bangs_title">Jump straight with !bangs</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Search sites and AI in one keystroke</string>
+    <string name="feature_onboarding_impl_highlight_navigate_title">Navigate faster</string>
+    <string name="feature_onboarding_impl_highlight_navigate_desc">Swipe anywhere to go back</string>
+
+    <!-- Step 3: !Bangs Showcase -->
+    <string name="feature_onboarding_impl_bangs_prefix">Search</string>
+    <string name="feature_onboarding_impl_bangs_emphasis">anywhere</string>
+    <string name="feature_onboarding_impl_bangs_suffix">with !bangs</string>
+    <string name="feature_onboarding_impl_bangs_try_it">Try it!</string>
+    <string name="feature_onboarding_impl_bangs_try_another">Try another</string>
+    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or enter URL</string>
+    <string name="feature_onboarding_impl_bangs_checked_cd">Bang tried</string>
+    <string name="feature_onboarding_impl_bangs_direct_jump">Direct jump • !%1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_search">Search %1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_ask">Ask %1$s</string>
+
+    <!-- Step 4: Block Ads -->
+    <string name="feature_onboarding_impl_block_ads_title">Get what you need,\nwithout the noise</string>
+    <string name="feature_onboarding_impl_block_ads_switch_label">Block ads</string>
+    <string name="feature_onboarding_impl_article_advertisement">ADVERTISEMENT</string>
+    <string name="feature_onboarding_impl_article_ad_brand">ElevateSound.</string>
+    <string name="feature_onboarding_impl_article_ad_copy">Quality Speakers.\nUnrivaled Performance.</string>
+    <string name="feature_onboarding_impl_article_masthead">Out West</string>
+    <string name="feature_onboarding_impl_article_nav_one">Things to Do</string>
+    <string name="feature_onboarding_impl_article_nav_two">Eat &amp; Drink</string>
+    <string name="feature_onboarding_impl_article_nav_three">Happening this</string>
+    <string name="feature_onboarding_impl_article_kicker">Things to Do / Outdoors</string>
+    <string name="feature_onboarding_impl_article_headline">A Guide to LA\'s Best Hiking Trails</string>
+    <string name="feature_onboarding_impl_article_date">JULY 17, 2022</string>
+    <string name="feature_onboarding_impl_simulated_cookie_copy">We use cookies to enhance your browsing experience and serve personalized content.</string>
+
+    <!-- Step 5: Set Default -->
+    <string name="feature_onboarding_impl_set_default_title">Never see\nanother ad.</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Make sure links from messages and other apps also open in Lore, with adblock, every time.</string>
+</resources>

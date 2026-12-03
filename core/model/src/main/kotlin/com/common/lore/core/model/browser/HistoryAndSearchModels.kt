@@ -15,6 +15,8 @@
  */
 package com.common.lore.core.model.browser
 
+import com.common.lore.core.model.data.BangShortcut
+
 /**
  * Recorded normal-mode daily page visit keyed by web address and local calendar day.
  */
@@ -87,6 +89,8 @@ sealed interface AddressBarSuggestion {
     data class SearchSuggestion(val query: String) : AddressBarSuggestion
 
     data class ClipboardLink(val url: String) : AddressBarSuggestion
+
+    data class BangSuggestion(val shortcut: BangShortcut) : AddressBarSuggestion
 }
 
 /**

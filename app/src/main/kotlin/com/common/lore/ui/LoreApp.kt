@@ -96,6 +96,7 @@ import com.common.lore.feature.history.api.HistoryNavKey
 import com.common.lore.feature.history.api.navigateToBookmarks
 import com.common.lore.feature.history.api.navigateToHistory
 import com.common.lore.feature.history.impl.navigation.historyEntries
+import com.common.lore.feature.onboarding.impl.OnboardingRoute
 import com.common.lore.feature.settings.api.SettingsDestinationNavKey
 import com.common.lore.feature.settings.api.navigateToSettings
 import com.common.lore.feature.settings.impl.components.prewarmSettingsBadgeColors
@@ -109,6 +110,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
+
+/**
+ * Returns `true` when [startupUserData] is loaded and the user has not completed or skipped
+ * first-run onboarding yet.
+ */
+internal fun shouldShowOnboarding(startupUserData: UserData?): Boolean = startupUserData != null && !startupUserData.hasCompletedOnboarding
 
 /**
  * Resolves the one-shot post-splash launch transition mode on cold start.
@@ -140,6 +147,9 @@ fun LoreApp(
     onPrivateSurfaceVisibilityChanged: (Boolean) -> Unit = {},
     startupUserData: UserData? = null,
     hasExternalViewIntentOnLaunch: Boolean = false,
+    pendingExternalUrl: String? = null,
+    onConsumePendingExternalUrl: () -> String? = { null },
+    onOpenPendingExternalUrl: (String) -> Unit = {},
 ) {
     LoreBackground(modifier = modifier) {
         val snackbarHostState = remember { SnackbarHostState() }
@@ -149,6 +159,7 @@ fun LoreApp(
         val chromeBridge = rememberBrowserChromeBridge()
         val settingsViewModelStoreOwner = LocalViewModelStoreOwner.current
         val extensionHostViewModel: ExtensionHostViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+        val isOnboardingVisible = shouldShowOnboarding(startupUserData)
 
         LaunchedEffect(Unit) {
             withContext(Dispatchers.Default) {
@@ -158,7 +169,22 @@ fun LoreApp(
 
         var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
         var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
-        LaunchedEffect(startupUserData, hasExternalViewIntentOnLaunch, hasConsumedColdLaunch) {
+        LaunchedEffect(
+            startupUserData,
+            isOnboardingVisible,
+            pendingExternalUrl,
+            hasExternalViewIntentOnLaunch,
+            hasConsumedColdLaunch,
+        ) {
+            if (startupUserData == null || isOnboardingVisible) return@LaunchedEffect
+            val consumedPendingUrl = onConsumePendingExternalUrl()
+            if (consumedPendingUrl != null) {
+                hasConsumedColdLaunch = true
+                postSplashEntryMode = PostSplashEntryMode.DIRECT_LANDING
+                chromeBridge.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = false)
+                onOpenPendingExternalUrl(consumedPendingUrl)
+                return@LaunchedEffect
+            }
             val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = hasConsumedColdLaunch,
                 hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
@@ -199,13 +225,15 @@ fun LoreApp(
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
-        val isFluidBackdropVisible = (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
+        val isFluidBackdropVisible = !isOnboardingVisible &&
+            (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
             !isSettingsKey &&
             isLifecycleResumed
         SideEffect {
             fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
             onPrivateSurfaceVisibilityChanged(
-                (isBrowserRoute || isTabSwitcherRoute) &&
+                !isOnboardingVisible &&
+                    (isBrowserRoute || isTabSwitcherRoute) &&
                     !isSettingsKey &&
                     chromeBridge.isPrivateSheetOpenNow,
             )
@@ -546,6 +574,15 @@ fun LoreApp(
                             onDismissSearchSheet = chromeBridge::dismissSearchSheet,
                             viewModel = extensionHostViewModel,
                         )
+
+                        AnimatedVisibility(
+                            visible = isOnboardingVisible,
+                            enter = fadeIn(animationSpec = tween(durationMillis = 150, easing = BrowserStandardEasing)),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 240, easing = BrowserExitEasing)),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            OnboardingRoute(modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
             }

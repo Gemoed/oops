@@ -207,6 +207,16 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
     } else {
         true
     },
+    bangsEnabled = if (this.hasBangsEnabled()) {
+        this.bangsEnabled
+    } else {
+        true
+    },
+    hasCompletedOnboarding = if (this.hasHasCompletedOnboarding()) {
+        this.hasCompletedOnboarding
+    } else {
+        false
+    },
 )
 
 internal fun CookieBannerModeProto?.toDomain(): CookieBannerMode = when (this) {

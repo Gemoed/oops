@@ -81,6 +81,7 @@ internal fun SearchSheetListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isPrivate: Boolean = false,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val containerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainer
@@ -99,6 +100,7 @@ internal fun SearchSheetListItem(
             trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         leadingContent = leadingContent,
+        trailingContent = trailingContent,
         supportingContent = subtitle?.let { text ->
             {
                 Text(

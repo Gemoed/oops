@@ -327,4 +327,16 @@ class LorePreferencesDataSource @Inject constructor(
             it.copy { translationOfferPopupEnabled = enabled }
         }
     }
+
+    suspend fun setBangsEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { bangsEnabled = enabled }
+        }
+    }
+
+    suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        userPreferences.updateData {
+            it.copy { hasCompletedOnboarding = completed }
+        }
+    }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.PageOptionsPillActions
 import com.common.lore.feature.browser.impl.components.SearchInputPill
@@ -84,6 +85,8 @@ internal fun MorphingSheetHeaderPill(
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
     onVoiceSearchClick: (() -> Unit)? = null,
+    activeBang: ActiveBangSelection? = null,
+    onClearActiveBang: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val pillContainerColor = if (isPrivate) {
@@ -164,6 +167,8 @@ internal fun MorphingSheetHeaderPill(
             isEditing = isEditing,
             pageActions = pageActions,
             onVoiceSearchClick = onVoiceSearchClick,
+            activeBang = activeBang,
+            onClearActiveBang = onClearActiveBang,
             trailingActionAlphaProvider = { metricsProvider().trailingControlAlpha },
             pageActionsRevealAlphaProvider = { metricsProvider().pageActionsRevealAlpha },
             modifier = Modifier
