@@ -32,7 +32,7 @@ internal fun SearchEngineId.iconRes(): Int = when (this) {
     SearchEngineId.KAGI -> LoreIcons.LogoKagi
     SearchEngineId.BRAVE -> LoreIcons.LogoBrave
     SearchEngineId.PERPLEXITY -> LoreIcons.LogoPerplexity
-    SearchEngineId.CUSTOM -> LoreIcons.Plus
+    SearchEngineId.CUSTOM -> LoreIcons.Globe
 }
 
 internal fun SearchEngineId.isMultiColorLogo(): Boolean = when (this) {

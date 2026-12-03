@@ -135,7 +135,7 @@ object SearchEngineCatalog {
         val rawHost = uri.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: return null
         val normalizedHost = rawHost.removePrefix("www.")
         val path = uri.path.orEmpty().ifEmpty { "/" }.trimEnd('/').ifEmpty { "/" }
-        val rawQuery = uri.rawQuery?.takeIf { it.isNotBlank() } ?: return null
+        val rawQuery = uri.rawQuery.orEmpty()
 
         if (searchEngineId == SearchEngineId.CUSTOM) {
             parseAgainstCustomTemplate(
@@ -146,6 +146,8 @@ object SearchEngineCatalog {
                 customSearchUrl = customSearchUrl,
             )?.let { return it }
         }
+
+        if (rawQuery.isBlank()) return null
 
         val knownMatch = matchKnownSearchEngine(normalizedHost = normalizedHost, path = path)
         if (knownMatch != null) {
@@ -182,10 +184,9 @@ object SearchEngineCatalog {
         val templateHost = probeUri.host?.lowercase(Locale.ROOT)?.removePrefix("www.") ?: return null
         if (normalizedHost != templateHost) return null
         val templatePath = probeUri.path.orEmpty().ifEmpty { "/" }.trimEnd('/').ifEmpty { "/" }
-        if (path != templatePath) return null
 
-        val templateQuery = probeUri.rawQuery ?: return null
-        val paramName = templateQuery
+        val templateQuery = probeUri.rawQuery.orEmpty()
+        val queryParamName = templateQuery
             .split('&')
             .firstNotNullOfOrNull { pair ->
                 val eq = pair.indexOf('=')
@@ -194,16 +195,41 @@ object SearchEngineCatalog {
                 } else {
                     null
                 }
-            } ?: return null
+            }
 
-        val decoded = extractQueryParam(rawQuery = rawQuery, paramName = paramName)
-            ?.takeIf { it.isNotBlank() } ?: return null
+        val rawExtracted = if (queryParamName != null) {
+            if (path != templatePath) return null
+            extractQueryParam(rawQuery = rawQuery, paramName = queryParamName)
+        } else if (templatePath.contains(sentinel)) {
+            extractPathParam(actualPath = path, templatePath = templatePath, sentinel = sentinel)
+        } else {
+            null
+        }
+        val extractedQuery = rawExtracted?.takeIf { it.isNotBlank() } ?: return null
+
         return ParsedSearchUrl(
-            query = decoded,
+            query = extractedQuery,
             searchEngineId = SearchEngineId.CUSTOM,
             faviconUrl = LoreUrlUtils.deriveDefaultFaviconUrl(uri.toString())
                 ?: faviconUrlFor(SearchEngineId.CUSTOM, customSearchUrl),
         )
+    }
+
+    private fun extractPathParam(
+        actualPath: String,
+        templatePath: String,
+        sentinel: String,
+    ): String? {
+        val sentinelIndex = templatePath.indexOf(sentinel)
+        if (sentinelIndex < 0) return null
+        val prefix = templatePath.substring(0, sentinelIndex)
+        val suffix = templatePath.substring(sentinelIndex + sentinel.length)
+        if (!actualPath.startsWith(prefix) || !actualPath.endsWith(suffix)) return null
+        val rawValue = actualPath.substring(prefix.length, actualPath.length - suffix.length)
+        if (rawValue.isBlank() || (suffix.isEmpty() && rawValue.contains('/'))) return null
+        return runCatching {
+            URLDecoder.decode(rawValue, Charsets.UTF_8.name())
+        }.getOrElse { rawValue.replace('+', ' ') }.trim()
     }
 
     private fun matchKnownSearchEngine(

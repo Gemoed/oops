@@ -48,4 +48,14 @@ class DomainAutocompleteRepositoryTest {
         assertNull(repository.autocomplete("m"))
         assertNull(repository.autocomplete("hello world"))
     }
+
+    @Test
+    fun `autocomplete ignores history domains when useHistoryDomains is false`() {
+        val result = repository.autocomplete(
+            input = "privateonly",
+            historyUrls = listOf("https://privateonly.example/"),
+            useHistoryDomains = false,
+        )
+        assertNull(result)
+    }
 }

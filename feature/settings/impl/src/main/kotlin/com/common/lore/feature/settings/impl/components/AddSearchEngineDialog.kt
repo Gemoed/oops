@@ -29,6 +29,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,12 +41,13 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.feature.settings.impl.CustomSearchUrlError
 import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.errorRes
+import com.common.lore.feature.settings.impl.search.CustomSearchUrlError
+import kotlinx.coroutines.flow.drop
 
 /**
- * Dialog for adding a custom search engine with Name and URL fields.
+ * Dialog for adding or editing a custom search engine with Name and URL fields.
  */
 @Composable
 internal fun AddSearchEngineDialog(
@@ -49,14 +55,40 @@ internal fun AddSearchEngineDialog(
     urlError: CustomSearchUrlError?,
     onConfirmAdd: (name: String, url: String) -> Unit,
     onDismiss: () -> Unit,
+    initialName: String = "",
+    initialUrl: String = "",
+    isEditing: Boolean = false,
+    onClearErrors: () -> Unit = {},
 ) {
-    val nameState = rememberTextFieldState()
-    val urlState = rememberTextFieldState()
+    val nameState = rememberTextFieldState(initialText = initialName)
+    val urlState = rememberTextFieldState(initialText = initialUrl)
+    val hasNameText by remember(nameState) { derivedStateOf { nameState.text.isNotEmpty() } }
+    val hasUrlText by remember(urlState) { derivedStateOf { urlState.text.isNotEmpty() } }
+
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .drop(1)
+            .collect { onClearErrors() }
+    }
+
+    LaunchedEffect(urlState) {
+        snapshotFlow { urlState.text.toString() }
+            .drop(1)
+            .collect { onClearErrors() }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))
+            Text(
+                text = stringResource(
+                    if (isEditing) {
+                        R.string.feature_settings_impl_search_engine_edit_title
+                    } else {
+                        R.string.feature_settings_impl_add_search_engine
+                    },
+                ),
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -79,11 +111,11 @@ internal fun AddSearchEngineDialog(
                     } else {
                         null
                     },
-                    trailingIcon = if (nameState.text.isNotEmpty()) {
+                    trailingIcon = if (hasNameText) {
                         {
                             IconButton(onClick = { nameState.clearText() }) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.Plus),
+                                    painter = painterResource(LoreIcons.Cross),
                                     contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                                 )
                             }
@@ -99,16 +131,19 @@ internal fun AddSearchEngineDialog(
                     label = {
                         Text(text = stringResource(R.string.feature_settings_impl_add_search_engine_url_label))
                     },
+                    placeholder = {
+                        Text(text = stringResource(R.string.feature_settings_impl_custom_url_placeholder))
+                    },
                     lineLimits = TextFieldLineLimits.SingleLine,
                     isError = urlError != null,
                     supportingText = urlError?.let { error ->
                         { Text(text = stringResource(error.errorRes())) }
                     },
-                    trailingIcon = if (urlState.text.isNotEmpty()) {
+                    trailingIcon = if (hasUrlText) {
                         {
                             IconButton(onClick = { urlState.clearText() }) {
                                 Icon(
-                                    painter = painterResource(LoreIcons.Plus),
+                                    painter = painterResource(LoreIcons.Cross),
                                     contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                                 )
                             }
@@ -125,7 +160,15 @@ internal fun AddSearchEngineDialog(
                     onConfirmAdd(nameState.text.toString(), urlState.text.toString())
                 },
             ) {
-                Text(text = stringResource(R.string.feature_settings_impl_add_search_engine_confirm))
+                Text(
+                    text = stringResource(
+                        if (isEditing) {
+                            R.string.feature_settings_impl_search_engine_save_confirm
+                        } else {
+                            R.string.feature_settings_impl_add_search_engine_confirm
+                        },
+                    ),
+                )
             }
         },
         dismissButton = {

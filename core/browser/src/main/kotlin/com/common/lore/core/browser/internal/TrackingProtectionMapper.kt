@@ -79,6 +79,15 @@ internal object TrackingProtectionMapper {
         )
     }
 
+    fun useTrackingProtectionForSession(
+        level: TrackingProtectionLevel,
+        isPrivate: Boolean,
+    ): Boolean = when (level) {
+        TrackingProtectionLevel.STRICT -> true
+        TrackingProtectionLevel.STANDARD -> isPrivate
+        TrackingProtectionLevel.OFF -> false
+    }
+
     fun applyToRuntime(
         level: TrackingProtectionLevel,
         contentBlocking: ContentBlocking.Settings,
@@ -111,7 +120,7 @@ internal object TrackingProtectionMapper {
         level: TrackingProtectionLevel,
         session: GeckoSession,
     ) {
-        val spec = specFor(level)
-        session.settings.useTrackingProtection = spec.useTrackingProtection
+        val isPrivate = session.settings.usePrivateMode
+        session.settings.useTrackingProtection = useTrackingProtectionForSession(level, isPrivate)
     }
 }

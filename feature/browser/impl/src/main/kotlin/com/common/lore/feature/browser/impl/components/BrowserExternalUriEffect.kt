@@ -50,7 +50,13 @@ internal fun BrowserExternalUriEffect(
 
     LaunchedEffect(externalUriEvents) {
         externalUriEvents.collect { event ->
-            when (openLinksInAppsMode()) {
+            val configuredMode = openLinksInAppsMode()
+            val effectiveMode = if (event.isPrivate && configuredMode == OpenLinksInAppsMode.ALWAYS) {
+                OpenLinksInAppsMode.ASK_BEFORE_OPENING
+            } else {
+                configuredMode
+            }
+            when (effectiveMode) {
                 OpenLinksInAppsMode.NEVER -> onShowSnackbar(openLinksDisabledMessage)
 
                 OpenLinksInAppsMode.ALWAYS -> {

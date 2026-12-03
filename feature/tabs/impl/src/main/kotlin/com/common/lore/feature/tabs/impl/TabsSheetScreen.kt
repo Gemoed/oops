@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -34,9 +35,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -63,6 +73,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.AtmosphericSystemBarsEffect
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -89,6 +100,7 @@ private val SwitcherBottomChromeClearance = 64.dp
 
 @Composable
 internal fun TabsRoute(
+    onOpenArchivedTabs: () -> Unit,
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
     modifier: Modifier = Modifier,
@@ -120,6 +132,7 @@ internal fun TabsRoute(
 
     TabsSheetScreen(
         uiState = uiState,
+        onOpenArchivedTabs = onOpenArchivedTabs,
         onDismiss = onDismiss,
         onTabClick = viewModel::onTabClick,
         onCloseTab = viewModel::onCloseTab,
@@ -137,6 +150,7 @@ internal fun TabsSheetScreen(
     onCloseTab: (String) -> Unit,
     onClearAllTabs: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenArchivedTabs: () -> Unit = {},
     activeLoadingTabId: StateFlow<String?> = remember { MutableStateFlow(null) },
     initialGatherState: TabGatherGestureState = TabGatherGestureState.Resting,
 ) {
@@ -493,6 +507,35 @@ internal fun TabsSheetScreen(
 
                 // Reserve space matching the persistent shared bottom chrome (+ and revealed Settings).
                 Spacer(modifier = Modifier.height(SwitcherBottomChromeClearance))
+            }
+        }
+
+        if (gatherState is TabGatherGestureState.Resting && !suppressEmptyForClosingTransition) {
+            Surface(
+                onClick = onOpenArchivedTabs,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, end = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(LoreIcons.ArchiveFilled),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.feature_tabs_impl_archived_tabs),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }

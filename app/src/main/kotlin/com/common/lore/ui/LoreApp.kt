@@ -60,7 +60,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -104,7 +103,9 @@ import com.common.lore.feature.settings.api.SettingsDestinationNavKey
 import com.common.lore.feature.settings.api.navigateToSettings
 import com.common.lore.feature.settings.impl.components.prewarmSettingsBadgeColors
 import com.common.lore.feature.settings.impl.navigation.settingsEntries
+import com.common.lore.feature.tabs.api.ArchivedTabsNavKey
 import com.common.lore.feature.tabs.api.TabsNavKey
+import com.common.lore.feature.tabs.api.navigateToArchivedTabs
 import com.common.lore.feature.tabs.api.navigateToTabs
 import com.common.lore.feature.tabs.impl.navigation.tabsEntry
 import com.common.lore.ui.extensions.ExtensionHostViewModel
@@ -160,7 +161,6 @@ fun LoreApp(
         val notConnectedMessage = stringResource(R.string.not_connected)
         val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
         val chromeBridge = rememberBrowserChromeBridge()
-        val settingsViewModelStoreOwner = LocalViewModelStoreOwner.current
         val extensionHostViewModel: ExtensionHostViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
         val isOnboardingVisible = shouldShowOnboarding(startupUserData)
 
@@ -235,12 +235,13 @@ fun LoreApp(
             isLifecycleResumed
         SideEffect {
             fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
-            onPrivateSurfaceVisibilityChanged(
-                !isOnboardingVisible &&
-                    (isBrowserRoute || isTabSwitcherRoute) &&
-                    !isSettingsKey &&
-                    chromeBridge.isPrivateSheetOpenNow,
-            )
+            val isPrivateVisible = !isOnboardingVisible &&
+                !isSettingsKey &&
+                (
+                    (isBrowserRoute && (chromeBridge.isPrivateSheetOpenNow || chromeBridge.isActiveTabPrivateNow)) ||
+                        (isTabSwitcherRoute && (chromeBridge.isPrivateSheetOpenNow || chromeBridge.hasPrivateTabsNow))
+                    )
+            onPrivateSurfaceVisibilityChanged(isPrivateVisible)
         }
         val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
@@ -342,7 +343,6 @@ fun LoreApp(
                             bottomBarScrollBehavior,
                             isDirectLanding,
                             chromeBridge,
-                            settingsViewModelStoreOwner,
                         ) {
                             entryProvider<NavKey> {
                                 browserEntry(
@@ -366,8 +366,17 @@ fun LoreApp(
                                     chromeBridge = chromeBridge,
                                 )
                                 tabsEntry(
+                                    onOpenArchivedTabs = { appState.navigator.navigateToArchivedTabs() },
                                     onDismiss = {
-                                        if (appState.navigationState.currentKey == TabsNavKey) {
+                                        val current = appState.navigationState.currentKey
+                                        if (current == TabsNavKey || current == ArchivedTabsNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                    onDismissToActiveTab = {
+                                        while (appState.navigationState.currentKey == ArchivedTabsNavKey ||
+                                            appState.navigationState.currentKey == TabsNavKey
+                                        ) {
                                             appState.navigator.goBack()
                                         }
                                     },
@@ -415,7 +424,6 @@ fun LoreApp(
                                     },
                                     aboutLibrariesResId = com.common.lore.R.raw.aboutlibraries,
                                     onShowSnackbar = showSnackbar,
-                                    sharedViewModelStoreOwner = settingsViewModelStoreOwner,
                                 )
                                 extensionEntries(
                                     navigator = appState.navigator,

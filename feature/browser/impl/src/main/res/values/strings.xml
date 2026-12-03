@@ -39,6 +39,10 @@
     <string name="feature_browser_impl_permission_location">location</string>
     <string name="feature_browser_impl_permission_camera">camera</string>
     <string name="feature_browser_impl_permission_microphone">microphone</string>
+    <string name="feature_browser_impl_permission_notifications">notifications</string>
+    <string name="feature_browser_impl_permission_persistent_storage">persistent storage</string>
+    <string name="feature_browser_impl_permission_cross_site_cookies">cross-site cookies</string>
+    <string name="feature_browser_impl_permission_local_network_devices">local network devices</string>
     <string name="feature_browser_impl_download_title">Download this file?</string>
     <string name="feature_browser_impl_download_size">Size: %1$s</string>
     <string name="feature_browser_impl_download_unknown_size">Size: Unknown</string>

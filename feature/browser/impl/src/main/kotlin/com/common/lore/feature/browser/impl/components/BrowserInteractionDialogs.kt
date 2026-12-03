@@ -129,6 +129,18 @@ internal fun BrowserInteractionDialogs(
 
                     SitePermissionType.MICROPHONE ->
                         stringResource(R.string.feature_browser_impl_permission_microphone)
+
+                    SitePermissionType.NOTIFICATIONS ->
+                        stringResource(R.string.feature_browser_impl_permission_notifications)
+
+                    SitePermissionType.PERSISTENT_STORAGE ->
+                        stringResource(R.string.feature_browser_impl_permission_persistent_storage)
+
+                    SitePermissionType.CROSS_SITE_COOKIES ->
+                        stringResource(R.string.feature_browser_impl_permission_cross_site_cookies)
+
+                    SitePermissionType.LOCAL_NETWORK_DEVICES ->
+                        stringResource(R.string.feature_browser_impl_permission_local_network_devices)
                 }
             }.joinToString(", ")
             AlertDialog(

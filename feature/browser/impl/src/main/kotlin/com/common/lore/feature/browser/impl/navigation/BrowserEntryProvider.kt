@@ -74,6 +74,14 @@ private class ViewModelBrowserChromeBridge(
     override val isPrivateSheetOpenNow: Boolean
         get() = (viewModel.uiState.value as? BrowserUiState.Active)?.searchSheet?.isPrivate == true
 
+    override val isActiveTabPrivateNow: Boolean
+        get() = (viewModel.uiState.value as? BrowserUiState.Active)?.session?.isPrivate == true
+
+    override val hasPrivateTabsNow: Boolean
+        get() = (viewModel.uiState.value as? BrowserUiState.Active)
+            ?.tabPreviews
+            ?.any { it.isPrivate } == true
+
     internal fun setSearchCommitActive(active: Boolean) {
         _isSearchCommitActive.value = active
     }

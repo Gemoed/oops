@@ -16,11 +16,16 @@
 package com.common.lore.core.browser.internal
 
 import com.common.lore.core.model.data.CookieBannerMode
+import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.UserData
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class RuntimeSettingsMapperTest {
 
     @Test
@@ -40,5 +45,45 @@ class RuntimeSettingsMapperTest {
         assertThat(defaults.cookieBannerModePrivate).isEqualTo(CookieBannerMode.REJECT_ALL)
         assertThat(defaults.blockPrivateScreenshotsEnabled).isTrue()
         assertThat(defaults.translationOfferPopupEnabled).isTrue()
+    }
+
+    @Test
+    fun `mapDohMode maps all levels and applyDohSettings clears TRR uri when OFF or DEFAULT`() {
+        assertThat(RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.DEFAULT))
+            .isEqualTo(GeckoRuntimeSettings.TRR_MODE_OFF)
+        assertThat(RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.INCREASED))
+            .isEqualTo(GeckoRuntimeSettings.TRR_MODE_FIRST)
+        assertThat(RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.MAX))
+            .isEqualTo(GeckoRuntimeSettings.TRR_MODE_ONLY)
+        assertThat(RuntimeSettingsMapper.mapDohMode(DohProtectionLevel.OFF))
+            .isEqualTo(GeckoRuntimeSettings.TRR_MODE_DISABLED)
+
+        val settings = GeckoRuntimeSettings.Builder().build()
+
+        RuntimeSettingsMapper.applyDohSettings(
+            level = DohProtectionLevel.MAX,
+            providerUri = "https://dns.example.com/dns-query",
+            settings = settings,
+        )
+        assertThat(settings.trustedRecursiveResolverUri).isEqualTo("https://dns.example.com/dns-query")
+
+        RuntimeSettingsMapper.applyDohSettings(
+            level = DohProtectionLevel.OFF,
+            providerUri = "https://dns.example.com/dns-query",
+            settings = settings,
+        )
+        assertThat(settings.trustedRecursiveResolverUri).isEmpty()
+
+        RuntimeSettingsMapper.applyDohSettings(
+            level = DohProtectionLevel.INCREASED,
+            providerUri = "https://dns.example.com/dns-query",
+            settings = settings,
+        )
+        RuntimeSettingsMapper.applyDohSettings(
+            level = DohProtectionLevel.DEFAULT,
+            providerUri = "https://dns.example.com/dns-query",
+            settings = settings,
+        )
+        assertThat(settings.trustedRecursiveResolverUri).isEmpty()
     }
 }

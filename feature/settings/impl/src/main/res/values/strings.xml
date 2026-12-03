@@ -121,6 +121,14 @@
     <string name="feature_settings_impl_default_browser">Default browser</string>
     <string name="feature_settings_impl_default_browser_is_default">Lore is your default browser</string>
     <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
+    <string name="feature_settings_impl_default_browser_not_default_subtitle">Make Lore your default browser for links and searches</string>
+    <string name="feature_settings_impl_default_browser_is_default_subtitle">Lore opens your web links automatically</string>
+
+    <!-- Root Settings Search -->
+    <string name="feature_settings_impl_search_bar_placeholder">Search settings</string>
+    <string name="feature_settings_impl_search_empty_prompt">Search for a setting</string>
+    <string name="feature_settings_impl_search_no_results">No results found</string>
+    <string name="feature_settings_impl_search_no_results_subtitle">Try a different keyword or browse categories</string>
 
     <!-- Search Settings -->
     <string name="feature_settings_impl_section_search_engines">Search engines</string>
@@ -335,31 +343,57 @@
     <string name="feature_settings_impl_about_app_info_section">App information</string>
 
     <!-- Recommended IA Root & Subsection Strings -->
-    <string name="feature_settings_impl_root_search_title">Search &amp; address bar</string>
-    <string name="feature_settings_impl_root_search_subtitle">Search engines, suggestions, address bar</string>
+    <string name="feature_settings_impl_root_search_title">Search</string>
+    <string name="feature_settings_impl_root_search_subtitle">Search engine, suggestions, !bangs</string>
+    <string name="feature_settings_impl_root_address_bar_title">Address bar</string>
+    <string name="feature_settings_impl_root_address_bar_subtitle">History, bookmarks, clipboard, URL autocomplete</string>
+    <string name="feature_settings_impl_address_bar_page_subtitle">Suggestions, URL typing, and startup behavior</string>
     <string name="feature_settings_impl_root_appearance_title">Appearance &amp; behavior</string>
     <string name="feature_settings_impl_root_appearance_subtitle">Theme, app icon, gestures, toolbar</string>
-    <string name="feature_settings_impl_root_privacy_title">Privacy &amp; security</string>
-    <string name="feature_settings_impl_root_privacy_subtitle">Tracking, secure connections, private browsing, data</string>
+    <string name="feature_settings_impl_root_privacy_title">Privacy</string>
+    <string name="feature_settings_impl_root_privacy_subtitle">Tracking protection, cookies, browsing data</string>
+    <string name="feature_settings_impl_privacy_page_subtitle">Tracking protection, privacy signals, and browsing data</string>
+    <string name="feature_settings_impl_root_connections_title">Secure connections</string>
+    <string name="feature_settings_impl_root_connections_subtitle">HTTPS-Only Mode, DNS over HTTPS</string>
+    <string name="feature_settings_impl_connections_page_subtitle">Encrypted connections and private DNS</string>
+    <string name="feature_settings_impl_https_only_page_subtitle">Require encrypted HTTPS connections before loading pages</string>
+    <string name="feature_settings_impl_doh_page_subtitle">Route domain name lookups over encrypted HTTPS</string>
     <string name="feature_settings_impl_root_websites_title">Websites</string>
-    <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, translation</string>
-    <string name="feature_settings_impl_root_tabs_title">Tabs &amp; browsing</string>
-    <string name="feature_settings_impl_root_tabs_subtitle">Tab archiving and app links</string>
+    <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, page translation</string>
+    <string name="feature_settings_impl_websites_page_subtitle">Permissions, autoplay, and page translation</string>
+    <string name="feature_settings_impl_root_tabs_title">Tabs &amp; links</string>
+    <string name="feature_settings_impl_root_tabs_subtitle">Auto-archive policy, open links in apps</string>
+    <string name="feature_settings_impl_tabs_links_page_subtitle">Tab archiving policy and opening links in apps</string>
     <string name="feature_settings_impl_root_advanced_title">Advanced</string>
     <string name="feature_settings_impl_root_advanced_subtitle">Developer options</string>
     <string name="feature_settings_impl_search_subsection_engine">Search engine</string>
-    <string name="feature_settings_impl_search_subsection_suggestions">Suggestions</string>
+    <string name="feature_settings_impl_search_subsection_suggestions">Search suggestions</string>
+    <string name="feature_settings_impl_search_subsection_shortcuts">Search shortcuts</string>
     <string name="feature_settings_impl_search_subsection_address_bar">Address bar behavior</string>
+    <string name="feature_settings_impl_address_bar_subsection_suggestions">Suggestions</string>
+    <string name="feature_settings_impl_address_bar_subsection_typing">Typing &amp; navigation</string>
+    <string name="feature_settings_impl_address_bar_subsection_startup">Startup behavior</string>
     <string name="feature_settings_impl_appearance_subsection_gestures">Gestures &amp; toolbar</string>
-    <string name="feature_settings_impl_privacy_subsection_tracking">Tracking &amp; cookies</string>
-    <string name="feature_settings_impl_privacy_subsection_connections">Secure connections</string>
+    <string name="feature_settings_impl_privacy_subsection_tracking">Tracking protection</string>
+    <string name="feature_settings_impl_privacy_subsection_preferences">Privacy preferences</string>
     <string name="feature_settings_impl_privacy_subsection_private_browsing">Private browsing</string>
     <string name="feature_settings_impl_privacy_subsection_data">Browsing data</string>
+    <string name="feature_settings_impl_etp_status_off">No protection</string>
     <string name="feature_settings_impl_websites_subsection_permissions">Permissions</string>
     <string name="feature_settings_impl_websites_subsection_media">Media</string>
     <string name="feature_settings_impl_websites_subsection_translation">Page translation</string>
+    <string name="feature_settings_impl_translations_unsupported">On-device page translation is not supported on this device</string>
+    <string name="feature_settings_impl_translations_error">Couldn\'t update translation setting</string>
     <string name="feature_settings_impl_tabs_subsection_management">Tab management</string>
     <string name="feature_settings_impl_tabs_subsection_open_links">Open links</string>
+    <string name="feature_settings_impl_install_extension_success">Extension installed</string>
+    <string name="feature_settings_impl_install_extension_error">Couldn\'t install extension: %1$s</string>
+    <string name="feature_settings_impl_install_extension_invalid_file">Select a valid .xpi or .zip extension file</string>
+    <string name="feature_settings_impl_about_page_subtitle">Feedback, legal information, and app details</string>
+    <string name="feature_settings_impl_about_app_info_copied">Version details copied</string>
+    <string name="feature_settings_impl_search_engine_edit_title">Edit search engine</string>
+    <string name="feature_settings_impl_search_engine_save_confirm">Save</string>
+    <string name="feature_settings_impl_autoplay_block_audio_only">Block audio only</string>
     <string name="feature_settings_impl_help_contact_team">Send feedback</string>
     <string name="feature_settings_impl_help_contact_team_subtitle">Send feedback or report an issue by email</string>
     <string name="feature_settings_impl_help_contact_email_subject">Lore Browser Feedback (%1$s)</string>

@@ -17,7 +17,7 @@ package com.common.lore.core.browser.internal
 
 import android.os.Handler
 import android.os.Looper
-import com.common.lore.core.browser.BrowserTranslationsPort
+import com.common.lore.core.browser.BrowserTranslationsDelegate
 import com.common.lore.core.model.browser.LanguageModelInfo
 import com.common.lore.core.model.browser.LanguageModelStatus
 import com.common.lore.core.model.browser.LanguagePolicy
@@ -46,7 +46,7 @@ import kotlin.coroutines.resume
 @Singleton
 internal class GeckoTranslationController @Inject constructor(
     private val runtime: Lazy<GeckoRuntime>,
-) : BrowserTranslationsPort {
+) : BrowserTranslationsDelegate {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val stateByTabId = ConcurrentHashMap<String, TabTranslationState>()

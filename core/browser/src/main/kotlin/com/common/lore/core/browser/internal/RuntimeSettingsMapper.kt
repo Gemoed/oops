@@ -54,9 +54,16 @@ internal object RuntimeSettingsMapper {
         // mTrustedRecursiveResolverMode is a PrefWithoutDefault<Integer>; reading its getter before
         // it has been set throws a NullPointerException when unboxing null.
         settings.setTrustedRecursiveResolverMode(mapDohMode(level))
-        if (providerUri.isNotBlank()) {
-            settings.setTrustedRecursiveResolverUri(providerUri)
+        val effectiveUri = if (
+            level == DohProtectionLevel.OFF ||
+            level == DohProtectionLevel.DEFAULT ||
+            providerUri.isBlank()
+        ) {
+            ""
+        } else {
+            providerUri
         }
+        settings.setTrustedRecursiveResolverUri(effectiveUri)
     }
 
     fun mapCookieBannerMode(mode: CookieBannerMode): Int = when (mode) {

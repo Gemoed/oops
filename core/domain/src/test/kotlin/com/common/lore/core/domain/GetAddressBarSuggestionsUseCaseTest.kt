@@ -56,6 +56,36 @@ class GetAddressBarSuggestionsUseCaseTest {
     }
 
     @Test
+    fun `private tabs suppress recent searches and browsing history while keeping remote search suggestions`() = runTest {
+        val recentRepo = TestRecentSearchRepository().apply {
+            recordSearch("kotlin coroutines", isPrivate = false, timestampMs = 1_000L)
+        }
+        val historyRepo = TestHistoryRepository().apply {
+            recordVisit("https://kotlinlang.org/", "Kotlin", 1_000L)
+        }
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = recentRepo,
+            historyRepository = historyRepo,
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            fetchRemoteSuggestions = { query, _ -> listOf("$query docs") },
+        )
+
+        val result = useCase(
+            query = "kot",
+            isPrivate = true,
+            userData = UserData(
+                showSearchSuggestions = true,
+                showRecentSearches = true,
+                searchBrowsingHistory = true,
+            ),
+        ).first { it.searchSuggestions.isNotEmpty() }
+
+        assertTrue(result.recentSearches.isEmpty())
+        assertTrue(result.historyMatches.isEmpty())
+        assertEquals(listOf("kot docs"), result.searchSuggestions.map { it.query })
+    }
+
+    @Test
     fun `recent searches are not recorded in private tabs`() = runTest {
         val recentRepo = TestRecentSearchRepository()
         recentRepo.recordSearch("private query", isPrivate = true)
