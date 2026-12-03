@@ -47,9 +47,10 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
-import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
-import com.common.lore.feature.browser.impl.components.chrome.frostedGlassOverlay
+import com.common.lore.feature.browser.impl.components.chrome.rememberLucentFrostGrainBrush
+import com.common.lore.feature.browser.impl.components.chrome.translucentSurfaceOverlay
 import kotlin.math.roundToInt
 
 @Composable
@@ -120,9 +121,11 @@ internal fun FloatingBottomSheetPreviewShell(
             mode = morphMode,
             sheetCornerPx = sheetCornerPx,
         )
-        val glassContainerColor = containerColor.copy(
-            alpha = containerColor.alpha * GlassSurfaceTokens.FLOATING_SHEET_CONTAINER_ALPHA,
+        val isDarkSheet = containerColor.luminance() < 0.5f
+        val translucentContainerColor = containerColor.copy(
+            alpha = containerColor.alpha * TranslucentSurfaceTokens.floatingSheetAlpha(isDarkSheet),
         )
+        val frostGrainBrush = rememberLucentFrostGrainBrush()
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -134,17 +137,16 @@ internal fun FloatingBottomSheetPreviewShell(
                     },
                 )
                 .clip(resolvedShape)
-                .frostedGlassOverlay(
+                .translucentSurfaceOverlay(
                     shape = resolvedShape,
-                    isDarkSurface = containerColor.luminance() < 0.5f,
-                    borderBaseColor = borderColor ?: Color.Transparent,
-                    borderWidth = 1.dp,
-                    sheenAlphaScale = 0.85f,
+                    isDarkSurface = isDarkSheet,
+                    borderColor = borderColor ?: Color.Transparent,
+                    frostVeilScale = 0.85f,
+                    frostGrainBrush = frostGrainBrush,
                 ),
             shape = resolvedShape,
-            color = glassContainerColor,
+            color = translucentContainerColor,
             contentColor = contentColor,
-            shadowElevation = GlassSurfaceTokens.FloatingSheetGlassShadowElevation,
         ) {
             Column(
                 modifier = Modifier

@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -81,8 +82,10 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.FindInPageState
+import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -238,16 +241,23 @@ private fun FrostedGlassContainer(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isInspectionMode = LocalInspectionMode.current
+    val rootBackdrop = LocalTranslucentBackdrop.current
+    val resolvedBackdropLayer = backdropLayer ?: rootBackdrop?.layer
+    val resolvedBackdropCoordinates = backdropCoordinates ?: rootBackdrop?.coordinates
     val supportsBackdropBlur = !isInspectionMode &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        backdropLayer != null
+        resolvedBackdropLayer != null
     val density = LocalDensity.current
-    val blurRadiusPx = with(density) { 22.dp.toPx() }
-    val tintAlpha = if (supportsBackdropBlur) 0.72f else 0.90f
+    val blurRadiusPx = with(density) { TranslucentSurfaceTokens.BackdropBlurRadius.toPx() }
+    val isDarkSurface = MaterialTheme.colorScheme.surfaceContainerHigh.luminance() < 0.5f
+    val tintAlpha = TranslucentSurfaceTokens.floatingControlAlpha(
+        isDarkSurface = isDarkSurface,
+        hasLiveBlur = supportsBackdropBlur,
+    )
     val frostedTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tintAlpha)
     val outlineStroke = BorderStroke(
-        width = 1.dp,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+        width = TranslucentSurfaceTokens.HairlineBorderWidth,
+        color = TranslucentSurfaceTokens.hairlineBorderColor(isDarkSurface = isDarkSurface),
     )
     var selfCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -259,9 +269,9 @@ private fun FrostedGlassContainer(
         contentAlignment = Alignment.Center,
     ) {
         if (supportsBackdropBlur) {
-            val offsetInBackdrop = remember(selfCoordinates, backdropCoordinates) {
+            val offsetInBackdrop = remember(selfCoordinates, resolvedBackdropCoordinates) {
                 val child = selfCoordinates
-                val root = backdropCoordinates
+                val root = resolvedBackdropCoordinates
                 if (child != null && root != null && child.isAttached && root.isAttached) {
                     root.localPositionOf(child, Offset.Zero)
                 } else {
@@ -283,8 +293,11 @@ private fun FrostedGlassContainer(
                         }
                     }
                     .drawBehind {
+                        if (resolvedBackdropLayer.size.width <= 0 || resolvedBackdropLayer.size.height <= 0) {
+                            return@drawBehind
+                        }
                         translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
-                            drawLayer(backdropLayer)
+                            drawLayer(resolvedBackdropLayer)
                         }
                     },
             )

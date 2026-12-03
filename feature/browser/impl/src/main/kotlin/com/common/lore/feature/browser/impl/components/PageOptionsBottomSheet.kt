@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -65,6 +67,7 @@ import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
 import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
@@ -135,16 +138,24 @@ internal fun PageOptionsBottomSheet(
     onOpenManageExtensions: () -> Unit = {},
     onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
-    val containerColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
-    val borderColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-    }
+    val cs = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (session.isPrivate) {
+            cs.surfaceContainerLow
+        } else {
+            cs.surfaceContainer
+        },
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "PageOptionsSheetContainerColor",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = containerColor.luminance() < 0.5f,
+            accentTint = if (session.isPrivate) cs.tertiary else null,
+        ),
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "PageOptionsSheetBorderColor",
+    )
 
     var lastEditSheetState by remember { mutableStateOf(editSheetState) }
     LaunchedEffect(editSheetState) {

@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.common.lore.core.ui.LocalTranslucentBackdrop
+import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBarBottomMargin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBarHorizontalPadding
@@ -86,9 +88,10 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
-import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
-import com.common.lore.feature.browser.impl.components.chrome.frostedGlassDynamicRoundedOverlay
+import com.common.lore.feature.browser.impl.components.chrome.rememberLucentFrostGrainBrush
+import com.common.lore.feature.browser.impl.components.chrome.translucentDynamicRoundedOverlay
 import kotlin.math.roundToInt
 
 private val BottomSheetMorphSpring = spring<Float>(
@@ -99,11 +102,12 @@ private val BottomSheetMorphSpring = spring<Float>(
 internal val LoreFloatingSheetCornerRadius = 36.dp
 internal val LoreFloatingSheetInnerPadding = 12.dp
 internal val LoreFloatingSheetRestingBottomMargin = 12.dp
-internal val LoreFloatingSheetScrimColor = Color.Black.copy(alpha = 0.42f)
+internal val LoreFloatingSheetScrimColor = Color.Black.copy(
+    alpha = TranslucentSurfaceTokens.FLOATING_SHEET_SCRIM_ALPHA,
+)
 private val SheetHeaderBodyGap = 10.dp
 private val SheetDragDismissThreshold = 112.dp
 private val MinSearchSheetHeightWithIme = 220.dp
-private val SheetShadowElevation = GlassSurfaceTokens.FloatingSheetGlassShadowElevation
 
 private class MorphConstraintsHolder {
     var current: FloatingSheetMorphConstraints? = null
@@ -122,7 +126,9 @@ internal fun LoreBottomSheet(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = contentColorFor(containerColor),
-    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+    borderColor: Color? = TranslucentSurfaceTokens.hairlineBorderColor(
+        isDarkSurface = containerColor.luminance() < 0.5f,
+    ),
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     handleBackPress: Boolean = true,
@@ -160,7 +166,6 @@ internal fun LoreBottomSheet(
     val sheetCornerPx = with(density) { LoreFloatingSheetCornerRadius.toPx() }
     val dismissThresholdPx = with(density) { SheetDragDismissThreshold.toPx() }
     val minSearchImeHeightPx = with(density) { MinSearchSheetHeightWithIme.roundToPx() }
-    val sheetShadowElevationPx = with(density) { SheetShadowElevation.toPx() }
 
     if (LocalInspectionMode.current) {
         FloatingBottomSheetPreviewShell(
@@ -364,9 +369,14 @@ internal fun LoreBottomSheet(
             contentAlignment = Alignment.TopStart,
         ) {
             val isDarkSheet = containerColor.luminance() < 0.5f
-            val glassContainerColor = containerColor.copy(
-                alpha = containerColor.alpha * GlassSurfaceTokens.FLOATING_SHEET_CONTAINER_ALPHA,
+            val backdropState = LocalTranslucentBackdrop.current
+            val translucentContainerColor = containerColor.copy(
+                alpha = containerColor.alpha * TranslucentSurfaceTokens.floatingSheetAlpha(
+                    isDarkSurface = isDarkSheet,
+                    hasLiveBlur = backdropState != null,
+                ),
             )
+            val frostGrainBrush = rememberLucentFrostGrainBrush()
             Surface(
                 modifier = Modifier
                     .offset {
@@ -379,12 +389,11 @@ internal fun LoreBottomSheet(
                     }
                     .graphicsLayer {
                         if (constraintsHolder.current != null) {
-                            shadowElevation = sheetShadowElevationPx * readMetrics().progress
                             this.shape = animatedSurfaceShape
                             clip = true
                         }
                     }
-                    .frostedGlassDynamicRoundedOverlay(
+                    .translucentDynamicRoundedOverlay(
                         cornerRadiusProvider = {
                             if (constraintsHolder.current != null) {
                                 readMetrics().sheetCornerRadiusPx
@@ -393,9 +402,9 @@ internal fun LoreBottomSheet(
                             }
                         },
                         isDarkSurface = isDarkSheet,
-                        borderBaseColor = borderColor ?: Color.Transparent,
-                        borderWidth = 1.dp,
-                        sheenAlphaScale = 0.85f,
+                        borderColor = borderColor ?: Color.Transparent,
+                        frostVeilScale = 0.85f,
+                        frostGrainBrush = frostGrainBrush,
                         overlayAlphaProvider = {
                             if (constraintsHolder.current != null) {
                                 readMetrics().progress
@@ -415,11 +424,35 @@ internal fun LoreBottomSheet(
                         detectTapGestures(onTap = {})
                     },
                 shape = animatedSurfaceShape,
-                color = glassContainerColor,
+                color = Color.Transparent,
                 contentColor = contentColor,
             ) {
                 Layout(
                     content = {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            TranslucentBackdropBlur(
+                                state = backdropState,
+                                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val progress = if (constraintsHolder.current != null) {
+                                            readMetrics().progress
+                                        } else {
+                                            0f
+                                        }
+                                        alpha = if (headerContent != null) {
+                                            sheetTintSmoothStep(progress)
+                                        } else {
+                                            1f
+                                        }
+                                    }
+                                    .background(translucentContainerColor),
+                            )
+                        }
                         if (headerContent != null) {
                             Box {
                                 headerContent(readMetrics)
@@ -449,7 +482,8 @@ internal fun LoreBottomSheet(
                     },
                 ) { measurables, constraints ->
                     val hasHeader = headerContent != null
-                    val bodyMeasurable = if (hasHeader) measurables[1] else measurables[0]
+                    val backdropMeasurable = measurables[0]
+                    val bodyMeasurable = if (hasHeader) measurables[2] else measurables[1]
                     val headerReservePx = if (hasHeader) mediumButtonPx + headerBodyGapPx else sheetInnerPaddingPx
                     val containerWidthPx = constraints.maxWidth
                     val containerHeightPx = constraints.maxHeight
@@ -521,8 +555,11 @@ internal fun LoreBottomSheet(
                         sheetCornerPx = sheetCornerPx,
                     )
 
+                    val backdropPlaceable = backdropMeasurable.measure(
+                        Constraints.fixed(metrics.sheetWidthPx, metrics.sheetHeightPx),
+                    )
                     val headerPlaceable = if (hasHeader) {
-                        measurables[0].measure(
+                        measurables[1].measure(
                             Constraints.fixed(metrics.headerPillWidthPx, mediumButtonPx),
                         )
                     } else {
@@ -533,6 +570,7 @@ internal fun LoreBottomSheet(
                         val localHeaderX = metrics.headerPillLeftPx - metrics.sheetLeftPx
                         val localHeaderY = metrics.headerPillTopPx - metrics.sheetTopPx
                         val bodyY = if (hasHeader) localHeaderY + mediumButtonPx + headerBodyGapPx else sheetInnerPaddingPx
+                        backdropPlaceable.placeRelative(0, 0)
                         bodyPlaceable.placeRelative(
                             x = 0,
                             y = bodyY,
@@ -571,3 +609,8 @@ private fun fallbackMetrics(
 )
 
 private fun lerpInt(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()
+
+private fun sheetTintSmoothStep(progress: Float): Float {
+    val t = (progress / 0.25f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}

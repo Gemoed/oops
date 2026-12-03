@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.common.lore.core.model.browser.ConnectionSecurityState
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.Extension
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -74,19 +76,24 @@ internal fun PageOptionsActionGrid(
     onOpenManageExtensions: () -> Unit = {},
     onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
-    val baseContainerColor = if (session.isPrivate) {
+    val rawContainerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
+    val itemAlpha = TranslucentSurfaceTokens.floatingSheetItemAlpha(
+        isDarkSurface = rawContainerColor.luminance() < 0.5f,
+    )
+    val baseContainerColor = rawContainerColor.copy(alpha = itemAlpha)
+    val selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = itemAlpha)
     val tileColors = ListItemDefaults.segmentedColors(
         containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedContainerColor = selectedContainerColor,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
+        disabledContainerColor = rawContainerColor.copy(alpha = itemAlpha * 0.55f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
     )
@@ -96,11 +103,11 @@ internal fun PageOptionsActionGrid(
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedContainerColor = selectedContainerColor,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
-        disabledContainerColor = baseContainerColor.copy(alpha = 0.38f),
+        disabledContainerColor = rawContainerColor.copy(alpha = itemAlpha * 0.55f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
         disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
