@@ -16,9 +16,12 @@
 package com.common.lore.feature.browser.impl.components.chrome
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,11 +31,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,6 +52,9 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LocalTranslucentBackdrop
+import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.search.FaviconLeadingIcon
 import kotlinx.coroutines.flow.StateFlow
@@ -74,28 +82,36 @@ internal fun FloatingSearchPillSlot(
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
 ) {
-    val pillContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
-    val pillBorderColor = if (isPrivate) {
-        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
-    }
+    val cs = MaterialTheme.colorScheme
+    val pillContainerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.surfaceContainerHighest,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "FloatingSearchPillContainerColor",
+    )
+    val isDarkSurface = pillContainerColor.luminance() < 0.5f
+    val pillBorderColor by animateColorAsState(
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = isDarkSurface,
+            accentTint = if (isPrivate) cs.tertiary else null,
+        ),
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "FloatingSearchPillBorderColor",
+    )
     val hasDisplayHost = displayHost.isNotBlank()
     val pillText = if (hasDisplayHost) {
         displayHost
     } else {
         stringResource(R.string.feature_browser_impl_address_bar_placeholder)
     }
-    val pillTextColor = if (hasDisplayHost) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val pillTextColor by animateColorAsState(
+        targetValue = if (hasDisplayHost) cs.onSurface else cs.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "FloatingSearchPillTextColor",
+    )
     val editUrlDescription = stringResource(R.string.feature_browser_impl_edit_url)
+    val interactionSource = remember { MutableInteractionSource() }
+    val frostGrainBrush = rememberLucentFrostGrainBrush()
+    val backdropState = LocalTranslucentBackdrop.current
 
     val interactiveModifier = if (!isTwoButtonMode) {
         Modifier
@@ -128,6 +144,8 @@ internal fun FloatingSearchPillSlot(
                 )
             }
             .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
                 role = Role.Button,
                 onClickLabel = editUrlDescription,
                 onClick = onClick,
@@ -151,24 +169,36 @@ internal fun FloatingSearchPillSlot(
                     sheetMorphProgressProvider() > 0.001f
                 alpha = if (suppressAnchor) 0f else morphPillSurfaceAlpha(morphProgressProvider())
             }
-            .shadow(
-                elevation = FloatingControlShadowElevation,
-                shape = CircleShape,
-                clip = false,
+            .translucentPressScale(
+                interactionSource = interactionSource,
+                enabled = !isTwoButtonMode,
+                pressedScale = 0.985f,
             )
             .clip(CircleShape)
             .then(interactiveModifier),
         contentAlignment = Alignment.CenterStart,
     ) {
+        TranslucentBackdropBlur(
+            state = backdropState,
+            blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
+            modifier = Modifier.matchParentSize(),
+        )
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(pillContainerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA))
-                .frostedGlassOverlay(
+                .background(
+                    pillContainerColor.copy(
+                        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+                            isDarkSurface = isDarkSurface,
+                            hasLiveBlur = backdropState != null,
+                        ),
+                    ),
+                )
+                .translucentSurfaceOverlay(
                     shape = CircleShape,
-                    isDarkSurface = pillContainerColor.luminance() < 0.5f,
-                    borderBaseColor = pillBorderColor,
-                    borderWidth = 1.dp,
+                    isDarkSurface = isDarkSurface,
+                    borderColor = pillBorderColor,
+                    frostGrainBrush = frostGrainBrush,
                 ),
         )
         SearchPillLoadingGlow(

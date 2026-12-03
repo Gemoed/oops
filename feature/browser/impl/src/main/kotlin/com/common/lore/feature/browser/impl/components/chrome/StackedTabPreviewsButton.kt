@@ -15,9 +15,12 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -30,6 +33,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +64,9 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LocalTranslucentBackdrop
+import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.feature.browser.impl.R
 import java.io.File
@@ -94,50 +101,79 @@ internal fun StackedTabPreviewsButton(
     val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
     val description = if (isSettingsMode) settingsDescription else tabsDescription
     val cs = MaterialTheme.colorScheme
-    val containerColor = if (isPrivate) {
-        cs.surfaceContainerHigh
-    } else {
-        cs.secondaryContainer
-    }
-    val contentColor = if (isPrivate) {
-        cs.onSurface
-    } else {
-        cs.onSecondaryContainer
-    }
-    val buttonBorderColor = if (isPrivate) {
-        cs.tertiary.copy(alpha = 0.24f)
-    } else {
-        cs.outlineVariant.copy(alpha = 0.28f)
-    }
+    val containerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "StackedTabButtonContainerColor",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "StackedTabButtonContentColor",
+    )
+    val isDarkSurface = containerColor.luminance() < 0.5f
+    val buttonBorderColor by animateColorAsState(
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = isDarkSurface,
+            accentTint = if (isPrivate) cs.tertiary else null,
+        ),
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "StackedTabButtonBorderColor",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val frostGrainBrush = rememberLucentFrostGrainBrush()
+    val backdropState = LocalTranslucentBackdrop.current
 
     Surface(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .size(
                 IconButtonDefaults.mediumContainerSize(
                     widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
                 ),
             )
+            .translucentPressScale(
+                interactionSource = interactionSource,
+                enabled = enabled,
+            )
             .clip(IconButtonDefaults.mediumRoundShape)
-            .frostedGlassOverlay(
+            .translucentSurfaceOverlay(
                 shape = IconButtonDefaults.mediumRoundShape,
-                isDarkSurface = containerColor.luminance() < 0.5f,
-                borderBaseColor = buttonBorderColor,
-                borderWidth = 1.dp,
+                isDarkSurface = isDarkSurface,
+                borderColor = buttonBorderColor,
+                frostGrainBrush = frostGrainBrush,
             )
             .semantics {
                 this.role = Role.Button
                 this.contentDescription = description
             },
         shape = IconButtonDefaults.mediumRoundShape,
-        color = containerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA),
+        color = Color.Transparent,
         contentColor = contentColor,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
+            TranslucentBackdropBlur(
+                state = backdropState,
+                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        containerColor.copy(
+                            alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+                                isDarkSurface = isDarkSurface,
+                                hasLiveBlur = backdropState != null,
+                            ),
+                        ),
+                    ),
+            )
             val frontTab = tabPreviews.lastOrNull()
             val backTab = if (tabPreviews.size >= 2) {
                 tabPreviews[tabPreviews.size - 2]

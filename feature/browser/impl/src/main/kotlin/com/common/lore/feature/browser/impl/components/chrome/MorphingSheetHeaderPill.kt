@@ -15,6 +15,8 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,8 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.PageOptionsPillActions
 import com.common.lore.feature.browser.impl.components.SearchInputPill
@@ -99,40 +104,63 @@ internal fun MorphingSheetHeaderPill(
     originIsSearchQuery: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
-    val basePillContainerColor = if (isPrivate) {
-        cs.surfaceContainerHigh
-    } else {
-        cs.surfaceContainerHighest
-    }
-    val pillContainerColor = basePillContainerColor.copy(
-        alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
+    val hasLiveBlur = LocalTranslucentBackdrop.current != null
+    val rawPillContainerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.surfaceContainerHighest,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderPillContainerColor",
     )
-    val pillBorderBaseColor = if (isPrivate) {
-        cs.tertiary.copy(alpha = 0.28f)
-    } else {
-        cs.outlineVariant.copy(alpha = 0.42f)
-    }
-    val tonalButtonColor = if (isPrivate) {
-        cs.surfaceContainerHigh
-    } else {
-        cs.secondaryContainer
-    }
-    val tonalContentColor = if (isPrivate) {
-        cs.onSurface
-    } else {
-        cs.onSecondaryContainer
-    }
-    val plusButtonColor = if (isPrivate) {
-        cs.tertiary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA)
-    } else {
-        cs.primary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA)
-    }
-    val plusContentColor = if (isPrivate) {
-        cs.onTertiary
-    } else {
-        cs.onPrimary
-    }
-    val isDarkPill = basePillContainerColor.luminance() < 0.5f
+    val isDarkPill = rawPillContainerColor.luminance() < 0.5f
+    val pillContainerColor = rawPillContainerColor.copy(
+        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+            isDarkSurface = isDarkPill,
+            hasLiveBlur = hasLiveBlur,
+        ),
+    )
+    val pillBorderColor by animateColorAsState(
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = isDarkPill,
+            accentTint = if (isPrivate) cs.tertiary else null,
+        ),
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderPillBorderColor",
+    )
+    val rawTonalButtonColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderTonalColor",
+    )
+    val isDarkTonal = rawTonalButtonColor.luminance() < 0.5f
+    val tonalButtonColor = rawTonalButtonColor.copy(
+        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+            isDarkSurface = isDarkTonal,
+            hasLiveBlur = hasLiveBlur,
+        ),
+    )
+    val tonalContentColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderTonalContentColor",
+    )
+    val rawPlusButtonColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.tertiary else cs.primary,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderPlusColor",
+    )
+    val isDarkPlus = rawPlusButtonColor.luminance() < 0.5f
+    val plusButtonColor = rawPlusButtonColor.copy(
+        alpha = TranslucentSurfaceTokens.floatingPrimaryControlAlpha(
+            isDarkSurface = isDarkPlus,
+            hasLiveBlur = hasLiveBlur,
+        ),
+    )
+    val plusContentColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.onTertiary else cs.onPrimary,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "MorphHeaderPlusContentColor",
+    )
+    val plusBorderColor = TranslucentSurfaceTokens.primaryControlBorderColor(plusContentColor)
+    val frostGrainBrush = rememberLucentFrostGrainBrush()
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
@@ -152,7 +180,7 @@ internal fun MorphingSheetHeaderPill(
             .clip(CircleShape)
             .drawBehind {
                 val color = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                    val t = (metricsProvider().progress * 2.5f).coerceIn(0f, 1f)
+                    val t = morphSmoothStep(0f, 0.42f, metricsProvider().progress)
                     lerp(plusButtonColor, pillContainerColor, t)
                 } else {
                     pillContainerColor
@@ -162,27 +190,30 @@ internal fun MorphingSheetHeaderPill(
             .drawWithContent {
                 drawContent()
                 val progress = metricsProvider().progress
-                val borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                    ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                val transitionFraction = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
+                    morphSmoothStep(0f, 0.42f, progress)
                 } else {
                     1f
                 }
-                drawGlassRoundedBevelAndSheen(
+                val resolvedBorderColor = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
+                    lerp(plusBorderColor, pillBorderColor, transitionFraction)
+                } else {
+                    pillBorderColor
+                }
+                val resolvedVeilScale = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
+                    0.65f + 0.35f * transitionFraction
+                } else {
+                    1f
+                }
+                drawTranslucentRoundedOverlay(
                     radiusPx = size.height * 0.5f,
-                    strokePx = 1.dp.toPx(),
-                    isDarkSurface = isDarkPill,
-                    borderBaseColor = pillBorderBaseColor,
-                    sheenAlphaScale = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton && progress < 0.35f) {
-                        0.85f
-                    } else {
-                        1f
-                    },
+                    strokePx = TranslucentSurfaceTokens.HairlineBorderWidth.toPx(),
+                    isDarkSurface = if (transitionFraction < 0.5f) isDarkPlus else isDarkPill,
+                    borderColor = resolvedBorderColor,
+                    frostVeilScale = resolvedVeilScale,
+                    frostGrainBrush = frostGrainBrush,
                     overlayAlpha = 1f,
-                    borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                        maxOf(borderAlpha, 0.85f * (1f - progress * 2.5f).coerceIn(0f, 1f))
-                    } else {
-                        1f
-                    },
+                    borderAlpha = 1f,
                 )
             },
         contentAlignment = Alignment.CenterStart,
@@ -315,6 +346,12 @@ internal fun MorphingSheetHeaderPill(
             }
         }
     }
+}
+
+private fun morphSmoothStep(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 @ThemePreviews

@@ -62,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -83,8 +84,9 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.BangCategory
+import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.feature.browser.impl.R
-import com.common.lore.feature.browser.impl.components.chrome.GlassSurfaceTokens
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlin.math.roundToInt
 
 /**
@@ -134,15 +136,17 @@ internal fun SearchInputPill(
     trailingActionAlphaProvider: () -> Float = { 1f },
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
 ) {
-    val pillContainerColor = containerColorOverride ?: if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-            alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
-        )
+    val rawContainerColor = if (isPrivate) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-            alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
-        )
+        MaterialTheme.colorScheme.surfaceContainerHighest
     }
+    val pillContainerColor = containerColorOverride ?: rawContainerColor.copy(
+        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+            isDarkSurface = rawContainerColor.luminance() < 0.5f,
+            hasLiveBlur = LocalTranslucentBackdrop.current != null,
+        ),
+    )
     val colors = TextFieldDefaults.tonalColors().copy(
         focusedContainerColor = pillContainerColor,
         unfocusedContainerColor = pillContainerColor,

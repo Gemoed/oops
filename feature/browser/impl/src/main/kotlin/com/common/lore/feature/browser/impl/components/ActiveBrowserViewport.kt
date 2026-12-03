@@ -67,6 +67,7 @@ import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
+import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.core.ui.rememberTabThumbnail
@@ -182,6 +183,8 @@ internal fun ActiveBrowserViewport(
     }
 
     val isImeVisible = WindowInsets.isImeVisible
+    val translucentBackdrop = LocalTranslucentBackdrop.current
+    val isBackdropSamplingEnabled = !session.isFullscreen && translucentBackdrop != null
 
     Box(
         modifier = modifier
@@ -340,6 +343,7 @@ internal fun ActiveBrowserViewport(
                             useDynamicToolbarClipping = useDynamicToolbarClipping,
                             baseBottomBarPx = baseBarHeightPx,
                             bottomBarScrollBehavior = bottomBarScrollBehavior,
+                            isBackdropSamplingEnabled = isBackdropSamplingEnabled,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -352,6 +356,7 @@ internal fun ActiveBrowserViewport(
                         useDynamicToolbarClipping = useDynamicToolbarClipping,
                         baseBottomBarPx = baseBarHeightPx,
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
+                        isBackdropSamplingEnabled = isBackdropSamplingEnabled,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -442,6 +447,8 @@ internal fun ActiveBrowserViewport(
                 onFindPrevious = { onFindNextInPage(false) },
                 onFindNext = { onFindNextInPage(true) },
                 onClose = onClearFindInPage,
+                backdropLayer = translucentBackdrop?.layer,
+                backdropCoordinates = translucentBackdrop?.coordinates,
             )
         }
     }

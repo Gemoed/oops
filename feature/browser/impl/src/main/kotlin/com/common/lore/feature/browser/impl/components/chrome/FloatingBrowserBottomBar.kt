@@ -15,7 +15,11 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,16 +28,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -51,13 +56,15 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.data.SearchEngineId
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LocalTranslucentBackdrop
+import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.feature.browser.impl.R
 import kotlinx.coroutines.flow.StateFlow
 
 internal val FloatingBarHorizontalPadding = 12.dp
 internal val FloatingBarBottomMargin = 8.dp
 internal val FloatingBarInterControlGap = 8.dp
-internal val FloatingControlShadowElevation = GlassSurfaceTokens.FloatingControlGlassShadowElevation
 
 /**
  * Floating bottom chrome bar supporting smooth continuous morphing between:
@@ -146,11 +153,6 @@ internal fun FloatingBrowserBottomBar(
                         onOpenTabs()
                     }
                 },
-                modifier = Modifier.shadow(
-                    elevation = FloatingControlShadowElevation,
-                    shape = IconButtonDefaults.mediumRoundShape,
-                    clip = false,
-                ),
             )
 
             InsetPageOptionsButton(
@@ -218,21 +220,34 @@ private fun InsetPageOptionsButton(
     onOpenPageOptions: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val containerColor = if (isPrivate) {
-        cs.surfaceContainerHigh
-    } else {
-        cs.secondaryContainer
-    }
-    val contentColor = if (isPrivate) {
-        cs.onSurface
-    } else {
-        cs.onSecondaryContainer
-    }
+    val containerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "InsetPageOptionsContainerColor",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "InsetPageOptionsContentColor",
+    )
+    val isDarkSurface = containerColor.luminance() < 0.5f
+    val borderColor by animateColorAsState(
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = isDarkSurface,
+            accentTint = if (isPrivate) cs.tertiary else null,
+        ),
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "InsetPageOptionsBorderColor",
+    )
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
+    val interactionSource = remember { MutableInteractionSource() }
+    val frostGrainBrush = rememberLucentFrostGrainBrush()
 
     val interactiveModifier = if (!isTwoButtonMode) {
         Modifier
             .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
                 role = Role.Button,
                 onClick = onOpenPageOptions,
             )
@@ -241,12 +256,6 @@ private fun InsetPageOptionsButton(
             }
     } else {
         Modifier.clearAndSetSemantics {}
-    }
-
-    val borderBaseColor = if (isPrivate) {
-        cs.tertiary.copy(alpha = 0.24f)
-    } else {
-        cs.outlineVariant.copy(alpha = 0.28f)
     }
 
     Surface(
@@ -261,16 +270,26 @@ private fun InsetPageOptionsButton(
                     barProgress <= 0.5f
                 alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
             }
+            .translucentPressScale(
+                interactionSource = interactionSource,
+                enabled = !isTwoButtonMode,
+            )
             .clip(CircleShape)
-            .frostedGlassOverlay(
+            .translucentSurfaceOverlay(
                 shape = CircleShape,
-                isDarkSurface = containerColor.luminance() < 0.5f,
-                borderBaseColor = borderBaseColor,
+                isDarkSurface = isDarkSurface,
+                borderColor = borderColor,
                 borderWidth = 0.85.dp,
+                frostGrainBrush = frostGrainBrush,
             )
             .then(interactiveModifier),
         shape = CircleShape,
-        color = containerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA),
+        color = containerColor.copy(
+            alpha = TranslucentSurfaceTokens.floatingControlAlpha(
+                isDarkSurface = isDarkSurface,
+                hasLiveBlur = LocalTranslucentBackdrop.current != null,
+            ),
+        ),
         contentColor = contentColor,
     ) {
         Box(
@@ -304,20 +323,30 @@ private fun NewTabPlusIconButton(
 ) {
     val cs = MaterialTheme.colorScheme
     val description = stringResource(R.string.feature_browser_impl_new_tab_search_button)
-    val colors = if (isPrivate) {
-        IconButtonDefaults.filledIconButtonColors(
-            containerColor = cs.tertiary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA),
-            contentColor = cs.onTertiary,
-        )
-    } else {
-        IconButtonDefaults.filledIconButtonColors(
-            containerColor = cs.primary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA),
-            contentColor = cs.onPrimary,
-        )
-    }
+    val baseContainerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.tertiary else cs.primary,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "NewTabPlusContainerColor",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.onTertiary else cs.onPrimary,
+        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        label = "NewTabPlusContentColor",
+    )
+    val isDarkSurface = baseContainerColor.luminance() < 0.5f
+    val backdropState = LocalTranslucentBackdrop.current
+    val resolvedContainerColor = baseContainerColor.copy(
+        alpha = TranslucentSurfaceTokens.floatingPrimaryControlAlpha(
+            isDarkSurface = isDarkSurface,
+            hasLiveBlur = backdropState != null,
+        ),
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val frostGrainBrush = rememberLucentFrostGrainBrush()
 
-    FilledIconButton(
+    Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
@@ -329,27 +358,40 @@ private fun NewTabPlusIconButton(
                     barProgress > 0.5f
                 alpha = if (suppressAnchor) 0f else 1f
             }
-            .shadow(
-                elevation = FloatingControlShadowElevation,
-                shape = IconButtonDefaults.mediumRoundShape,
-                clip = false,
-            )
+            .translucentPressScale(interactionSource = interactionSource)
             .clip(IconButtonDefaults.mediumRoundShape)
-            .frostedGlassOverlay(
+            .translucentSurfaceOverlay(
                 shape = IconButtonDefaults.mediumRoundShape,
-                isDarkSurface = cs.surface.luminance() < 0.5f,
-                borderBaseColor = Color.White.copy(alpha = 0.22f),
-                borderWidth = 1.dp,
-                sheenAlphaScale = 0.8f,
+                isDarkSurface = isDarkSurface,
+                borderColor = TranslucentSurfaceTokens.primaryControlBorderColor(contentColor),
+                borderWidth = TranslucentSurfaceTokens.HairlineBorderWidth,
+                frostVeilScale = 0.65f,
+                frostGrainBrush = frostGrainBrush,
             )
             .semantics { contentDescription = description },
         shape = IconButtonDefaults.mediumRoundShape,
-        colors = colors,
+        color = Color.Transparent,
+        contentColor = contentColor,
     ) {
-        Icon(
-            painter = painterResource(LoreIcons.Plus),
-            contentDescription = null,
-            modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            TranslucentBackdropBlur(
+                state = backdropState,
+                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(resolvedContainerColor),
+            )
+            Icon(
+                painter = painterResource(LoreIcons.Plus),
+                contentDescription = null,
+                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+            )
+        }
     }
 }

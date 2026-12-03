@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -61,6 +62,7 @@ import com.common.lore.feature.browser.impl.SearchSheetTarget
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
 import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
+import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
 import com.common.lore.feature.browser.impl.components.voice.AndroidSpeechRecognizerClient
@@ -175,21 +177,21 @@ internal fun NewTabSearchBottomSheet(
         }
     }
 
+    val cs = MaterialTheme.colorScheme
     val sheetContainerColor by animateColorAsState(
         targetValue = if (state.isPrivate) {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            cs.surfaceContainerLow
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            cs.surfaceContainer
         },
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "SearchSheetContainerColor",
     )
     val sheetBorderColor by animateColorAsState(
-        targetValue = if (state.isPrivate) {
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.24f)
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-        },
+        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
+            isDarkSurface = sheetContainerColor.luminance() < 0.5f,
+            accentTint = if (state.isPrivate) cs.tertiary else null,
+        ),
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "SearchSheetBorderColor",
     )

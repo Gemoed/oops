@@ -66,6 +66,7 @@ internal fun DynamicClipBrowserSurface(
     baseBottomBarPx: Int,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
     modifier: Modifier = Modifier,
+    isBackdropSamplingEnabled: Boolean = false,
 ) {
     val verticalClippingPx by remember(
         useDynamicToolbarClipping,
@@ -94,6 +95,7 @@ internal fun DynamicClipBrowserSurface(
         isContentVisible = isContentVisible,
         coverColor = coverColor,
         cornerRadiusPx = cornerRadiusPx,
+        isBackdropSamplingEnabled = isBackdropSamplingEnabled,
         dynamicToolbarMaxHeightPx = if (useDynamicToolbarClipping) baseBottomBarPx else 0,
         verticalClippingPx = verticalClippingPx,
     )
