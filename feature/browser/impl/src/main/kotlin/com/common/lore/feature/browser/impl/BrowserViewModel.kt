@@ -355,10 +355,17 @@ class BrowserViewModel private constructor(
         ) ?: return
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
         if (searchQuery != null) {
+            val engineId = latestUserData.searchEngineId
+            val engineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
+                searchEngineId = engineId,
+                customSearchUrl = latestUserData.customSearchEngineUrl,
+            )
             viewModelScope.launch {
                 recentSearchRepository.recordSearch(
                     query = searchQuery,
                     isPrivate = draft.isPrivate,
+                    searchEngineId = engineId,
+                    faviconUrl = engineFaviconUrl,
                 )
             }
         }

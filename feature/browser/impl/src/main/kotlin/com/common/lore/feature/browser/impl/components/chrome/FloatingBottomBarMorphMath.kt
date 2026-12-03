@@ -125,15 +125,15 @@ internal fun computeSearchToSettingsMorphMetrics(
 
 internal fun morphPillSurfaceAlpha(morphProgress: Float): Float = 1f - smoothStep(0.55f, 0.95f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphPillTextAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 2.8f).coerceIn(0f, 1f)
+internal fun morphPillTextAlpha(morphProgress: Float): Float = 1f - smoothStep(0f, 0.34f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphChevronAlpha(morphProgress: Float): Float = (1f - morphProgress.coerceIn(0f, 1f) * 2.8f).coerceIn(0f, 1f)
+internal fun morphChevronAlpha(morphProgress: Float): Float = 1f - smoothStep(0f, 0.34f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphSettingsAlpha(morphProgress: Float): Float = smoothStep(0.35f, 0.90f, morphProgress.coerceIn(0f, 1f))
+internal fun morphSettingsAlpha(morphProgress: Float): Float = smoothStep(0.28f, 0.84f, morphProgress.coerceIn(0f, 1f))
 
 internal fun morphStackedButtonScale(morphProgress: Float): Float = 1f - smoothStep(0f, 0.55f, morphProgress.coerceIn(0f, 1f))
 
-internal fun morphStackedButtonAlpha(morphProgress: Float): Float = 1f - smoothStep(0.05f, 0.45f, morphProgress.coerceIn(0f, 1f))
+internal fun morphStackedButtonAlpha(morphProgress: Float): Float = 1f - smoothStep(0.05f, 0.48f, morphProgress.coerceIn(0f, 1f))
 
 private fun lerpInt(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()
 

@@ -87,10 +87,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 index = index,
                 count = contentState.recentSearches.size,
                 leadingContent = {
-                    FaviconLeadingIcon(
-                        faviconUrl = contentState.searchEngineFaviconUrl,
-                        fallbackIcon = LoreIcons.MagnifyingGlass,
-                    )
+                    RecentSearchLeadingIcon(recent = recent)
                 },
                 onClick = { onSelectSearchSuggestion(recent.query) },
                 onDelete = { onDeleteRecentSearch(recent.query) },

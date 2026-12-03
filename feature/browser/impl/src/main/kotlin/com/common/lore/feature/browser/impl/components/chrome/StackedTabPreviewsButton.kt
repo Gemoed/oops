@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.browser.impl.components.chrome
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -64,7 +67,6 @@ import java.io.File
 private val MiniCardCornerRadius = 5.dp
 private val MiniCardCutoutStrokeWidth = 2.dp
 private val MiniCardShape = RoundedCornerShape(MiniCardCornerRadius)
-private val MiniCardCutoutShape = RoundedCornerShape(MiniCardCornerRadius + MiniCardCutoutStrokeWidth)
 private val MiniCardWidth = 19.dp
 private val MiniCardHeight = 20.dp
 
@@ -117,14 +119,20 @@ internal fun StackedTabPreviewsButton(
                     widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
                 ),
             )
+            .clip(IconButtonDefaults.mediumRoundShape)
+            .frostedGlassOverlay(
+                shape = IconButtonDefaults.mediumRoundShape,
+                isDarkSurface = containerColor.luminance() < 0.5f,
+                borderBaseColor = buttonBorderColor,
+                borderWidth = 1.dp,
+            )
             .semantics {
                 this.role = Role.Button
                 this.contentDescription = description
             },
         shape = IconButtonDefaults.mediumRoundShape,
-        color = containerColor,
+        color = containerColor.copy(alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA),
         contentColor = contentColor,
-        border = BorderStroke(0.75.dp, buttonBorderColor),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -146,6 +154,7 @@ internal fun StackedTabPreviewsButton(
                         scaleY = scale
                         alpha = cardsAlphaProvider()
                         transformOrigin = TransformOrigin.Center
+                        compositingStrategy = CompositingStrategy.Offscreen
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -230,7 +239,14 @@ private fun MiniTabPreviewCard(
                 width = cardWidth + MiniCardCutoutStrokeWidth * 2,
                 height = cardHeight + MiniCardCutoutStrokeWidth * 2,
             )
-            .background(containerColor, MiniCardCutoutShape)
+            .drawBehind {
+                val cornerPx = (MiniCardCornerRadius + MiniCardCutoutStrokeWidth).toPx()
+                drawRoundRect(
+                    color = Color.Black,
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    blendMode = BlendMode.Clear,
+                )
+            }
             .padding(MiniCardCutoutStrokeWidth)
     } else {
         modifier.size(width = cardWidth, height = cardHeight)

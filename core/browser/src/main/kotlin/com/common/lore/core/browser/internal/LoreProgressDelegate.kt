@@ -24,7 +24,7 @@ internal class LoreProgressDelegate(
 
     override fun onPageStart(session: GeckoSession, url: String) {
         controller.setPageLoadingUrl(tabId, url)
-        if (controller.isInitialLoad(tabId) && url == ABOUT_BLANK) return
+        if (shouldIgnorePageStart(url)) return
 
         controller.updateTabSessionState(tabId) { state ->
             state.copy(
@@ -36,7 +36,7 @@ internal class LoreProgressDelegate(
     }
 
     override fun onProgressChange(session: GeckoSession, progress: Int) {
-        if (controller.isInitialLoad(tabId) && controller.pageLoadingUrl(tabId) == ABOUT_BLANK) return
+        if (shouldIgnoreProgressChange(controller.pageLoadingUrl(tabId))) return
 
         controller.updateTabSessionState(tabId) { state ->
             state.copy(progress = progress.coerceIn(0, PROGRESS_STOP))
@@ -45,23 +45,21 @@ internal class LoreProgressDelegate(
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
         val pageUrl = controller.pageLoadingUrl(tabId)
-        if (pageUrl.isNullOrBlank() || pageUrl == ABOUT_BLANK) return
+        val hasRealPage = !shouldIgnorePageStart(pageUrl)
 
         controller.updateTabSessionState(tabId) { state ->
             state.copy(
                 isLoading = false,
                 progress = PROGRESS_STOP,
-                hasPaintedFirstFrame = if (success) true else state.hasPaintedFirstFrame,
+                hasPaintedFirstFrame = if (success && hasRealPage) true else state.hasPaintedFirstFrame,
             )
         }
-        if (success) {
+        val currentUrl = controller.currentUrlForTab(tabId)
+        if (shouldRecordCompletedPage(pageLoadingUrl = pageUrl, currentTabUrl = currentUrl, success = success)) {
             controller.markFirstFramePainted(tabId)
-            val currentUrl = controller.currentUrlForTab(tabId)
             val currentTitle = controller.currentTitleForTab(tabId)
-            if (currentUrl.isNotBlank()) {
-                controller.emitVisitedPageIfNormal(tabId, currentUrl, currentTitle)
-                controller.captureThumbnailIfSelected(tabId)
-            }
+            controller.emitVisitedPageIfNormal(tabId, currentUrl, currentTitle)
+            controller.captureThumbnailIfSelected(tabId)
         }
     }
 
@@ -87,10 +85,22 @@ internal class LoreProgressDelegate(
         controller.updateSerializedSessionState(tabId, serialized)
     }
 
-    private companion object {
+    internal companion object {
         const val ABOUT_BLANK = "about:blank"
         const val MOZ_NULL_PRINCIPAL = "moz-nullprincipal:"
         const val PROGRESS_START = 1
         const val PROGRESS_STOP = 100
+
+        fun shouldIgnorePageStart(url: String?): Boolean = url.isNullOrBlank() || url == ABOUT_BLANK
+
+        fun shouldIgnoreProgressChange(pageLoadingUrl: String?): Boolean = pageLoadingUrl.isNullOrBlank() || pageLoadingUrl == ABOUT_BLANK
+
+        fun shouldRecordCompletedPage(
+            pageLoadingUrl: String?,
+            currentTabUrl: String?,
+            success: Boolean,
+        ): Boolean = success &&
+            !shouldIgnorePageStart(pageLoadingUrl) &&
+            !shouldIgnorePageStart(currentTabUrl)
     }
 }

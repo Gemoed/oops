@@ -53,9 +53,18 @@ interface RecentSearchDao {
     suspend fun upsertAndTrim(
         query: String,
         timestampMs: Long,
+        searchEngineId: String? = null,
+        faviconUrl: String? = null,
         maxEntries: Int = MAX_RECENT_SEARCHES,
     ) {
-        upsert(RecentSearchEntity(query = query, lastSearchedAtMs = timestampMs))
+        upsert(
+            RecentSearchEntity(
+                query = query,
+                lastSearchedAtMs = timestampMs,
+                searchEngineId = searchEngineId,
+                faviconUrl = faviconUrl,
+            ),
+        )
         trimToLatest(maxEntries)
     }
 

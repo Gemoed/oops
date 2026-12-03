@@ -20,6 +20,7 @@ import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.model.asExternalModel
 import com.common.lore.core.model.browser.AddressBarSuggestion
+import com.common.lore.core.model.data.SearchEngineId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,13 +38,21 @@ internal class OfflineFirstRecentSearchRepository @Inject constructor(
     override suspend fun recordSearch(
         query: String,
         isPrivate: Boolean,
+        searchEngineId: SearchEngineId?,
+        faviconUrl: String?,
         timestampMs: Long,
     ) {
         if (isPrivate) return
         val normalized = query.trim()
         if (normalized.isEmpty()) return
+        val normalizedFavicon = faviconUrl?.trim()?.takeIf { it.isNotEmpty() }
         withContext(ioDispatcher) {
-            recentSearchDao.upsertAndTrim(query = normalized, timestampMs = timestampMs)
+            recentSearchDao.upsertAndTrim(
+                query = normalized,
+                timestampMs = timestampMs,
+                searchEngineId = searchEngineId?.name,
+                faviconUrl = normalizedFavicon,
+            )
         }
     }
 

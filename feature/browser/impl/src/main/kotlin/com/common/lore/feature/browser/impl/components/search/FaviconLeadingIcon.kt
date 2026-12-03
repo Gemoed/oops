@@ -40,6 +40,37 @@ import coil.request.ImageRequest
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.AddressBarSuggestion
+import com.common.lore.feature.browser.impl.components.chrome.searchBarFallbackIcon
+import com.common.lore.feature.browser.impl.components.chrome.searchBarFallbackTint
+
+/**
+ * Renders the leading icon for a recorded [AddressBarSuggestion.RecentSearch] using the
+ * originating search engine's favicon/logo when recorded, or a neutral History clock when
+ * pre-attribution rows lack engine metadata (matching Firefox's search-history behavior).
+ */
+@Composable
+internal fun RecentSearchLeadingIcon(
+    recent: AddressBarSuggestion.RecentSearch,
+    iconSize: Dp = 24.dp,
+) {
+    val engineId = recent.searchEngineId
+    val faviconUrl = recent.faviconUrl
+    if (engineId == null && faviconUrl.isNullOrBlank()) {
+        LeadingDrawableIcon(
+            icon = LoreIcons.History,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconSize = iconSize,
+        )
+    } else {
+        FaviconLeadingIcon(
+            faviconUrl = faviconUrl,
+            fallbackIcon = searchBarFallbackIcon(searchEngineId = engineId, isSearchQuery = true),
+            fallbackTint = searchBarFallbackTint(searchEngineId = engineId),
+            iconSize = iconSize,
+        )
+    }
+}
 
 @Composable
 internal fun FaviconLeadingIcon(

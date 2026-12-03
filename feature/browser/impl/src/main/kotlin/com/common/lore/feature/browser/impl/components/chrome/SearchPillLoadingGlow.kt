@@ -87,11 +87,12 @@ internal fun SearchPillLoadingGlow(
     progressStateFlow: StateFlow<ActiveTabProgressState>?,
     isPrivate: Boolean,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     if (progressStateFlow == null) return
     val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
     SearchPillLoadingGlowEffect(
-        isLoading = isLoading,
+        isLoading = enabled && isLoading,
         isPrivate = isPrivate,
         modifier = modifier,
     )

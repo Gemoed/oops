@@ -57,6 +57,7 @@ import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.Extension
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.collectSliceWithLifecycle
@@ -117,6 +118,10 @@ internal fun PageOptionsBottomSheet(
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
+    originDisplayHost: String? = null,
+    originFaviconUrl: String? = null,
+    originSearchEngineId: SearchEngineId? = null,
+    originIsSearchQuery: Boolean = false,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
@@ -152,6 +157,14 @@ internal fun PageOptionsBottomSheet(
     val activeEditSheet = editSheetState ?: lastEditSheetState
     val displayUrl = remember(hasActivePage, session.url) {
         if (hasActivePage) LoreUrlUtils.extractDisplayHost(session.url) else ""
+    }
+    val resolvedOriginDisplayHost = originDisplayHost?.takeIf { it.isNotBlank() } ?: displayUrl
+    val resolvedOriginFaviconUrl = remember(hasActivePage, session.url, originFaviconUrl) {
+        when {
+            !hasActivePage -> null
+            !originFaviconUrl.isNullOrBlank() -> originFaviconUrl
+            else -> LoreUrlUtils.deriveDefaultFaviconUrl(session.url)
+        }
     }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -235,7 +248,10 @@ internal fun PageOptionsBottomSheet(
                 morphMode = morphMode,
                 metricsProvider = metricsProvider,
                 textFieldState = inputController.textFieldState,
-                originDisplayHost = displayUrl,
+                originDisplayHost = resolvedOriginDisplayHost,
+                originFaviconUrl = resolvedOriginFaviconUrl,
+                originSearchEngineId = originSearchEngineId,
+                originIsSearchQuery = originIsSearchQuery,
                 isPrivate = session.isPrivate,
                 canTogglePrivate = false,
                 focusRequester = focusRequester,

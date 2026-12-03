@@ -22,6 +22,7 @@ import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestClipboardRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.model.data.UserData
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -216,5 +217,43 @@ class GetAddressBarSuggestionsUseCaseTest {
             .first { it.clipboardLink != null }
         assertEquals(1, clipboardCalls)
         assertEquals("https://example.org/copied", blankClipboard.clipboardLink?.url)
+    }
+
+    @Test
+    fun `recent searches preserve originating engine attribution when default engine changes`() = runTest {
+        val recentRepo = TestRecentSearchRepository()
+        recentRepo.recordSearch(
+            query = "android compose",
+            isPrivate = false,
+            searchEngineId = SearchEngineId.GOOGLE,
+            faviconUrl = "https://www.google.com/favicon.ico",
+            timestampMs = 1_000L,
+        )
+        recentRepo.recordSearch(
+            query = "kotlin flow",
+            isPrivate = false,
+            searchEngineId = SearchEngineId.PERPLEXITY,
+            faviconUrl = "https://www.perplexity.ai/favicon.ico",
+            timestampMs = 2_000L,
+        )
+
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = recentRepo,
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+        )
+
+        val result = useCase(
+            query = "",
+            isPrivate = false,
+            userData = UserData(searchEngineId = SearchEngineId.PERPLEXITY),
+        ).first()
+
+        val googleEntry = result.recentSearches.first { it.query == "android compose" }
+        val perplexityEntry = result.recentSearches.first { it.query == "kotlin flow" }
+        assertEquals(SearchEngineId.GOOGLE, googleEntry.searchEngineId)
+        assertEquals("https://www.google.com/favicon.ico", googleEntry.faviconUrl)
+        assertEquals(SearchEngineId.PERPLEXITY, perplexityEntry.searchEngineId)
+        assertEquals("https://www.perplexity.ai/favicon.ico", perplexityEntry.faviconUrl)
     }
 }

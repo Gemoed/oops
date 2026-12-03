@@ -41,7 +41,7 @@ import com.common.lore.core.database.model.TabEntity
         ExtensionUpdateAttemptEntity::class,
         DownloadEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 internal abstract class LoreDatabase : RoomDatabase() {
@@ -150,6 +150,13 @@ internal object LoreDatabaseMigrations {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_downloads_created_at_epoch_ms` ON `downloads` (`created_at_epoch_ms`)",
             )
+        }
+    }
+
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `recent_searches` ADD COLUMN `search_engine_id` TEXT")
+            db.execSQL("ALTER TABLE `recent_searches` ADD COLUMN `favicon_url` TEXT")
         }
     }
 }

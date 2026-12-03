@@ -17,6 +17,7 @@ package com.common.lore.core.data.test.repository
 
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.model.browser.AddressBarSuggestion
+import com.common.lore.core.model.data.SearchEngineId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -30,14 +31,27 @@ class TestRecentSearchRepository @Inject constructor() : RecentSearchRepository 
 
     override fun observeRecentSearches(limit: Int): Flow<List<AddressBarSuggestion.RecentSearch>> = items.map { it.take(limit) }
 
-    override suspend fun recordSearch(query: String, isPrivate: Boolean, timestampMs: Long) {
+    override suspend fun recordSearch(
+        query: String,
+        isPrivate: Boolean,
+        searchEngineId: SearchEngineId?,
+        faviconUrl: String?,
+        timestampMs: Long,
+    ) {
         if (isPrivate) return
         val normalized = query.trim()
         if (normalized.isEmpty()) return
+        val normalizedFavicon = faviconUrl?.trim()?.takeIf { it.isNotEmpty() }
         items.update { current ->
             (
-                listOf(AddressBarSuggestion.RecentSearch(normalized, timestampMs)) +
-                    current.filterNot { it.query == normalized }
+                listOf(
+                    AddressBarSuggestion.RecentSearch(
+                        query = normalized,
+                        timestampMs = timestampMs,
+                        searchEngineId = searchEngineId,
+                        faviconUrl = normalizedFavicon,
+                    ),
+                ) + current.filterNot { it.query == normalized }
                 )
                 .take(20)
         }

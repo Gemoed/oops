@@ -16,7 +16,9 @@
 package com.common.lore.feature.browser.impl.components.chrome
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,10 +41,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,12 +53,17 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
+import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.PageOptionsPillActions
 import com.common.lore.feature.browser.impl.components.SearchInputPill
+import com.common.lore.feature.browser.impl.components.search.FaviconLeadingIcon
 
-private val OriginSearchPillTextStartPadding = 20.dp
+private val OriginSearchPillPlaceholderStartPadding = 20.dp
+private val OriginSearchPillIconStartPadding = 16.dp
 private val OriginSearchPillTextEndPadding = 56.dp
+private val OriginSearchPillLeadingIconSize = 20.dp
+private val OriginSearchPillIconTextGap = 10.dp
 
 /**
  * Rising `56.dp` [CircleShape] sheet header pill driven by [metricsProvider].
@@ -87,13 +94,19 @@ internal fun MorphingSheetHeaderPill(
     onVoiceSearchClick: (() -> Unit)? = null,
     activeBang: ActiveBangSelection? = null,
     onClearActiveBang: () -> Unit = {},
+    originFaviconUrl: String? = null,
+    originSearchEngineId: SearchEngineId? = null,
+    originIsSearchQuery: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
-    val pillContainerColor = if (isPrivate) {
+    val basePillContainerColor = if (isPrivate) {
         cs.surfaceContainerHigh
     } else {
         cs.surfaceContainerHighest
     }
+    val pillContainerColor = basePillContainerColor.copy(
+        alpha = GlassSurfaceTokens.FLOATING_CONTROL_CONTAINER_ALPHA,
+    )
     val pillBorderBaseColor = if (isPrivate) {
         cs.tertiary.copy(alpha = 0.28f)
     } else {
@@ -110,15 +123,16 @@ internal fun MorphingSheetHeaderPill(
         cs.onSecondaryContainer
     }
     val plusButtonColor = if (isPrivate) {
-        cs.tertiary
+        cs.tertiary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA)
     } else {
-        cs.primary
+        cs.primary.copy(alpha = GlassSurfaceTokens.FLOATING_PRIMARY_CONTROL_CONTAINER_ALPHA)
     }
     val plusContentColor = if (isPrivate) {
         cs.onTertiary
     } else {
         cs.onPrimary
     }
+    val isDarkPill = basePillContainerColor.luminance() < 0.5f
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
@@ -153,15 +167,23 @@ internal fun MorphingSheetHeaderPill(
                 } else {
                     1f
                 }
-                if (borderAlpha > 0.01f) {
-                    val strokePx = 1.dp.toPx()
-                    val radiusPx = size.height / 2f
-                    drawRoundRect(
-                        color = pillBorderBaseColor.copy(alpha = pillBorderBaseColor.alpha * borderAlpha),
-                        cornerRadius = CornerRadius(radiusPx, radiusPx),
-                        style = Stroke(width = strokePx),
-                    )
-                }
+                drawGlassRoundedBevelAndSheen(
+                    radiusPx = size.height * 0.5f,
+                    strokePx = 1.dp.toPx(),
+                    isDarkSurface = isDarkPill,
+                    borderBaseColor = pillBorderBaseColor,
+                    sheenAlphaScale = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton && progress < 0.35f) {
+                        0.85f
+                    } else {
+                        1f
+                    },
+                    overlayAlpha = 1f,
+                    borderAlpha = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
+                        maxOf(borderAlpha, 0.85f * (1f - progress * 2.5f).coerceIn(0f, 1f))
+                    } else {
+                        1f
+                    },
+                )
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -179,21 +201,17 @@ internal fun MorphingSheetHeaderPill(
             onVoiceSearchClick = onVoiceSearchClick,
             activeBang = activeBang,
             onClearActiveBang = onClearActiveBang,
+            containerColorOverride = Color.Transparent,
             trailingActionAlphaProvider = { metricsProvider().trailingControlAlpha },
             pageActionsRevealAlphaProvider = { metricsProvider().pageActionsRevealAlpha },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     val metrics = metricsProvider()
-                    alpha = when {
-                        anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton ->
-                            (1f - metrics.originPlusAlpha).coerceIn(0f, 1f)
-
-                        morphMode == FloatingSheetMorphMode.PageOptions ||
-                            morphMode == FloatingSheetMorphMode.NewSearch ->
-                            (1f - metrics.originUrlCrossfadeOutAlpha).coerceIn(0f, 1f)
-
-                        else -> 1f
+                    alpha = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
+                        (1f - metrics.originPlusAlpha).coerceIn(0f, 1f)
+                    } else {
+                        (1f - metrics.originUrlCrossfadeOutAlpha).coerceIn(0f, 1f)
                     }
                 },
         )
@@ -219,9 +237,40 @@ internal fun MorphingSheetHeaderPill(
                 )
             }
         } else {
-            if (morphMode == FloatingSheetMorphMode.PageOptions ||
-                morphMode == FloatingSheetMorphMode.NewSearch
-            ) {
+            if (hasOriginHost) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = OriginSearchPillIconStartPadding,
+                            end = OriginSearchPillTextEndPadding,
+                        )
+                        .graphicsLayer {
+                            alpha = metricsProvider().originUrlCrossfadeOutAlpha
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OriginSearchPillIconTextGap),
+                ) {
+                    FaviconLeadingIcon(
+                        faviconUrl = originFaviconUrl,
+                        fallbackIcon = searchBarFallbackIcon(
+                            searchEngineId = originSearchEngineId,
+                            isSearchQuery = originIsSearchQuery,
+                        ),
+                        fallbackTint = searchBarFallbackTint(searchEngineId = originSearchEngineId),
+                        iconSize = OriginSearchPillLeadingIconSize,
+                    )
+                    Text(
+                        text = originHostText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = originHostColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
                 Text(
                     text = originHostText,
                     style = MaterialTheme.typography.bodyLarge,
@@ -232,7 +281,7 @@ internal fun MorphingSheetHeaderPill(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = OriginSearchPillTextStartPadding,
+                            start = OriginSearchPillPlaceholderStartPadding,
                             end = OriginSearchPillTextEndPadding,
                         )
                         .graphicsLayer {
