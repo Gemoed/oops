@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_OFFSET_X_DP
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_OFFSET_Y_DP
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_ROTATION_DEG
 import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
 import com.common.lore.core.designsystem.component.fluid.FluidBuoyancyState
 import android.graphics.RenderEffect as AndroidRenderEffect
@@ -42,7 +45,7 @@ half4 main(float2 fragCoord) {
     float2 uv = fragCoord / safeRes;
     float waveA = sin(uv.x * 7.5 + uv.y * 5.0 - uTime * 2.1);
     float waveB = cos(uv.y * 8.5 - uv.x * 4.5 + uTime * 1.7);
-    float amp = clamp(uDisturbance, 0.0, 1.0) * 2.6;
+    float amp = clamp(uDisturbance, 0.0, 1.0) * 3.8;
     float2 offset = (uFlow * 1.8 + float2(waveA, waveB) * 0.65) * amp;
     return content.eval(fragCoord + offset);
 }
@@ -116,9 +119,9 @@ internal fun resolveEmblemBuoyancySample(
         )
     }
     return EmblemBuoyancySample(
-        offsetXDp = buoyancyState.offsetXDp.coerceIn(-5f, 5f),
-        offsetYDp = buoyancyState.offsetYDp.coerceIn(-6f, 6f),
-        rotationDeg = buoyancyState.rotationDeg.coerceIn(-2.2f, 2.2f),
+        offsetXDp = buoyancyState.offsetXDp.coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_X_DP, FLUID_MAX_BUOYANCY_OFFSET_X_DP),
+        offsetYDp = buoyancyState.offsetYDp.coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_Y_DP, FLUID_MAX_BUOYANCY_OFFSET_Y_DP),
+        rotationDeg = buoyancyState.rotationDeg.coerceIn(-FLUID_MAX_BUOYANCY_ROTATION_DEG, FLUID_MAX_BUOYANCY_ROTATION_DEG),
         disturbance = buoyancyState.disturbance.coerceIn(0f, 1f),
     )
 }

@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -81,9 +82,11 @@ import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.lore.core.ui.LoreNoOpenTabsStage
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
+import com.common.lore.core.ui.rememberLoreChromeHaptics
+import com.common.lore.feature.tabs.impl.components.TAB_GATHER_ANCHOR_SCALE
 import com.common.lore.feature.tabs.impl.components.TabGatherGestureState
 import com.common.lore.feature.tabs.impl.components.TabPreviewCard
-import com.common.lore.feature.tabs.impl.components.TabsGatherClearAllHint
+import com.common.lore.feature.tabs.impl.components.TabsGatherClearAllHintOverlay
 import com.common.lore.feature.tabs.impl.components.directionalTabCardEnterExitModifier
 import com.common.lore.feature.tabs.impl.components.rememberTabGatherCoordinator
 import com.common.lore.feature.tabs.impl.components.rememberTabsFluidCouplingState
@@ -293,12 +296,31 @@ internal fun TabsSheetScreen(
                     }
                     val availableHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
                     val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
+                    val statusBarTopPx = with(density) { statusBarTopPadding.roundToPx() }
+                    val fallbackCardHeightPx = with(density) { (metrics.cardHeight + 34.dp).roundToPx() }
+                    var anchorCardHeightPx by remember { mutableIntStateOf(0) }
                     val selectedIndex = remember(displayTabs, activeTransitionTabId) {
                         displayTabs.indexOfFirst { it.id == activeTransitionTabId }
                             .takeIf { it >= 0 }
                             ?: displayTabs.lastIndex
                     }
                     val pagerState = rememberPagerState(initialPage = selectedIndex) { displayTabs.size }
+                    val chromeHaptics = rememberLoreChromeHaptics()
+                    val latestDisplayTabs by rememberUpdatedState(displayTabs)
+                    LaunchedEffect(pagerState, chromeHaptics) {
+                        var lastScrollTabId = latestDisplayTabs.getOrNull(pagerState.currentPage)?.id
+                        snapshotFlow {
+                            val currentId = latestDisplayTabs.getOrNull(pagerState.currentPage)?.id
+                            pagerState.isScrollInProgress to currentId
+                        }.collect { (isScrolling, currentId) ->
+                            if (currentId != null && currentId != lastScrollTabId) {
+                                if (isScrolling) {
+                                    chromeHaptics.performTabScrollTick()
+                                }
+                                lastScrollTabId = currentId
+                            }
+                        }
+                    }
                     LaunchedEffect(pagerState, fluidController, slotStridePx) {
                         if (fluidController == null || slotStridePx <= 0f) return@LaunchedEffect
                         snapshotFlow {
@@ -373,9 +395,10 @@ internal fun TabsSheetScreen(
                         val isPagerScrollingProvider = remember(pagerState) {
                             { pagerState.isScrollInProgress }
                         }
-                        val onCardClick = remember(tab.id, displayTabs) {
+                        val onCardClick = remember(tab.id, displayTabs, chromeHaptics) {
                             {
                                 if (gatherState is TabGatherGestureState.Resting) {
+                                    chromeHaptics.performTabExpandClick()
                                     frozenTabsDuringExit = displayTabs
                                     frozenSelectedTabIdDuringExit = tab.id
                                     onTabClick(tab.id)
@@ -453,7 +476,7 @@ internal fun TabsSheetScreen(
                                         0f
                                     }
                                     if (isAnchorCard) {
-                                        val s = lerp(restingScale, 1.07f, gp)
+                                        val s = lerp(restingScale, TAB_GATHER_ANCHOR_SCALE, gp)
                                         scaleX = s
                                         scaleY = s
                                         translationX = reflowShift
@@ -493,15 +516,20 @@ internal fun TabsSheetScreen(
                                 onGatherRelease = onCardGatherRelease,
                                 fluidController = fluidController,
                                 tabsFluidCoupling = tabsFluidCoupling,
+                                modifier = if (tab.id == activeAnchorId) {
+                                    Modifier.onSizeChanged { anchorCardHeightPx = it.height }
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                     }
 
-                    TabsGatherClearAllHint(
+                    TabsGatherClearAllHintOverlay(
                         visible = gatherState is TabGatherGestureState.Gathered,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp),
+                        statusBarTopPx = statusBarTopPx,
+                        anchorCardHeightPxProvider = { anchorCardHeightPx },
+                        fallbackCardHeightPx = fallbackCardHeightPx,
                     )
                 }
 

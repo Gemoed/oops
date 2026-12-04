@@ -59,6 +59,7 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.core.ui.TranslucentBackdropBlur
+import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
 import kotlinx.coroutines.flow.StateFlow
 
@@ -111,6 +112,7 @@ internal fun FloatingBrowserBottomBar(
     val innerButtonPx = with(density) { smallSize.width.roundToPx() }
     val innerInsetPx = ((mediumButtonPx - innerButtonPx) / 2).coerceAtLeast(0)
     val gapPx = with(density) { FloatingBarInterControlGap.roundToPx() }
+    val chromeHaptics = rememberLoreChromeHaptics()
 
     Layout(
         modifier = modifier
@@ -148,8 +150,10 @@ internal fun FloatingBrowserBottomBar(
                 settingsAlphaProvider = { morphSettingsAlpha(morphProgressProvider()) },
                 onClick = {
                     if (isTwoButtonMode) {
+                        chromeHaptics.performSecondaryActionClick()
                         onOpenSettings()
                     } else {
+                        chromeHaptics.performTabsSwitcherClick()
                         onOpenTabs()
                     }
                 },
@@ -169,7 +173,10 @@ internal fun FloatingBrowserBottomBar(
                 morphProgressProvider = morphProgressProvider,
                 activeSheetOriginProvider = activeSheetOriginProvider,
                 sheetMorphProgressProvider = sheetMorphProgressProvider,
-                onClick = onOpenNewTabSearch,
+                onClick = {
+                    chromeHaptics.performPrimaryPlusClick()
+                    onOpenNewTabSearch()
+                },
             )
         },
     ) { measurables, constraints ->
