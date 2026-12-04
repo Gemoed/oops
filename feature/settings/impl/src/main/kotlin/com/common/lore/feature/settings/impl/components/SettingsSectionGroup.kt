@@ -16,6 +16,10 @@
 package com.common.lore.feature.settings.impl.components
 
 import androidx.annotation.DrawableRes
+import androidx.collection.LongObjectMap
+import androidx.collection.MutableLongObjectMap
+import androidx.collection.emptyLongObjectMap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +32,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -36,11 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -59,23 +63,52 @@ import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.SettingsBadgeSeeds
 import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.dynamicColorScheme
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
-private val SettingsBadgeColorCache = ConcurrentHashMap<Pair<ULong, Boolean>, Pair<Color, Color>>()
+internal class SettingsBadgePalette(
+    val containerColor: Color,
+    val contentColor: Color,
+)
 
-private fun resolveOrComputeBadgeColors(
+private val LightBadgeCache =
+    AtomicReference<LongObjectMap<SettingsBadgePalette>>(emptyLongObjectMap())
+private val DarkBadgeCache =
+    AtomicReference<LongObjectMap<SettingsBadgePalette>>(emptyLongObjectMap())
+private val BadgeCacheLock = Any()
+
+private fun computeBadgePalette(
     seedColor: Color,
     isDark: Boolean,
-): Pair<Color, Color> {
-    val cacheKey = seedColor.value to isDark
-    return SettingsBadgeColorCache[cacheKey] ?: run {
-        val scheme = dynamicColorScheme(
-            seedColor = seedColor,
-            isDark = isDark,
-            style = PaletteStyle.Vibrant,
-        )
-        val pair = scheme.primaryContainer to if (isDark) scheme.onPrimary else scheme.onPrimaryContainer
-        SettingsBadgeColorCache.putIfAbsent(cacheKey, pair) ?: pair
+): SettingsBadgePalette {
+    val scheme = dynamicColorScheme(
+        seedColor = seedColor,
+        isDark = isDark,
+        style = PaletteStyle.Vibrant,
+    )
+    return SettingsBadgePalette(
+        containerColor = scheme.primary,
+        contentColor = scheme.onPrimary,
+    )
+}
+
+internal fun resolveOrComputeBadgeColors(
+    seedColor: Color,
+    isDark: Boolean,
+): SettingsBadgePalette {
+    val cacheRef = if (isDark) DarkBadgeCache else LightBadgeCache
+    val key = seedColor.value.toLong()
+    cacheRef.get()[key]?.let { return it }
+
+    return synchronized(BadgeCacheLock) {
+        val current = cacheRef.get()
+        current[key]?.let { return@synchronized it }
+        val palette = computeBadgePalette(seedColor = seedColor, isDark = isDark)
+        val updated = MutableLongObjectMap<SettingsBadgePalette>(current.size + 1).apply {
+            putAll(current)
+            put(key, palette)
+        }
+        cacheRef.set(updated)
+        palette
     }
 }
 
@@ -84,9 +117,34 @@ private fun resolveOrComputeBadgeColors(
  * thread so the initial Settings frame composes without palette generation jank.
  */
 fun prewarmSettingsBadgeColors() {
-    for (seed in SettingsBadgeSeeds.all) {
-        resolveOrComputeBadgeColors(seedColor = seed, isDark = false)
-        resolveOrComputeBadgeColors(seedColor = seed, isDark = true)
+    val seeds = SettingsBadgeSeeds.all
+    val lightMap = MutableLongObjectMap<SettingsBadgePalette>(seeds.size)
+    val darkMap = MutableLongObjectMap<SettingsBadgePalette>(seeds.size)
+    for (seed in seeds) {
+        val key = seed.value.toLong()
+        lightMap.put(key, computeBadgePalette(seedColor = seed, isDark = false))
+        darkMap.put(key, computeBadgePalette(seedColor = seed, isDark = true))
+    }
+    synchronized(BadgeCacheLock) {
+        val existingLight = LightBadgeCache.get()
+        if (!existingLight.isEmpty()) {
+            val mergedLight = MutableLongObjectMap<SettingsBadgePalette>(existingLight.size + seeds.size)
+            mergedLight.putAll(existingLight)
+            mergedLight.putAll(lightMap)
+            LightBadgeCache.set(mergedLight)
+        } else {
+            LightBadgeCache.set(lightMap)
+        }
+
+        val existingDark = DarkBadgeCache.get()
+        if (!existingDark.isEmpty()) {
+            val mergedDark = MutableLongObjectMap<SettingsBadgePalette>(existingDark.size + seeds.size)
+            mergedDark.putAll(existingDark)
+            mergedDark.putAll(darkMap)
+            DarkBadgeCache.set(mergedDark)
+        } else {
+            DarkBadgeCache.set(darkMap)
+        }
     }
 }
 
@@ -128,26 +186,29 @@ internal fun SettingsIconBadge(
     tint: Color? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val (resolvedContainerColor, resolvedContentColor) = if (seedColor != null) {
-        resolveOrComputeBadgeColors(seedColor = seedColor, isDark = isDark)
+    val resolvedContainerColor: Color
+    val resolvedContentColor: Color
+    if (seedColor != null) {
+        val palette = resolveOrComputeBadgeColors(seedColor = seedColor, isDark = isDark)
+        resolvedContainerColor = palette.containerColor
+        resolvedContentColor = palette.contentColor
     } else {
-        containerColor to contentColor
+        resolvedContainerColor = containerColor
+        resolvedContentColor = contentColor
     }
 
-    Surface(
-        modifier = modifier.size(40.dp),
-        shape = CircleShape,
-        color = resolvedContainerColor,
-        contentColor = resolvedContentColor,
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .background(color = resolvedContainerColor, shape = CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = contentDescription,
-                tint = tint ?: LocalContentColor.current,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = tint ?: resolvedContentColor,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
@@ -208,25 +269,27 @@ internal fun SettingsSubPageScaffold(
                 },
                 navigationIcon = {
                     if (!isRoot) {
-                        Box(modifier = Modifier.padding(start = 8.dp, end = 4.dp)) {
-                            FilledTonalIconButton(onClick = onNavigateBack) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.ChevronLeft),
-                                    contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
-                                )
-                            }
+                        FilledTonalIconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(LoreIcons.ChevronLeft),
+                                contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
+                            )
                         }
                     }
                 },
                 actions = {
                     if (isRoot) {
-                        Box(modifier = Modifier.padding(start = 4.dp, end = 8.dp)) {
-                            FilledTonalIconButton(onClick = onNavigateBack) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.Cross),
-                                    contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
-                                )
-                            }
+                        FilledTonalIconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(LoreIcons.Cross),
+                                contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
+                            )
                         }
                     }
                 },
@@ -247,7 +310,11 @@ internal fun SettingsSubPageScaffold(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun settingsSegmentedColors(): ListItemColors = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
 /**
@@ -278,5 +345,27 @@ internal fun settingsLazyListContentPadding(): PaddingValues {
         top = 12.dp,
         end = 16.dp,
         bottom = 32.dp + navBarBottom,
+    )
+}
+
+/**
+ * Lightweight vertically scrolling column for compact static Settings sub-pages, sharing
+ * [settingsLazyListContentPadding] and top-bar scaffold clearance without lazy virtualization overhead.
+ */
+@Composable
+internal fun SettingsScrollableColumn(
+    padding: PaddingValues,
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(20.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState())
+            .padding(settingsLazyListContentPadding()),
+        verticalArrangement = verticalArrangement,
+        content = content,
     )
 }

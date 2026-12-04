@@ -17,6 +17,8 @@ package com.common.lore.core.ui
 
 import android.graphics.RuntimeShader
 import android.os.Build
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -121,13 +123,42 @@ internal fun resolveEmblemBuoyancySample(
     )
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33EmblemRefraction {
+    @DoNotInline
+    fun createShader(): Any? = runCatching {
+        RuntimeShader(EMBLEM_LIQUID_REFRACTION_AGSL)
+    }.getOrNull()
+
+    @DoNotInline
+    fun applyEffect(
+        scope: GraphicsLayerScope,
+        shader: Any,
+        width: Float,
+        height: Float,
+        flowX: Float,
+        flowY: Float,
+        disturbance: Float,
+        elapsedSec: Float,
+    ) {
+        val runtimeShader = shader as RuntimeShader
+        runtimeShader.setFloatUniform("uResolution", width, height)
+        runtimeShader.setFloatUniform("uFlow", flowX, flowY)
+        runtimeShader.setFloatUniform("uDisturbance", disturbance)
+        runtimeShader.setFloatUniform("uTime", elapsedSec)
+        scope.renderEffect = AndroidRenderEffect
+            .createRuntimeShaderEffect(runtimeShader, "content")
+            .asComposeRenderEffect()
+    }
+}
+
 /**
  * Holds a compiled API 33+ AGSL [RuntimeShader] for optical liquid-glass refraction on
  * `InteractiveLoreEmblem` only, falling back to no-op on API 24-32, previews, or Reduced Motion.
  */
 @Stable
 internal class EmblemFluidEffectHolder(
-    private val refractionShader: RuntimeShader?,
+    private val refractionShader: Any?,
 ) {
     fun applyToGraphicsLayer(
         scope: GraphicsLayerScope,
@@ -152,13 +183,16 @@ internal class EmblemFluidEffectHolder(
                 size.height > 0f &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             ) {
-                shader.setFloatUniform("uResolution", size.width, size.height)
-                shader.setFloatUniform("uFlow", buoyancyState.flowX, buoyancyState.flowY)
-                shader.setFloatUniform("uDisturbance", sample.disturbance)
-                shader.setFloatUniform("uTime", buoyancyState.elapsedSec)
-                renderEffect = AndroidRenderEffect
-                    .createRuntimeShaderEffect(shader, "content")
-                    .asComposeRenderEffect()
+                Api33EmblemRefraction.applyEffect(
+                    scope = this,
+                    shader = shader,
+                    width = size.width,
+                    height = size.height,
+                    flowX = buoyancyState.flowX,
+                    flowY = buoyancyState.flowY,
+                    disturbance = sample.disturbance,
+                    elapsedSec = buoyancyState.elapsedSec,
+                )
             } else {
                 renderEffect = null
             }
@@ -178,7 +212,7 @@ internal fun rememberEmblemFluidEffectHolder(
             fluidController != null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
-            runCatching { RuntimeShader(EMBLEM_LIQUID_REFRACTION_AGSL) }.getOrNull()
+            Api33EmblemRefraction.createShader()
         } else {
             null
         }

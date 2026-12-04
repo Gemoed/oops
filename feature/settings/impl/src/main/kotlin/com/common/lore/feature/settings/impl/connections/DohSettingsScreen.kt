@@ -17,10 +17,7 @@ package com.common.lore.feature.settings.impl.connections
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
@@ -47,13 +44,20 @@ import com.common.lore.core.domain.DohUrlValidator
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.DohProviderId
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.descRes
 import com.common.lore.feature.settings.impl.labelRes
+
+private val DOH_LEVELS = listOf(
+    DohProtectionLevel.DEFAULT,
+    DohProtectionLevel.INCREASED,
+    DohProtectionLevel.MAX,
+    DohProtectionLevel.OFF,
+)
 
 @Composable
 internal fun DohSettingsRoute(
@@ -91,88 +95,72 @@ internal fun DohSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         val providerEnabled = slice.dohProtectionLevel != DohProtectionLevel.OFF
-        val levels = listOf(
-            DohProtectionLevel.DEFAULT,
-            DohProtectionLevel.INCREASED,
-            DohProtectionLevel.MAX,
-            DohProtectionLevel.OFF,
-        )
         val providers = DohProviderId.entries
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "group-doh-level") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_doh_protection_section),
-                ) {
-                    levels.forEachIndexed { index, level ->
-                        val selected = slice.dohProtectionLevel == level
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectProtectionLevel(level) },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = levels.size),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                RadioButton(
-                                    selected = selected,
-                                    onClick = null,
-                                )
-                            },
-                            supportingContent = {
-                                Text(text = stringResource(level.descRes()))
-                            },
-                        ) {
-                            Text(text = stringResource(level.labelRes()))
-                        }
+        SettingsScrollableColumn(padding = padding) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_doh_protection_section),
+            ) {
+                DOH_LEVELS.forEachIndexed { index, level ->
+                    val selected = slice.dohProtectionLevel == level
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectProtectionLevel(level) },
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = DOH_LEVELS.size),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(level.descRes()))
+                        },
+                    ) {
+                        Text(text = stringResource(level.labelRes()))
                     }
                 }
             }
 
-            item(key = "group-doh-provider") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_doh_provider_section),
-                ) {
-                    providers.forEachIndexed { index, provider ->
-                        val selected = slice.dohProviderId == provider
-                        val subtitle = when (provider) {
-                            DohProviderId.CUSTOM -> slice.dohCustomProviderUrl.ifBlank { null }
-                            else -> provider.defaultUri
-                        }
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = {
-                                if (provider == DohProviderId.CUSTOM) {
-                                    showCustomDialog = true
-                                } else {
-                                    onSelectProvider(provider, "")
-                                }
-                            },
-                            enabled = providerEnabled,
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = providers.size,
-                            ),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                RadioButton(
-                                    selected = selected,
-                                    onClick = null,
-                                    enabled = providerEnabled,
-                                )
-                            },
-                            supportingContent = subtitle?.let { text ->
-                                { Text(text = text) }
-                            },
-                        ) {
-                            Text(text = stringResource(provider.labelRes()))
-                        }
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_doh_provider_section),
+            ) {
+                providers.forEachIndexed { index, provider ->
+                    val selected = slice.dohProviderId == provider
+                    val subtitle = when (provider) {
+                        DohProviderId.CUSTOM -> slice.dohCustomProviderUrl.ifBlank { null }
+                        else -> provider.defaultUri
+                    }
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = {
+                            if (provider == DohProviderId.CUSTOM) {
+                                showCustomDialog = true
+                            } else {
+                                onSelectProvider(provider, "")
+                            }
+                        },
+                        enabled = providerEnabled,
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = providers.size,
+                        ),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                                enabled = providerEnabled,
+                            )
+                        },
+                        supportingContent = subtitle?.let { text ->
+                            { Text(text = text) }
+                        },
+                    ) {
+                        Text(text = stringResource(provider.labelRes()))
                     }
                 }
             }
@@ -197,8 +185,8 @@ private fun CustomDohProviderDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var urlInput by remember { mutableStateOf(initialUrl) }
-    var hasError by remember { mutableStateOf(false) }
+    var urlInput by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var hasError by remember(initialUrl) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

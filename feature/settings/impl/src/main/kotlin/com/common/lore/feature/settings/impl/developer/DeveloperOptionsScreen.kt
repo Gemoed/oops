@@ -22,10 +22,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,10 +52,10 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.Dispatchers
@@ -95,19 +93,23 @@ internal fun DeveloperOptionsRoute(
     val scope = rememberCoroutineScope()
     val successMsg = stringResource(R.string.feature_settings_impl_install_extension_success)
     val invalidFileMsg = stringResource(R.string.feature_settings_impl_install_extension_invalid_file)
+    val currentOnShowSnackbar by rememberUpdatedState(onShowSnackbar)
+    val currentSuccessMsg by rememberUpdatedState(successMsg)
+    val currentInvalidFileMsg by rememberUpdatedState(invalidFileMsg)
+    val currentContext by rememberUpdatedState(context)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is DeveloperOptionsEvent.ShowExtensionInstallResult) {
                 val message = if (event.success) {
-                    successMsg
+                    currentSuccessMsg
                 } else {
-                    context.getString(
+                    currentContext.getString(
                         R.string.feature_settings_impl_install_extension_error,
                         event.errorMessage.orEmpty().ifBlank { "Unknown error" },
                     )
                 }
-                onShowSnackbar(message, null)
+                currentOnShowSnackbar(message, null)
             }
         }
     }
@@ -118,12 +120,12 @@ internal fun DeveloperOptionsRoute(
         if (uri != null) {
             scope.launch {
                 val isSupported = withContext(Dispatchers.IO) {
-                    isSupportedExtensionFile(context, uri)
+                    isSupportedExtensionFile(currentContext, uri)
                 }
                 if (isSupported) {
                     viewModel.onInstallExtensionFromUri(uri.toString())
                 } else {
-                    onShowSnackbar(invalidFileMsg, null)
+                    currentOnShowSnackbar(currentInvalidFileMsg, null)
                 }
             }
         }
@@ -179,101 +181,91 @@ internal fun DeveloperOptionsScreen(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "developer-options-toggle") {
-                SegmentedListItem(
-                    onClick = { onToggleDeveloperOptions(!slice.developerOptionsEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = settingsPrimarySegmentedColors(),
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(
-                            text = stringResource(
-                                R.string.feature_settings_impl_developer_options_subtitle,
-                            ),
-                        )
-                    },
-                    trailingContent = {
-                        SettingsSwitch(
-                            checked = slice.developerOptionsEnabled,
-                            onCheckedChange = onToggleDeveloperOptions,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_developer_options))
-                }
+        SettingsScrollableColumn(padding = padding) {
+            SegmentedListItem(
+                onClick = { onToggleDeveloperOptions(!slice.developerOptionsEnabled) },
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = settingsPrimarySegmentedColors(),
+                contentPadding = SettingsSegmentedContentPadding,
+                supportingContent = {
+                    Text(
+                        text = stringResource(
+                            R.string.feature_settings_impl_developer_options_subtitle,
+                        ),
+                    )
+                },
+                trailingContent = {
+                    SettingsSwitch(
+                        checked = slice.developerOptionsEnabled,
+                        onCheckedChange = onToggleDeveloperOptions,
+                    )
+                },
+            ) {
+                Text(text = stringResource(R.string.feature_settings_impl_developer_options))
             }
 
             if (slice.developerOptionsEnabled) {
-                item(key = "developer-extension-actions") {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    SegmentedListItem(
+                        onClick = onPickExtensionPackage,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.Puzzle),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = stringResource(
+                                    R.string.feature_settings_impl_install_extension_from_file_subtitle,
+                                ),
+                            )
+                        },
                     ) {
-                        SegmentedListItem(
-                            onClick = onPickExtensionPackage,
-                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(LoreIcons.Puzzle),
-                                    contentDescription = null,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(
-                                        R.string.feature_settings_impl_install_extension_from_file_subtitle,
-                                    ),
-                                )
-                            },
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_install_extension_from_file,
-                                ),
-                            )
-                        }
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_install_extension_from_file,
+                            ),
+                        )
+                    }
 
-                        val collectionSubtitle = if (isCustomAmoCollectionActive) {
-                            stringResource(
-                                R.string.feature_settings_impl_custom_amo_collection_active,
-                                slice.customAmoUser,
-                                slice.customAmoCollection,
-                            )
-                        } else {
-                            stringResource(
-                                R.string.feature_settings_impl_custom_amo_collection_subtitle,
-                            )
-                        }
+                    val collectionSubtitle = if (isCustomAmoCollectionActive) {
+                        stringResource(
+                            R.string.feature_settings_impl_custom_amo_collection_active,
+                            slice.customAmoUser,
+                            slice.customAmoCollection,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.feature_settings_impl_custom_amo_collection_subtitle,
+                        )
+                    }
 
-                        SegmentedListItem(
-                            onClick = { showCollectionDialog = true },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(LoreIcons.ServerFilled),
-                                    contentDescription = null,
-                                )
-                            },
-                            supportingContent = {
-                                Text(text = collectionSubtitle)
-                            },
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_custom_amo_collection,
-                                ),
+                    SegmentedListItem(
+                        onClick = { showCollectionDialog = true },
+                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(LoreIcons.ServerFilled),
+                                contentDescription = null,
                             )
-                        }
+                        },
+                        supportingContent = {
+                            Text(text = collectionSubtitle)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_custom_amo_collection,
+                            ),
+                        )
                     }
                 }
             }
@@ -289,8 +281,8 @@ private fun CustomCollectionDialog(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var user by remember { mutableStateOf(initialUser) }
-    var collection by remember { mutableStateOf(initialCollection) }
+    var user by remember(initialUser, initialCollection) { mutableStateOf(initialUser) }
+    var collection by remember(initialUser, initialCollection) { mutableStateOf(initialCollection) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

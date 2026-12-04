@@ -15,16 +15,19 @@
  */
 package com.common.lore.feature.settings.impl.root
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -43,23 +46,26 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberContainedSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.ui.BrowserExitEasing
+import com.common.lore.core.ui.BrowserStandardEasing
+import com.common.lore.core.ui.LoreEmptyStatePlaceholder
+import com.common.lore.core.ui.LoreEmptyStateShape
 import com.common.lore.feature.settings.impl.R
-import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
@@ -75,25 +81,32 @@ internal fun SettingsSearchBarWithOverlay(
     textFieldState: TextFieldState = rememberTextFieldState(),
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val coroutineScope = rememberCoroutineScope()
     val searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
     val availability = remember(supportsDynamicColor) {
         SettingsAvailabilityContext(supportsDynamicColor = supportsDynamicColor)
     }
-    val hasQuery by remember(textFieldState) {
-        derivedStateOf { textFieldState.text.isNotEmpty() }
+    val preparedIndex = remember(availability, configuration, context) {
+        SettingsSearchIndex.prepare(
+            availability = availability,
+            resolveString = context::getString,
+        )
     }
-    val searchUiState by remember(textFieldState, availability, context) {
+    val hasQuery by remember(textFieldState) {
+        computedStateOf { textFieldState.text.isNotEmpty() }
+    }
+    val searchUiState by remember(textFieldState, preparedIndex) {
         derivedStateOf {
             SettingsSearchIndex.search(
                 query = textFieldState.text.toString(),
-                availability = availability,
-                resolveString = context::getString,
+                preparedIndex = preparedIndex,
             )
         }
     }
 
     val inputField: @Composable () -> Unit = {
+        val isExpanded = searchBarState.currentValue == SearchBarValue.Expanded
         SearchBarDefaults.InputField(
             textFieldState = textFieldState,
             searchBarState = searchBarState,
@@ -114,7 +127,7 @@ internal fun SettingsSearchBarWithOverlay(
             placeholder = {
                 Text(
                     text = stringResource(
-                        if (searchBarState.currentValue == SearchBarValue.Expanded) {
+                        if (isExpanded) {
                             R.string.feature_settings_impl_search_empty_prompt
                         } else {
                             R.string.feature_settings_impl_search_bar_placeholder
@@ -123,12 +136,12 @@ internal fun SettingsSearchBarWithOverlay(
                 )
             },
             leadingIcon = {
-                if (searchBarState.currentValue == SearchBarValue.Expanded) {
+                if (isExpanded) {
                     IconButton(
                         onClick = {
+                            textFieldState.clearText()
                             coroutineScope.launch {
                                 searchBarState.animateToCollapsed()
-                                textFieldState.clearText()
                             }
                         },
                     ) {
@@ -144,11 +157,11 @@ internal fun SettingsSearchBarWithOverlay(
                     )
                 }
             },
-            trailingIcon = if (searchBarState.currentValue == SearchBarValue.Expanded && hasQuery) {
+            trailingIcon = if (isExpanded && hasQuery) {
                 {
                     IconButton(onClick = { textFieldState.clearText() }) {
                         Icon(
-                            painter = painterResource(LoreIcons.Cross),
+                            painter = painterResource(LoreIcons.CircleX),
                             contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                         )
                     }
@@ -192,80 +205,79 @@ internal fun SettingsSearchResultsContent(
     onSelectEntry: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when (searchUiState) {
-        SettingsSearchUiState.EmptyPrompt -> {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(LoreIcons.MagnifyingGlass),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.feature_settings_impl_search_empty_prompt),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+    AnimatedContent(
+        targetState = searchUiState,
+        contentKey = { state ->
+            when (state) {
+                SettingsSearchUiState.EmptyPrompt -> "empty_prompt"
+                SettingsSearchUiState.NoResults -> "no_results"
+                is SettingsSearchUiState.Results -> "results"
             }
-        }
-
-        SettingsSearchUiState.NoResults -> {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.feature_settings_impl_search_no_results),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = stringResource(R.string.feature_settings_impl_search_no_results_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+        },
+        transitionSpec = {
+            fadeIn(
+                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+            ) togetherWith fadeOut(
+                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+            )
+        },
+        label = "SettingsSearchResultsTransition",
+        modifier = modifier.fillMaxSize(),
+    ) { state ->
+        when (state) {
+            SettingsSearchUiState.EmptyPrompt -> {
+                LoreEmptyStatePlaceholder(
+                    iconRes = LoreIcons.SearchMenuFilled,
+                    title = stringResource(R.string.feature_settings_impl_search_empty_prompt),
+                    subtitle = stringResource(R.string.feature_settings_impl_search_empty_prompt_subtitle),
+                    badgeShape = LoreEmptyStateShape.Clover,
+                    modifier = Modifier.imePadding(),
+                )
             }
-        }
 
-        is SettingsSearchUiState.Results -> {
-            val itemColors = settingsSegmentedColors()
-            LazyColumn(
-                modifier = modifier
-                    .fillMaxSize()
-                    .imePadding(),
-                contentPadding = settingsLazyListContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                items(
-                    items = searchUiState.groups,
-                    key = { it.section.name },
-                ) { group ->
-                    SettingsSectionGroup(
-                        title = stringResource(group.sectionTitleRes),
-                    ) {
-                        group.items.forEachIndexed { index, entry ->
+            SettingsSearchUiState.NoResults -> {
+                LoreEmptyStatePlaceholder(
+                    iconRes = LoreIcons.PageCrossFilled,
+                    title = stringResource(R.string.feature_settings_impl_search_no_results),
+                    subtitle = stringResource(R.string.feature_settings_impl_search_no_results_subtitle),
+                    badgeShape = LoreEmptyStateShape.Scalloped,
+                    modifier = Modifier.imePadding(),
+                )
+            }
+
+            is SettingsSearchUiState.Results -> {
+                val itemColors = settingsSegmentedColors()
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
+                    contentPadding = settingsLazyListContentPadding(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    state.groups.forEachIndexed { groupIndex, group ->
+                        item(
+                            key = "header-${group.section.name}",
+                            contentType = "section_header",
+                        ) {
+                            Text(
+                                text = stringResource(group.sectionTitleRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .animateItem()
+                                    .padding(
+                                        start = 4.dp,
+                                        end = 4.dp,
+                                        top = if (groupIndex == 0) 8.dp else 20.dp,
+                                        bottom = 8.dp,
+                                    ),
+                            )
+                        }
+                        itemsIndexed(
+                            items = group.items,
+                            key = { _, entry -> entry.id },
+                            contentType = { _, _ -> "search_result" },
+                        ) { index, entry ->
                             SegmentedListItem(
                                 onClick = { onSelectEntry(entry) },
                                 shapes = ListItemDefaults.segmentedShapes(
@@ -277,6 +289,7 @@ internal fun SettingsSearchResultsContent(
                                 supportingContent = entry.subtitleRes?.let { subtitleId ->
                                     { Text(text = stringResource(subtitleId)) }
                                 },
+                                modifier = Modifier.animateItem(),
                             ) {
                                 Text(text = stringResource(entry.titleRes))
                             }
@@ -329,6 +342,76 @@ private fun SettingsSearchResultsPreview() {
             SettingsSearchResultsContent(
                 searchUiState = SettingsSearchUiState.Results(groups = listOf(sampleGroup)),
                 onSelectEntry = {},
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun SettingsSearchBarCollapsedPreview() {
+    LoreTheme {
+        LoreBackground {
+            Box(modifier = Modifier.padding(16.dp)) {
+                SettingsSearchBarWithOverlay(
+                    supportsDynamicColor = true,
+                    onSearchAction = {},
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun SettingsSearchBarExpandedEmptyPreview() {
+    LoreTheme {
+        LoreBackground {
+            SettingsSearchBarWithOverlay(
+                supportsDynamicColor = true,
+                onSearchAction = {},
+                searchBarState = rememberContainedSearchBarState(
+                    initialValue = SearchBarValue.Expanded,
+                ),
+                textFieldState = rememberTextFieldState(initialText = ""),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun SettingsSearchBarExpandedResultsPreview() {
+    LoreTheme {
+        LoreBackground {
+            SettingsSearchBarWithOverlay(
+                supportsDynamicColor = true,
+                onSearchAction = {},
+                searchBarState = rememberContainedSearchBarState(
+                    initialValue = SearchBarValue.Expanded,
+                ),
+                textFieldState = rememberTextFieldState(initialText = "dns"),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun SettingsSearchBarExpandedNoResultsPreview() {
+    LoreTheme {
+        LoreBackground {
+            SettingsSearchBarWithOverlay(
+                supportsDynamicColor = true,
+                onSearchAction = {},
+                searchBarState = rememberContainedSearchBarState(
+                    initialValue = SearchBarValue.Expanded,
+                ),
+                textFieldState = rememberTextFieldState(initialText = "zzzz"),
             )
         }
     }

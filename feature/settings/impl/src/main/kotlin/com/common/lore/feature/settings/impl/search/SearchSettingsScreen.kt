@@ -15,10 +15,6 @@
  */
 package com.common.lore.feature.settings.impl.search
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
@@ -27,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
@@ -35,11 +30,11 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.presetLabelRes
 
@@ -89,106 +84,94 @@ internal fun SearchSettingsScreen(
             stringResource(slice.searchEngineId.presetLabelRes())
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-search-engines") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_search_subsection_engine),
+        SettingsScrollableColumn(padding = padding) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_search_subsection_engine),
+            ) {
+                SegmentedListItem(
+                    onClick = onNavigateToSearchEngine,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(text = activeEngineLabel)
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = onNavigateToSearchEngine,
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(text = activeEngineLabel)
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_default_search_engine))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_default_search_engine))
                 }
             }
 
-            item(key = "segment-suggestions") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_search_subsection_suggestions),
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_search_subsection_suggestions),
+            ) {
+                SegmentedListItem(
+                    onClick = { onToggleShowSearchSuggestions(!slice.showSearchSuggestions) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_show_search_suggestions_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.showSearchSuggestions,
+                            onCheckedChange = onToggleShowSearchSuggestions,
+                        )
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = { onToggleShowSearchSuggestions(!slice.showSearchSuggestions) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_show_search_suggestions_subtitle,
-                                ),
-                            )
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.showSearchSuggestions,
-                                onCheckedChange = onToggleShowSearchSuggestions,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_show_search_suggestions))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_show_search_suggestions))
+                }
 
-                    SegmentedListItem(
-                        onClick = { onToggleShowRecentSearches(!slice.showRecentSearches) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_show_recent_searches_subtitle,
-                                ),
-                            )
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.showRecentSearches,
-                                onCheckedChange = onToggleShowRecentSearches,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_show_recent_searches))
-                    }
+                SegmentedListItem(
+                    onClick = { onToggleShowRecentSearches(!slice.showRecentSearches) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_show_recent_searches_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.showRecentSearches,
+                            onCheckedChange = onToggleShowRecentSearches,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_show_recent_searches))
                 }
             }
 
-            item(key = "segment-search-shortcuts") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_search_subsection_shortcuts),
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_search_subsection_shortcuts),
+            ) {
+                SegmentedListItem(
+                    onClick = { onToggleBangsEnabled(!slice.bangsEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_enable_bangs_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.bangsEnabled,
+                            onCheckedChange = onToggleBangsEnabled,
+                        )
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = { onToggleBangsEnabled(!slice.bangsEnabled) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_enable_bangs_subtitle,
-                                ),
-                            )
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.bangsEnabled,
-                                onCheckedChange = onToggleBangsEnabled,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_enable_bangs))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_enable_bangs))
                 }
             }
         }

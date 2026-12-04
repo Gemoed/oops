@@ -73,21 +73,21 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_search_title,
         subtitleRes = R.string.feature_settings_impl_root_search_subtitle,
-        iconRes = LoreIcons.MagnifyingGlass,
+        iconRes = LoreIcons.MagnifyingGlassFilled,
         seedColor = SettingsBadgeSeeds.Search,
         navKey = SearchSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_address_bar_title,
         subtitleRes = R.string.feature_settings_impl_root_address_bar_subtitle,
-        iconRes = LoreIcons.SearchIntelligence,
+        iconRes = LoreIcons.InputFormFilled,
         seedColor = SettingsBadgeSeeds.AddressBar,
         navKey = AddressBarSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_appearance_title,
         subtitleRes = R.string.feature_settings_impl_root_appearance_subtitle,
-        iconRes = LoreIcons.PaintBrushFilled,
+        iconRes = LoreIcons.ColorPaletteFilled,
         seedColor = SettingsBadgeSeeds.Appearance,
         navKey = AppearanceSettingsNavKey,
     ),
@@ -101,14 +101,14 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_connections_title,
         subtitleRes = R.string.feature_settings_impl_root_connections_subtitle,
-        iconRes = LoreIcons.LockFilled,
+        iconRes = LoreIcons.LockRoundFilled,
         seedColor = SettingsBadgeSeeds.SecureConnections,
         navKey = SecureConnectionsSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_websites_title,
         subtitleRes = R.string.feature_settings_impl_root_websites_subtitle,
-        iconRes = LoreIcons.SettingsSliderHorFilled,
+        iconRes = LoreIcons.GlobeFilled,
         seedColor = SettingsBadgeSeeds.Websites,
         navKey = WebsitesSettingsNavKey,
     ),
@@ -125,7 +125,7 @@ private val UTILITY_SETTINGS_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_advanced_title,
         subtitleRes = R.string.feature_settings_impl_root_advanced_subtitle,
-        iconRes = LoreIcons.SettingsGearFilled,
+        iconRes = LoreIcons.CodeFilled,
         seedColor = SettingsBadgeSeeds.Advanced,
         navKey = DeveloperOptionsSettingsNavKey,
     ),
@@ -198,7 +198,7 @@ internal fun SettingsScreen(
             contentPadding = settingsLazyListContentPadding(),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item(key = "item-settings-search") {
+            item(key = "item-settings-search", contentType = "search_bar") {
                 SettingsSearchBarWithOverlay(
                     supportsDynamicColor = uiState.supportsDynamicColor,
                     onSearchAction = { action ->
@@ -210,7 +210,7 @@ internal fun SettingsScreen(
                 )
             }
 
-            item(key = "item-default-browser") {
+            item(key = "item-default-browser", contentType = "default_browser") {
                 SegmentedListItem(
                     onClick = onRequestDefaultBrowser,
                     shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
@@ -218,7 +218,7 @@ internal fun SettingsScreen(
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
                         SettingsIconBadge(
-                            iconRes = LoreIcons.Window,
+                            iconRes = LoreIcons.PhoneFilled,
                             seedColor = SettingsBadgeSeeds.DefaultBrowser,
                         )
                     },
@@ -257,14 +257,14 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "group-everyday-settings") {
+            item(key = "group-everyday-settings", contentType = "destination_group") {
                 RootDestinationGroup(
                     destinations = EVERYDAY_SETTINGS_DESTINATIONS,
                     onNavigateTo = onNavigateTo,
                 )
             }
 
-            item(key = "group-advanced-about") {
+            item(key = "group-advanced-about", contentType = "destination_group") {
                 RootDestinationGroup(
                     destinations = UTILITY_SETTINGS_DESTINATIONS,
                     onNavigateTo = onNavigateTo,

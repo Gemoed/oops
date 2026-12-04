@@ -15,6 +15,7 @@
  */
 package com.common.lore.feature.settings.impl
 
+import android.content.Context
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
@@ -24,8 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -102,9 +101,10 @@ internal fun appearanceSummary(
 }
 
 @Composable
-internal fun adaptiveIconPainterResource(@DrawableRes id: Int): Painter {
-    val context = LocalContext.current
-    val fallback = painterResource(com.common.lore.core.designsystem.R.drawable.ic_launcher_preview)
+internal fun adaptiveIconPainterResource(
+    context: Context,
+    @DrawableRes id: Int,
+): Painter? {
     val asyncPainter by produceState<Painter?>(initialValue = null, id, context) {
         value = withContext(Dispatchers.IO) {
             val drawable = ResourcesCompat.getDrawable(context.resources, id, context.theme)
@@ -115,5 +115,5 @@ internal fun adaptiveIconPainterResource(@DrawableRes id: Int): Painter {
             }
         }
     }
-    return asyncPainter ?: fallback
+    return asyncPainter
 }

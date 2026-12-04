@@ -17,9 +17,6 @@ package com.common.lore.feature.settings.impl.websites
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -31,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -40,11 +36,18 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.AutoplayPolicy
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.labelRes
+
+private val AUTOPLAY_POLICIES = listOf(
+    AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO,
+    AutoplayPolicy.BLOCK_ON_CELLULAR,
+    AutoplayPolicy.ALLOW_AUDIO_ONLY,
+    AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO,
+)
 
 @Composable
 internal fun SiteAutoplaySettingsRoute(
@@ -77,54 +80,41 @@ internal fun SiteAutoplaySettingsScreen(
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
-        val policies = listOf(
-            AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO,
-            AutoplayPolicy.BLOCK_ON_CELLULAR,
-            AutoplayPolicy.ALLOW_AUDIO_ONLY,
-            AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO,
-        )
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-        ) {
-            item(key = "segment-autoplay-policies") {
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    policies.forEachIndexed { index, policy ->
-                        val selected = selectedPolicy == policy
-                        val iconRes = when (policy) {
-                            AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> LoreIcons.PlayCircleFilled
-                            AutoplayPolicy.BLOCK_ON_CELLULAR -> LoreIcons.PlayCircleHintHalfFilled
-                            AutoplayPolicy.ALLOW_AUDIO_ONLY -> LoreIcons.VolumeFullFilled
-                            AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> LoreIcons.MuteFilled
-                        }
-                        val supportingRes = policy.supportingDescRes()
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectAutoplayPolicy(policy) },
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = policies.size,
-                            ),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = null,
-                                )
-                            },
-                            supportingContent = supportingRes?.let { resId ->
-                                { Text(text = stringResource(resId)) }
-                            },
-                            trailingContent = {
-                                RadioButton(selected = selected, onClick = null)
-                            },
-                        ) {
-                            Text(text = stringResource(policy.labelRes()))
-                        }
+        SettingsScrollableColumn(padding = padding) {
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                AUTOPLAY_POLICIES.forEachIndexed { index, policy ->
+                    val selected = selectedPolicy == policy
+                    val iconRes = when (policy) {
+                        AutoplayPolicy.ALLOW_AUDIO_AND_VIDEO -> LoreIcons.PlayCircleFilled
+                        AutoplayPolicy.BLOCK_ON_CELLULAR -> LoreIcons.PlayCircleHintHalfFilled
+                        AutoplayPolicy.ALLOW_AUDIO_ONLY -> LoreIcons.VolumeFullFilled
+                        AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> LoreIcons.MuteFilled
+                    }
+                    val supportingRes = policy.supportingDescRes()
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectAutoplayPolicy(policy) },
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = AUTOPLAY_POLICIES.size,
+                        ),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = supportingRes?.let { resId ->
+                            { Text(text = stringResource(resId)) }
+                        },
+                        trailingContent = {
+                            RadioButton(selected = selected, onClick = null)
+                        },
+                    ) {
+                        Text(text = stringResource(policy.labelRes()))
                     }
                 }
             }

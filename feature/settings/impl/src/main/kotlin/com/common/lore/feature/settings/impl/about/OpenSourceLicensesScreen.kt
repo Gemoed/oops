@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -63,7 +63,7 @@ internal fun OpenSourceLicensesRoute(
     modifier: Modifier = Modifier,
     viewModel: OpenSourceLicensesViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(aboutLibrariesResId, viewModel) {
+    SideEffect(aboutLibrariesResId, viewModel) {
         viewModel.load(aboutLibrariesResId)
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +130,7 @@ internal fun OpenSourceLicensesScreen(
                     itemsIndexed(
                         items = libraries,
                         key = { _, item -> item.uniqueId },
+                        contentType = { _, _ -> "license_item" },
                     ) { index, item ->
                         SegmentedListItem(
                             onClick = { onOpenLibrary(item.uniqueId) },

@@ -20,9 +20,6 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -35,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -51,9 +47,9 @@ import com.common.lore.feature.settings.impl.androidSettingsTextRes
 import com.common.lore.feature.settings.impl.availablePolicies
 import com.common.lore.feature.settings.impl.blockedDescRes
 import com.common.lore.feature.settings.impl.blockedTitleRes
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.iconFor
 import com.common.lore.feature.settings.impl.labelRes
@@ -101,84 +97,74 @@ internal fun SitePermissionDetailScreen(
         val policies = permission.availablePolicies()
         val androidSettingsTextRes = permission.androidSettingsTextRes()
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-permission-policies") {
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    policies.forEachIndexed { index, policy ->
-                        val selected = currentPolicy == policy
-                        val iconRes = permission.iconFor(policy)
-                        val titleRes = when (policy) {
-                            GlobalPermissionPolicy.ASK_TO_ALLOW -> permission.allowTitleRes()
-                            GlobalPermissionPolicy.BLOCKED -> permission.blockedTitleRes()
-                            GlobalPermissionPolicy.ALLOWED -> R.string.feature_settings_impl_site_drm_allowed
-                        }
-                        val supportingTextRes = when (policy) {
-                            GlobalPermissionPolicy.ASK_TO_ALLOW -> R.string.feature_settings_impl_site_recommended
-                            GlobalPermissionPolicy.BLOCKED -> permission.blockedDescRes()
-                            GlobalPermissionPolicy.ALLOWED -> null
-                        }
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectPolicy(policy) },
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = policies.size,
-                            ),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = null,
-                                )
-                            },
-                            supportingContent = supportingTextRes?.let { resId ->
-                                { Text(text = stringResource(resId)) }
-                            },
-                            trailingContent = {
-                                RadioButton(selected = selected, onClick = null)
-                            },
-                        ) {
-                            Text(text = stringResource(titleRes))
-                        }
+        SettingsScrollableColumn(padding = padding) {
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                policies.forEachIndexed { index, policy ->
+                    val selected = currentPolicy == policy
+                    val iconRes = permission.iconFor(policy)
+                    val titleRes = when (policy) {
+                        GlobalPermissionPolicy.ASK_TO_ALLOW -> permission.allowTitleRes()
+                        GlobalPermissionPolicy.BLOCKED -> permission.blockedTitleRes()
+                        GlobalPermissionPolicy.ALLOWED -> R.string.feature_settings_impl_site_drm_allowed
+                    }
+                    val supportingTextRes = when (policy) {
+                        GlobalPermissionPolicy.ASK_TO_ALLOW -> R.string.feature_settings_impl_site_recommended
+                        GlobalPermissionPolicy.BLOCKED -> permission.blockedDescRes()
+                        GlobalPermissionPolicy.ALLOWED -> null
+                    }
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectPolicy(policy) },
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = policies.size,
+                        ),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                            )
+                        },
+                        supportingContent = supportingTextRes?.let { resId ->
+                            { Text(text = stringResource(resId)) }
+                        },
+                        trailingContent = {
+                            RadioButton(selected = selected, onClick = null)
+                        },
+                    ) {
+                        Text(text = stringResource(titleRes))
                     }
                 }
             }
 
             if (androidSettingsTextRes != null) {
-                item(key = "segment-android-settings") {
-                    SegmentedListItem(
-                        onClick = {
-                            val intent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null),
-                            )
-                            context.startActivity(intent)
-                        },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.CircleInfoFilled),
-                                contentDescription = null,
-                            )
-                        },
-                        trailingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.SquareArrowTopRight),
-                                contentDescription = null,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(androidSettingsTextRes))
-                    }
+                SegmentedListItem(
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null),
+                        )
+                        context.startActivity(intent)
+                    },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.CircleInfoFilled),
+                            contentDescription = null,
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.SquareArrowTopRight),
+                            contentDescription = null,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(androidSettingsTextRes))
                 }
             }
         }

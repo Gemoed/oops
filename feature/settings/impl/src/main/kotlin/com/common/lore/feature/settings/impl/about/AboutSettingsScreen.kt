@@ -22,10 +22,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -47,10 +43,10 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,104 +166,92 @@ internal fun AboutSettingsScreen(
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-support") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_about_support_section),
+        SettingsScrollableColumn(padding = padding) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_about_support_section),
+            ) {
+                SegmentedListItem(
+                    onClick = onContactTeam,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.BugFilled),
+                            contentDescription = null,
+                        )
+                    },
+                    supportingContent = {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_contact_team_subtitle))
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = onContactTeam,
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.BugFilled),
-                                contentDescription = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(R.string.feature_settings_impl_help_contact_team_subtitle))
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_contact_team))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_help_contact_team))
                 }
             }
 
-            item(key = "segment-legal-licenses") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_about_legal_section),
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_about_legal_section),
+            ) {
+                SegmentedListItem(
+                    onClick = onOpenTermsAndPrivacy,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.FileTextFilled),
+                            contentDescription = null,
+                        )
+                    },
+                    supportingContent = {
+                        Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy_subtitle))
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = onOpenTermsAndPrivacy,
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.FileTextFilled),
-                                contentDescription = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy_subtitle))
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy))
+                }
 
-                    SegmentedListItem(
-                        onClick = onOpenLicenses,
-                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.HandshakeFilled),
-                                contentDescription = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_help_open_source_licenses_subtitle,
-                                ),
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_open_source_licenses))
-                    }
+                SegmentedListItem(
+                    onClick = onOpenLicenses,
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.HandshakeFilled),
+                            contentDescription = null,
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_help_open_source_licenses_subtitle,
+                            ),
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_help_open_source_licenses))
                 }
             }
 
-            item(key = "segment-app-info") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_about_app_info_section),
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_about_app_info_section),
+            ) {
+                SegmentedListItem(
+                    onClick = onCopyVersionInfo,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    leadingContent = {
+                        Icon(
+                            painter = painterResource(LoreIcons.CircleInfoFilled),
+                            contentDescription = null,
+                        )
+                    },
+                    supportingContent = {
+                        Text(text = versionLabel)
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = onCopyVersionInfo,
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(LoreIcons.CircleInfoFilled),
-                                contentDescription = null,
-                            )
-                        },
-                        supportingContent = {
-                            Text(text = versionLabel)
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_help_app_info))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_help_app_info))
                 }
             }
         }

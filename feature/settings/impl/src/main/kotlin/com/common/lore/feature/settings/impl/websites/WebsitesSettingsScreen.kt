@@ -70,7 +70,9 @@ internal fun WebsitesSettingsRoute(
 
     WebsitesSettingsScreen(
         slice = slice,
-        translationUiState = translationUiState,
+        isTranslationEngineLoading = translationUiState.isEngineLoading,
+        isTranslationSupported = translationUiState.isSupported,
+        offerTranslationPopupEnabled = translationUiState.offerPopupEnabled,
         onNavigateBack = onNavigateBack,
         onOpenAutoplay = onOpenAutoplay,
         onOpenPermission = onOpenPermission,
@@ -85,7 +87,9 @@ internal fun WebsitesSettingsRoute(
 @Composable
 internal fun WebsitesSettingsScreen(
     slice: WebsitesSlice,
-    translationUiState: TranslationSettingsUiState,
+    isTranslationEngineLoading: Boolean,
+    isTranslationSupported: Boolean,
+    offerTranslationPopupEnabled: Boolean,
     onNavigateBack: () -> Unit,
     onOpenAutoplay: () -> Unit = {},
     onOpenPermission: (ConfigurableSitePermission) -> Unit = {},
@@ -103,7 +107,7 @@ internal fun WebsitesSettingsScreen(
         val itemColors = settingsSegmentedColors()
         val permissions = slice.sitePermissions
         val configurablePermissions = ConfigurableSitePermission.entries
-        val translationsSupported = translationUiState.isEngineLoading || translationUiState.isSupported
+        val translationsSupported = isTranslationEngineLoading || isTranslationSupported
 
         LazyColumn(
             modifier = Modifier
@@ -112,7 +116,7 @@ internal fun WebsitesSettingsScreen(
             contentPadding = settingsLazyListContentPadding(),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item(key = "segment-permissions") {
+            item(key = "segment-permissions", contentType = "permissions_section") {
                 SettingsSectionGroup(
                     title = stringResource(R.string.feature_settings_impl_websites_subsection_permissions),
                 ) {
@@ -139,7 +143,7 @@ internal fun WebsitesSettingsScreen(
                 }
             }
 
-            item(key = "segment-media") {
+            item(key = "segment-media", contentType = "media_section") {
                 SettingsSectionGroup(
                     title = stringResource(R.string.feature_settings_impl_websites_subsection_media),
                 ) {
@@ -160,14 +164,14 @@ internal fun WebsitesSettingsScreen(
                 }
             }
 
-            item(key = "segment-translation") {
+            item(key = "segment-translation", contentType = "translation_section") {
                 SettingsSectionGroup(
                     title = stringResource(R.string.feature_settings_impl_websites_subsection_translation),
                 ) {
                     SegmentedListItem(
                         onClick = {
                             if (translationsSupported) {
-                                onToggleOfferTranslation(!translationUiState.offerPopupEnabled)
+                                onToggleOfferTranslation(!offerTranslationPopupEnabled)
                             }
                         },
                         enabled = translationsSupported,
@@ -183,7 +187,7 @@ internal fun WebsitesSettingsScreen(
                         },
                         trailingContent = {
                             SettingsSwitch(
-                                checked = translationUiState.offerPopupEnabled,
+                                checked = offerTranslationPopupEnabled,
                                 onCheckedChange = onToggleOfferTranslation,
                                 enabled = translationsSupported,
                             )
@@ -230,7 +234,7 @@ internal fun WebsitesSettingsScreen(
                         )
                     }
 
-                    if (!translationUiState.isEngineLoading && !translationUiState.isSupported) {
+                    if (!isTranslationEngineLoading && !isTranslationSupported) {
                         Text(
                             text = stringResource(R.string.feature_settings_impl_translations_unsupported),
                             style = MaterialTheme.typography.bodySmall,
@@ -251,11 +255,9 @@ private fun WebsitesSettingsScreenPreview() {
         LoreBackground {
             WebsitesSettingsScreen(
                 slice = WebsitesSlice(),
-                translationUiState = TranslationSettingsUiState(
-                    isEngineLoading = false,
-                    isSupported = true,
-                    offerPopupEnabled = true,
-                ),
+                isTranslationEngineLoading = false,
+                isTranslationSupported = true,
+                offerTranslationPopupEnabled = true,
                 onNavigateBack = {},
             )
         }

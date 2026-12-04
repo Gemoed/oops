@@ -15,7 +15,6 @@
  */
 package com.common.lore.feature.settings.impl.websites
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.data.browser.BrowserTranslationsPort
@@ -43,7 +42,6 @@ import javax.inject.Inject
 /**
  * UI state backing the on-device translation settings hierarchy.
  */
-@Immutable
 internal data class TranslationSettingsUiState(
     val isEngineLoading: Boolean = true,
     val isSupported: Boolean = true,

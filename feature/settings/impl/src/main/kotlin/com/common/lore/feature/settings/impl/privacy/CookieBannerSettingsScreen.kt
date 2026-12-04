@@ -15,10 +15,6 @@
  */
 package com.common.lore.feature.settings.impl.privacy
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
@@ -28,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
@@ -36,11 +31,17 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
+
+private val COOKIE_BANNER_MODES = listOf(
+    CookieBannerMode.REJECT_ALL,
+    CookieBannerMode.REJECT_OR_ACCEPT,
+    CookieBannerMode.DISABLED,
+)
 
 @Composable
 internal fun CookieBannerSettingsRoute(
@@ -75,64 +76,49 @@ internal fun CookieBannerSettingsScreen(
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
-        val modes = listOf(
-            CookieBannerMode.REJECT_ALL,
-            CookieBannerMode.REJECT_OR_ACCEPT,
-            CookieBannerMode.DISABLED,
-        )
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "section-normal-cookie-banner") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_cookie_banner_normal_section),
-                ) {
-                    modes.forEachIndexed { index, mode ->
-                        val selected = normalMode == mode
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectCookieBannerModes(mode, privateMode) },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = modes.size),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                RadioButton(selected = selected, onClick = null)
-                            },
-                            supportingContent = {
-                                Text(text = stringResource(mode.descRes()))
-                            },
-                        ) {
-                            Text(text = stringResource(mode.labelRes()))
-                        }
+        SettingsScrollableColumn(padding = padding) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_cookie_banner_normal_section),
+            ) {
+                COOKIE_BANNER_MODES.forEachIndexed { index, mode ->
+                    val selected = normalMode == mode
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectCookieBannerModes(mode, privateMode) },
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = COOKIE_BANNER_MODES.size),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(selected = selected, onClick = null)
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(mode.descRes()))
+                        },
+                    ) {
+                        Text(text = stringResource(mode.labelRes()))
                     }
                 }
             }
 
-            item(key = "section-private-cookie-banner") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_cookie_banner_private_section),
-                ) {
-                    modes.forEachIndexed { index, mode ->
-                        val selected = privateMode == mode
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectCookieBannerModes(normalMode, mode) },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = modes.size),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                RadioButton(selected = selected, onClick = null)
-                            },
-                            supportingContent = {
-                                Text(text = stringResource(mode.descRes()))
-                            },
-                        ) {
-                            Text(text = stringResource(mode.labelRes()))
-                        }
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_cookie_banner_private_section),
+            ) {
+                COOKIE_BANNER_MODES.forEachIndexed { index, mode ->
+                    val selected = privateMode == mode
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectCookieBannerModes(normalMode, mode) },
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = COOKIE_BANNER_MODES.size),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(selected = selected, onClick = null)
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(mode.descRes()))
+                        },
+                    ) {
+                        Text(text = stringResource(mode.labelRes()))
                     }
                 }
             }

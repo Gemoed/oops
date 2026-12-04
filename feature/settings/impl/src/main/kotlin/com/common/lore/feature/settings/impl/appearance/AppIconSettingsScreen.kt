@@ -18,7 +18,6 @@ package com.common.lore.feature.settings.impl.appearance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +37,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -89,6 +90,11 @@ internal fun AppIconSettingsScreen(
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
+        val context = LocalContext.current
+        val defaultIconPainter = adaptiveIconPainterResource(
+            context = context,
+            id = LoreIcons.LauncherPreview,
+        )
         val variants = AppIconVariant.entries
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 96.dp),
@@ -102,11 +108,13 @@ internal fun AppIconSettingsScreen(
             items(
                 items = variants,
                 key = { it.name },
+                contentType = { "app_icon_option" },
             ) { variant ->
                 val selected = selectedIcon == variant
                 AppIconGridOption(
                     variant = variant,
                     selected = selected,
+                    defaultIconPainter = defaultIconPainter,
                     onClick = { onSelectAppIcon(variant) },
                 )
             }
@@ -118,6 +126,7 @@ internal fun AppIconSettingsScreen(
 private fun AppIconGridOption(
     variant: AppIconVariant,
     selected: Boolean,
+    defaultIconPainter: Painter?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -137,6 +146,7 @@ private fun AppIconGridOption(
         AppIconPreviewTile(
             variant = variant,
             selected = selected,
+            defaultIconPainter = defaultIconPainter,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
@@ -160,6 +170,7 @@ private fun AppIconGridOption(
 private fun AppIconPreviewTile(
     variant: AppIconVariant,
     selected: Boolean,
+    defaultIconPainter: Painter?,
     modifier: Modifier = Modifier,
 ) {
     val containerColor = when (variant) {
@@ -183,12 +194,14 @@ private fun AppIconPreviewTile(
         tonalElevation = 1.dp,
     ) {
         if (variant == AppIconVariant.DEFAULT) {
-            Image(
-                painter = adaptiveIconPainterResource(LoreIcons.LauncherPreview),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (defaultIconPainter != null) {
+                Image(
+                    painter = defaultIconPainter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             val foregroundTint = when (variant) {
                 AppIconVariant.LIGHT -> Color(0xFF1C58D6)
@@ -196,19 +209,14 @@ private fun AppIconPreviewTile(
                 AppIconVariant.MONOCHROME -> Color.White
                 AppIconVariant.DEFAULT -> Color.Unspecified
             }
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(DesignSystemR.drawable.ic_launcher_monochrome_foreground),
-                    contentDescription = null,
-                    tint = foregroundTint,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp),
-                )
-            }
+            Icon(
+                painter = painterResource(DesignSystemR.drawable.ic_launcher_monochrome_foreground),
+                contentDescription = null,
+                tint = foregroundTint,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+            )
         }
     }
 }

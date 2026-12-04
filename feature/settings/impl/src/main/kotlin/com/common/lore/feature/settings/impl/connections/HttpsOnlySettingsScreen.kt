@@ -15,23 +15,19 @@
  */
 package com.common.lore.feature.settings.impl.connections
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
@@ -39,15 +35,20 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.descRes
 import com.common.lore.feature.settings.impl.labelRes
+
+private val ENABLED_HTTPS_ONLY_MODES = listOf(
+    HttpsOnlyMode.ALL_TABS,
+    HttpsOnlyMode.PRIVATE_TABS,
+)
 
 @Composable
 internal fun HttpsOnlySettingsRoute(
@@ -85,77 +86,65 @@ internal fun HttpsOnlySettingsScreen(
                 if (currentMode != HttpsOnlyMode.OFF) currentMode else HttpsOnlyMode.ALL_TABS,
             )
         }
-        if (currentMode != HttpsOnlyMode.OFF && lastActiveMode != currentMode) {
-            lastActiveMode = currentMode
+        SideEffect(currentMode) {
+            if (currentMode != HttpsOnlyMode.OFF && lastActiveMode != currentMode) {
+                lastActiveMode = currentMode
+            }
         }
         val isEnabled = currentMode != HttpsOnlyMode.OFF
-        val enabledModes = listOf(
-            HttpsOnlyMode.ALL_TABS,
-            HttpsOnlyMode.PRIVATE_TABS,
-        )
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-https-only-toggle") {
-                SegmentedListItem(
-                    onClick = {
-                        onSelectHttpsOnlyMode(
-                            if (isEnabled) HttpsOnlyMode.OFF else lastActiveMode,
-                        )
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = settingsPrimarySegmentedColors(),
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(text = stringResource(HttpsOnlyMode.ALL_TABS.descRes()))
-                    },
-                    trailingContent = {
-                        SettingsSwitch(
-                            checked = isEnabled,
-                            onCheckedChange = { checked ->
-                                onSelectHttpsOnlyMode(
-                                    if (checked) lastActiveMode else HttpsOnlyMode.OFF,
-                                )
-                            },
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
-                }
+        SettingsScrollableColumn(padding = padding) {
+            SegmentedListItem(
+                onClick = {
+                    onSelectHttpsOnlyMode(
+                        if (isEnabled) HttpsOnlyMode.OFF else lastActiveMode,
+                    )
+                },
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = settingsPrimarySegmentedColors(),
+                contentPadding = SettingsSegmentedContentPadding,
+                supportingContent = {
+                    Text(text = stringResource(HttpsOnlyMode.ALL_TABS.descRes()))
+                },
+                trailingContent = {
+                    SettingsSwitch(
+                        checked = isEnabled,
+                        onCheckedChange = { checked ->
+                            onSelectHttpsOnlyMode(
+                                if (checked) lastActiveMode else HttpsOnlyMode.OFF,
+                            )
+                        },
+                    )
+                },
+            ) {
+                Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
             }
 
             if (isEnabled) {
-                item(key = "segment-https-only-options") {
-                    SettingsSectionGroup(
-                        title = stringResource(R.string.feature_settings_impl_https_only_scope_section),
-                    ) {
-                        enabledModes.forEachIndexed { index, mode ->
-                            val selected = currentMode == mode
-                            SegmentedListItem(
-                                selected = selected,
-                                onClick = {
-                                    lastActiveMode = mode
-                                    onSelectHttpsOnlyMode(mode)
-                                },
-                                shapes = ListItemDefaults.segmentedShapes(
-                                    index = index,
-                                    count = enabledModes.size,
-                                ),
-                                colors = itemColors,
-                                contentPadding = SettingsSegmentedContentPadding,
-                                leadingContent = {
-                                    RadioButton(selected = selected, onClick = null)
-                                },
-                                supportingContent = {
-                                    Text(text = stringResource(mode.descRes()))
-                                },
-                            ) {
-                                Text(text = stringResource(mode.labelRes()))
-                            }
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_https_only_scope_section),
+                ) {
+                    ENABLED_HTTPS_ONLY_MODES.forEachIndexed { index, mode ->
+                        val selected = currentMode == mode
+                        SegmentedListItem(
+                            selected = selected,
+                            onClick = {
+                                lastActiveMode = mode
+                                onSelectHttpsOnlyMode(mode)
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(
+                                index = index,
+                                count = ENABLED_HTTPS_ONLY_MODES.size,
+                            ),
+                            colors = itemColors,
+                            contentPadding = SettingsSegmentedContentPadding,
+                            leadingContent = {
+                                RadioButton(selected = selected, onClick = null)
+                            },
+                            supportingContent = {
+                                Text(text = stringResource(mode.descRes()))
+                            },
+                        ) {
+                            Text(text = stringResource(mode.labelRes()))
                         }
                     }
                 }
