@@ -169,24 +169,7 @@ void main() {
 }
 """
 
-    /**
-     * Full-bleed Lore atmospheric composition shader matching `LoreAtmosphericBackdrop` color stops,
-     * frosted milky glass haze, micro-grain, private-mode tint, and subtle honey specular rim.
-     */
-    const val DISPLAY_FRAGMENT_SHADER = """#version 300 es
-precision highp float;
-in vec2 vUv;
-uniform sampler2D u_velocity;
-uniform sampler2D u_disturbance;
-uniform vec2 u_texel;
-uniform vec2 u_resolution;
-uniform float u_distortion;
-uniform float u_softness;
-uniform float u_gloss;
-uniform float u_private_alpha;
-uniform float u_grain_enabled;
-out vec4 fragColor;
-
+    private const val LORE_ATMOSPHERE_GLSL_HELPERS = """
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -281,33 +264,120 @@ vec3 evalLoreAtmosphere(vec2 uv, vec2 res) {
 
     return col;
 }
+"""
 
+    /**
+     * Advects, swirls, and blends the background atmospheric pigment field along the fluid
+     * velocity & disturbance fields, then gradually relaxes back toward canonical palette stops
+     * when distortion subsides.
+     */
+    val COLOR_ADVECT_FRAGMENT_SHADER = """#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D u_velocity;
+uniform sampler2D u_disturbance;
+uniform sampler2D u_color;
+uniform vec2 u_texel;
+uniform vec2 u_resolution;
+uniform float u_dt;
+uniform float u_advect_scale;
+uniform float u_relax_calm;
+uniform float u_relax_active;
+out vec4 fragColor;
+$LORE_ATMOSPHERE_GLSL_HELPERS
+void main() {
+    vec3 restCol = evalLoreAtmosphere(vUv, u_resolution);
+    if (u_relax_calm >= 0.999) {
+        fragColor = vec4(restCol, 1.0);
+        return;
+    }
+
+    vec2 vel = texture(u_velocity, vUv).xy;
+    vec2 coord = clamp(vUv - u_dt * u_advect_scale * vel, vec2(0.001), vec2(0.999));
+
+    float d0 = texture(u_disturbance, vUv).r;
+    float d1 = texture(u_disturbance, coord).r;
+    float distVal = clamp(max(d0, d1), 0.0, 1.5);
+    float speed = length(vel);
+    float activity = clamp(distVal * 1.15 + speed * 0.28, 0.0, 1.0);
+
+    // Viscous honey pigment blending proportional to local disturbance & velocity shear.
+    vec2 blurStep = u_texel * (0.65 + activity * 4.2);
+    vec3 cC = texture(u_color, coord).rgb;
+    vec3 cL = texture(u_color, clamp(coord - vec2(blurStep.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cR = texture(u_color, clamp(coord + vec2(blurStep.x, 0.0), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cU = texture(u_color, clamp(coord + vec2(0.0, blurStep.y), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cD = texture(u_color, clamp(coord - vec2(0.0, blurStep.y), vec2(0.001), vec2(0.999))).rgb;
+    vec3 cUL = texture(u_color, clamp(coord + vec2(-blurStep.x, blurStep.y) * 0.7, vec2(0.001), vec2(0.999))).rgb;
+    vec3 cUR = texture(u_color, clamp(coord + vec2(blurStep.x, blurStep.y) * 0.7, vec2(0.001), vec2(0.999))).rgb;
+    vec3 cDL = texture(u_color, clamp(coord + vec2(-blurStep.x, -blurStep.y) * 0.7, vec2(0.001), vec2(0.999))).rgb;
+    vec3 cDR = texture(u_color, clamp(coord + vec2(blurStep.x, -blurStep.y) * 0.7, vec2(0.001), vec2(0.999))).rgb;
+
+    vec3 avgRing = (cL + cR + cU + cD) * 0.15 + (cUL + cUR + cDL + cDR) * 0.10;
+    vec3 blendedCol = mix(cC, avgRing, activity * 0.88);
+
+    // Dynamic pigment cross-mix under strong fluid stirring so hues visibly blend into one another.
+    vec3 energyTint = mix(vec3(0.24, 0.17, 0.39), vec3(0.43, 0.21, 0.35), clamp(vUv.x * 0.7 + 0.2, 0.0, 1.0));
+    blendedCol = mix(blendedCol, mix(blendedCol, energyTint, 0.28), smoothstep(0.15, 0.95, activity));
+
+    float relax = mix(u_relax_calm, u_relax_active, activity);
+    vec3 finalCol = mix(blendedCol, restCol, clamp(relax, 0.0, 1.0));
+    fragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+}
+"""
+
+    /**
+     * Full-bleed Lore atmospheric composition shader sampling the dynamically advected & blended
+     * color field, frosted micro-grain, private-mode tint, and honey specular rim.
+     */
+    val DISPLAY_FRAGMENT_SHADER = """#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D u_velocity;
+uniform sampler2D u_disturbance;
+uniform sampler2D u_color;
+uniform vec2 u_texel;
+uniform vec2 u_resolution;
+uniform float u_distortion;
+uniform float u_softness;
+uniform float u_gloss;
+uniform float u_private_alpha;
+uniform float u_grain_enabled;
+out vec4 fragColor;
+$LORE_ATMOSPHERE_GLSL_HELPERS
 void main() {
     float stepScale = 1.0 + u_softness * 4.5;
     vec2 dx = vec2(u_texel.x * stepScale, 0.0);
     vec2 dy = vec2(0.0, u_texel.y * stepScale);
 
     vec2 vel = texture(u_velocity, vUv).xy;
+    float dC = texture(u_disturbance, vUv).r;
     float dR = texture(u_disturbance, vUv + dx).r;
     float dL = texture(u_disturbance, vUv - dx).r;
     float dU = texture(u_disturbance, vUv + dy).r;
     float dD = texture(u_disturbance, vUv - dy).r;
     vec2 grad = vec2(dR - dL, dU - dD);
 
-    vec2 rawWarp = (vel * 0.075 + grad * 0.88) * u_distortion;
+    vec2 rawWarp = (vel * 0.085 + grad * 0.95) * u_distortion;
     float warpLen = length(rawWarp);
-    vec2 warp = warpLen > 0.24 ? rawWarp * (0.24 / warpLen) : rawWarp;
+    vec2 warp = warpLen > 0.26 ? rawWarp * (0.26 / warpLen) : rawWarp;
     vec2 warpedUv = clamp(vUv - warp, vec2(0.001), vec2(0.999));
 
-    vec3 col = evalLoreAtmosphere(warpedUv, u_resolution);
+    // Sample the advected color field with shear dispersion blending along distortion waves.
+    float gradMag = length(grad);
+    float localEnergy = clamp(gradMag * 2.2 + length(vel) * 0.35 + dC * 0.35, 0.0, 1.0);
+    vec2 dispOffset = warp * (0.38 * localEnergy);
+    vec3 colBase = texture(u_color, warpedUv).rgb;
+    vec3 colFwd = texture(u_color, clamp(warpedUv + dispOffset, vec2(0.001), vec2(0.999))).rgb;
+    vec3 colBack = texture(u_color, clamp(warpedUv - dispOffset, vec2(0.001), vec2(0.999))).rgb;
+    vec3 col = mix(colBase, (colBase + colFwd + colBack) / 3.0, localEnergy * 0.75);
 
     // Subtle honey specular liquid highlight proportional to local shear & wave slope.
-    float gradMag = length(grad);
     vec2 slopeDir = gradMag > 0.0001 ? grad / gradMag : vec2(0.0);
     float dirSheen = max(0.0, dot(slopeDir, normalize(vec2(-0.45, 0.85))));
     float shearEnergy = smoothstep(0.015, 0.26, gradMag) * (0.35 + 0.65 * dirSheen);
     float velSheen = smoothstep(0.08, 1.4, length(vel)) * 0.30;
-    float spec = clamp((shearEnergy + velSheen) * u_gloss, 0.0, 0.14);
+    float spec = clamp((shearEnergy + velSheen) * u_gloss, 0.0, 0.16);
     col = blendPremul(col, vec4(vec3(0.92941, 0.91765, 0.97255) * spec, spec));
 
     // Private-browsing tint (#280D36 @ 0.24).

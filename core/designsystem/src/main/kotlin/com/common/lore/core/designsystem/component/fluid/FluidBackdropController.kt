@@ -34,12 +34,22 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 
 internal const val FLUID_IMPULSE_BUFFER_CAPACITY = 64
 internal const val FLUID_JITTER_THRESHOLD = 0.0004f
+const val FLUID_MAX_BUOYANCY_OFFSET_X_DP = 56f
+const val FLUID_MAX_BUOYANCY_OFFSET_Y_DP = 72f
+const val FLUID_MAX_BUOYANCY_ROTATION_DEG = 16f
 private const val MAX_SINGLE_STEP_DELTA = 0.35f
 private const val BUOYANCY_CLOCK_WRAP_SEC = (2.0 * PI * 100.0).toFloat()
+private const val CENTER_SPRING_STIFFNESS = 6.5f
+private const val HONEY_LINEAR_DAMPING = 5.0f
+private const val FLOW_PUSH_ACCEL_DP = 520f
+private const val ROT_SPRING_STIFFNESS = 8.0f
+private const val ROT_DAMPING = 5.6f
+private const val FLOW_TORQUE_DEG = 120f
 
 /**
  * Lightweight CPU-side read-only snapshot sampled inside `InteractiveLoreEmblem`'s
@@ -210,15 +220,20 @@ class FluidBackdropController @VisibleForTesting internal constructor(
     private var wakeEnergy: Float = 0f
     private var wakeFlowX: Float = 0f
     private var wakeFlowY: Float = 0f
+    private var wakeSwirl: Float = 0f
+    private var driftXDp: Float = 0f
+    private var driftYDp: Float = 0f
+    private var driftVelXDp: Float = 0f
+    private var driftVelYDp: Float = 0f
+    private var driftRotDeg: Float = 0f
+    private var driftRotVelDeg: Float = 0f
 
     internal fun updateReducedMotion(reducedMotion: Boolean) {
         if (isReducedMotion == reducedMotion) return
         isReducedMotion = reducedMotion
         if (reducedMotion) {
             impulseBuffer.clear()
-            wakeEnergy = 0f
-            wakeFlowX = 0f
-            wakeFlowY = 0f
+            resetWakeAndDrift()
             buoyancyState.reset()
         }
         syncRendererState()
@@ -248,7 +263,14 @@ class FluidBackdropController @VisibleForTesting internal constructor(
         val ndx = deltaX / viewportWidthPx
         val ndy = -deltaY / viewportHeightPx
         if (impulseBuffer.enqueue(nx, ny, ndx, ndy, radiusScale, powerScale, swirl = false)) {
-            accumulateCenterWake(nx, ny, ndx, ndy, powerScale)
+            val minDim = minOf(viewportWidthPx, viewportHeightPx).coerceAtLeast(1f)
+            accumulateCenterWake(
+                nx = nx,
+                ny = ny,
+                ndx = deltaX / minDim,
+                ndy = -deltaY / minDim,
+                powerScale = powerScale,
+            )
         }
     }
 
@@ -276,8 +298,11 @@ class FluidBackdropController @VisibleForTesting internal constructor(
         val angularDelta = (rotationDeltaDeg / 180f).coerceIn(-0.35f, 0.35f)
         val pScale = (abs(rotationDeltaDeg) / 14f).coerceIn(0.25f, 1.35f)
         if (impulseBuffer.enqueue(nx, ny, angularDelta, 0f, rScale, pScale, swirl = true)) {
-            val centerDist = hypot(nx - 0.5f, ny - 0.5f)
-            val weight = exp((-centerDist * centerDist * 6f).toDouble()).toFloat()
+            val emblemNormX = 0.5f + (driftXDp / 400f).coerceIn(-0.35f, 0.35f)
+            val emblemNormY = 0.5f - (driftYDp / 800f).coerceIn(-0.35f, 0.35f)
+            val distSq = (nx - emblemNormX) * (nx - emblemNormX) + (ny - emblemNormY) * (ny - emblemNormY)
+            val weight = (exp((-distSq * 3.0f).toDouble()).toFloat() * 0.85f + 0.15f).coerceIn(0.15f, 1.0f)
+            wakeSwirl = (wakeSwirl + angularDelta * 2.4f * weight).coerceIn(-1f, 1f)
             wakeEnergy = (wakeEnergy + pScale * 0.25f * weight).coerceIn(0f, 1f)
         }
     }
@@ -300,6 +325,24 @@ class FluidBackdropController @VisibleForTesting internal constructor(
 
     fun setEmblemGrabbed(grabbed: Boolean) {
         emblemGrabbed = grabbed
+    }
+
+    /**
+     * Transfers current fluid-driven drift seamlessly into direct pointer manipulation on grab,
+     * preventing any visual jump when touching an emblem that has floated away from center.
+     */
+    fun consumeBuoyancyIntoGrab() {
+        emblemGrabbed = true
+        emblemRestCoupling = 0f
+        driftXDp = 0f
+        driftYDp = 0f
+        driftVelXDp = 0f
+        driftVelYDp = 0f
+        driftRotDeg = 0f
+        driftRotVelDeg = 0f
+        buoyancyState.offsetXDp = 0f
+        buoyancyState.offsetYDp = 0f
+        buoyancyState.rotationDeg = 0f
     }
 
     internal fun attachTextureView(textureView: TextureView) {
@@ -339,8 +382,9 @@ class FluidBackdropController @VisibleForTesting internal constructor(
     }
 
     /**
-     * Advances CPU-side buoyancy & optical refraction inputs analytically from the Solace `idle`
-     * figure-8 formula plus recent center-screen impulses. Zero allocations.
+     * Advances CPU-side viscous honey floating-body physics & optical refraction inputs.
+     * Distortion pushes the emblem freely in any direction and gradually lets it glide back
+     * to center when distortion subsides. Zero allocations.
      */
     internal fun stepBuoyancy(dtSec: Float) {
         if (!dtSec.isFinite() || dtSec <= 0f) return
@@ -348,12 +392,13 @@ class FluidBackdropController @VisibleForTesting internal constructor(
 
         if (!isFluidEnabled) {
             emblemRestCoupling = 0f
+            resetWakeAndDrift()
             buoyancyState.reset()
             return
         }
 
         val targetCoupling = if (emblemGrabbed) 0f else 1f
-        val couplingRate = if (emblemGrabbed) 18f else 4.5f
+        val couplingRate = if (emblemGrabbed) 18f else 3.5f
         emblemRestCoupling += (targetCoupling - emblemRestCoupling) * (clampedDt * couplingRate).coerceIn(0f, 1f)
 
         clockSec = (clockSec + clampedDt) % BUOYANCY_CLOCK_WRAP_SEC
@@ -362,19 +407,85 @@ class FluidBackdropController @VisibleForTesting internal constructor(
         val idleVx = cos(t) * 0.65f + sin(t * 2f) * 0.35f
         val idleVy = cos(t * 2f) * 0.70f - sin(t) * 0.30f
 
-        val decayVel = Math.pow(config.dissipationVel.toDouble(), (clampedDt * 60f).toDouble()).toFloat()
-        val decayDist = Math.pow(config.dissipationDist.toDouble(), (clampedDt * 60f).toDouble()).toFloat()
+        val dtFrames = (clampedDt * 60f).toDouble()
+        val decayVel = config.dissipationVel.toDouble().pow(dtFrames).toFloat()
+        val decayDist = config.dissipationDist.toDouble().pow(dtFrames).toFloat()
         wakeFlowX *= decayVel
         wakeFlowY *= decayVel
+        wakeSwirl *= decayVel
         wakeEnergy *= decayDist
+        if (abs(wakeFlowX) < 0.0005f) wakeFlowX = 0f
+        if (abs(wakeFlowY) < 0.0005f) wakeFlowY = 0f
+        if (abs(wakeSwirl) < 0.0005f) wakeSwirl = 0f
+        if (wakeEnergy < 0.0005f) wakeEnergy = 0f
 
-        val combinedFlowX = (idleVx * 0.38f + wakeFlowX * 0.62f).coerceIn(-1f, 1f)
-        val combinedFlowY = (idleVy * 0.38f + wakeFlowY * 0.62f).coerceIn(-1f, 1f)
-        val totalDisturbance = (0.14f + wakeEnergy * 0.86f).coerceIn(0f, 1f) * emblemRestCoupling
+        if (!emblemGrabbed) {
+            val stepCount = if (clampedDt > 0.02f) 2 else 1
+            val stepDt = clampedDt / stepCount
+            val eddyX = sin(t * 1.7f) * 0.08f * wakeEnergy
+            val eddyY = cos(t * 1.3f) * 0.08f * wakeEnergy
+            val driveX = (wakeFlowX + eddyX).coerceIn(-1.2f, 1.2f)
+            val driveY = (wakeFlowY + eddyY).coerceIn(-1.2f, 1.2f)
+            val torque = (wakeSwirl * 1.25f + wakeFlowX * 0.45f) * FLOW_TORQUE_DEG
 
-        buoyancyState.offsetXDp = ((sin(t) * 3.1f + wakeFlowX * 2.2f) * emblemRestCoupling).coerceIn(-5f, 5f)
-        buoyancyState.offsetYDp = ((sin(t * 2f) * 2.8f - wakeFlowY * 2.8f) * emblemRestCoupling).coerceIn(-6f, 6f)
-        buoyancyState.rotationDeg = ((cos(t) * 1.15f + wakeFlowX * 1.1f) * emblemRestCoupling).coerceIn(-2.2f, 2.2f)
+            for (step in 0 until stepCount) {
+                val accelX = (driveX * FLOW_PUSH_ACCEL_DP) -
+                    (CENTER_SPRING_STIFFNESS * driftXDp) -
+                    (HONEY_LINEAR_DAMPING * driftVelXDp)
+                val accelY = (-driveY * FLOW_PUSH_ACCEL_DP) -
+                    (CENTER_SPRING_STIFFNESS * driftYDp) -
+                    (HONEY_LINEAR_DAMPING * driftVelYDp)
+
+                driftVelXDp += accelX * stepDt
+                driftVelYDp += accelY * stepDt
+                driftXDp += driftVelXDp * stepDt
+                driftYDp += driftVelYDp * stepDt
+
+                if (driftXDp > FLUID_MAX_BUOYANCY_OFFSET_X_DP) {
+                    driftXDp = FLUID_MAX_BUOYANCY_OFFSET_X_DP
+                    if (driftVelXDp > 0f) driftVelXDp = 0f
+                } else if (driftXDp < -FLUID_MAX_BUOYANCY_OFFSET_X_DP) {
+                    driftXDp = -FLUID_MAX_BUOYANCY_OFFSET_X_DP
+                    if (driftVelXDp < 0f) driftVelXDp = 0f
+                }
+                if (driftYDp > FLUID_MAX_BUOYANCY_OFFSET_Y_DP) {
+                    driftYDp = FLUID_MAX_BUOYANCY_OFFSET_Y_DP
+                    if (driftVelYDp > 0f) driftVelYDp = 0f
+                } else if (driftYDp < -FLUID_MAX_BUOYANCY_OFFSET_Y_DP) {
+                    driftYDp = -FLUID_MAX_BUOYANCY_OFFSET_Y_DP
+                    if (driftVelYDp < 0f) driftVelYDp = 0f
+                }
+
+                val rotAccel = torque - (ROT_SPRING_STIFFNESS * driftRotDeg) - (ROT_DAMPING * driftRotVelDeg)
+                driftRotVelDeg += rotAccel * stepDt
+                driftRotDeg = (driftRotDeg + driftRotVelDeg * stepDt)
+                    .coerceIn(-FLUID_MAX_BUOYANCY_ROTATION_DEG, FLUID_MAX_BUOYANCY_ROTATION_DEG)
+            }
+
+            if (wakeEnergy == 0f && abs(driftXDp) < 0.01f && abs(driftVelXDp) < 0.02f) {
+                driftXDp = 0f
+                driftVelXDp = 0f
+            }
+            if (wakeEnergy == 0f && abs(driftYDp) < 0.01f && abs(driftVelYDp) < 0.02f) {
+                driftYDp = 0f
+                driftVelYDp = 0f
+            }
+            if (wakeEnergy == 0f && abs(driftRotDeg) < 0.01f && abs(driftRotVelDeg) < 0.02f) {
+                driftRotDeg = 0f
+                driftRotVelDeg = 0f
+            }
+        }
+
+        val combinedFlowX = (idleVx * 0.25f + wakeFlowX * 0.75f).coerceIn(-1f, 1f)
+        val combinedFlowY = (idleVy * 0.25f + wakeFlowY * 0.75f).coerceIn(-1f, 1f)
+        val totalDisturbance = (0.06f + wakeEnergy * 0.94f).coerceIn(0f, 1f) * emblemRestCoupling
+
+        buoyancyState.offsetXDp = (driftXDp * emblemRestCoupling)
+            .coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_X_DP, FLUID_MAX_BUOYANCY_OFFSET_X_DP)
+        buoyancyState.offsetYDp = (driftYDp * emblemRestCoupling)
+            .coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_Y_DP, FLUID_MAX_BUOYANCY_OFFSET_Y_DP)
+        buoyancyState.rotationDeg = (driftRotDeg * emblemRestCoupling)
+            .coerceIn(-FLUID_MAX_BUOYANCY_ROTATION_DEG, FLUID_MAX_BUOYANCY_ROTATION_DEG)
         buoyancyState.flowX = combinedFlowX * emblemRestCoupling
         buoyancyState.flowY = combinedFlowY * emblemRestCoupling
         buoyancyState.disturbance = totalDisturbance
@@ -414,6 +525,19 @@ class FluidBackdropController @VisibleForTesting internal constructor(
         )
     }
 
+    private fun resetWakeAndDrift() {
+        wakeEnergy = 0f
+        wakeFlowX = 0f
+        wakeFlowY = 0f
+        wakeSwirl = 0f
+        driftXDp = 0f
+        driftYDp = 0f
+        driftVelXDp = 0f
+        driftVelYDp = 0f
+        driftRotDeg = 0f
+        driftRotVelDeg = 0f
+    }
+
     private fun accumulateCenterWake(
         nx: Float,
         ny: Float,
@@ -421,15 +545,19 @@ class FluidBackdropController @VisibleForTesting internal constructor(
         ndy: Float,
         powerScale: Float,
     ) {
-        val dxCenter = nx - 0.5f
-        val dyCenter = ny - 0.5f
-        val weight = exp((-(dxCenter * dxCenter + dyCenter * dyCenter) * 5.0f).toDouble()).toFloat()
-        if (weight <= 0.05f) return
+        val emblemNormX = 0.5f + (driftXDp / 400f).coerceIn(-0.35f, 0.35f)
+        val emblemNormY = 0.5f - (driftYDp / 800f).coerceIn(-0.35f, 0.35f)
+        val dxCenter = nx - emblemNormX
+        val dyCenter = ny - emblemNormY
+        val distSq = dxCenter * dxCenter + dyCenter * dyCenter
+        val weight = (exp((-distSq * 1.8f).toDouble()).toFloat() * 0.82f + 0.18f).coerceIn(0.18f, 1.0f)
 
-        wakeFlowX = (wakeFlowX + ndx * 8.0f * weight).coerceIn(-1f, 1f)
-        wakeFlowY = (wakeFlowY + ndy * 8.0f * weight).coerceIn(-1f, 1f)
+        wakeFlowX = (wakeFlowX + ndx * 11.0f * weight * powerScale).coerceIn(-1f, 1f)
+        wakeFlowY = (wakeFlowY + ndy * 11.0f * weight * powerScale).coerceIn(-1f, 1f)
+        val torqueCross = (dxCenter * ndy - dyCenter * ndx) * 9.0f * weight * powerScale
+        wakeSwirl = (wakeSwirl + torqueCross).coerceIn(-1f, 1f)
         val speed = hypot(ndx, ndy)
-        wakeEnergy = (wakeEnergy + speed * 4.2f * powerScale * weight).coerceIn(0f, 1f)
+        wakeEnergy = (wakeEnergy + speed * 4.5f * powerScale * weight).coerceIn(0f, 1f)
     }
 
     private fun syncRendererState() {

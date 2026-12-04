@@ -49,6 +49,7 @@ internal class FluidGlSimulationPipeline(
 
     private var splatProg: GlProgramHandle? = null
     private var advectProg: GlProgramHandle? = null
+    private var colorAdvectProg: GlProgramHandle? = null
     private var curlProg: GlProgramHandle? = null
     private var vorticityProg: GlProgramHandle? = null
     private var divergenceProg: GlProgramHandle? = null
@@ -58,12 +59,14 @@ internal class FluidGlSimulationPipeline(
 
     private var velocity: GlPingPongTarget? = null
     private var disturbance: GlPingPongTarget? = null
+    private var color: GlPingPongTarget? = null
     private var pressure: GlPingPongTarget? = null
     private var divergence: GlFboTarget? = null
     private var curl: GlFboTarget? = null
 
     private var simWidth = 0
     private var simHeight = 0
+    private var colorSeeded = false
     private var idlePhaseRad = 0f
     private var targetPrivateAlpha = 0f
     private var currentPrivateAlpha = 0f
@@ -71,6 +74,7 @@ internal class FluidGlSimulationPipeline(
     fun compilePrograms(): Boolean {
         splatProg = buildGlProgram(FluidGlPrograms.SPLAT_FRAGMENT_SHADER) ?: return false
         advectProg = buildGlProgram(FluidGlPrograms.ADVECT_FRAGMENT_SHADER) ?: return false
+        colorAdvectProg = buildGlProgram(FluidGlPrograms.COLOR_ADVECT_FRAGMENT_SHADER) ?: return false
         curlProg = buildGlProgram(FluidGlPrograms.CURL_FRAGMENT_SHADER) ?: return false
         vorticityProg = buildGlProgram(FluidGlPrograms.VORTICITY_FRAGMENT_SHADER) ?: return false
         divergenceProg = buildGlProgram(FluidGlPrograms.DIVERGENCE_FRAGMENT_SHADER) ?: return false
@@ -96,15 +100,18 @@ internal class FluidGlSimulationPipeline(
         disposeTargets()
         simWidth = targetW
         simHeight = targetH
+        colorSeeded = false
 
         val vel = createPingPongTarget(targetW, targetH)
         val dist = createPingPongTarget(targetW, targetH)
+        val col = createPingPongTarget(targetW, targetH)
         val press = createPingPongTarget(targetW, targetH)
         val div = createFboTarget(targetW, targetH)
         val crl = createFboTarget(targetW, targetH)
-        if (vel == null || dist == null || press == null || div == null || crl == null) {
+        if (vel == null || dist == null || col == null || press == null || div == null || crl == null) {
             vel?.dispose()
             dist?.dispose()
+            col?.dispose()
             press?.dispose()
             div?.dispose()
             crl?.dispose()
@@ -112,6 +119,7 @@ internal class FluidGlSimulationPipeline(
         }
         velocity = vel
         disturbance = dist
+        color = col
         pressure = press
         divergence = div
         curl = crl
@@ -173,7 +181,9 @@ internal class FluidGlSimulationPipeline(
             )
         }
 
+        ensureColorSeeded(viewportWidth, viewportHeight, quadVao)
         runFluidSolvers(vel, dist, press, div, crl, dt, texelX, texelY)
+        stepColorAdvection(vel, dist, dt, texelX, texelY, viewportWidth, viewportHeight)
         currentPrivateAlpha += (targetPrivateAlpha - currentPrivateAlpha) * (dt * 7f).coerceIn(0f, 1f)
         drawDisplay(viewportWidth, viewportHeight, quadVao)
     }
@@ -181,7 +191,9 @@ internal class FluidGlSimulationPipeline(
     fun drawDisplay(viewportWidth: Int, viewportHeight: Int, quadVao: Int) {
         val vel = velocity ?: return
         val dist = disturbance ?: return
+        val col = color ?: return
         val disp = displayProg ?: return
+        ensureColorSeeded(viewportWidth, viewportHeight, quadVao)
         GLES30.glBindVertexArray(quadVao)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -189,8 +201,10 @@ internal class FluidGlSimulationPipeline(
         GLES30.glUseProgram(disp.id)
         bindTexture(0, vel.read.textureId)
         bindTexture(1, dist.read.textureId)
+        bindTexture(2, col.read.textureId)
         GLES30.glUniform1i(disp.uniform("u_velocity"), 0)
         GLES30.glUniform1i(disp.uniform("u_disturbance"), 1)
+        GLES30.glUniform1i(disp.uniform("u_color"), 2)
         GLES30.glUniform2f(disp.uniform("u_texel"), 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
         GLES30.glUniform2f(disp.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
         GLES30.glUniform1f(disp.uniform("u_distortion"), config.distortion)
@@ -211,6 +225,8 @@ internal class FluidGlSimulationPipeline(
         splatProg = null
         advectProg?.dispose()
         advectProg = null
+        colorAdvectProg?.dispose()
+        colorAdvectProg = null
         curlProg?.dispose()
         curlProg = null
         vorticityProg?.dispose()
@@ -226,16 +242,79 @@ internal class FluidGlSimulationPipeline(
     }
 
     private fun disposeTargets() {
+        colorSeeded = false
         velocity?.dispose()
         velocity = null
         disturbance?.dispose()
         disturbance = null
+        color?.dispose()
+        color = null
         pressure?.dispose()
         pressure = null
         divergence?.dispose()
         divergence = null
         curl?.dispose()
         curl = null
+    }
+
+    private fun ensureColorSeeded(viewportWidth: Int, viewportHeight: Int, quadVao: Int) {
+        if (colorSeeded) return
+        val vel = velocity ?: return
+        val dist = disturbance ?: return
+        val col = color ?: return
+        val prog = colorAdvectProg ?: return
+
+        GLES30.glBindVertexArray(quadVao)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glViewport(0, 0, simWidth, simHeight)
+        GLES30.glUseProgram(prog.id)
+        bindTexture(0, vel.read.textureId)
+        bindTexture(1, dist.read.textureId)
+        bindTexture(2, col.read.textureId)
+        GLES30.glUniform1i(prog.uniform("u_velocity"), 0)
+        GLES30.glUniform1i(prog.uniform("u_disturbance"), 1)
+        GLES30.glUniform1i(prog.uniform("u_color"), 2)
+        GLES30.glUniform2f(prog.uniform("u_texel"), 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
+        GLES30.glUniform2f(prog.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
+        GLES30.glUniform1f(prog.uniform("u_dt"), 0f)
+        GLES30.glUniform1f(prog.uniform("u_advect_scale"), 0f)
+        GLES30.glUniform1f(prog.uniform("u_relax_calm"), 1f)
+        GLES30.glUniform1f(prog.uniform("u_relax_active"), 1f)
+        drawToFbo(col.write.fboId)
+        col.swap()
+        colorSeeded = true
+    }
+
+    private fun stepColorAdvection(
+        vel: GlPingPongTarget,
+        dist: GlPingPongTarget,
+        dt: Float,
+        texelX: Float,
+        texelY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int,
+    ) {
+        val col = color ?: return
+        val prog = colorAdvectProg ?: return
+        val dtFrames = (dt * 60f).toDouble()
+        val relaxCalm = (1.0 - 0.976.pow(dtFrames)).toFloat()
+        val relaxActive = (1.0 - 0.994.pow(dtFrames)).toFloat()
+
+        GLES30.glUseProgram(prog.id)
+        bindTexture(0, vel.read.textureId)
+        bindTexture(1, dist.read.textureId)
+        bindTexture(2, col.read.textureId)
+        GLES30.glUniform1i(prog.uniform("u_velocity"), 0)
+        GLES30.glUniform1i(prog.uniform("u_disturbance"), 1)
+        GLES30.glUniform1i(prog.uniform("u_color"), 2)
+        GLES30.glUniform2f(prog.uniform("u_texel"), texelX, texelY)
+        GLES30.glUniform2f(prog.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
+        GLES30.glUniform1f(prog.uniform("u_dt"), dt)
+        GLES30.glUniform1f(prog.uniform("u_advect_scale"), 1.85f)
+        GLES30.glUniform1f(prog.uniform("u_relax_calm"), relaxCalm)
+        GLES30.glUniform1f(prog.uniform("u_relax_active"), relaxActive)
+        drawToFbo(col.write.fboId)
+        col.swap()
     }
 
     private fun runFluidSolvers(

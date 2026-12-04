@@ -15,6 +15,9 @@
  */
 package com.common.lore.core.ui
 
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_OFFSET_X_DP
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_OFFSET_Y_DP
+import com.common.lore.core.designsystem.component.fluid.FLUID_MAX_BUOYANCY_ROTATION_DEG
 import com.common.lore.core.designsystem.component.fluid.FluidBackdropConfig
 import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
 import org.junit.Test
@@ -110,9 +113,9 @@ class InteractiveLoreEmblemFluidTest {
             buoyancyState = controller.buoyancyState,
             reducedMotion = false,
         )
-        assertTrue(activeSample.offsetXDp in -5f..5f)
-        assertTrue(activeSample.offsetYDp in -6f..6f)
-        assertTrue(activeSample.rotationDeg in -2.2f..2.2f)
+        assertTrue(activeSample.offsetXDp in -FLUID_MAX_BUOYANCY_OFFSET_X_DP..FLUID_MAX_BUOYANCY_OFFSET_X_DP)
+        assertTrue(activeSample.offsetYDp in -FLUID_MAX_BUOYANCY_OFFSET_Y_DP..FLUID_MAX_BUOYANCY_OFFSET_Y_DP)
+        assertTrue(activeSample.rotationDeg in -FLUID_MAX_BUOYANCY_ROTATION_DEG..FLUID_MAX_BUOYANCY_ROTATION_DEG)
         assertTrue(activeSample.disturbance > 0f)
 
         val reducedSample = resolveEmblemBuoyancySample(

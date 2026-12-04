@@ -141,9 +141,9 @@ class FluidBackdropControllerTest {
         // Advance buoyancy across frames and ensure values remain within contract bounds.
         repeat(60) { controller.stepBuoyancy(1f / 60f) }
         val b = controller.buoyancyState
-        assertTrue(b.offsetXDp in -5f..5f)
-        assertTrue(b.offsetYDp in -6f..6f)
-        assertTrue(b.rotationDeg in -2.2f..2.2f)
+        assertTrue(b.offsetXDp in -FLUID_MAX_BUOYANCY_OFFSET_X_DP..FLUID_MAX_BUOYANCY_OFFSET_X_DP)
+        assertTrue(b.offsetYDp in -FLUID_MAX_BUOYANCY_OFFSET_Y_DP..FLUID_MAX_BUOYANCY_OFFSET_Y_DP)
+        assertTrue(b.rotationDeg in -FLUID_MAX_BUOYANCY_ROTATION_DEG..FLUID_MAX_BUOYANCY_ROTATION_DEG)
         assertTrue(b.flowX in -1f..1f)
         assertTrue(b.flowY in -1f..1f)
         assertTrue(b.disturbance in 0f..1f)
@@ -154,6 +154,69 @@ class FluidBackdropControllerTest {
         assertTrue(abs(b.offsetXDp) < 0.05f)
         assertTrue(abs(b.offsetYDp) < 0.05f)
         assertTrue(abs(b.rotationDeg) < 0.05f)
+    }
+
+    @Test
+    fun `distortion moves emblem freely in any direction and gradually settles to center when calm`() {
+        val controller = FluidBackdropController(config = FluidBackdropConfig.Honey, reducedMotion = false)
+
+        // Drive diagonal distortion (left + down) across several frames.
+        repeat(10) {
+            controller.emitImpulse(
+                centerX = 300f,
+                centerY = 1200f,
+                deltaX = -32f,
+                deltaY = 48f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 2400f,
+            )
+            controller.stepBuoyancy(1f / 60f)
+        }
+        repeat(12) { controller.stepBuoyancy(1f / 60f) }
+
+        val peakOffsetX = controller.buoyancyState.offsetXDp
+        val peakOffsetY = controller.buoyancyState.offsetYDp
+        // Emblem is not pinned to the center (moves substantially beyond the old 5dp cap).
+        assertTrue(peakOffsetX < -10f, "Expected negative X drift from leftward flow, got $peakOffsetX")
+        assertTrue(peakOffsetY > 10f, "Expected positive Y drift from downward flow, got $peakOffsetY")
+
+        // After brief calm (~0.33s), it should still be gliding back rather than snapping to 0.
+        repeat(20) { controller.stepBuoyancy(1f / 60f) }
+        assertTrue(abs(controller.buoyancyState.offsetXDp) > 2f)
+        assertTrue(abs(controller.buoyancyState.offsetYDp) > 2f)
+
+        // With no distortion over ~4s, it settles smoothly back to center.
+        repeat(240) { controller.stepBuoyancy(1f / 60f) }
+        assertTrue(abs(controller.buoyancyState.offsetXDp) < 0.5f)
+        assertTrue(abs(controller.buoyancyState.offsetYDp) < 0.5f)
+        assertTrue(abs(controller.buoyancyState.rotationDeg) < 0.25f)
+    }
+
+    @Test
+    fun `consumeBuoyancyIntoGrab immediately clears drift offsets without jump on grab`() {
+        val controller = FluidBackdropController(config = FluidBackdropConfig.Honey, reducedMotion = false)
+        repeat(10) {
+            controller.emitImpulse(
+                centerX = 500f,
+                centerY = 1000f,
+                deltaX = 36f,
+                deltaY = -36f,
+                viewportWidthPx = 1080f,
+                viewportHeightPx = 2400f,
+            )
+            controller.stepBuoyancy(1f / 60f)
+        }
+        assertTrue(abs(controller.buoyancyState.offsetXDp) > 5f)
+        assertTrue(abs(controller.buoyancyState.offsetYDp) > 5f)
+
+        controller.consumeBuoyancyIntoGrab()
+        assertEquals(0f, controller.buoyancyState.offsetXDp, 0.0001f)
+        assertEquals(0f, controller.buoyancyState.offsetYDp, 0.0001f)
+        assertEquals(0f, controller.buoyancyState.rotationDeg, 0.0001f)
+
+        controller.stepBuoyancy(1f / 60f)
+        assertEquals(0f, controller.buoyancyState.offsetXDp, 0.0001f)
+        assertEquals(0f, controller.buoyancyState.offsetYDp, 0.0001f)
     }
 
     @Test

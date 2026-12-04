@@ -39,13 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,12 +123,12 @@ fun InteractiveLoreEmblem(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
     val isInspectionMode = LocalInspectionMode.current
     val systemReducedMotion = remember(context, isInspectionMode) {
         if (isInspectionMode) false else context.isReducedMotionEnabled()
     }
     val reducedMotion = systemReducedMotion || (fluidController?.isReducedMotion == true)
+    val emblemHaptics = rememberLoreEmblemHaptics(reducedMotion = reducedMotion)
     val effectiveEntryOffsetPx = resolveEmblemEntryOffsetPx(
         entryOffsetPx = entryOffsetPx,
         reducedMotion = reducedMotion,
@@ -192,12 +190,18 @@ fun InteractiveLoreEmblem(
                 viewportWidthPx = layoutSize.width.toFloat()
                 viewportHeightPx = layoutSize.height.toFloat()
             }
-            .pointerInput(resolvedState, emblemSizePx, minTouchRadiusPx, reducedMotion, fluidController) {
+            .pointerInput(resolvedState, emblemSizePx, minTouchRadiusPx, reducedMotion, fluidController, emblemHaptics) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
+                    val buoyancySample = resolveEmblemBuoyancySample(
+                        buoyancyState = fluidController?.buoyancyState,
+                        reducedMotion = reducedMotion,
+                    )
+                    val buoyancyXPx = buoyancySample.offsetXDp.dp.toPx()
+                    val buoyancyYPx = buoyancySample.offsetYDp.dp.toPx()
                     val currentCenter = Offset(
-                        x = (size.width / 2f) + resolvedState.offsetX.value,
-                        y = (size.height / 2f) + resolvedState.offsetY.value,
+                        x = (size.width / 2f) + resolvedState.offsetX.value + buoyancyXPx,
+                        y = (size.height / 2f) + resolvedState.offsetY.value + buoyancyYPx,
                     )
                     val hitRadius = (emblemSizePx * resolvedState.scale.value * 0.58f)
                         .coerceAtLeast(minTouchRadiusPx)
@@ -208,20 +212,20 @@ fun InteractiveLoreEmblem(
                     down.consume()
                     resolvedState.cancelActiveAnimations()
 
-                    var trackedX = resolvedState.offsetX.value
-                    var trackedY = resolvedState.offsetY.value
-                    var trackedRotation = resolvedState.rotationDeg.value
+                    var trackedX = resolvedState.offsetX.value + buoyancyXPx
+                    var trackedY = resolvedState.offsetY.value + buoyancyYPx
+                    var trackedRotation = resolvedState.rotationDeg.value + buoyancySample.rotationDeg
                     resolvedState.lastDetentAngle = trackedRotation
-                    fluidController?.setEmblemGrabbed(true)
+                    fluidController?.consumeBuoyancyIntoGrab()
 
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        resolvedState.offsetX.stop()
-                        resolvedState.offsetY.stop()
+                        resolvedState.offsetX.snapTo(trackedX)
+                        resolvedState.offsetY.snapTo(trackedY)
                         resolvedState.scale.stop()
-                        resolvedState.rotationDeg.stop()
+                        resolvedState.rotationDeg.snapTo(trackedRotation)
                     }
 
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    emblemHaptics.onEmblemGrab(down.uptimeMillis)
 
                     val targetPressScale = if (reducedMotion) {
                         EMBLEM_REDUCED_MOTION_PRESS_SCALE
@@ -256,6 +260,7 @@ fun InteractiveLoreEmblem(
                                 0f
                             }
 
+                            val latestUptime = pressedChanges.maxOf { it.uptimeMillis }
                             if (pan != Offset.Zero || rotationDelta != 0f) {
                                 trackedX += pan.x
                                 trackedY += pan.y
@@ -271,6 +276,14 @@ fun InteractiveLoreEmblem(
                                         viewportWidthPx = size.width.toFloat(),
                                         viewportHeightPx = size.height.toFloat(),
                                         powerScale = 1.05f,
+                                    )
+                                    emblemHaptics.onEmblemDragStep(
+                                        deltaXPx = pan.x,
+                                        deltaYPx = pan.y,
+                                        offsetXPx = trackedX,
+                                        offsetYPx = trackedY,
+                                        density = density.density,
+                                        nowMs = latestUptime,
                                     )
                                 }
                                 if (rotationDelta != 0f) {
@@ -302,11 +315,10 @@ fun InteractiveLoreEmblem(
                                 )
                                 if (ticksCrossed > 0) {
                                     resolvedState.lastDetentAngle = updatedDetentAngle
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    emblemHaptics.onEmblemTwistDetent()
                                 }
                             }
 
-                            val latestUptime = pressedChanges.maxOf { it.uptimeMillis }
                             velocityTracker.addPosition(latestUptime, Offset(trackedX, trackedY))
                             pressedChanges.forEach { it.consume() }
                         }
@@ -324,21 +336,19 @@ fun InteractiveLoreEmblem(
                         clampFlingVelocity(rawVelocity.x, rawVelocity.y)
                     }
 
-                    if (shouldTriggerReleaseHaptic(
-                            offsetX = trackedX,
-                            offsetY = trackedY,
-                            rotationDeg = trackedRotation,
-                            velocityX = releaseVelocity.x,
-                            velocityY = releaseVelocity.y,
-                        )
-                    ) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    emblemHaptics.onEmblemRelease(
+                        offsetXPx = trackedX,
+                        offsetYPx = trackedY,
+                        rotationDeg = trackedRotation,
+                        velocityXPx = releaseVelocity.x,
+                        velocityYPx = releaseVelocity.y,
+                        density = density.density,
+                    )
 
                     val positionSpring = if (reducedMotion) {
                         spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
                     } else {
-                        spring(dampingRatio = 0.58f, stiffness = 260f)
+                        spring(dampingRatio = 0.84f, stiffness = 95f)
                     }
                     val scaleSpring = if (reducedMotion) {
                         spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
@@ -348,7 +358,7 @@ fun InteractiveLoreEmblem(
                     val rotationSpring = if (reducedMotion) {
                         spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
                     } else {
-                        spring(dampingRatio = 0.65f, stiffness = 340f)
+                        spring(dampingRatio = 0.80f, stiffness = 130f)
                     }
 
                     var prevReturnX = trackedX

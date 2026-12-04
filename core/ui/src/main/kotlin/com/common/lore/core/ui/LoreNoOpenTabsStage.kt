@@ -66,7 +66,13 @@ fun LoreNoOpenTabsStage(
     }
 
     val fluidController = LocalFluidBackdropController.current
+    val context = LocalContext.current
     val density = LocalDensity.current
+    val systemReducedMotion = remember(context, isInspectionMode) {
+        if (isInspectionMode) false else context.isReducedMotionEnabled()
+    }
+    val reducedMotion = systemReducedMotion || (fluidController?.isReducedMotion == true)
+    val emblemHaptics = rememberLoreEmblemHaptics(reducedMotion = reducedMotion)
     val navBottomInsets = WindowInsets.navigationBars
         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
     val navBottomPx = navBottomInsets.getBottom(density).toFloat()
@@ -75,7 +81,7 @@ fun LoreNoOpenTabsStage(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(fluidController, bottomExclusionPx) {
+            .pointerInput(fluidController, emblemHaptics, bottomExclusionPx) {
                 if (fluidController == null) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
@@ -83,25 +89,36 @@ fun LoreNoOpenTabsStage(
                         return@awaitEachGesture
                     }
                     down.consume()
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                            ?: event.changes.firstOrNull()
-                        if (change == null || !change.pressed) break
-                        val delta = change.positionChange()
-                        if (delta.x != 0f || delta.y != 0f) {
-                            fluidController.emitImpulse(
-                                centerX = change.position.x,
-                                centerY = change.position.y,
-                                deltaX = delta.x,
-                                deltaY = delta.y,
-                                viewportWidthPx = size.width.toFloat(),
-                                viewportHeightPx = size.height.toFloat(),
-                                radiusScale = 1.0f,
-                                powerScale = 1.0f,
-                            )
+                    emblemHaptics.onBackdropStirStart(down.uptimeMillis)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) break
+                            val delta = change.positionChange()
+                            if (delta.x != 0f || delta.y != 0f) {
+                                fluidController.emitImpulse(
+                                    centerX = change.position.x,
+                                    centerY = change.position.y,
+                                    deltaX = delta.x,
+                                    deltaY = delta.y,
+                                    viewportWidthPx = size.width.toFloat(),
+                                    viewportHeightPx = size.height.toFloat(),
+                                    radiusScale = 1.0f,
+                                    powerScale = 1.0f,
+                                )
+                                emblemHaptics.onBackdropStirStep(
+                                    deltaXPx = delta.x,
+                                    deltaYPx = delta.y,
+                                    density = density.density,
+                                    nowMs = change.uptimeMillis,
+                                )
+                            }
+                            change.consume()
                         }
-                        change.consume()
+                    } finally {
+                        emblemHaptics.onBackdropStirEnd()
                     }
                 }
             },
@@ -110,13 +127,9 @@ fun LoreNoOpenTabsStage(
             LoreAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
         }
 
-        val context = LocalContext.current
         val shorterDimension = minOf(maxWidth, maxHeight)
         val emblemSize = (shorterDimension * 0.46f).coerceIn(168.dp, 248.dp)
         val entranceOffsetPx = with(density) { (maxHeight * 0.35f).toPx() }
-        val reducedMotion = remember(context, isInspectionMode) {
-            if (isInspectionMode) false else context.isReducedMotionEnabled()
-        }
         val initialEntryOffsetPx = if (animateLogoEntry) {
             resolveEmblemEntryOffsetPx(
                 entryOffsetPx = entranceOffsetPx,

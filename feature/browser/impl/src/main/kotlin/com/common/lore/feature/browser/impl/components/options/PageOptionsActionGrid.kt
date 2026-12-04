@@ -44,6 +44,7 @@ import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ConnectionSecurityState
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.Extension
+import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +77,7 @@ internal fun PageOptionsActionGrid(
     onOpenManageExtensions: () -> Unit = {},
     onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
+    val chromeHaptics = rememberLoreChromeHaptics()
     val rawContainerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
@@ -138,7 +140,14 @@ internal fun PageOptionsActionGrid(
                 enabled = hasActivePage,
                 selected = isCurrentPageBookmarked,
                 colors = tileColors,
-                onClick = onToggleBookmark,
+                onClick = {
+                    if (isCurrentPageBookmarked) {
+                        chromeHaptics.performUnpinWebsite()
+                    } else {
+                        chromeHaptics.performPinWebsite()
+                    }
+                    onToggleBookmark()
+                },
                 modifier = Modifier.weight(1f),
             )
             HorizontalSegmentedActionItem(
