@@ -26,13 +26,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +45,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,14 +78,21 @@ internal fun ClearBrowsingDataSettingsRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val clearSuccessMessage = stringResource(R.string.feature_settings_impl_clear_success)
     val clearErrorMessage = stringResource(R.string.feature_settings_impl_clear_error)
+    val currentOnShowSnackbar by rememberUpdatedState(onShowSnackbar)
+    val currentClearSuccessMessage by rememberUpdatedState(clearSuccessMessage)
+    val currentClearErrorMessage by rememberUpdatedState(clearErrorMessage)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is ClearBrowsingDataEvent.ShowClearDataResult -> {
-                    val msg = if (event.success) clearSuccessMessage else clearErrorMessage
+                    val msg = if (event.success) {
+                        currentClearSuccessMessage
+                    } else {
+                        currentClearErrorMessage
+                    }
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        onShowSnackbar(msg, null)
+                        currentOnShowSnackbar(msg, null)
                     }
                 }
             }
@@ -115,10 +132,13 @@ internal fun ClearBrowsingDataSettingsScreen(
             BottomAppBar(
                 containerColor = Color.Unspecified,
             ) {
+                val hasSelection by remember {
+                    computedStateOf { selectedCategories.isNotEmpty() }
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(
                     onClick = onOpenClearDataDialog,
-                    enabled = selectedCategories.isNotEmpty() && !uiState.isClearingData,
+                    enabled = hasSelection && !uiState.isClearingData,
                     modifier = Modifier.padding(end = 16.dp),
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_delete_data_action))
@@ -139,47 +159,36 @@ internal fun ClearBrowsingDataSettingsScreen(
             itemsIndexed(
                 items = categories,
                 key = { _, category -> category.name },
+                contentType = { _, _ -> "browsing_data_category" },
             ) { index, category ->
-                val checked = category in selectedCategories
-                val toggleSelection = {
-                    selectedCategories = if (checked) {
-                        selectedCategories - category
-                    } else {
-                        selectedCategories + category
-                    }
-                }
                 val subtitle = category.subtitleText(
                     openTabCount = uiState.openTabCount,
                     historyCount = uiState.historyCount,
                 )
-                SegmentedListItem(
-                    onClick = toggleSelection,
-                    enabled = !uiState.isClearingData,
+                val isCheckedProvider = remember(category) {
+                    { category in selectedCategories }
+                }
+                val onToggle = remember(category) {
+                    {
+                        selectedCategories = if (category in selectedCategories) {
+                            selectedCategories - category
+                        } else {
+                            selectedCategories + category
+                        }
+                    }
+                }
+                ClearBrowsingDataRow(
+                    category = category,
+                    subtitle = subtitle,
+                    isCheckedProvider = isCheckedProvider,
+                    isClearingData = uiState.isClearingData,
                     shapes = ListItemDefaults.segmentedShapes(
                         index = index,
                         count = categories.size,
                     ),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(category.iconRes()),
-                            contentDescription = null,
-                        )
-                    },
-                    supportingContent = subtitle?.let { text ->
-                        { Text(text = text) }
-                    },
-                    trailingContent = {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = null,
-                            enabled = !uiState.isClearingData,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(category.labelRes()))
-                }
+                    itemColors = itemColors,
+                    onToggle = onToggle,
+                )
             }
         }
 
@@ -190,6 +199,51 @@ internal fun ClearBrowsingDataSettingsScreen(
                 onDismiss = onDismissClearDataDialog,
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ClearBrowsingDataRow(
+    category: BrowsingDataCategory,
+    subtitle: String?,
+    isCheckedProvider: () -> Boolean,
+    isClearingData: Boolean,
+    shapes: ListItemShapes,
+    itemColors: ListItemColors,
+    onToggle: () -> Unit,
+) {
+    val checked by remember(isCheckedProvider) {
+        computedStateOf(calculation = isCheckedProvider)
+    }
+    SegmentedListItem(
+        onClick = onToggle,
+        enabled = !isClearingData,
+        shapes = shapes,
+        colors = itemColors,
+        contentPadding = SettingsSegmentedContentPadding,
+        modifier = Modifier.semantics {
+            role = Role.Checkbox
+            toggleableState = ToggleableState(checked)
+        },
+        leadingContent = {
+            Icon(
+                painter = painterResource(category.iconRes()),
+                contentDescription = null,
+            )
+        },
+        supportingContent = subtitle?.let { text ->
+            { Text(text = text) }
+        },
+        trailingContent = {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = !isClearingData,
+            )
+        },
+    ) {
+        Text(text = stringResource(category.labelRes()))
     }
 }
 

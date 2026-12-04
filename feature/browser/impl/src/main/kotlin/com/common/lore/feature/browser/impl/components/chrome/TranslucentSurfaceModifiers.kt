@@ -17,6 +17,8 @@ package com.common.lore.feature.browser.impl.components.chrome
 
 import android.graphics.RuntimeShader
 import android.os.Build
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -140,6 +142,14 @@ internal object TranslucentSurfaceTokens {
     fun primaryControlBorderColor(contentColor: Color): Color = contentColor.copy(alpha = 0.22f)
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33LucentFrostGrain {
+    @DoNotInline
+    fun createBrush(): ShaderBrush? = runCatching {
+        ShaderBrush(RuntimeShader(LUCENT_FROST_GRAIN_AGSL))
+    }.getOrNull()
+}
+
 /**
  * Remembers an API 33+ AGSL micro-frost grain [ShaderBrush] for subtle tactile diffusion on
  * translucent planes, returning `null` in inspection mode or on older platform levels.
@@ -149,9 +159,7 @@ internal fun rememberLucentFrostGrainBrush(): ShaderBrush? {
     val isInspectionMode = LocalInspectionMode.current
     return remember(isInspectionMode) {
         if (!isInspectionMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
-                ShaderBrush(RuntimeShader(LUCENT_FROST_GRAIN_AGSL))
-            }.getOrNull()
+            Api33LucentFrostGrain.createBrush()
         } else {
             null
         }

@@ -30,9 +30,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -45,6 +46,7 @@ import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.errorRes
 import com.common.lore.feature.settings.impl.search.CustomSearchUrlError
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /**
  * Dialog for adding or editing a custom search engine with Name and URL fields.
@@ -62,19 +64,21 @@ internal fun AddSearchEngineDialog(
 ) {
     val nameState = rememberTextFieldState(initialText = initialName)
     val urlState = rememberTextFieldState(initialText = initialUrl)
-    val hasNameText by remember(nameState) { derivedStateOf { nameState.text.isNotEmpty() } }
-    val hasUrlText by remember(urlState) { derivedStateOf { urlState.text.isNotEmpty() } }
+    val hasNameText by remember(nameState) { computedStateOf { nameState.text.isNotEmpty() } }
+    val hasUrlText by remember(urlState) { computedStateOf { urlState.text.isNotEmpty() } }
+    val currentOnClearErrors by rememberUpdatedState(onClearErrors)
 
-    LaunchedEffect(nameState) {
-        snapshotFlow { nameState.text.toString() }
-            .drop(1)
-            .collect { onClearErrors() }
-    }
-
-    LaunchedEffect(urlState) {
-        snapshotFlow { urlState.text.toString() }
-            .drop(1)
-            .collect { onClearErrors() }
+    LaunchedEffect(nameState, urlState) {
+        launch {
+            snapshotFlow { nameState.text.toString() }
+                .drop(1)
+                .collect { currentOnClearErrors() }
+        }
+        launch {
+            snapshotFlow { urlState.text.toString() }
+                .drop(1)
+                .collect { currentOnClearErrors() }
+        }
     }
 
     AlertDialog(

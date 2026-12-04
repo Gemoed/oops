@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -61,6 +62,8 @@ internal fun TranslationNeverSitesRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val fallbackErrorMsg = stringResource(R.string.feature_settings_impl_translations_error)
+    val currentOnShowSnackbar by rememberUpdatedState(onShowSnackbar)
+    val currentFallbackErrorMsg by rememberUpdatedState(fallbackErrorMsg)
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshEngineState()
@@ -70,9 +73,9 @@ internal fun TranslationNeverSitesRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is TranslationSettingsEvent.ShowError) {
-                val msg = event.message?.takeIf { it.isNotBlank() } ?: fallbackErrorMsg
+                val msg = event.message?.takeIf { it.isNotBlank() } ?: currentFallbackErrorMsg
                 launch(start = CoroutineStart.UNDISPATCHED) {
-                    onShowSnackbar(msg, null)
+                    currentOnShowSnackbar(msg, null)
                 }
             }
         }
@@ -158,6 +161,7 @@ internal fun TranslationNeverSitesScreen(
             itemsIndexed(
                 items = sites,
                 key = { _, origin -> origin },
+                contentType = { _, _ -> "never_translate_site" },
             ) { index, origin ->
                 SegmentedListItem(
                     onClick = { onRemoveNeverTranslateSite(origin) },

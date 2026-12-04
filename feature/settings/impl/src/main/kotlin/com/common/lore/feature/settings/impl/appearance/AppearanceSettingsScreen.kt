@@ -15,10 +15,6 @@
  */
 package com.common.lore.feature.settings.impl.appearance
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
@@ -28,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
@@ -36,11 +31,11 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.feature.settings.impl.R
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSectionGroup
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.SettingsSwitch
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.labelRes
 
@@ -87,151 +82,137 @@ internal fun AppearanceSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         val themes = DarkThemeConfig.entries
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-theme") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_theme_mode),
-                ) {
-                    themes.forEachIndexed { index, config ->
-                        val selected = slice.darkThemeConfig == config
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectDarkThemeConfig(config) },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = themes.size),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                RadioButton(selected = selected, onClick = null)
-                            },
-                            supportingContent = if (config == DarkThemeConfig.FOLLOW_SYSTEM) {
-                                {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.feature_settings_impl_theme_system_subtitle,
-                                        ),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        ) {
-                            Text(text = stringResource(config.labelRes()))
-                        }
+        SettingsScrollableColumn(padding = padding) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_theme_mode),
+            ) {
+                themes.forEachIndexed { index, config ->
+                    val selected = slice.darkThemeConfig == config
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectDarkThemeConfig(config) },
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = themes.size),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(selected = selected, onClick = null)
+                        },
+                        supportingContent = if (config == DarkThemeConfig.FOLLOW_SYSTEM) {
+                            {
+                                Text(
+                                    text = stringResource(
+                                        R.string.feature_settings_impl_theme_system_subtitle,
+                                    ),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    ) {
+                        Text(text = stringResource(config.labelRes()))
                     }
                 }
             }
 
             if (slice.supportsDynamicColor) {
-                item(key = "segment-dynamic-color") {
-                    SettingsSectionGroup(
-                        title = stringResource(R.string.feature_settings_impl_dynamic_color),
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_dynamic_color),
+                ) {
+                    SegmentedListItem(
+                        onClick = { onToggleDynamicColor(!slice.useDynamicColor) },
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        trailingContent = {
+                            SettingsSwitch(
+                                checked = slice.useDynamicColor,
+                                onCheckedChange = onToggleDynamicColor,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(R.string.feature_settings_impl_dynamic_color_subtitle))
+                        },
                     ) {
-                        SegmentedListItem(
-                            onClick = { onToggleDynamicColor(!slice.useDynamicColor) },
-                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            trailingContent = {
-                                SettingsSwitch(
-                                    checked = slice.useDynamicColor,
-                                    onCheckedChange = onToggleDynamicColor,
-                                )
-                            },
-                            supportingContent = {
-                                Text(text = stringResource(R.string.feature_settings_impl_dynamic_color_subtitle))
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.feature_settings_impl_dynamic_color))
-                        }
+                        Text(text = stringResource(R.string.feature_settings_impl_dynamic_color))
                     }
                 }
             }
 
-            item(key = "segment-app-icon") {
+            SegmentedListItem(
+                onClick = onNavigateToAppIcon,
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = itemColors,
+                contentPadding = SettingsSegmentedContentPadding,
+                supportingContent = {
+                    Text(text = stringResource(slice.appIcon.labelRes()))
+                },
+            ) {
+                Text(text = stringResource(R.string.feature_settings_impl_app_icon))
+            }
+
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_appearance_subsection_gestures),
+            ) {
                 SegmentedListItem(
-                    onClick = onNavigateToAppIcon,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    onClick = { onTogglePullToRefresh(!slice.pullToRefreshEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
-                        Text(text = stringResource(slice.appIcon.labelRes()))
+                        Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.pullToRefreshEnabled,
+                            onCheckedChange = onTogglePullToRefresh,
+                        )
                     },
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_app_icon))
+                    Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
                 }
-            }
 
-            item(key = "segment-gestures") {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_appearance_subsection_gestures),
+                SegmentedListItem(
+                    onClick = { onToggleScrollToHideToolbar(!slice.scrollToHideToolbarEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.scrollToHideToolbarEnabled,
+                            onCheckedChange = onToggleScrollToHideToolbar,
+                        )
+                    },
                 ) {
-                    SegmentedListItem(
-                        onClick = { onTogglePullToRefresh(!slice.pullToRefreshEnabled) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.pullToRefreshEnabled,
-                                onCheckedChange = onTogglePullToRefresh,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
-                    }
+                    Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
+                }
 
-                    SegmentedListItem(
-                        onClick = { onToggleScrollToHideToolbar(!slice.scrollToHideToolbarEnabled) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(
-                                text = stringResource(
-                                    R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
-                                ),
-                            )
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.scrollToHideToolbarEnabled,
-                                onCheckedChange = onToggleScrollToHideToolbar,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
-                    }
-
-                    SegmentedListItem(
-                        onClick = {
-                            onToggleSwipeAddressBarToSwitchTabs(!slice.swipeAddressBarToSwitchTabsEnabled)
-                        },
-                        shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        supportingContent = {
-                            Text(
-                                text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
-                            )
-                        },
-                        trailingContent = {
-                            SettingsSwitch(
-                                checked = slice.swipeAddressBarToSwitchTabsEnabled,
-                                onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
-                            )
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
-                    }
+                SegmentedListItem(
+                    onClick = {
+                        onToggleSwipeAddressBarToSwitchTabs(!slice.swipeAddressBarToSwitchTabsEnabled)
+                    },
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.swipeAddressBarToSwitchTabsEnabled,
+                            onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
                 }
             }
         }

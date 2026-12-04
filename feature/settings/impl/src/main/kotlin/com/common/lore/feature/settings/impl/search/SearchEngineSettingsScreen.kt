@@ -18,9 +18,6 @@ package com.common.lore.feature.settings.impl.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -52,13 +48,15 @@ import com.common.lore.feature.settings.impl.PRESET_ENGINES
 import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.components.AddSearchEngineDialog
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
+import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
-import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import com.common.lore.feature.settings.impl.iconRes
 import com.common.lore.feature.settings.impl.isMultiColorLogo
 import com.common.lore.feature.settings.impl.presetLabelRes
+
+private val PRESET_AND_CUSTOM_ENGINES = PRESET_ENGINES + SearchEngineId.CUSTOM
 
 @Composable
 internal fun SearchEngineSettingsRoute(
@@ -103,102 +101,92 @@ internal fun SearchEngineSettingsScreen(
         var editingCustomEngine by remember { mutableStateOf(false) }
         val hasCustomEngine = slice.customSearchEngineUrl.isNotBlank()
         val displayedEngines = if (hasCustomEngine) {
-            PRESET_ENGINES + SearchEngineId.CUSTOM
+            PRESET_AND_CUSTOM_ENGINES
         } else {
             PRESET_ENGINES
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = settingsLazyListContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(key = "segment-engines") {
-                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    displayedEngines.forEachIndexed { index, engine ->
-                        val selected = slice.searchEngineId == engine
-                        val label = if (engine == SearchEngineId.CUSTOM) {
-                            slice.customSearchEngineName.ifBlank {
-                                stringResource(R.string.feature_settings_impl_search_custom)
+        SettingsScrollableColumn(padding = padding) {
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                displayedEngines.forEachIndexed { index, engine ->
+                    val selected = slice.searchEngineId == engine
+                    val label = if (engine == SearchEngineId.CUSTOM) {
+                        slice.customSearchEngineName.ifBlank {
+                            stringResource(R.string.feature_settings_impl_search_custom)
+                        }
+                    } else {
+                        stringResource(engine.presetLabelRes())
+                    }
+
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectSearchEngine(engine) },
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = displayedEngines.size,
+                        ),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            SettingsIconBadge(
+                                iconRes = engine.iconRes(),
+                                tint = if (engine.isMultiColorLogo()) {
+                                    Color.Unspecified
+                                } else {
+                                    LocalContentColor.current
+                                },
+                            )
+                        },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (engine == SearchEngineId.CUSTOM) {
+                                    IconButton(
+                                        onClick = {
+                                            editingCustomEngine = true
+                                            onOpenAddSearchEngineDialog()
+                                        },
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(LoreIcons.SettingsSliderHorFilled),
+                                            contentDescription = stringResource(
+                                                R.string.feature_settings_impl_search_engine_edit_title,
+                                            ),
+                                        )
+                                    }
+                                }
+                                RadioButton(selected = selected, onClick = null)
+                            }
+                        },
+                        supportingContent = if (engine == SearchEngineId.CUSTOM) {
+                            {
+                                Text(
+                                    text = slice.customSearchEngineUrl,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         } else {
-                            stringResource(engine.presetLabelRes())
-                        }
-
-                        SegmentedListItem(
-                            selected = selected,
-                            onClick = { onSelectSearchEngine(engine) },
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = displayedEngines.size,
-                            ),
-                            colors = itemColors,
-                            contentPadding = SettingsSegmentedContentPadding,
-                            leadingContent = {
-                                SettingsIconBadge(
-                                    iconRes = engine.iconRes(),
-                                    tint = if (engine.isMultiColorLogo()) {
-                                        Color.Unspecified
-                                    } else {
-                                        LocalContentColor.current
-                                    },
-                                )
-                            },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (engine == SearchEngineId.CUSTOM) {
-                                        IconButton(
-                                            onClick = {
-                                                editingCustomEngine = true
-                                                onOpenAddSearchEngineDialog()
-                                            },
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(LoreIcons.SettingsSliderHorFilled),
-                                                contentDescription = stringResource(
-                                                    R.string.feature_settings_impl_search_engine_edit_title,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    RadioButton(selected = selected, onClick = null)
-                                }
-                            },
-                            supportingContent = if (engine == SearchEngineId.CUSTOM) {
-                                {
-                                    Text(
-                                        text = slice.customSearchEngineUrl,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        ) {
-                            Text(text = label)
-                        }
+                            null
+                        },
+                    ) {
+                        Text(text = label)
                     }
                 }
             }
 
-            item(key = "segment-add-engine") {
-                SegmentedListItem(
-                    onClick = {
-                        editingCustomEngine = false
-                        onOpenAddSearchEngineDialog()
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    leadingContent = {
-                        SettingsIconBadge(iconRes = LoreIcons.Plus)
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))
-                }
+            SegmentedListItem(
+                onClick = {
+                    editingCustomEngine = false
+                    onOpenAddSearchEngineDialog()
+                },
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = itemColors,
+                contentPadding = SettingsSegmentedContentPadding,
+                leadingContent = {
+                    SettingsIconBadge(iconRes = LoreIcons.Plus)
+                },
+            ) {
+                Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))
             }
         }
 

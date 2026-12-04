@@ -17,6 +17,8 @@ package com.common.lore.feature.onboarding.impl.components
 
 import android.graphics.RuntimeShader
 import android.os.Build
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -112,6 +114,14 @@ private val StepPalettes = listOf(
     ),
 )
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33OnboardingGrain {
+    @DoNotInline
+    fun createBrush(): ShaderBrush? = runCatching {
+        ShaderBrush(RuntimeShader(ONBOARDING_GRAIN_AGSL))
+    }.getOrNull()
+}
+
 /**
  * Full-bleed onboarding backdrop interpolating curated Page 4/5 palettes with a frosted veil
  * and API 33+ AGSL micro-grain texture using Phase-3 [drawBehind] reads.
@@ -125,9 +135,7 @@ internal fun OnboardingBackdrop(
     val animationsEnabled = rememberAreAnimationsEnabled()
     val grainBrush = remember(isInspectionMode) {
         if (!isInspectionMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
-                ShaderBrush(RuntimeShader(ONBOARDING_GRAIN_AGSL))
-            }.getOrNull()
+            Api33OnboardingGrain.createBrush()
         } else {
             null
         }

@@ -18,6 +18,8 @@ package com.common.lore.core.designsystem.component
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.TextureView
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +62,14 @@ half4 main(float2 fragCoord) {
 }
 """
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object Api33AtmosphericGrain {
+    @DoNotInline
+    fun createBrush(): ShaderBrush? = runCatching {
+        ShaderBrush(RuntimeShader(ATMOSPHERIC_GRAIN_AGSL))
+    }.getOrNull()
+}
+
 /**
  * Full-bleed curated dark atmospheric backdrop shared across Lore's No Open Tabs and Tab Switcher
  * surfaces.
@@ -78,9 +88,7 @@ fun LoreAtmosphericBackdrop(
     val isInspectionMode = LocalInspectionMode.current
     val grainBrush = remember(isInspectionMode) {
         if (!isInspectionMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching {
-                ShaderBrush(RuntimeShader(ATMOSPHERIC_GRAIN_AGSL))
-            }.getOrNull()
+            Api33AtmosphericGrain.createBrush()
         } else {
             null
         }

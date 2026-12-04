@@ -61,6 +61,7 @@ rootProject.name = "Lore"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":app")
+include(":benchmarks")
 include(":core:browser")
 include(":core:common")
 include(":core:data")

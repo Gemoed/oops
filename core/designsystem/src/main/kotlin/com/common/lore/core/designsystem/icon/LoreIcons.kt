@@ -96,7 +96,10 @@ object LoreIcons {
     val Clipboard = R.drawable.core_designsystem_ic_clipboard
 
     @DrawableRes
-    val CodeBracketsFilled = R.drawable.core_designsystem_ic_code_brackets_filled
+    val CodeFilled = R.drawable.core_designsystem_ic_code_filled
+
+    @DrawableRes
+    val ColorPaletteFilled = R.drawable.core_designsystem_ic_color_palette_filled
 
     @DrawableRes
     val CookiesFilled = R.drawable.core_designsystem_ic_cookies_filled
@@ -129,6 +132,9 @@ object LoreIcons {
     val Globe = R.drawable.core_designsystem_ic_globe
 
     @DrawableRes
+    val GlobeFilled = R.drawable.core_designsystem_ic_globe_filled
+
+    @DrawableRes
     val HandshakeFilled = R.drawable.core_designsystem_ic_handshake_filled
 
     @DrawableRes
@@ -141,6 +147,9 @@ object LoreIcons {
     val ImagesFilled = R.drawable.core_designsystem_ic_images_filled
 
     @DrawableRes
+    val InputFormFilled = R.drawable.core_designsystem_ic_input_form_filled
+
+    @DrawableRes
     val LauncherPreview = R.drawable.ic_launcher_preview
 
     @DrawableRes
@@ -151,6 +160,9 @@ object LoreIcons {
 
     @DrawableRes
     val LockFilled = R.drawable.core_designsystem_ic_lock_filled
+
+    @DrawableRes
+    val LockRoundFilled = R.drawable.core_designsystem_ic_lock_round_filled
 
     @DrawableRes
     val LogoBrave = R.drawable.logo_brave
@@ -171,6 +183,9 @@ object LoreIcons {
     val MagnifyingGlass = R.drawable.core_designsystem_ic_magnifying_glass
 
     @DrawableRes
+    val MagnifyingGlassFilled = R.drawable.core_designsystem_ic_magnifying_glass_filled
+
+    @DrawableRes
     val Microphone = R.drawable.core_designsystem_ic_microphone
 
     @DrawableRes
@@ -189,13 +204,16 @@ object LoreIcons {
     val MuteFilled = R.drawable.core_designsystem_ic_mute_filled
 
     @DrawableRes
+    val PageCrossFilled = R.drawable.core_designsystem_ic_page_cross_filled
+
+    @DrawableRes
     val PageSearch = R.drawable.core_designsystem_ic_page_search
 
     @DrawableRes
-    val PaintBrushFilled = R.drawable.core_designsystem_ic_paint_brush_filled
+    val PauseFilled = R.drawable.core_designsystem_ic_pause_filled
 
     @DrawableRes
-    val PauseFilled = R.drawable.core_designsystem_ic_pause_filled
+    val PhoneFilled = R.drawable.core_designsystem_ic_phone_filled
 
     @DrawableRes
     val Pin = R.drawable.core_designsystem_ic_pin
@@ -235,6 +253,9 @@ object LoreIcons {
 
     @DrawableRes
     val SearchIntelligence = R.drawable.core_designsystem_ic_search_intelligence
+
+    @DrawableRes
+    val SearchMenuFilled = R.drawable.core_designsystem_ic_search_menu_filled
 
     @DrawableRes
     val Server1Filled = R.drawable.core_designsystem_ic_database_filled

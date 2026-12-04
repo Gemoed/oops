@@ -85,6 +85,15 @@ internal data class SettingsSearchResultGroup(
     val items: List<SettingsSearchEntry>,
 )
 
+internal data class PreparedSettingsSearchEntry(
+    val entry: SettingsSearchEntry,
+    val searchHaystack: String,
+)
+
+internal class PreparedSettingsSearchIndex(
+    val entries: List<PreparedSettingsSearchEntry>,
+)
+
 internal sealed interface SettingsSearchUiState {
     data object EmptyPrompt : SettingsSearchUiState
     data object NoResults : SettingsSearchUiState
@@ -565,21 +574,12 @@ internal object SettingsSearchIndex {
         )
     }
 
-    fun search(
-        query: String,
+    fun prepare(
         availability: SettingsAvailabilityContext,
         resolveString: (Int) -> String,
-    ): SettingsSearchUiState {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return SettingsSearchUiState.EmptyPrompt
-
-        val tokens = trimmed.lowercase(Locale.ROOT)
-            .split(WHITESPACE_REGEX)
-            .filter { it.isNotEmpty() }
-        if (tokens.isEmpty()) return SettingsSearchUiState.EmptyPrompt
-
-        val matched = entries.filter { entry ->
-            if (!entry.isAvailable(availability)) return@filter false
+    ): PreparedSettingsSearchIndex {
+        val preparedEntries = entries.mapNotNull { entry ->
+            if (!entry.isAvailable(availability)) return@mapNotNull null
             val title = resolveString(entry.titleRes).lowercase(Locale.ROOT)
             val subtitle = entry.subtitleRes?.let { resolveString(it).lowercase(Locale.ROOT) }.orEmpty()
             val section = resolveString(entry.section.titleRes).lowercase(Locale.ROOT)
@@ -589,12 +589,37 @@ internal object SettingsSearchIndex {
                 append(subtitle)
                 append(' ')
                 append(section)
-                if (entry.keywords.isNotEmpty()) {
+                for (keyword in entry.keywords) {
                     append(' ')
-                    append(entry.keywords.joinToString(" "))
+                    append(keyword.lowercase(Locale.ROOT))
                 }
             }
-            tokens.all { token -> haystack.contains(token) }
+            PreparedSettingsSearchEntry(
+                entry = entry,
+                searchHaystack = haystack,
+            )
+        }
+        return PreparedSettingsSearchIndex(preparedEntries)
+    }
+
+    fun search(
+        query: String,
+        preparedIndex: PreparedSettingsSearchIndex,
+    ): SettingsSearchUiState {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return SettingsSearchUiState.EmptyPrompt
+
+        val tokens = trimmed.lowercase(Locale.ROOT)
+            .split(WHITESPACE_REGEX)
+            .filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return SettingsSearchUiState.EmptyPrompt
+
+        val matched = preparedIndex.entries.mapNotNull { prepared ->
+            if (tokens.all { token -> prepared.searchHaystack.contains(token) }) {
+                prepared.entry
+            } else {
+                null
+            }
         }
 
         if (matched.isEmpty()) return SettingsSearchUiState.NoResults
@@ -610,6 +635,15 @@ internal object SettingsSearchIndex {
         }
         return SettingsSearchUiState.Results(orderedGroups)
     }
+
+    fun search(
+        query: String,
+        availability: SettingsAvailabilityContext,
+        resolveString: (Int) -> String,
+    ): SettingsSearchUiState = search(
+        query = query,
+        preparedIndex = prepare(availability = availability, resolveString = resolveString),
+    )
 
     private fun permissionKeywords(permission: ConfigurableSitePermission): List<String> = when (permission) {
         ConfigurableSitePermission.CAMERA -> listOf("camera", "video", "site", "settings", "permissions")

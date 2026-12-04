@@ -26,13 +26,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -55,6 +60,7 @@ import com.common.lore.feature.settings.impl.components.settingsLazyListContentP
 import com.common.lore.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 
 @Composable
 internal fun TranslationLanguagesRoute(
@@ -65,6 +71,8 @@ internal fun TranslationLanguagesRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val fallbackErrorMsg = stringResource(R.string.feature_settings_impl_translations_error)
+    val currentOnShowSnackbar by rememberUpdatedState(onShowSnackbar)
+    val currentFallbackErrorMsg by rememberUpdatedState(fallbackErrorMsg)
 
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshEngineState()
@@ -74,9 +82,9 @@ internal fun TranslationLanguagesRoute(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is TranslationSettingsEvent.ShowError) {
-                val msg = event.message?.takeIf { it.isNotBlank() } ?: fallbackErrorMsg
+                val msg = event.message?.takeIf { it.isNotBlank() } ?: currentFallbackErrorMsg
                 launch(start = CoroutineStart.UNDISPATCHED) {
-                    onShowSnackbar(msg, null)
+                    currentOnShowSnackbar(msg, null)
                 }
             }
         }
@@ -135,6 +143,7 @@ internal fun TranslationLanguagesScreen(
 
         val models = uiState.languageModels
         val itemColors = settingsSegmentedColors()
+        val currentBusyCodesState = rememberUpdatedState(uiState.busyLanguageCodes)
 
         LazyColumn(
             modifier = Modifier
@@ -146,68 +155,107 @@ internal fun TranslationLanguagesScreen(
             itemsIndexed(
                 items = models,
                 key = { _, model -> model.language.code },
+                contentType = { _, _ -> "translation_language" },
             ) { index, model ->
-                val isBusy = model.language.code in uiState.busyLanguageCodes
-                val isDownloaded = model.status == LanguageModelStatus.DOWNLOADED
-                SegmentedListItem(
-                    onClick = {
-                        if (!isBusy) {
-                            onManageLanguageModel(model.language.code, !isDownloaded)
-                        }
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = models.size),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        val sizeText = formatModelSize(model.sizeBytes ?: 0L)
-                        val statusText = if (isDownloaded) {
-                            stringResource(R.string.feature_settings_impl_translations_downloaded)
-                        } else {
-                            sizeText
-                        }
-                        if (statusText.isNotEmpty()) {
-                            Text(text = if (isDownloaded && sizeText.isNotEmpty()) "$statusText • $sizeText" else statusText)
-                        }
-                    },
-                    trailingContent = {
-                        when {
-                            isBusy -> CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-
-                            isDownloaded -> IconButton(
-                                onClick = { onManageLanguageModel(model.language.code, false) },
-                            ) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.TrashCan),
-                                    contentDescription = stringResource(R.string.feature_settings_impl_translations_delete_action),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-
-                            else -> IconButton(
-                                onClick = { onManageLanguageModel(model.language.code, true) },
-                            ) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.DownloadFilled),
-                                    contentDescription = stringResource(R.string.feature_settings_impl_translations_download_action),
-                                )
-                            }
-                        }
-                    },
-                ) {
-                    Text(text = model.language.localizedName)
+                val isBusyProvider = remember(model.language.code) {
+                    { model.language.code in currentBusyCodesState.value }
                 }
+                TranslationLanguageRow(
+                    model = model,
+                    isBusyProvider = isBusyProvider,
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = models.size),
+                    itemColors = itemColors,
+                    onManageLanguageModel = onManageLanguageModel,
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TranslationLanguageRow(
+    model: LanguageModelInfo,
+    isBusyProvider: () -> Boolean,
+    shapes: ListItemShapes,
+    itemColors: ListItemColors,
+    onManageLanguageModel: (String, Boolean) -> Unit,
+) {
+    val isBusy by remember(isBusyProvider) {
+        computedStateOf(calculation = isBusyProvider)
+    }
+    val isDownloaded = model.status == LanguageModelStatus.DOWNLOADED
+    val sizeText = remember(model.sizeBytes) {
+        formatModelSize(model.sizeBytes ?: 0L)
+    }
+    SegmentedListItem(
+        onClick = {
+            if (!isBusy) {
+                onManageLanguageModel(model.language.code, !isDownloaded)
+            }
+        },
+        shapes = shapes,
+        colors = itemColors,
+        contentPadding = SettingsSegmentedContentPadding,
+        supportingContent = {
+            val statusText = if (isDownloaded) {
+                stringResource(R.string.feature_settings_impl_translations_downloaded)
+            } else {
+                sizeText
+            }
+            if (statusText.isNotEmpty()) {
+                Text(
+                    text = if (isDownloaded && sizeText.isNotEmpty()) {
+                        "$statusText • $sizeText"
+                    } else {
+                        statusText
+                    },
+                )
+            }
+        },
+        trailingContent = {
+            when {
+                isBusy -> CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+
+                isDownloaded -> IconButton(
+                    onClick = { onManageLanguageModel(model.language.code, false) },
+                ) {
+                    Icon(
+                        painter = painterResource(LoreIcons.TrashCan),
+                        contentDescription = stringResource(R.string.feature_settings_impl_translations_delete_action),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                else -> IconButton(
+                    onClick = { onManageLanguageModel(model.language.code, true) },
+                ) {
+                    Icon(
+                        painter = painterResource(LoreIcons.DownloadFilled),
+                        contentDescription = stringResource(R.string.feature_settings_impl_translations_download_action),
+                    )
+                }
+            }
+        },
+    ) {
+        Text(text = model.language.localizedName)
+    }
+}
+
 private fun formatModelSize(bytes: Long): String {
     if (bytes <= 0L) return ""
-    val mb = bytes / (1024.0 * 1024.0)
-    return if (mb >= 1.0) "%.1f MB".format(mb) else "${(bytes / 1024L).coerceAtLeast(1)} KB"
+    val bytesPerMb = 1024L * 1024L
+    if (bytes >= bytesPerMb) {
+        val tenths = ((bytes * 10.0) / bytesPerMb).roundToLong()
+        val whole = tenths / 10
+        val frac = tenths % 10
+        return "$whole.$frac MB"
+    }
+    val kb = (bytes / 1024L).coerceAtLeast(1L)
+    return "$kb KB"
 }
 
 @ThemePreviews

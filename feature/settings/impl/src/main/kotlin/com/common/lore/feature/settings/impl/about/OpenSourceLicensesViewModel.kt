@@ -16,7 +16,6 @@
 package com.common.lore.feature.settings.impl.about
 
 import androidx.annotation.RawRes
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +25,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@Immutable
 internal data class OpenSourceLicensesUiState(
     val isLoading: Boolean = true,
     val hasLibraryMetadata: Boolean = true,

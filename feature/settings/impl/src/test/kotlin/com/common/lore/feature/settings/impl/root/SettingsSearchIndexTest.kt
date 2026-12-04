@@ -177,4 +177,54 @@ class SettingsSearchIndexTest {
         assertThat(SettingsSearchIndex.search("zzzz", context, resolver))
             .isEqualTo(SettingsSearchUiState.NoResults)
     }
+
+    @Test
+    fun prepareResolvesStringsOnceAndSupportsMultiQueryFiltering() {
+        var lookupCount = 0
+        val countingResolver: (Int) -> String = { resId ->
+            lookupCount++
+            testStrings[resId].orEmpty()
+        }
+        val prepared = SettingsSearchIndex.prepare(
+            availability = SettingsAvailabilityContext(supportsDynamicColor = true),
+            resolveString = countingResolver,
+        )
+
+        assertThat(prepared.entries).hasSize(SettingsSearchIndex.entries.size)
+        val lookupsDuringPrepare = lookupCount
+        assertThat(lookupsDuringPrepare).isGreaterThan(0)
+
+        val queries = listOf("  MiC ", "site se", "doh", "dynamic", "zzzz", "")
+        queries.forEach { query ->
+            val result = SettingsSearchIndex.search(query, prepared)
+            if (query.isBlank()) {
+                assertThat(result).isEqualTo(SettingsSearchUiState.EmptyPrompt)
+            } else if (query == "zzzz") {
+                assertThat(result).isEqualTo(SettingsSearchUiState.NoResults)
+            } else {
+                assertThat(result).isInstanceOf(SettingsSearchUiState.Results::class.java)
+            }
+        }
+        assertThat(lookupCount).isEqualTo(lookupsDuringPrepare)
+    }
+
+    @Test
+    fun preparedIndexRespectsUpdatedLocalizedStrings() {
+        val localizedResolver: (Int) -> String = { resId ->
+            if (resId == R.string.feature_settings_impl_doh) {
+                "DNS sobre HTTPS"
+            } else {
+                testStrings[resId].orEmpty()
+            }
+        }
+        val prepared = SettingsSearchIndex.prepare(
+            availability = SettingsAvailabilityContext(supportsDynamicColor = true),
+            resolveString = localizedResolver,
+        )
+
+        val result = SettingsSearchIndex.search("sobre", prepared)
+        assertThat(result).isInstanceOf(SettingsSearchUiState.Results::class.java)
+        val ids = (result as SettingsSearchUiState.Results).groups.flatMap { it.items }.map { it.id }
+        assertThat(ids).containsExactly("connections.doh")
+    }
 }
