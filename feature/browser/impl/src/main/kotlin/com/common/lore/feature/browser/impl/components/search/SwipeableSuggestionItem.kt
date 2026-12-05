@@ -28,12 +28,12 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -85,16 +85,37 @@ internal fun SearchSheetListItem(
     isPrivate: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    val rawContainerColor = if (isPrivate) {
+    SearchSheetListItem(
+        title = AnnotatedString(title),
+        subtitle = subtitle,
+        index = index,
+        count = count,
+        leadingContent = leadingContent,
+        onClick = onClick,
+        modifier = modifier,
+        isPrivate = isPrivate,
+        trailingContent = trailingContent,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SearchSheetListItem(
+    title: AnnotatedString,
+    subtitle: String?,
+    index: Int,
+    count: Int,
+    leadingContent: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isPrivate: Boolean = false,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val containerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val containerColor = rawContainerColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingSheetItemAlpha(
-            isDarkSurface = rawContainerColor.luminance() < 0.5f,
-        ),
-    )
     SegmentedListItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),

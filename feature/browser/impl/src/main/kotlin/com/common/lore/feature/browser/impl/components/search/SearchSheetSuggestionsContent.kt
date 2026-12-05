@@ -57,18 +57,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangCategory
@@ -201,6 +207,8 @@ internal fun SearchSheetSuggestionsContent(
             }
         } else {
             val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
+            val suggestionTypedColor = MaterialTheme.colorScheme.onSurface
+            val suggestionSuffixColor = MaterialTheme.colorScheme.outline
             RoundedScrollingLazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -341,8 +349,21 @@ internal fun SearchSheetSuggestionsContent(
                             key = { _, suggestion -> "suggest:${suggestion.query}" },
                             contentType = { _, _ -> "search-suggestion" },
                         ) { index, suggestion ->
+                            val styledTitle = remember(
+                                suggestion.query,
+                                contentState.query,
+                                suggestionTypedColor,
+                                suggestionSuffixColor,
+                            ) {
+                                buildSearchSuggestionAnnotatedString(
+                                    suggestion = suggestion.query,
+                                    query = contentState.query,
+                                    typedColor = suggestionTypedColor,
+                                    suggestionSuffixColor = suggestionSuffixColor,
+                                )
+                            }
                             SearchSheetListItem(
-                                title = suggestion.query,
+                                title = styledTitle,
                                 subtitle = null,
                                 index = index,
                                 count = contentState.searchSuggestions.size,
@@ -531,6 +552,25 @@ private fun Modifier.suggestionAnimateItem(scope: LazyItemScope): Modifier = wit
     )
 }
 
+internal fun buildSearchSuggestionAnnotatedString(
+    suggestion: String,
+    query: String,
+    typedColor: Color,
+    suggestionSuffixColor: Color,
+): AnnotatedString {
+    if (query.isBlank() || !suggestion.startsWith(query, ignoreCase = true) || query.length >= suggestion.length) {
+        return AnnotatedString(suggestion)
+    }
+    return buildAnnotatedString {
+        withStyle(SpanStyle(color = typedColor)) {
+            append(suggestion.substring(0, query.length))
+        }
+        withStyle(SpanStyle(color = suggestionSuffixColor)) {
+            append(suggestion.substring(query.length))
+        }
+    }
+}
+
 @ThemePreviews
 @Composable
 private fun SearchSheetSuggestionsContentPreview() {
@@ -544,6 +584,33 @@ private fun SearchSheetSuggestionsContentPreview() {
                 historyItems = LorePreviewParameterData.sampleHistoryEntries,
             ),
             textFieldTextProvider = { "" },
+            onSubmit = {},
+            onHistoryItemClick = {},
+            onDeleteHistoryItem = {},
+            onBookmarkClick = {},
+            onSelectSearchSuggestion = {},
+            onDeleteRecentSearch = {},
+            onOpenClipboardLink = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SearchSheetSuggestionsWithQueryPreview() {
+    LoreTheme {
+        SearchSheetSuggestionsContent(
+            state = SearchSheetState(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "compose",
+                isPrivate = false,
+                searchSuggestions = listOf(
+                    AddressBarSuggestion.SearchSuggestion("compose material 3"),
+                    AddressBarSuggestion.SearchSuggestion("compose navigation 3"),
+                    AddressBarSuggestion.SearchSuggestion("android compose"),
+                ),
+            ),
+            textFieldTextProvider = { "compose" },
             onSubmit = {},
             onHistoryItemClick = {},
             onDeleteHistoryItem = {},
