@@ -69,6 +69,7 @@
     <string name="feature_browser_impl_page_options_button">Page options</string>
     <string name="feature_browser_impl_private_toggle_on">Private Browsing on</string>
     <string name="feature_browser_impl_private_toggle_off">Private Browsing off</string>
+    <string name="feature_browser_impl_pinned_header">Pinned</string>
     <string name="feature_browser_impl_recent_history_header">Recent history</string>
     <string name="feature_browser_impl_empty_history">Your history is empty</string>
     <string name="feature_browser_impl_private_sheet_hint">Your history is hidden in Private Browsing.</string>
@@ -168,6 +169,8 @@
 
     <!-- Voice Search -->
     <string name="feature_browser_impl_voice_search_cd">Voice search</string>
+    <string name="feature_browser_impl_voice_stop_cd">Stop voice search</string>
+    <string name="feature_browser_impl_voice_cancel_cd">Cancel voice search</string>
     <string name="feature_browser_impl_voice_listening">Listening…</string>
     <string name="feature_browser_impl_voice_processing">Processing…</string>
     <string name="feature_browser_impl_voice_speak_prompt">Speak a search query or web address</string>
@@ -176,6 +179,7 @@
     <string name="feature_browser_impl_voice_permission_denied">Microphone access is required for voice search</string>
     <string name="feature_browser_impl_voice_unavailable">Speech recognition isn\'t available on this device</string>
     <string name="feature_browser_impl_voice_no_match">Didn\'t catch that. Tap to try again.</string>
+    <string name="feature_browser_impl_voice_network_error">Network error. Tap to try again.</string>
 
     <!-- Native !Bangs -->
     <string name="feature_browser_impl_bang_search_label">Search %1$s</string>

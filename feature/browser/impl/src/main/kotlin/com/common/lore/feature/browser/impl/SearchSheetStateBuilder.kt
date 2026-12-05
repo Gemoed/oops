@@ -170,6 +170,7 @@ internal fun buildSearchSheetState(
         query = draft.query,
         isPrivate = draft.isPrivate,
         canTogglePrivate = draft.target == SearchSheetTarget.NEW_TAB,
+        pinnedSites = suggestions.pinnedSites,
         recentSearches = suggestions.recentSearches,
         historyItems = dedupedHistory,
         bookmarkMatches = bookmarkMatches,

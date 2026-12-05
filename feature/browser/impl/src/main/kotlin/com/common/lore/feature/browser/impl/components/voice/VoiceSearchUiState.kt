@@ -28,12 +28,23 @@ enum class VoiceSearchStatus {
     ERROR_NO_MATCH,
     ERROR_NETWORK,
     ERROR_UNAVAILABLE,
+    ;
+
+    val isPillVoiceActive: Boolean
+        get() = this == REQUESTING_PERMISSION || this == LISTENING || this == PROCESSING
+
+    val isError: Boolean
+        get() = this == PERMISSION_DENIED_TEMPORARY ||
+            this == PERMISSION_DENIED_PERMANENT ||
+            this == ERROR_NO_MATCH ||
+            this == ERROR_NETWORK ||
+            this == ERROR_UNAVAILABLE
 }
 
 /**
- * Low-frequency UI state for [VoiceSearchOverlay]. High-frequency microphone RMS
- * amplitude updates live in a dedicated `StateFlow<Float>` on [VoiceSearchCoordinator]
- * so audio ticks never invalidate parent composition.
+ * Low-frequency UI state for inline voice search in [SearchInputPill] and [VoiceSearchErrorBanner].
+ * High-frequency microphone RMS amplitude updates live in a dedicated `StateFlow<Float>` on
+ * [VoiceSearchCoordinator] so audio ticks never invalidate parent composition.
  */
 data class VoiceSearchUiState(
     val status: VoiceSearchStatus = VoiceSearchStatus.IDLE,

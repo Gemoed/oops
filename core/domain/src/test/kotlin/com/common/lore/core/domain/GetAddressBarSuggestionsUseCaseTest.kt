@@ -286,4 +286,35 @@ class GetAddressBarSuggestionsUseCaseTest {
         assertEquals(SearchEngineId.PERPLEXITY, perplexityEntry.searchEngineId)
         assertEquals("https://www.perplexity.ai/favicon.ico", perplexityEntry.faviconUrl)
     }
+
+    @Test
+    fun `pinned sites are emitted only when query and active bang are blank`() = runTest {
+        val bookmarkRepo = TestBookmarkRepository().apply {
+            toggleBookmark("https://kotlinlang.org/", "Kotlin")
+            toggleBookmark("https://developer.android.com/", "Android Developers")
+        }
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = TestRecentSearchRepository(),
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = bookmarkRepo,
+        )
+
+        val blankResult = useCase(
+            query = "",
+            isPrivate = false,
+            userData = UserData(searchBookmarks = false),
+        ).first()
+        assertEquals(
+            setOf("https://kotlinlang.org/", "https://developer.android.com/"),
+            blankResult.pinnedSites.map { it.url }.toSet(),
+        )
+
+        val queryResult = useCase(
+            query = "kot",
+            isPrivate = false,
+            userData = UserData(),
+        ).first()
+        assertTrue(queryResult.pinnedSites.isEmpty())
+    }
 }
