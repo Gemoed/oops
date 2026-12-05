@@ -26,12 +26,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.icon.LoreIcons
+import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.SearchSheetState
 
 internal fun LazyListScope.blankQuerySuggestionItems(
     contentState: SearchSheetState,
+    onBookmarkClick: (BookmarkItem) -> Unit,
     onOpenClipboardLink: (String) -> Unit,
     onSelectSearchSuggestion: (String) -> Unit,
     onDeleteRecentSearch: (String) -> Unit,
@@ -55,6 +57,32 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 },
                 onClick = { onOpenClipboardLink(copied.url) },
                 isPrivate = contentState.isPrivate,
+                modifier = Modifier.animateItem(),
+            )
+        }
+        hasPreviousSection = true
+    }
+
+    if (contentState.pinnedSites.isNotEmpty()) {
+        val topGap = if (hasPreviousSection) 12.dp else 0.dp
+        item(key = "pinned-sites-header", contentType = "header") {
+            Text(
+                text = stringResource(R.string.feature_browser_impl_pinned_header),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = 8.dp,
+                    end = 8.dp,
+                    top = topGap + 2.dp,
+                    bottom = 4.dp,
+                ),
+            )
+        }
+        item(key = "pinned-sites-row", contentType = "pinned-sites") {
+            PinnedSitesRow(
+                pinnedSites = contentState.pinnedSites,
+                isPrivate = contentState.isPrivate,
+                onPinnedSiteClick = onBookmarkClick,
                 modifier = Modifier.animateItem(),
             )
         }

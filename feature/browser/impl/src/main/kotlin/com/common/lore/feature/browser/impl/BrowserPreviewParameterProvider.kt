@@ -209,6 +209,7 @@ internal object BrowserPreviewData {
             query = "",
             isPrivate = false,
             canTogglePrivate = true,
+            pinnedSites = LorePreviewParameterData.sampleBookmarks,
             historyItems = LorePreviewParameterData.sampleHistoryEntries,
             searchEngineName = "Google",
         ),

@@ -23,6 +23,7 @@ import com.common.lore.core.data.test.repository.TestHistoryRepository
 import com.common.lore.core.data.test.repository.TestRecentSearchRepository
 import com.common.lore.core.data.test.repository.TestUserDataRepository
 import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
+import com.common.lore.core.domain.ResolveNavigationInputUseCase
 import com.common.lore.core.model.data.BangCategory
 import com.common.lore.core.model.data.UserData
 import com.common.lore.core.testing.util.TestDispatcherRule
@@ -167,6 +168,44 @@ class SearchSheetStateBuilderTest {
             assertTrue(emission.second.searchSuggestions.isEmpty())
             testScheduler.advanceTimeBy(300L)
             assertEquals(0, remoteCalls)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `blank search sheet state includes pinned sites from bookmark repository`() = runTest {
+        val userDataRepo = TestUserDataRepository()
+        val bookmarkRepo = TestBookmarkRepository().apply {
+            toggleBookmark("https://youtube.com", "Official VG Music - YouTube")
+        }
+        val searchDraft = MutableStateFlow<SearchDraft?>(
+            SearchDraft(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "",
+                isPrivate = false,
+            ),
+        )
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = TestRecentSearchRepository(),
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = bookmarkRepo,
+        )
+
+        buildSearchSuggestionsFlow(
+            searchDraft = searchDraft,
+            userDataRepository = userDataRepo,
+            latestUserDataProvider = { UserData() },
+            getAddressBarSuggestions = useCase,
+        ).test {
+            val (draft, suggestions) = awaitItem()
+            val sheetState = buildSearchSheetState(
+                draft = requireNotNull(draft),
+                suggestions = suggestions,
+                userData = UserData(),
+                resolveNavigationInput = ResolveNavigationInputUseCase(),
+            )
+            assertEquals(listOf("Official VG Music - YouTube"), sheetState.pinnedSites.map { it.title })
             cancelAndIgnoreRemainingEvents()
         }
     }

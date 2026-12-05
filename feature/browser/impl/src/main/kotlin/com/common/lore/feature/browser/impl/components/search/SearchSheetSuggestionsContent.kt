@@ -122,6 +122,7 @@ internal fun SearchSheetSuggestionsContent(
         state.activeBang,
         state.bangSuggestions,
         state.directNavigationUrl,
+        state.pinnedSites,
         state.recentSearches,
         state.searchSuggestions,
         state.bookmarkMatches,
@@ -222,6 +223,7 @@ internal fun SearchSheetSuggestionsContent(
                 if (contentState.query.isBlank() && contentState.activeBang == null) {
                     blankQuerySuggestionItems(
                         contentState = contentState,
+                        onBookmarkClick = onBookmarkClick,
                         onOpenClipboardLink = onOpenClipboardLink,
                         onSelectSearchSuggestion = onSelectSearchSuggestion,
                         onDeleteRecentSearch = onDeleteRecentSearch,
@@ -538,6 +540,7 @@ private fun SearchSheetSuggestionsContentPreview() {
                 target = SearchSheetTarget.NEW_TAB,
                 query = "",
                 isPrivate = false,
+                pinnedSites = LorePreviewParameterData.sampleBookmarks,
                 historyItems = LorePreviewParameterData.sampleHistoryEntries,
             ),
             textFieldTextProvider = { "" },

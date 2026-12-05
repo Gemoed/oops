@@ -19,6 +19,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -27,10 +28,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,24 +42,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -76,17 +77,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
-import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.BangCategory
+import com.common.lore.core.ui.BrowserExitEasing
+import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.chrome.SearchPillLoadingGlowEffect
 import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
+import com.common.lore.feature.browser.impl.components.voice.VoicePillActionButton
+import com.common.lore.feature.browser.impl.components.voice.VoicePillInputOverlay
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 /**
@@ -130,6 +134,11 @@ internal fun SearchInputPill(
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
     onVoiceSearchClick: (() -> Unit)? = null,
+    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
+    voiceRmsLevelFlow: StateFlow<Float>? = null,
+    voiceHasPartialTranscript: Boolean = false,
+    onStopVoiceSearch: () -> Unit = {},
+    onCancelVoiceSearch: () -> Unit = {},
     activeBang: ActiveBangSelection? = null,
     onClearActiveBang: () -> Unit = {},
     containerColorOverride: Color? = null,
@@ -147,20 +156,32 @@ internal fun SearchInputPill(
             hasLiveBlur = LocalTranslucentBackdrop.current != null,
         ),
     )
+
+    val showPageActions = pageActions != null && !isEditing
+    val isVoiceInPill = !showPageActions && voiceStatus.isPillVoiceActive
+    val idleContentAlpha by animateFloatAsState(
+        targetValue = if (isVoiceInPill) 0f else 1f,
+        animationSpec = tween(
+            durationMillis = if (isVoiceInPill) 130 else 170,
+            easing = if (isVoiceInPill) BrowserExitEasing else BrowserStandardEasing,
+        ),
+        label = "SearchInputPillIdleContentAlpha",
+    )
+
     val colors = TextFieldDefaults.tonalColors().copy(
-        focusedContainerColor = pillContainerColor,
-        unfocusedContainerColor = pillContainerColor,
-        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = idleContentAlpha),
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = idleContentAlpha),
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = idleContentAlpha),
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = idleContentAlpha),
+        cursorColor = if (isVoiceInPill) Color.Transparent else MaterialTheme.colorScheme.primary,
         focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    val showPageActions = pageActions != null && !isEditing
     val leadingVisibleState = remember { MutableTransitionState(showPageActions) }.apply {
         targetState = showPageActions
     }
@@ -178,11 +199,13 @@ internal fun SearchInputPill(
 
     val trailingMode = when {
         showPageActions -> PillTrailingMode.PAGE_ACTIONS
+        isVoiceInPill -> PillTrailingMode.IDLE_ACTIONS
         state.text.isNotEmpty() || activeBang != null -> PillTrailingMode.CLEAR
         canTogglePrivate || onVoiceSearchClick != null -> PillTrailingMode.IDLE_ACTIONS
         else -> PillTrailingMode.NONE
     }
     val hasTrailingSlot = pageActions != null ||
+        isVoiceInPill ||
         state.text.isNotEmpty() ||
         activeBang != null ||
         canTogglePrivate ||
@@ -220,7 +243,7 @@ internal fun SearchInputPill(
             }
         }
 
-        !showPageActions && activeBang != null -> {
+        !showPageActions && !isVoiceInPill && activeBang != null -> {
             {
                 ActiveBangChip(
                     activeBang = activeBang,
@@ -233,178 +256,208 @@ internal fun SearchInputPill(
         else -> null
     }
 
-    TextField(
-        state = state,
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .focusRequester(focusRequester)
-            .onPreviewKeyEvent { event ->
-                if (
-                    activeBang != null &&
-                    state.text.isEmpty() &&
-                    event.type == KeyEventType.KeyDown &&
-                    event.key == Key.Backspace
-                ) {
-                    onClearActiveBang()
-                    true
-                } else {
-                    false
-                }
-            },
-        enabled = enabled,
-        readOnly = showPageActions,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
-        ),
-        placeholder = {
-            val placeholderText = when {
-                activeBang != null && activeBang.category == BangCategory.AI ->
-                    stringResource(R.string.feature_browser_impl_bang_placeholder_ask, activeBang.siteName)
+            .clip(CircleShape)
+            .background(pillContainerColor),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        SearchPillLoadingGlowEffect(
+            isLoading = !showPageActions && voiceStatus == VoiceSearchStatus.PROCESSING,
+            isPrivate = isPrivate,
+            modifier = Modifier.matchParentSize(),
+        )
 
-                activeBang != null ->
-                    stringResource(R.string.feature_browser_impl_bang_placeholder_search, activeBang.siteName)
-
-                else -> stringResource(R.string.feature_browser_impl_address_bar_placeholder)
-            }
-            Text(
-                text = placeholderText,
-                style = MaterialTheme.typography.bodyLarge,
+        TextField(
+            state = state,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (
+                        !isVoiceInPill &&
+                        activeBang != null &&
+                        state.text.isEmpty() &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.Backspace
+                    ) {
+                        onClearActiveBang()
+                        true
+                    } else {
+                        false
+                    }
+                },
+            enabled = enabled,
+            readOnly = showPageActions || isVoiceInPill,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
-            )
-        },
-        leadingIcon = leadingSlot,
-        trailingIcon = if (hasTrailingSlot) {
-            {
-                AnimatedContent(
-                    targetState = trailingMode,
-                    transitionSpec = {
-                        (fadeIn() + scaleIn(initialScale = 0.8f))
-                            .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
-                    },
-                    contentAlignment = Alignment.Center,
-                    label = "SearchInputPillTrailingAction",
-                ) { mode ->
-                    when (mode) {
-                        PillTrailingMode.PAGE_ACTIONS -> {
-                            Row(
-                                modifier = Modifier
-                                    .morphReveal(pageActionsRevealAlphaProvider)
-                                    .padding(horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                PillActionIconButton(
-                                    icon = LoreIcons.ChainLink,
-                                    contentDescription = stringResource(
-                                        R.string.feature_browser_impl_menu_copy_link,
-                                    ),
-                                    enabled = pageActions!!.canCopyAndReload,
-                                    onClick = pageActions.onCopyLink,
-                                )
-                                PillActionIconButton(
-                                    icon = if (pageActions.isLoading) {
-                                        LoreIcons.Cross
-                                    } else {
-                                        LoreIcons.ArrowRotateClockwise
-                                    },
-                                    contentDescription = stringResource(
-                                        if (pageActions.isLoading) {
-                                            R.string.feature_browser_impl_stop
+            ),
+            placeholder = {
+                val placeholderText = when {
+                    activeBang != null && activeBang.category == BangCategory.AI ->
+                        stringResource(R.string.feature_browser_impl_bang_placeholder_ask, activeBang.siteName)
+
+                    activeBang != null ->
+                        stringResource(R.string.feature_browser_impl_bang_placeholder_search, activeBang.siteName)
+
+                    else -> stringResource(R.string.feature_browser_impl_address_bar_placeholder)
+                }
+                Text(
+                    text = placeholderText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
+                )
+            },
+            leadingIcon = leadingSlot,
+            trailingIcon = if (hasTrailingSlot) {
+                {
+                    AnimatedContent(
+                        targetState = trailingMode,
+                        transitionSpec = {
+                            (fadeIn() + scaleIn(initialScale = 0.8f))
+                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
+                        },
+                        contentAlignment = Alignment.Center,
+                        label = "SearchInputPillTrailingAction",
+                    ) { mode ->
+                        when (mode) {
+                            PillTrailingMode.PAGE_ACTIONS -> {
+                                Row(
+                                    modifier = Modifier
+                                        .morphReveal(pageActionsRevealAlphaProvider)
+                                        .padding(horizontal = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    PillActionIconButton(
+                                        icon = LoreIcons.ChainLink,
+                                        contentDescription = stringResource(
+                                            R.string.feature_browser_impl_menu_copy_link,
+                                        ),
+                                        enabled = pageActions!!.canCopyAndReload,
+                                        onClick = pageActions.onCopyLink,
+                                    )
+                                    PillActionIconButton(
+                                        icon = if (pageActions.isLoading) {
+                                            LoreIcons.Cross
                                         } else {
-                                            R.string.feature_browser_impl_reload
+                                            LoreIcons.ArrowRotateClockwise
                                         },
-                                    ),
-                                    enabled = pageActions.canCopyAndReload,
-                                    onClick = pageActions.onReloadOrStop,
-                                )
+                                        contentDescription = stringResource(
+                                            if (pageActions.isLoading) {
+                                                R.string.feature_browser_impl_stop
+                                            } else {
+                                                R.string.feature_browser_impl_reload
+                                            },
+                                        ),
+                                        enabled = pageActions.canCopyAndReload,
+                                        onClick = pageActions.onReloadOrStop,
+                                    )
+                                }
                             }
-                        }
 
-                        PillTrailingMode.CLEAR -> {
-                            IconButton(
-                                onClick = onClearQuery,
-                                modifier = Modifier
-                                    .morphReveal(trailingActionAlphaProvider)
-                                    .padding(end = 4.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.CircleX),
-                                    contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
-                                )
+                            PillTrailingMode.CLEAR -> {
+                                IconButton(
+                                    onClick = onClearQuery,
+                                    modifier = Modifier
+                                        .morphReveal(trailingActionAlphaProvider)
+                                        .padding(end = 4.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(LoreIcons.CircleX),
+                                        contentDescription = stringResource(R.string.feature_browser_impl_clear_input),
+                                    )
+                                }
                             }
-                        }
 
-                        PillTrailingMode.IDLE_ACTIONS -> {
-                            Row(
-                                modifier = Modifier
-                                    .morphReveal(trailingActionAlphaProvider)
-                                    .padding(end = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (onVoiceSearchClick != null) {
-                                    IconButton(onClick = onVoiceSearchClick) {
-                                        Icon(
-                                            painter = painterResource(LoreIcons.Microphone),
-                                            contentDescription = stringResource(
-                                                R.string.feature_browser_impl_voice_search_cd,
-                                            ),
+                            PillTrailingMode.IDLE_ACTIONS -> {
+                                Row(
+                                    modifier = Modifier
+                                        .morphReveal(trailingActionAlphaProvider)
+                                        .padding(end = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (onVoiceSearchClick != null || isVoiceInPill) {
+                                        VoicePillActionButton(
+                                            voiceStatus = voiceStatus,
+                                            isPrivate = isPrivate,
+                                            hasPartialTranscript = voiceHasPartialTranscript,
+                                            onStartVoiceSearch = { onVoiceSearchClick?.invoke() },
+                                            onStopVoiceSearch = onStopVoiceSearch,
+                                            onCancelVoiceSearch = onCancelVoiceSearch,
                                         )
                                     }
-                                }
 
-                                if (canTogglePrivate) {
-                                    val toggleIcon = if (isPrivate) {
-                                        LoreIcons.AnonymousFilled
-                                    } else {
-                                        LoreIcons.Anonymous
-                                    }
-                                    val toggleDescription = stringResource(
-                                        if (isPrivate) {
-                                            R.string.feature_browser_impl_private_toggle_on
-                                        } else {
-                                            R.string.feature_browser_impl_private_toggle_off
-                                        },
-                                    )
-
-                                    IconToggleButton(
-                                        checked = isPrivate,
-                                        onCheckedChange = { onTogglePrivateMode() },
+                                    AnimatedVisibility(
+                                        visible = canTogglePrivate && !isVoiceInPill,
+                                        enter = fadeIn(tween(durationMillis = 150, easing = BrowserStandardEasing)) +
+                                            expandHorizontally(tween(durationMillis = 180, easing = BrowserStandardEasing)),
+                                        exit = fadeOut(tween(durationMillis = 110, easing = BrowserExitEasing)) +
+                                            shrinkHorizontally(tween(durationMillis = 150, easing = BrowserExitEasing)),
                                     ) {
-                                        Icon(
-                                            painter = painterResource(toggleIcon),
-                                            contentDescription = toggleDescription,
-                                            tint = if (isPrivate) {
-                                                MaterialTheme.colorScheme.primary
+                                        val toggleIcon = if (isPrivate) {
+                                            LoreIcons.AnonymousFilled
+                                        } else {
+                                            LoreIcons.Anonymous
+                                        }
+                                        val toggleDescription = stringResource(
+                                            if (isPrivate) {
+                                                R.string.feature_browser_impl_private_toggle_on
                                             } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                R.string.feature_browser_impl_private_toggle_off
                                             },
                                         )
+
+                                        FilledIconToggleButton(
+                                            checked = isPrivate,
+                                            onCheckedChange = { onTogglePrivateMode() },
+                                            shape = CircleShape,
+                                            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                                containerColor = Color.Transparent,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+                                                checkedContentColor = MaterialTheme.colorScheme.onTertiary,
+                                            ),
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(toggleIcon),
+                                                contentDescription = toggleDescription,
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        PillTrailingMode.NONE -> Unit
+                            PillTrailingMode.NONE -> Unit
+                        }
                     }
                 }
-            }
-        } else {
-            null
-        },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Go,
-        ),
-        onKeyboardAction = { onSubmit() },
-        lineLimits = TextFieldLineLimits.SingleLine,
-        interactionSource = interactionSource,
-        shape = CircleShape,
-        colors = colors,
-    )
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Go,
+            ),
+            onKeyboardAction = { onSubmit() },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            interactionSource = interactionSource,
+            shape = CircleShape,
+            colors = colors,
+        )
+
+        VoicePillInputOverlay(
+            visible = isVoiceInPill,
+            voiceStatus = voiceStatus,
+            rmsLevelFlow = voiceRmsLevelFlow,
+            modifier = Modifier.matchParentSize(),
+        )
+    }
 }
 
 @Composable
@@ -505,109 +558,4 @@ private fun Modifier.morphReveal(alphaProvider: () -> Float): Modifier = layout 
     val scale = 0.8f + 0.2f * reveal
     scaleX = scale
     scaleY = scale
-}
-
-private data class SearchInputPillPreviewState(
-    val query: String,
-    val isPrivate: Boolean,
-    val canTogglePrivate: Boolean,
-    val isEditing: Boolean = true,
-    val showPageActions: Boolean = false,
-    val activeBang: ActiveBangSelection? = null,
-)
-
-private class SearchInputPillPreviewParameterProvider : PreviewParameterProvider<SearchInputPillPreviewState> {
-    override val values: Sequence<SearchInputPillPreviewState> = sequenceOf(
-        SearchInputPillPreviewState(
-            query = "",
-            isPrivate = false,
-            canTogglePrivate = true,
-        ),
-        SearchInputPillPreviewState(
-            query = "kotlin coroutines",
-            isPrivate = false,
-            canTogglePrivate = false,
-            activeBang = ActiveBangSelection(
-                trigger = "w",
-                siteName = "Wikipedia",
-                templateUrl = "https://en.wikipedia.org/w/index.php?search={searchTerms}",
-                category = BangCategory.SEARCH,
-            ),
-        ),
-        SearchInputPillPreviewState(
-            query = "",
-            isPrivate = false,
-            canTogglePrivate = false,
-            activeBang = ActiveBangSelection(
-                trigger = "chatgpt",
-                siteName = "ChatGPT",
-                templateUrl = "https://chatgpt.com/?q={searchTerms}",
-                category = BangCategory.AI,
-            ),
-        ),
-        SearchInputPillPreviewState(
-            query = "developer.android.com",
-            isPrivate = false,
-            canTogglePrivate = false,
-            isEditing = false,
-            showPageActions = true,
-        ),
-        SearchInputPillPreviewState(
-            query = "private search",
-            isPrivate = true,
-            canTogglePrivate = true,
-        ),
-    )
-}
-
-@ThemePreviews
-@Composable
-private fun SearchInputPillPreview(
-    @PreviewParameter(SearchInputPillPreviewParameterProvider::class)
-    previewState: SearchInputPillPreviewState,
-) {
-    val textFieldState = rememberTextFieldState(initialText = previewState.query)
-    val focusRequester = remember { FocusRequester() }
-    val pageActions = if (previewState.showPageActions) {
-        PageOptionsPillActions(
-            canGoBack = true,
-            canGoForward = false,
-            canCopyAndReload = true,
-            isLoading = false,
-            onGoBack = {},
-            onGoForward = {},
-            onCopyLink = {},
-            onReloadOrStop = {},
-            onEnterEditMode = {},
-        )
-    } else {
-        null
-    }
-    LoreTheme {
-        Surface(
-            color = if (previewState.isPrivate) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SearchInputPill(
-                    state = textFieldState,
-                    isPrivate = previewState.isPrivate,
-                    canTogglePrivate = previewState.canTogglePrivate,
-                    focusRequester = focusRequester,
-                    onClearQuery = {},
-                    onTogglePrivateMode = {},
-                    onSubmit = {},
-                    isEditing = previewState.isEditing,
-                    pageActions = pageActions,
-                    activeBang = previewState.activeBang,
-                )
-            }
-        }
-    }
 }

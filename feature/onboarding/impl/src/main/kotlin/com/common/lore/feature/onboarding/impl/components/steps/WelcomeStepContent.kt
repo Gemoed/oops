@@ -117,7 +117,7 @@ internal fun WelcomeStepContent(
 
         Text(
             text = headline,
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.displayMediumEmphasized,
             color = Color.White,
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.Center),

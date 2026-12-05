@@ -147,4 +147,21 @@ class VoiceSearchCoordinatorTest {
         coordinator.dispose()
         assertThat(client.destroyCount).isEqualTo(1)
     }
+
+    @Test
+    fun statusHelpersClassifyActiveAndErrorStatesAccurately() {
+        assertThat(VoiceSearchStatus.IDLE.isPillVoiceActive).isFalse()
+        assertThat(VoiceSearchStatus.IDLE.isError).isFalse()
+
+        assertThat(VoiceSearchStatus.REQUESTING_PERMISSION.isPillVoiceActive).isTrue()
+        assertThat(VoiceSearchStatus.LISTENING.isPillVoiceActive).isTrue()
+        assertThat(VoiceSearchStatus.PROCESSING.isPillVoiceActive).isTrue()
+
+        assertThat(VoiceSearchStatus.ERROR_NO_MATCH.isPillVoiceActive).isFalse()
+        assertThat(VoiceSearchStatus.ERROR_NO_MATCH.isError).isTrue()
+        assertThat(VoiceSearchStatus.ERROR_NETWORK.isError).isTrue()
+        assertThat(VoiceSearchStatus.ERROR_UNAVAILABLE.isError).isTrue()
+        assertThat(VoiceSearchStatus.PERMISSION_DENIED_TEMPORARY.isError).isTrue()
+        assertThat(VoiceSearchStatus.PERMISSION_DENIED_PERMANENT.isError).isTrue()
+    }
 }

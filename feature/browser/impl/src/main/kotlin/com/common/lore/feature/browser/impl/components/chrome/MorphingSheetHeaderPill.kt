@@ -63,6 +63,8 @@ import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.PageOptionsPillActions
 import com.common.lore.feature.browser.impl.components.SearchInputPill
 import com.common.lore.feature.browser.impl.components.search.FaviconLeadingIcon
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
+import kotlinx.coroutines.flow.StateFlow
 
 private val OriginSearchPillPlaceholderStartPadding = 20.dp
 private val OriginSearchPillIconStartPadding = 16.dp
@@ -97,6 +99,11 @@ internal fun MorphingSheetHeaderPill(
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
     onVoiceSearchClick: (() -> Unit)? = null,
+    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
+    voiceRmsLevelFlow: StateFlow<Float>? = null,
+    voiceHasPartialTranscript: Boolean = false,
+    onStopVoiceSearch: () -> Unit = {},
+    onCancelVoiceSearch: () -> Unit = {},
     activeBang: ActiveBangSelection? = null,
     onClearActiveBang: () -> Unit = {},
     originFaviconUrl: String? = null,
@@ -230,6 +237,11 @@ internal fun MorphingSheetHeaderPill(
             isEditing = isEditing,
             pageActions = pageActions,
             onVoiceSearchClick = onVoiceSearchClick,
+            voiceStatus = voiceStatus,
+            voiceRmsLevelFlow = voiceRmsLevelFlow,
+            voiceHasPartialTranscript = voiceHasPartialTranscript,
+            onStopVoiceSearch = onStopVoiceSearch,
+            onCancelVoiceSearch = onCancelVoiceSearch,
             activeBang = activeBang,
             onClearActiveBang = onClearActiveBang,
             containerColorOverride = Color.Transparent,
