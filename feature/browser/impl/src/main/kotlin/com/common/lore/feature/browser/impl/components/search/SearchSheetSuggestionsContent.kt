@@ -83,6 +83,7 @@ import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.core.ui.RoundedScrollingLazyColumn
+import com.common.lore.core.ui.search.BangTriggerBadge
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
@@ -189,17 +190,10 @@ internal fun SearchSheetSuggestionsContent(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(LoreIcons.AnonymousFilled),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(32.dp),
-                    )
                     Text(
                         text = stringResource(R.string.feature_browser_impl_gone_incognito_title),
-                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                     )
@@ -240,50 +234,24 @@ internal fun SearchSheetSuggestionsContent(
                     )
                 } else {
                     var hasPreviousSection = false
-                    if (contentState.bangSuggestions.isNotEmpty() && contentState.activeBang == null) {
-                        itemsIndexed(
-                            items = contentState.bangSuggestions,
-                            key = { _, suggestion ->
-                                "bang:${suggestion.shortcut.id}:${suggestion.shortcut.trigger}"
-                            },
-                            contentType = { _, _ -> "bang-suggestion" },
-                        ) { index, suggestion ->
-                            val shortcut = suggestion.shortcut
-                            val isAi = shortcut.category == BangCategory.AI
-                            val actionSubtitle = stringResource(
-                                if (isAi) {
-                                    R.string.feature_browser_impl_bang_ask_label
-                                } else {
-                                    R.string.feature_browser_impl_bang_search_label
-                                },
-                                shortcut.siteName,
-                            )
+                    contentState.typedInput?.let { typed ->
+                        item(key = "typed-input", contentType = "typed-input") {
                             SearchSheetListItem(
-                                title = shortcut.siteName,
-                                subtitle = actionSubtitle,
-                                index = index,
-                                count = contentState.bangSuggestions.size,
+                                title = typed.query,
+                                subtitle = null,
+                                index = 0,
+                                count = 1,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = if (isAi) {
-                                            LoreIcons.SearchIntelligence
-                                        } else {
-                                            LoreIcons.MagnifyingGlass
-                                        },
-                                        tint = if (isAi) {
+                                        icon = LoreIcons.MagnifyingGlass,
+                                        tint = if (contentState.isPrivate) {
                                             MaterialTheme.colorScheme.tertiary
                                         } else {
                                             MaterialTheme.colorScheme.primary
                                         },
                                     )
                                 },
-                                trailingContent = {
-                                    BangTriggerBadge(
-                                        trigger = shortcut.trigger,
-                                        isAi = isAi,
-                                    )
-                                },
-                                onClick = { onSelectBangSuggestion(shortcut) },
+                                onClick = { onSubmit(textFieldTextProvider()) },
                                 isPrivate = contentState.isPrivate,
                                 modifier = Modifier.suggestionAnimateItem(this),
                             )
@@ -292,6 +260,7 @@ internal fun SearchSheetSuggestionsContent(
                     }
 
                     contentState.directNavigationUrl?.let { directUrl ->
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
                         item(key = "direct-url", contentType = "direct-url") {
                             val faviconUrl = remember(directUrl) {
                                 LoreUrlUtils.deriveDefaultFaviconUrl(directUrl)
@@ -310,7 +279,50 @@ internal fun SearchSheetSuggestionsContent(
                                 },
                                 onClick = { onSubmit(textFieldTextProvider()) },
                                 isPrivate = contentState.isPrivate,
-                                modifier = Modifier.suggestionAnimateItem(this),
+                                modifier = Modifier
+                                    .padding(top = sectionGap)
+                                    .suggestionAnimateItem(this),
+                            )
+                        }
+                        hasPreviousSection = true
+                    }
+
+                    if (contentState.bangSuggestions.isNotEmpty() && contentState.activeBang == null) {
+                        val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                        itemsIndexed(
+                            items = contentState.bangSuggestions,
+                            key = { _, suggestion ->
+                                "bang:${suggestion.shortcut.id}:${suggestion.shortcut.trigger}"
+                            },
+                            contentType = { _, _ -> "bang-suggestion" },
+                        ) { index, suggestion ->
+                            val shortcut = suggestion.shortcut
+                            val isAi = shortcut.category == BangCategory.AI
+                            SearchSheetListItem(
+                                title = shortcut.siteName,
+                                subtitle = null,
+                                index = index,
+                                count = contentState.bangSuggestions.size,
+                                leadingContent = {
+                                    LeadingDrawableIcon(
+                                        icon = LoreIcons.SearchIntelligence,
+                                        tint = if (isAi) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                    )
+                                },
+                                trailingContent = {
+                                    BangTriggerBadge(
+                                        trigger = shortcut.trigger,
+                                    )
+                                },
+                                onClick = { onSelectBangSuggestion(shortcut) },
+                                isPrivate = contentState.isPrivate,
+                                modifier = Modifier
+                                    .padding(top = if (index == 0) sectionGap else 0.dp)
+                                    .suggestionAnimateItem(this),
                             )
                         }
                         hasPreviousSection = true
@@ -446,97 +458,10 @@ internal fun SearchSheetSuggestionsContent(
                                     .suggestionAnimateItem(this),
                             )
                         }
-                        hasPreviousSection = true
-                    }
-
-                    val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
-                    val activeBang = contentState.activeBang
-                    item(key = "search-engine-action", contentType = "search-action") {
-                        val isAiBang = activeBang?.category == BangCategory.AI
-                        val actionTitle = when {
-                            activeBang != null && isAiBang -> stringResource(
-                                R.string.feature_browser_impl_bang_ask_label,
-                                activeBang.siteName,
-                            )
-
-                            activeBang != null -> stringResource(
-                                R.string.feature_browser_impl_bang_search_label,
-                                activeBang.siteName,
-                            )
-
-                            else -> stringResource(
-                                R.string.feature_browser_impl_search_with_engine,
-                                contentState.searchEngineName,
-                            )
-                        }
-                        SearchSheetListItem(
-                            title = actionTitle,
-                            subtitle = contentState.query.trim().ifEmpty {
-                                activeBang?.let { "!${it.trigger}" }
-                            },
-                            index = 0,
-                            count = 1,
-                            leadingContent = {
-                                LeadingDrawableIcon(
-                                    icon = if (isAiBang) {
-                                        LoreIcons.SearchIntelligence
-                                    } else {
-                                        LoreIcons.MagnifyingGlass
-                                    },
-                                    tint = if (contentState.isPrivate || isAiBang) {
-                                        MaterialTheme.colorScheme.tertiary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                )
-                            },
-                            trailingContent = activeBang?.let { bang ->
-                                {
-                                    BangTriggerBadge(
-                                        trigger = bang.trigger,
-                                        isAi = isAiBang,
-                                    )
-                                }
-                            },
-                            onClick = { onSubmit(contentState.query) },
-                            isPrivate = contentState.isPrivate,
-                            modifier = Modifier
-                                .padding(top = sectionGap)
-                                .suggestionAnimateItem(this),
-                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun BangTriggerBadge(
-    trigger: String,
-    isAi: Boolean,
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (isAi) {
-            MaterialTheme.colorScheme.tertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
-        contentColor = if (isAi) {
-            MaterialTheme.colorScheme.onTertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        },
-    ) {
-        Text(
-            text = "!$trigger",
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
     }
 }
 
@@ -611,6 +536,49 @@ private fun SearchSheetSuggestionsWithQueryPreview() {
                 ),
             ),
             textFieldTextProvider = { "compose" },
+            onSubmit = {},
+            onHistoryItemClick = {},
+            onDeleteHistoryItem = {},
+            onBookmarkClick = {},
+            onSelectSearchSuggestion = {},
+            onDeleteRecentSearch = {},
+            onOpenClipboardLink = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SearchSheetBangSuggestionsPreview() {
+    LoreTheme {
+        SearchSheetSuggestionsContent(
+            state = SearchSheetState(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "!w",
+                isPrivate = false,
+                typedInput = AddressBarSuggestion.TypedInput("!w"),
+                bangSuggestions = listOf(
+                    AddressBarSuggestion.BangSuggestion(
+                        BangShortcut(
+                            id = 1,
+                            trigger = "w",
+                            siteName = "Wikipedia",
+                            templateUrl = "https://en.wikipedia.org/w/index.php?search={searchTerms}",
+                            category = BangCategory.SEARCH,
+                        ),
+                    ),
+                    AddressBarSuggestion.BangSuggestion(
+                        BangShortcut(
+                            id = 2,
+                            trigger = "chatgpt",
+                            siteName = "ChatGPT",
+                            templateUrl = "https://chatgpt.com/?q={searchTerms}",
+                            category = BangCategory.AI,
+                        ),
+                    ),
+                ),
+            ),
+            textFieldTextProvider = { "!w" },
             onSubmit = {},
             onHistoryItemClick = {},
             onDeleteHistoryItem = {},

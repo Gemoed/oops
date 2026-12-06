@@ -137,7 +137,7 @@ internal fun PageOptionsExtensionsSection(
                     tint = if (state.isProcessDisabled) {
                         MaterialTheme.colorScheme.error
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier.size(20.dp),
                 )

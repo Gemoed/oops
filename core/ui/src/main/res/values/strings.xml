@@ -58,4 +58,18 @@
     <string name="core_ui_ext_data_technical_and_interaction">Technical and interaction data</string>
     <string name="core_ui_ext_data_website_activity">Website activity</string>
     <string name="core_ui_ext_data_website_content">Website content</string>
+
+    <!-- Shared search pill & sheet controls -->
+    <string name="core_ui_address_bar_placeholder">Search or enter an address</string>
+    <string name="core_ui_bang_placeholder_ask">Ask %1$s…</string>
+    <string name="core_ui_bang_placeholder_search">Search %1$s…</string>
+    <string name="core_ui_bang_clear_cd">Clear %1$s bang</string>
+    <string name="core_ui_clear_input">Clear</string>
+    <string name="core_ui_private_toggle_on">Private mode on</string>
+    <string name="core_ui_private_toggle_off">Private mode off</string>
+    <string name="core_ui_back">Back</string>
+    <string name="core_ui_forward">Forward</string>
+    <string name="core_ui_copy_link">Copy link</string>
+    <string name="core_ui_stop">Stop</string>
+    <string name="core_ui_reload">Reload</string>
 </resources>

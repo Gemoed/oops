@@ -36,6 +36,7 @@ import com.common.lore.core.model.data.toActiveSelection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -169,7 +170,8 @@ internal fun buildSearchSheetState(
         target = draft.target,
         query = draft.query,
         isPrivate = draft.isPrivate,
-        canTogglePrivate = draft.target == SearchSheetTarget.NEW_TAB,
+        canTogglePrivate = true,
+        typedInput = suggestions.typedInput,
         pinnedSites = suggestions.pinnedSites,
         recentSearches = suggestions.recentSearches,
         historyItems = dedupedHistory,
@@ -274,7 +276,17 @@ internal fun executeSearchDraftNavigation(
 
         SearchSheetTarget.EDIT_CURRENT_TAB -> {
             controller.clearSpeculativeSession()
-            controller.openUrlInActiveOrNewTab(resolvedUrl)
+            val activeIsPrivate = controller.activeNavigationState.value.isPrivate
+            if (draft.isPrivate != activeIsPrivate) {
+                controller.openNewTab(
+                    url = resolvedUrl,
+                    parentTabId = null,
+                    select = true,
+                    isPrivate = draft.isPrivate,
+                )
+            } else {
+                controller.openUrlInActiveOrNewTab(resolvedUrl)
+            }
         }
     }
 }
@@ -308,6 +320,7 @@ internal fun buildSearchSuggestionsFlow(
                     previousQuery = draft.previousQuery,
                     activeBang = null,
                 ).map { suggestions -> draft to suggestions }
+                    .distinctUntilChanged()
             }
 
             else -> {
@@ -326,9 +339,10 @@ internal fun buildSearchSuggestionsFlow(
                 )
                     .onEach { retainedNonBlankSuggestions.set(it) }
                     .map { suggestions -> draft to suggestions }
+                    .distinctUntilChanged()
             }
         }
-    }
+    }.distinctUntilChanged()
 }
 
 internal fun resolveSearchSubmissionUrl(

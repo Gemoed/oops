@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.ui.search.SearchSheetListItem as CoreSearchSheetListItem
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -98,7 +99,6 @@ internal fun SearchSheetListItem(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SearchSheetListItem(
     title: AnnotatedString,
@@ -111,40 +111,17 @@ internal fun SearchSheetListItem(
     isPrivate: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    val containerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    SegmentedListItem(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
+    CoreSearchSheetListItem(
+        title = title,
+        subtitle = subtitle,
+        index = index,
+        count = count,
         leadingContent = leadingContent,
+        onClick = onClick,
+        modifier = modifier,
+        isPrivate = isPrivate,
         trailingContent = trailingContent,
-        supportingContent = subtitle?.let { text ->
-            {
-                Text(
-                    text = text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-    ) {
-        Text(
-            text = title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    )
 }
 
 @ThemePreviews

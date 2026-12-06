@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,10 +56,9 @@ import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.LocalTranslucentBackdrop
-import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
+import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
 import kotlinx.coroutines.flow.StateFlow
 
 internal val FloatingBarHorizontalPadding = 12.dp
@@ -95,6 +93,11 @@ internal fun FloatingBrowserBottomBar(
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
+    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
+    voiceRmsLevelFlow: StateFlow<Float>? = null,
+    voiceHasPartialTranscript: Boolean = false,
+    onStopVoiceSearch: () -> Unit = {},
+    onCancelVoiceSearch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -138,6 +141,11 @@ internal fun FloatingBrowserBottomBar(
                 onClick = onEditCurrentUrl,
                 onOpenPageOptions = onOpenPageOptions,
                 onSwipeToAdjacentTab = onSwipeToAdjacentTab,
+                voiceStatus = voiceStatus,
+                voiceRmsLevelFlow = voiceRmsLevelFlow,
+                voiceHasPartialTranscript = voiceHasPartialTranscript,
+                onStopVoiceSearch = onStopVoiceSearch,
+                onCancelVoiceSearch = onCancelVoiceSearch,
             )
 
             StackedTabPreviewsButton(
@@ -162,6 +170,7 @@ internal fun FloatingBrowserBottomBar(
             InsetPageOptionsButton(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
+                suppressForVoice = voiceStatus.isPillVoiceActive,
                 morphProgressProvider = morphProgressProvider,
                 activeSheetOriginProvider = activeSheetOriginProvider,
                 sheetMorphProgressProvider = sheetMorphProgressProvider,
@@ -221,6 +230,7 @@ internal fun FloatingBrowserBottomBar(
 private fun InsetPageOptionsButton(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
+    suppressForVoice: Boolean = false,
     morphProgressProvider: () -> Float,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
     sheetMorphProgressProvider: () -> Float,
@@ -237,20 +247,11 @@ private fun InsetPageOptionsButton(
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "InsetPageOptionsContentColor",
     )
-    val isDarkSurface = containerColor.luminance() < 0.5f
-    val borderColor by animateColorAsState(
-        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
-            isDarkSurface = isDarkSurface,
-            accentTint = if (isPrivate) cs.tertiary else null,
-        ),
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "InsetPageOptionsBorderColor",
-    )
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
     val interactionSource = remember { MutableInteractionSource() }
-    val frostGrainBrush = rememberLucentFrostGrainBrush()
 
-    val interactiveModifier = if (!isTwoButtonMode) {
+    val isDisabled = isTwoButtonMode || suppressForVoice
+    val interactiveModifier = if (!isDisabled) {
         Modifier
             .clickable(
                 interactionSource = interactionSource,
@@ -275,28 +276,16 @@ private fun InsetPageOptionsButton(
                 val suppressAnchor = sheetProgress > 0.001f &&
                     activeOrigin == FloatingSheetAnchorOrigin.SearchPill &&
                     barProgress <= 0.5f
-                alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
+                alpha = if (suppressAnchor || suppressForVoice) 0f else morphChevronAlpha(barProgress)
             }
             .translucentPressScale(
                 interactionSource = interactionSource,
-                enabled = !isTwoButtonMode,
+                enabled = !isDisabled,
             )
             .clip(CircleShape)
-            .translucentSurfaceOverlay(
-                shape = CircleShape,
-                isDarkSurface = isDarkSurface,
-                borderColor = borderColor,
-                borderWidth = 0.85.dp,
-                frostGrainBrush = frostGrainBrush,
-            )
             .then(interactiveModifier),
         shape = CircleShape,
-        color = containerColor.copy(
-            alpha = TranslucentSurfaceTokens.floatingControlAlpha(
-                isDarkSurface = isDarkSurface,
-                hasLiveBlur = LocalTranslucentBackdrop.current != null,
-            ),
-        ),
+        color = containerColor,
         contentColor = contentColor,
     ) {
         Box(
@@ -340,16 +329,7 @@ private fun NewTabPlusIconButton(
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "NewTabPlusContentColor",
     )
-    val isDarkSurface = baseContainerColor.luminance() < 0.5f
-    val backdropState = LocalTranslucentBackdrop.current
-    val resolvedContainerColor = baseContainerColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingPrimaryControlAlpha(
-            isDarkSurface = isDarkSurface,
-            hasLiveBlur = backdropState != null,
-        ),
-    )
     val interactionSource = remember { MutableInteractionSource() }
-    val frostGrainBrush = rememberLucentFrostGrainBrush()
 
     Surface(
         onClick = onClick,
@@ -367,33 +347,15 @@ private fun NewTabPlusIconButton(
             }
             .translucentPressScale(interactionSource = interactionSource)
             .clip(IconButtonDefaults.mediumRoundShape)
-            .translucentSurfaceOverlay(
-                shape = IconButtonDefaults.mediumRoundShape,
-                isDarkSurface = isDarkSurface,
-                borderColor = TranslucentSurfaceTokens.primaryControlBorderColor(contentColor),
-                borderWidth = TranslucentSurfaceTokens.HairlineBorderWidth,
-                frostVeilScale = 0.65f,
-                frostGrainBrush = frostGrainBrush,
-            )
             .semantics { contentDescription = description },
         shape = IconButtonDefaults.mediumRoundShape,
-        color = Color.Transparent,
+        color = baseContainerColor,
         contentColor = contentColor,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            TranslucentBackdropBlur(
-                state = backdropState,
-                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
-                modifier = Modifier.matchParentSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(resolvedContainerColor),
-            )
             Icon(
                 painter = painterResource(LoreIcons.Plus),
                 contentDescription = null,

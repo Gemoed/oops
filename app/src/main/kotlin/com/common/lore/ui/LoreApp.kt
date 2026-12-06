@@ -74,10 +74,7 @@ import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
-import com.common.lore.core.ui.LocalTranslucentBackdrop
-import com.common.lore.core.ui.captureTranslucentBackdrop
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import com.common.lore.core.ui.rememberTranslucentBackdropState
 import com.common.lore.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.lore.feature.browser.api.BrowserNavKey
 import com.common.lore.feature.browser.api.PostSplashEntryMode
@@ -210,7 +207,6 @@ fun LoreApp(
         )
         val animationsEnabled = rememberAreAnimationsEnabled()
         val fluidBackdropController = rememberFluidBackdropController(reducedMotion = !animationsEnabled)
-        val translucentBackdropState = rememberTranslucentBackdropState()
         val lifecycleOwner = LocalLifecycleOwner.current
         var isLifecycleResumed by remember(lifecycleOwner) {
             mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
@@ -322,7 +318,6 @@ fun LoreApp(
                     LocalBrowserSharedTransitionScope provides this,
                     LocalSuppressBrowserSharedTransition provides isSearchCommitActive,
                     LocalFluidBackdropController provides fluidBackdropController,
-                    LocalTranslucentBackdrop provides translucentBackdropState,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {
@@ -469,17 +464,8 @@ fun LoreApp(
                             exitSettingsEntries
                         }
 
-                        val shouldCaptureBackdrop = !isOnboardingVisible &&
-                            (isBrowserRoute || isTabSwitcherRoute) &&
-                            !isSettingsOpen &&
-                            !isFullscreen
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .captureTranslucentBackdrop(
-                                    state = translucentBackdropState,
-                                    enabled = shouldCaptureBackdrop,
-                                ),
+                            modifier = Modifier.fillMaxSize(),
                         ) {
                             NavDisplay(
                                 entries = baseEntries,
@@ -613,7 +599,9 @@ fun LoreApp(
                             exit = fadeOut(animationSpec = tween(durationMillis = 240, easing = BrowserExitEasing)),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            OnboardingRoute(modifier = Modifier.fillMaxSize())
+                            OnboardingRoute(
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }

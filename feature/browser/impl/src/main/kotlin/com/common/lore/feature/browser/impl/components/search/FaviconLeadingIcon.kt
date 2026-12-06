@@ -43,6 +43,8 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
 import com.common.lore.feature.browser.impl.components.chrome.searchBarFallbackIcon
 import com.common.lore.feature.browser.impl.components.chrome.searchBarFallbackTint
+import com.common.lore.core.ui.search.FaviconLeadingIcon as CoreFaviconLeadingIcon
+import com.common.lore.core.ui.search.LeadingDrawableIcon as CoreLeadingDrawableIcon
 
 /**
  * Renders the leading icon for a recorded [AddressBarSuggestion.RecentSearch] using the
@@ -79,35 +81,12 @@ internal fun FaviconLeadingIcon(
     fallbackTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 24.dp,
 ) {
-    if (faviconUrl.isNullOrBlank()) {
-        LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint, iconSize = iconSize)
-        return
-    }
-    val context = LocalContext.current
-    val request = remember(faviconUrl) {
-        ImageRequest.Builder(context)
-            .data(faviconUrl)
-            .crossfade(true)
-            .build()
-    }
-    var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
-    Box(
-        modifier = Modifier.size(iconSize),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!isLoaded) {
-            LeadingDrawableIcon(icon = fallbackIcon, tint = fallbackTint, iconSize = iconSize)
-        }
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            onSuccess = { isLoaded = true },
-            modifier = Modifier
-                .size(iconSize)
-                .clip(RoundedCornerShape(6.dp)),
-        )
-    }
+    CoreFaviconLeadingIcon(
+        faviconUrl = faviconUrl,
+        fallbackIcon = fallbackIcon,
+        fallbackTint = fallbackTint,
+        iconSize = iconSize,
+    )
 }
 
 @Composable
@@ -116,11 +95,10 @@ internal fun LeadingDrawableIcon(
     tint: Color,
     iconSize: Dp = 24.dp,
 ) {
-    Icon(
-        painter = painterResource(icon),
-        contentDescription = null,
+    CoreLeadingDrawableIcon(
+        icon = icon,
         tint = tint,
-        modifier = Modifier.size(iconSize),
+        iconSize = iconSize,
     )
 }
 

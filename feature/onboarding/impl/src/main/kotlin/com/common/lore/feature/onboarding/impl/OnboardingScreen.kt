@@ -22,6 +22,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -30,10 +32,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
@@ -42,6 +46,8 @@ import com.common.lore.feature.onboarding.impl.components.steps.BlockAdsStepCont
 import com.common.lore.feature.onboarding.impl.components.steps.HighlightsStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.SetDefaultStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.WelcomeStepContent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -51,15 +57,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Composable
 internal fun OnboardingScreen(
     uiState: OnboardingUiState,
+    demoBrowserSurfaceHost: BrowserSurfaceHost,
+    demoBrowserNavigationState: StateFlow<ActiveTabNavigationState>,
+    demoBrowserProgressState: StateFlow<ActiveTabProgressState>,
     onStepSelected: (OnboardingStep) -> Unit,
     onAdvanceStep: () -> Unit,
     onNavigateBackStep: () -> Boolean,
     onSelectDemoBang: (DemoBangSample?) -> Unit,
+    onReloadDemoPage: () -> Unit,
     onToggleBlockAds: (Boolean) -> Unit,
     onSetDefaultClicked: () -> Unit,
     onSkipOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isInspectionMode = LocalInspectionMode.current
     val animationsEnabled = rememberAreAnimationsEnabled()
     val pagerState = rememberPagerState(
         initialPage = uiState.currentStep.index,
@@ -106,25 +117,36 @@ internal fun OnboardingScreen(
     val pageOffsetProvider: () -> Float = {
         pagerState.currentPage + pagerState.currentPageOffsetFraction
     }
+    val showBottomBar by remember(pagerState) {
+        derivedStateOf {
+            pagerState.currentPage > 0 || pagerState.currentPageOffsetFraction > 0.001f
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         OnboardingBackdrop(pageOffsetProvider = pageOffsetProvider)
 
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = if (isInspectionMode) 0 else 1,
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(forwardGateConnection),
         ) { pageIndex ->
             when (OnboardingStep.fromIndex(pageIndex)) {
-                OnboardingStep.WELCOME -> WelcomeStepContent()
+                OnboardingStep.WELCOME -> WelcomeStepContent(
+                    onPrimaryAction = onAdvanceStep,
+                )
 
                 OnboardingStep.HIGHLIGHTS -> HighlightsStepContent()
 
                 OnboardingStep.BANGS_SHOWCASE -> BangsShowcaseStepContent(
                     selectedSample = uiState.selectedDemoBang,
+                    surfaceHost = demoBrowserSurfaceHost,
+                    navigationStateFlow = demoBrowserNavigationState,
+                    progressStateFlow = demoBrowserProgressState,
                     onSelectSample = onSelectDemoBang,
+                    onReloadPage = onReloadDemoPage,
                 )
 
                 OnboardingStep.BLOCK_ADS -> BlockAdsStepContent(
@@ -137,53 +159,97 @@ internal fun OnboardingScreen(
             }
         }
 
-        OnboardingBottomBar(
-            currentStep = uiState.currentStep,
-            isPrimaryCtaEnabled = uiState.isPrimaryCtaEnabled,
-            pageOffsetProvider = pageOffsetProvider,
-            onPrimaryAction = {
-                if (uiState.currentStep == OnboardingStep.SET_DEFAULT) {
-                    onSetDefaultClicked()
-                } else {
-                    onAdvanceStep()
-                }
-            },
-            onSkip = onSkipOnboarding,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        if (showBottomBar) {
+            OnboardingBottomBar(
+                currentStep = uiState.currentStep,
+                isPrimaryCtaEnabled = uiState.isPrimaryCtaEnabled,
+                pageOffsetProvider = pageOffsetProvider,
+                onPrimaryAction = {
+                    if (uiState.currentStep == OnboardingStep.SET_DEFAULT) {
+                        onSetDefaultClicked()
+                    } else {
+                        onAdvanceStep()
+                    }
+                },
+                onSkip = onSkipOnboarding,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 }
 
-private class OnboardingPreviewParameterProvider : PreviewParameterProvider<OnboardingUiState> {
-    override val values: Sequence<OnboardingUiState> = sequenceOf(
-        OnboardingUiState(currentStep = OnboardingStep.WELCOME),
-        OnboardingUiState(currentStep = OnboardingStep.HIGHLIGHTS),
-        OnboardingUiState(currentStep = OnboardingStep.BANGS_SHOWCASE),
-        OnboardingUiState(
-            currentStep = OnboardingStep.BANGS_SHOWCASE,
-            selectedDemoBang = OnboardingDemoCatalog.samples.first(),
-        ),
-        OnboardingUiState(currentStep = OnboardingStep.BLOCK_ADS, blockAdsEnabled = true),
-        OnboardingUiState(currentStep = OnboardingStep.SET_DEFAULT),
-    )
-}
-
-@ThemePreviews
 @Composable
-private fun OnboardingScreenPreview(
-    @PreviewParameter(OnboardingPreviewParameterProvider::class)
-    state: OnboardingUiState,
-) {
+private fun OnboardingScreenPreviewContent(state: OnboardingUiState) {
     LoreTheme {
         OnboardingScreen(
             uiState = state,
+            demoBrowserSurfaceHost = object : BrowserSurfaceHost {
+                override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
+            },
+            demoBrowserNavigationState = MutableStateFlow(ActiveTabNavigationState()),
+            demoBrowserProgressState = MutableStateFlow(ActiveTabProgressState()),
             onStepSelected = {},
             onAdvanceStep = {},
             onNavigateBackStep = { false },
             onSelectDemoBang = {},
+            onReloadDemoPage = {},
             onToggleBlockAds = {},
             onSetDefaultClicked = {},
             onSkipOnboarding = {},
         )
     }
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep1WelcomePreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(currentStep = OnboardingStep.WELCOME),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep2HighlightsPreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(currentStep = OnboardingStep.HIGHLIGHTS),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep3BangsPreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(currentStep = OnboardingStep.BANGS_SHOWCASE),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep3BangsResultPreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(
+            currentStep = OnboardingStep.BANGS_SHOWCASE,
+            selectedDemoBang = OnboardingDemoCatalog.samples.first(),
+        ),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep4BlockAdsPreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(
+            currentStep = OnboardingStep.BLOCK_ADS,
+            blockAdsEnabled = true,
+        ),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingStep5SetDefaultPreview() {
+    OnboardingScreenPreviewContent(
+        state = OnboardingUiState(currentStep = OnboardingStep.SET_DEFAULT),
+    )
 }

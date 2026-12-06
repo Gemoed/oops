@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.designsystem
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -74,6 +75,7 @@ class ThemeTest {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Test
     fun loreTheme_usesDisplayAndBodyFontFamilies() {
         composeTestRule.setContent {
@@ -82,11 +84,19 @@ class ThemeTest {
                 assertEquals(displayFontFamily, typography.displayLarge.fontFamily)
                 assertEquals(displayFontFamily, typography.displayMedium.fontFamily)
                 assertEquals(displayFontFamily, typography.displaySmall.fontFamily)
+                assertEquals(displayFontFamily, typography.displayLargeEmphasized.fontFamily)
+                assertEquals(displayFontFamily, typography.displayMediumEmphasized.fontFamily)
+                assertEquals(displayFontFamily, typography.displaySmallEmphasized.fontFamily)
                 assertEquals(displayFontFamily, typography.headlineLarge.fontFamily)
                 assertEquals(displayFontFamily, typography.headlineMedium.fontFamily)
                 assertEquals(displayFontFamily, typography.headlineSmall.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineLargeEmphasized.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineMediumEmphasized.fontFamily)
+                assertEquals(displayFontFamily, typography.headlineSmallEmphasized.fontFamily)
                 assertEquals(bodyFontFamily, typography.titleLarge.fontFamily)
+                assertEquals(bodyFontFamily, typography.titleLargeEmphasized.fontFamily)
                 assertEquals(bodyFontFamily, typography.titleMedium.fontFamily)
+                assertEquals(bodyFontFamily, typography.titleMediumEmphasized.fontFamily)
                 assertEquals(bodyFontFamily, typography.titleSmall.fontFamily)
                 assertEquals(bodyFontFamily, typography.bodyLarge.fontFamily)
                 assertEquals(bodyFontFamily, typography.bodyMedium.fontFamily)

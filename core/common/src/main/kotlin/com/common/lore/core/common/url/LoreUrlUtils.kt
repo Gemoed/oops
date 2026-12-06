@@ -69,4 +69,16 @@ object LoreUrlUtils {
         val host = extractHost(pageUrl) ?: return null
         return "https://$host/favicon.ico"
     }
+
+    /**
+     * Derives the default favicon URL for a search/bang URL template (which may contain
+     * `{searchTerms}`, `{{{s}}}`, or `%s` placeholders).
+     */
+    fun deriveFaviconUrlFromTemplate(templateUrl: String): String? {
+        val probe = templateUrl
+            .replace("{{{s}}}", "x")
+            .replace("{searchTerms}", "x")
+            .replace("%s", "x")
+        return deriveDefaultFaviconUrl(probe)
+    }
 }

@@ -52,6 +52,10 @@ internal class GeckoSessionBridge(
     private var zoomExtensionRequested = false
     private val pendingZoomAttachments = mutableListOf<(WebExtension) -> Unit>()
 
+    private var faviconExtension: WebExtension? = null
+    private var faviconExtensionRequested = false
+    private val pendingFaviconAttachments = mutableListOf<(WebExtension) -> Unit>()
+
     fun createSession(
         isPrivate: Boolean,
         isDesktopMode: Boolean,
@@ -206,6 +210,57 @@ internal class GeckoSessionBridge(
         }
     }
 
+    fun attachFaviconExtension(
+        session: GeckoSession,
+        onFaviconFound: (url: String, pageOrigin: String) -> Unit,
+    ) {
+        runOnMainThread {
+            val attach: (WebExtension) -> Unit = { ext ->
+                session.webExtensionController.setMessageDelegate(
+                    ext,
+                    object : WebExtension.MessageDelegate {
+                        override fun onConnect(port: WebExtension.Port) {
+                            port.setDelegate(
+                                object : WebExtension.PortDelegate {
+                                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                                        val json = message as? JSONObject ?: return
+                                        if (json.optString("type") != "lore_favicon") return
+                                        val url = json.optString("url").trim()
+                                        val pageOrigin = json.optString("pageOrigin").trim()
+                                        if (url.isNotEmpty()) {
+                                            onFaviconFound(url, pageOrigin)
+                                        }
+                                    }
+
+                                    override fun onDisconnect(disconnectedPort: WebExtension.Port) = Unit
+                                },
+                            )
+                        }
+                    },
+                    FAVICON_EXTENSION_NATIVE_APP,
+                )
+            }
+            val existing = faviconExtension
+            if (existing != null) {
+                attach(existing)
+            } else {
+                pendingFaviconAttachments += attach
+                if (!faviconExtensionRequested) {
+                    faviconExtensionRequested = true
+                    runtime.get().webExtensionController
+                        .ensureBuiltIn(FAVICON_EXTENSION_LOCATION, FAVICON_EXTENSION_ID)
+                        .accept { ext ->
+                            if (ext != null) {
+                                faviconExtension = ext
+                                pendingFaviconAttachments.forEach { it(ext) }
+                                pendingFaviconAttachments.clear()
+                            }
+                        }
+                }
+            }
+        }
+    }
+
     fun sendZoomPercent(port: WebExtension.Port, zoomPercent: Int) {
         runOnMainThread {
             postZoomMessage(port, zoomPercent)
@@ -246,5 +301,9 @@ internal class GeckoSessionBridge(
         const val ZOOM_EXTENSION_LOCATION = "resource://android/assets/lore_zoom/"
         const val ZOOM_EXTENSION_ID = "lore-zoom@common.lore"
         const val ZOOM_EXTENSION_NATIVE_APP = "loreZoom"
+
+        const val FAVICON_EXTENSION_LOCATION = "resource://android/assets/lore_favicon/"
+        const val FAVICON_EXTENSION_ID = "lore-favicon@common.lore"
+        const val FAVICON_EXTENSION_NATIVE_APP = "loreFavicon"
     }
 }

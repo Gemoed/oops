@@ -15,7 +15,9 @@
  */
 package com.common.lore.feature.onboarding.impl
 
+import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.BangCategory
+import com.common.lore.core.model.data.BangShortcut
 
 /**
  * Ordered 5-step onboarding progression within the single unified onboarding host.
@@ -41,12 +43,25 @@ enum class OnboardingStep(val index: Int) {
 data class DemoBangSample(
     val trigger: String,
     val siteName: String,
+    val templateUrl: String,
     val sampleQuery: String,
     val category: BangCategory,
-    val resultTitle: String,
-    val resultHost: String,
-    val resultSnippet: String,
-)
+) {
+    fun toBangShortcut(id: Int = 0): BangShortcut = BangShortcut(
+        id = id,
+        trigger = trigger,
+        siteName = siteName,
+        templateUrl = templateUrl,
+        category = category,
+    )
+
+    fun toActiveSelection(): ActiveBangSelection = ActiveBangSelection(
+        trigger = trigger,
+        siteName = siteName,
+        templateUrl = templateUrl,
+        category = category,
+    )
+}
 
 /**
  * Immutable UI state for the unified 5-screen onboarding flow.
@@ -67,38 +82,30 @@ internal object OnboardingDemoCatalog {
         DemoBangSample(
             trigger = "w",
             siteName = "Wikipedia",
-            sampleQuery = "quantum physics",
+            templateUrl = "https://en.wikipedia.org/w/index.php?search={searchTerms}",
+            sampleQuery = "Florida Man",
             category = BangCategory.SEARCH,
-            resultTitle = "Quantum mechanics",
-            resultHost = "en.wikipedia.org/wiki/Quantum_mechanics",
-            resultSnippet = "Quantum mechanics is the fundamental physical theory that describes nature at atomic and subatomic scales.",
         ),
         DemoBangSample(
             trigger = "yt",
             siteName = "YouTube",
-            sampleQuery = "ambient focus",
+            templateUrl = "https://www.youtube.com/results?search_query={searchTerms}",
+            sampleQuery = "how to look busy in a 3 hour meeting",
             category = BangCategory.SEARCH,
-            resultTitle = "Ambient Focus Mix — Deep Work",
-            resultHost = "youtube.com/results?search_query=ambient+focus",
-            resultSnippet = "Opened YouTube search results directly without loading an intermediate search page.",
         ),
         DemoBangSample(
-            trigger = "gh",
-            siteName = "GitHub",
-            sampleQuery = "kotlin coroutines",
+            trigger = "ddg",
+            siteName = "DuckDuckGo",
+            templateUrl = "https://duckduckgo.com/?q={searchTerms}",
+            sampleQuery = "is my smart fridge selling my data",
             category = BangCategory.SEARCH,
-            resultTitle = "Kotlin / kotlinx.coroutines",
-            resultHost = "github.com/Kotlin/kotlinx.coroutines",
-            resultSnippet = "Library support for Kotlin coroutines with structured concurrency and Flow primitives.",
         ),
         DemoBangSample(
-            trigger = "claude",
-            siteName = "Claude",
-            sampleQuery = "explain async flows",
+            trigger = "chatgpt",
+            siteName = "ChatGPT",
+            templateUrl = "https://chatgpt.com/?q={searchTerms}",
+            sampleQuery = "polite email saying this meeting was pointless",
             category = BangCategory.AI,
-            resultTitle = "Claude • Direct Prompt",
-            resultHost = "claude.ai/new?q=explain+async+flows",
-            resultSnippet = "Sent directly to Claude with zero intermediate search tracking or extra round-trips.",
         ),
     )
 }

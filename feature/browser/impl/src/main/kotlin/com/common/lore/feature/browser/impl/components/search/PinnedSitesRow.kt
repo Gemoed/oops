@@ -46,7 +46,6 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.ui.LorePreviewParameterData
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.options.horizontalSegmentedShapes
 
 private const val MAX_VISIBLE_EQUAL_PINNED_SITES = 4
@@ -59,16 +58,11 @@ internal fun PinnedSitesRow(
     onPinnedSiteClick: (BookmarkItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rawContainerColor = if (isPrivate) {
+    val containerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val containerColor = rawContainerColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingSheetItemAlpha(
-            isDarkSurface = rawContainerColor.luminance() < 0.5f,
-        ),
-    )
     val itemColors = ListItemDefaults.segmentedColors(
         containerColor = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,

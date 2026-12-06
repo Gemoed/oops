@@ -48,10 +48,6 @@ internal class GeckoTabSessionCoordinator(
         (view as? LoreGeckoView)?.setCornerRadiusPx(radiusPx)
     }
 
-    override fun setBackdropSamplingEnabled(view: View, enabled: Boolean) {
-        (view as? LoreGeckoView)?.setBackdropSamplingEnabled(enabled)
-    }
-
     override fun setDynamicToolbarMaxHeightPx(view: View, heightPx: Int) {
         (view as? LoreGeckoView)?.updateDynamicToolbarMaxHeight(heightPx)
     }

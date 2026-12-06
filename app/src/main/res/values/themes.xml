@@ -18,7 +18,9 @@
     <style name="Theme.Lore" parent="android:Theme.Material.Light.NoActionBar" />
 
     <style name="Theme.Lore.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_lore</item>
+        <item name="windowSplashScreenAnimationDuration">650</item>
         <item name="postSplashScreenTheme">@style/Theme.Lore</item>
     </style>
 </resources>

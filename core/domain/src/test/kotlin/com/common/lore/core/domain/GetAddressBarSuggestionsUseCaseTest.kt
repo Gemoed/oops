@@ -36,38 +36,26 @@ import kotlin.test.assertTrue
 class GetAddressBarSuggestionsUseCaseTest {
 
     @Test
-    fun `search suggestions remain enabled in private tabs when showSearchSuggestions is true`() = runTest {
-        val recentRepo = TestRecentSearchRepository()
-        val historyRepo = TestHistoryRepository()
-        val useCase = GetAddressBarSuggestionsUseCase(
-            recentSearchRepository = recentRepo,
-            historyRepository = historyRepo,
-            domainAutocompleteRepository = DomainAutocompleteRepository(),
-            fetchRemoteSuggestions = { query, _ -> listOf("$query news", "$query docs") },
-        )
-
-        val result = useCase(
-            query = "kotlin",
-            isPrivate = true,
-            userData = UserData(showSearchSuggestions = true),
-        ).first { it.searchSuggestions.isNotEmpty() }
-
-        assertEquals(listOf("kotlin news", "kotlin docs"), result.searchSuggestions.map { it.query })
-    }
-
-    @Test
-    fun `private tabs suppress recent searches and browsing history while keeping remote search suggestions`() = runTest {
+    fun `private tabs suppress remote search suggestions, recent searches, and browsing history while keeping bookmarks`() = runTest {
         val recentRepo = TestRecentSearchRepository().apply {
             recordSearch("kotlin coroutines", isPrivate = false, timestampMs = 1_000L)
         }
         val historyRepo = TestHistoryRepository().apply {
             recordVisit("https://kotlinlang.org/", "Kotlin", 1_000L)
         }
+        val bookmarkRepo = TestBookmarkRepository().apply {
+            toggleBookmark("https://kotlinlang.org/docs", "Kotlin Docs")
+        }
+        var remoteCalls = 0
         val useCase = GetAddressBarSuggestionsUseCase(
             recentSearchRepository = recentRepo,
             historyRepository = historyRepo,
+            bookmarkRepository = bookmarkRepo,
             domainAutocompleteRepository = DomainAutocompleteRepository(),
-            fetchRemoteSuggestions = { query, _ -> listOf("$query docs") },
+            fetchRemoteSuggestions = { query, _ ->
+                remoteCalls++
+                listOf("$query docs")
+            },
         )
 
         val result = useCase(
@@ -77,12 +65,39 @@ class GetAddressBarSuggestionsUseCaseTest {
                 showSearchSuggestions = true,
                 showRecentSearches = true,
                 searchBrowsingHistory = true,
+                searchBookmarks = true,
             ),
-        ).first { it.searchSuggestions.isNotEmpty() }
+        ).first()
 
+        assertEquals(0, remoteCalls)
         assertTrue(result.recentSearches.isEmpty())
         assertTrue(result.historyMatches.isEmpty())
-        assertEquals(listOf("kot docs"), result.searchSuggestions.map { it.query })
+        assertTrue(result.searchSuggestions.isEmpty())
+        assertEquals(listOf("https://kotlinlang.org/docs"), result.bookmarkMatches.map { it.url })
+        assertEquals("kot", result.typedInput?.query)
+    }
+
+    @Test
+    fun `typedInput is emitted for non-blank queries and null for blank queries`() = runTest {
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = TestRecentSearchRepository(),
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+        )
+
+        val blankResult = useCase(
+            query = "   ",
+            isPrivate = false,
+            userData = UserData(),
+        ).first()
+        assertNull(blankResult.typedInput)
+
+        val nonBlankResult = useCase(
+            query = "  kotlin  ",
+            isPrivate = false,
+            userData = UserData(),
+        ).first()
+        assertEquals("kotlin", nonBlankResult.typedInput?.query)
     }
 
     @Test

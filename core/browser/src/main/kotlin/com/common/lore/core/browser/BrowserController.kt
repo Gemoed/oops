@@ -53,8 +53,6 @@ interface BrowserSurfaceHost {
 
     fun setCornerRadiusPx(view: View, radiusPx: Float) = Unit
 
-    fun setBackdropSamplingEnabled(view: View, enabled: Boolean) = Unit
-
     fun setDynamicToolbarMaxHeightPx(view: View, heightPx: Int) = Unit
 
     fun setVerticalClippingPx(view: View, clippingPx: Int) = Unit

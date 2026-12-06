@@ -850,6 +850,24 @@ internal class GeckoBrowserController @Inject constructor(
             session = created,
             getCurrentZoom = { synchronized(stateLock) { stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100 } },
         )
+        sessionBridge.attachFaviconExtension(created) { iconUrl, pageOrigin ->
+            val isValidScheme = iconUrl.startsWith("https://", ignoreCase = true) ||
+                iconUrl.startsWith("http://", ignoreCase = true) ||
+                iconUrl.startsWith("data:image/", ignoreCase = true)
+            if (!isValidScheme) return@attachFaviconExtension
+            val currentUrl = currentUrlForTab(tabId)
+            val currentOrigin = runCatching {
+                val uri = java.net.URI(currentUrl)
+                if (!uri.scheme.isNullOrBlank() && !uri.authority.isNullOrBlank()) {
+                    "${uri.scheme}://${uri.authority}"
+                } else {
+                    ""
+                }
+            }.getOrDefault("")
+            if (pageOrigin.isBlank() || currentOrigin.isBlank() || pageOrigin.equals(currentOrigin, ignoreCase = true)) {
+                updateTabRecord(tabId) { it.copy(faviconUrl = iconUrl) }
+            }
+        }
 
         val restored = sessionBridge.restoreSessionStateIfValid(created, record?.serializedSessionState)
         if (restored) {

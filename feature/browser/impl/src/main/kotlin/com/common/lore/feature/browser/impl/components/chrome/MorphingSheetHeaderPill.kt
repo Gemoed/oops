@@ -42,12 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,7 +56,6 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.PageOptionsPillActions
 import com.common.lore.feature.browser.impl.components.SearchInputPill
@@ -111,63 +108,31 @@ internal fun MorphingSheetHeaderPill(
     originIsSearchQuery: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
-    val hasLiveBlur = LocalTranslucentBackdrop.current != null
-    val rawPillContainerColor by animateColorAsState(
-        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.surfaceContainerHighest,
+    val pillContainerColor by animateColorAsState(
+        targetValue = if (isPrivate) cs.surfaceContainerHighest else cs.surfaceBright,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "MorphHeaderPillContainerColor",
     )
-    val isDarkPill = rawPillContainerColor.luminance() < 0.5f
-    val pillContainerColor = rawPillContainerColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
-            isDarkSurface = isDarkPill,
-            hasLiveBlur = hasLiveBlur,
-        ),
-    )
-    val pillBorderColor by animateColorAsState(
-        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
-            isDarkSurface = isDarkPill,
-            accentTint = if (isPrivate) cs.tertiary else null,
-        ),
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "MorphHeaderPillBorderColor",
-    )
-    val rawTonalButtonColor by animateColorAsState(
+    val tonalButtonColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "MorphHeaderTonalColor",
-    )
-    val isDarkTonal = rawTonalButtonColor.luminance() < 0.5f
-    val tonalButtonColor = rawTonalButtonColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingControlAlpha(
-            isDarkSurface = isDarkTonal,
-            hasLiveBlur = hasLiveBlur,
-        ),
     )
     val tonalContentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "MorphHeaderTonalContentColor",
     )
-    val rawPlusButtonColor by animateColorAsState(
+    val plusButtonColor by animateColorAsState(
         targetValue = if (isPrivate) cs.tertiary else cs.primary,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "MorphHeaderPlusColor",
-    )
-    val isDarkPlus = rawPlusButtonColor.luminance() < 0.5f
-    val plusButtonColor = rawPlusButtonColor.copy(
-        alpha = TranslucentSurfaceTokens.floatingPrimaryControlAlpha(
-            isDarkSurface = isDarkPlus,
-            hasLiveBlur = hasLiveBlur,
-        ),
     )
     val plusContentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onTertiary else cs.onPrimary,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "MorphHeaderPlusContentColor",
     )
-    val plusBorderColor = TranslucentSurfaceTokens.primaryControlBorderColor(plusContentColor)
-    val frostGrainBrush = rememberLucentFrostGrainBrush()
     val mediumSize = IconButtonDefaults.mediumContainerSize(
         widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
     )
@@ -178,7 +143,7 @@ internal fun MorphingSheetHeaderPill(
     val placeholderText = stringResource(R.string.feature_browser_impl_address_bar_placeholder)
     val hasOriginHost = originDisplayHost.isNotBlank()
     val originHostText = if (hasOriginHost) originDisplayHost else placeholderText
-    val originHostColor = if (hasOriginHost) cs.onSurface else cs.onSurfaceVariant
+    val originHostColor = cs.onSurface
 
     Box(
         modifier = modifier
@@ -193,35 +158,6 @@ internal fun MorphingSheetHeaderPill(
                     pillContainerColor
                 }
                 drawRect(color)
-            }
-            .drawWithContent {
-                drawContent()
-                val progress = metricsProvider().progress
-                val transitionFraction = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                    morphSmoothStep(0f, 0.42f, progress)
-                } else {
-                    1f
-                }
-                val resolvedBorderColor = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                    lerp(plusBorderColor, pillBorderColor, transitionFraction)
-                } else {
-                    pillBorderColor
-                }
-                val resolvedVeilScale = if (anchorOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton) {
-                    0.65f + 0.35f * transitionFraction
-                } else {
-                    1f
-                }
-                drawTranslucentRoundedOverlay(
-                    radiusPx = size.height * 0.5f,
-                    strokePx = TranslucentSurfaceTokens.HairlineBorderWidth.toPx(),
-                    isDarkSurface = if (transitionFraction < 0.5f) isDarkPlus else isDarkPill,
-                    borderColor = resolvedBorderColor,
-                    frostVeilScale = resolvedVeilScale,
-                    frostGrainBrush = frostGrainBrush,
-                    overlayAlpha = 1f,
-                    borderAlpha = 1f,
-                )
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -300,7 +236,10 @@ internal fun MorphingSheetHeaderPill(
                             searchEngineId = originSearchEngineId,
                             isSearchQuery = originIsSearchQuery,
                         ),
-                        fallbackTint = searchBarFallbackTint(searchEngineId = originSearchEngineId),
+                        fallbackTint = searchBarFallbackTint(
+                            searchEngineId = originSearchEngineId,
+                            isPrivate = isPrivate,
+                        ),
                         iconSize = OriginSearchPillLeadingIconSize,
                     )
                     Text(

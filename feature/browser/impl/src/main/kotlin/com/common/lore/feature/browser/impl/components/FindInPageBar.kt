@@ -15,14 +15,10 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import android.os.Build
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,6 +38,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
@@ -53,25 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -82,15 +64,13 @@ import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.FindInPageState
-import com.common.lore.core.ui.LocalTranslucentBackdrop
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.R
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Floating expressive Find-in-Page bar with a frosted-glass pill search field, trailing match
- * navigation buttons, and a matching frosted circular dismiss button.
+ * Floating expressive Find-in-Page bar with a pill search field, trailing match navigation
+ * buttons, and a matching circular dismiss button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -102,8 +82,6 @@ internal fun FindInPageBar(
     onClose: () -> Unit,
     onCloseFromImeHide: () -> Unit = onClose,
     modifier: Modifier = Modifier,
-    backdropLayer: GraphicsLayer? = null,
-    backdropCoordinates: LayoutCoordinates? = null,
 ) {
     val textFieldState = rememberTextFieldState(initialText = state.query)
     val focusRequester = remember { FocusRequester() }
@@ -148,10 +126,10 @@ internal fun FindInPageBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FrostedGlassContainer(
+        Surface(
             shape = CircleShape,
-            backdropLayer = backdropLayer,
-            backdropCoordinates = backdropCoordinates,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = contentColor,
             modifier = Modifier.weight(1f),
         ) {
             OutlinedTextField(
@@ -207,10 +185,10 @@ internal fun FindInPageBar(
         val closeButtonSize = IconButtonDefaults.mediumContainerSize(
             IconButtonDefaults.IconButtonWidthOption.Uniform,
         )
-        FrostedGlassContainer(
+        Surface(
             shape = CircleShape,
-            backdropLayer = backdropLayer,
-            backdropCoordinates = backdropCoordinates,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = contentColor,
             modifier = Modifier.size(closeButtonSize),
         ) {
             IconButton(
@@ -229,85 +207,6 @@ internal fun FindInPageBar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun FrostedGlassContainer(
-    shape: Shape,
-    backdropLayer: GraphicsLayer?,
-    backdropCoordinates: LayoutCoordinates?,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val isInspectionMode = LocalInspectionMode.current
-    val rootBackdrop = LocalTranslucentBackdrop.current
-    val resolvedBackdropLayer = backdropLayer ?: rootBackdrop?.layer
-    val resolvedBackdropCoordinates = backdropCoordinates ?: rootBackdrop?.coordinates
-    val supportsBackdropBlur = !isInspectionMode &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        resolvedBackdropLayer != null
-    val density = LocalDensity.current
-    val blurRadiusPx = with(density) { TranslucentSurfaceTokens.BackdropBlurRadius.toPx() }
-    val isDarkSurface = MaterialTheme.colorScheme.surfaceContainerHigh.luminance() < 0.5f
-    val tintAlpha = TranslucentSurfaceTokens.floatingControlAlpha(
-        isDarkSurface = isDarkSurface,
-        hasLiveBlur = supportsBackdropBlur,
-    )
-    val frostedTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = tintAlpha)
-    val outlineStroke = BorderStroke(
-        width = TranslucentSurfaceTokens.HairlineBorderWidth,
-        color = TranslucentSurfaceTokens.hairlineBorderColor(isDarkSurface = isDarkSurface),
-    )
-    var selfCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-    Box(
-        modifier = modifier
-            .onGloballyPositioned { selfCoordinates = it }
-            .clip(shape)
-            .border(border = outlineStroke, shape = shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (supportsBackdropBlur) {
-            val offsetInBackdrop = remember(selfCoordinates, resolvedBackdropCoordinates) {
-                val child = selfCoordinates
-                val root = resolvedBackdropCoordinates
-                if (child != null && root != null && child.isAttached && root.isAttached) {
-                    root.localPositionOf(child, Offset.Zero)
-                } else {
-                    Offset.Zero
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            renderEffect = android.graphics.RenderEffect
-                                .createBlurEffect(
-                                    blurRadiusPx,
-                                    blurRadiusPx,
-                                    android.graphics.Shader.TileMode.CLAMP,
-                                )
-                                .asComposeRenderEffect()
-                        }
-                    }
-                    .drawBehind {
-                        if (resolvedBackdropLayer.size.width <= 0 || resolvedBackdropLayer.size.height <= 0) {
-                            return@drawBehind
-                        }
-                        translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
-                            drawLayer(resolvedBackdropLayer)
-                        }
-                    },
-            )
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(frostedTint),
-        )
-        content()
     }
 }
 

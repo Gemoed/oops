@@ -28,13 +28,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 /**
  * Reusable miniature phone bezel matching Figma Pages 4 & 5 so Steps 3 and 4 showcase live,
  * interactive previews of Lore inside a sleek device frame extending behind the bottom bar.
+ * Includes side hardware buttons (volume on the left, power on the right).
  */
 @Composable
 internal fun OnboardingPhoneFrame(
@@ -53,33 +54,84 @@ internal fun OnboardingPhoneFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val outerShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
-    val innerShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+    val outerShape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp)
+    val innerShape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
+    val hardwareButtonColor = Color.White.copy(alpha = 0.88f)
 
-    Surface(
-        shape = outerShape,
-        color = Color(0xFFF5F6FA),
-        shadowElevation = 16.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .border(width = 1.5.dp, color = Color.White.copy(alpha = 0.90f), shape = outerShape),
-    ) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Left-side volume buttons (~35% height)
         Column(
             modifier = Modifier
-                .padding(start = 6.dp, end = 6.dp, top = 6.dp)
-                .clip(innerShape)
-                .background(statusBarBackgroundColor),
+                .align(BiasAlignment(horizontalBias = -1f, verticalBias = -0.32f)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MiniDeviceStatusBar(
-                lightContent = darkStatusBar,
-                backgroundColor = statusBarBackgroundColor,
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
+                    .background(hardwareButtonColor),
             )
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                content = content,
+                    .size(width = 3.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
+                    .background(hardwareButtonColor),
             )
+        }
+
+        // Right-side power button (~35% height)
+        Box(
+            modifier = Modifier
+                .align(BiasAlignment(horizontalBias = 1f, verticalBias = -0.28f))
+                .size(width = 3.dp, height = 46.dp)
+                .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                .background(hardwareButtonColor),
+        )
+
+        Surface(
+            shape = outerShape,
+            color = Color.White,
+            shadowElevation = 16.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 3.dp)
+                .border(width = 1.dp, color = Color.White.copy(alpha = 0.95f), shape = outerShape),
+        ) {
+            if (statusBarBackgroundColor == Color.Transparent) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 10.dp, end = 10.dp, top = 10.dp)
+                        .clip(innerShape),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        content = content,
+                    )
+                    MiniDeviceStatusBar(
+                        lightContent = darkStatusBar,
+                        backgroundColor = Color.Transparent,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .padding(start = 10.dp, end = 10.dp, top = 10.dp)
+                        .clip(innerShape)
+                        .background(statusBarBackgroundColor),
+                ) {
+                    MiniDeviceStatusBar(
+                        lightContent = darkStatusBar,
+                        backgroundColor = statusBarBackgroundColor,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        content = content,
+                    )
+                }
+            }
         }
     }
 }
@@ -88,13 +140,14 @@ internal fun OnboardingPhoneFrame(
 private fun MiniDeviceStatusBar(
     lightContent: Boolean,
     backgroundColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val fg = if (lightContent) Color.White else Color(0xFF151824)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(backgroundColor)
-            .padding(horizontal = 20.dp, vertical = 9.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -105,14 +158,6 @@ private fun MiniDeviceStatusBar(
                 fontWeight = FontWeight.SemiBold,
             ),
             color = fg,
-        )
-        Box(
-            modifier = Modifier
-                .size(width = 52.dp, height = 14.dp)
-                .clip(CircleShape)
-                .background(
-                    if (lightContent) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.85f),
-                ),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),

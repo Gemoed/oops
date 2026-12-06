@@ -15,11 +15,18 @@
  */
 package com.common.lore.feature.onboarding.impl
 
+import android.view.View
+import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.browser.EphemeralBrowserSessionHost
 import com.common.lore.core.data.test.platform.FakeDefaultBrowserStatusChecker
 import com.common.lore.core.data.test.repository.TestUserDataRepository
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -38,15 +45,18 @@ class OnboardingViewModelTest {
 
     private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var defaultBrowserChecker: FakeDefaultBrowserStatusChecker
+    private lateinit var ephemeralBrowserHost: FakeEphemeralBrowserSessionHost
     private lateinit var viewModel: OnboardingViewModel
 
     @Before
     fun setup() {
         userDataRepository = TestUserDataRepository()
         defaultBrowserChecker = FakeDefaultBrowserStatusChecker()
+        ephemeralBrowserHost = FakeEphemeralBrowserSessionHost()
         viewModel = OnboardingViewModel(
             userDataRepository = userDataRepository,
             defaultBrowserChecker = defaultBrowserChecker,
+            ephemeralBrowserHost = ephemeralBrowserHost,
             ioDispatcher = UnconfinedTestDispatcher(),
         )
     }
@@ -90,9 +100,11 @@ class OnboardingViewModelTest {
         val sample = OnboardingDemoCatalog.samples.first()
         viewModel.onSelectDemoBang(sample)
         assertEquals(sample, viewModel.uiState.value.selectedDemoBang)
+        assertTrue(ephemeralBrowserHost.loadedUrls.last().startsWith("https://en.wikipedia.org/"))
 
         viewModel.onSelectDemoBang(null)
         assertNull(viewModel.uiState.value.selectedDemoBang)
+        assertEquals(1, ephemeralBrowserHost.closeCount)
 
         viewModel.onToggleBlockAds(false)
         assertFalse(viewModel.uiState.value.blockAdsEnabled)
@@ -137,5 +149,32 @@ class OnboardingViewModelTest {
         viewModel.onStepSelected(OnboardingStep.SET_DEFAULT)
         viewModel.onSkipOnboarding()
         assertTrue(userDataRepository.userData.first().hasCompletedOnboarding)
+        assertTrue(ephemeralBrowserHost.closeCount >= 1)
+    }
+}
+
+private class FakeEphemeralBrowserSessionHost : EphemeralBrowserSessionHost {
+    val loadedUrls = mutableListOf<String>()
+    var reloadCount = 0
+    var closeCount = 0
+
+    override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
+        override fun attachView(view: View, selectedTabId: String?) = Unit
+    }
+    override val navigationState: StateFlow<ActiveTabNavigationState> = MutableStateFlow(ActiveTabNavigationState())
+    override val progressState: StateFlow<ActiveTabProgressState> = MutableStateFlow(ActiveTabProgressState())
+
+    override fun loadUrl(url: String) {
+        loadedUrls += url
+    }
+
+    override fun reload() {
+        reloadCount++
+    }
+
+    override fun goBack() = Unit
+
+    override fun close() {
+        closeCount++
     }
 }

@@ -48,8 +48,26 @@ internal object NetworkModule {
     @Singleton
     fun okHttpCallFactory(): Call.Factory = trace("LoreOkHttpClient") {
         OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .addInterceptor { chain ->
+                val original = chain.request()
+                val requestBuilder = original.newBuilder()
+                if (original.header("User-Agent") == null) {
+                    requestBuilder.header("User-Agent", BROWSER_IMAGE_USER_AGENT)
+                }
+                if (original.header("Accept") == null) {
+                    requestBuilder.header("Accept", IMAGE_ACCEPT_HEADER)
+                }
+                chain.proceed(requestBuilder.build())
+            }
             .build()
     }
+
+    private const val BROWSER_IMAGE_USER_AGENT =
+        "Mozilla/5.0 (Android 15; Mobile; rv:136.0) Gecko/136.0 Firefox/136.0"
+    private const val IMAGE_ACCEPT_HEADER =
+        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
     /**
      * Since we're displaying SVGs in the app, Coil's ImageLoader needs the SVG decoder.

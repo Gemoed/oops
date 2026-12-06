@@ -50,38 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabProgressState
-import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.collectSliceWithLifecycle
-import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.math.roundToInt
+import com.common.lore.core.ui.search.SearchPillLoadingGlow as CoreSearchPillLoadingGlow
+import com.common.lore.core.ui.search.SearchPillLoadingGlowEffect as CoreSearchPillLoadingGlowEffect
 
-private const val GLOW_FADE_IN_MS = 180
-private const val GLOW_FADE_OUT_MS = 380
-private const val GLOW_SWEEP_PERIOD_MS = 2200
-
-private val StandardLoadingGlowColors = intArrayOf(
-    Color(0xFFFFB74D).toArgb(), // Warm amber-gold
-    Color(0xFFF06292).toArgb(), // Soft rose
-    Color(0xFF7C8BFF).toArgb(), // Periwinkle indigo
-    Color(0xFF26C6DA).toArgb(), // Luminous cyan-teal
-    Color(0xFF66BB6A).toArgb(), // Soft emerald
-    Color(0xFFFFB74D).toArgb(), // Seamless loop wrap
-)
-
-private val PrivateLoadingGlowColors = intArrayOf(
-    Color(0xFFCE93D8).toArgb(), // Soft orchid
-    Color(0xFF7E57C2).toArgb(), // Deep violet
-    Color(0xFF64B5F6).toArgb(), // Cool ice-blue
-    Color(0xFFF48FB1).toArgb(), // Private rose
-    Color(0xFFCE93D8).toArgb(), // Seamless loop wrap
-)
-
-/**
- * Leaf composable observing only [ActiveTabProgressState.isLoading] and rendering a moving
- * iridescent perimeter glow inside the search pill while a page is loading, fading away cleanly
- * once loading finishes.
- */
 @Composable
 internal fun SearchPillLoadingGlow(
     progressStateFlow: StateFlow<ActiveTabProgressState>?,
@@ -89,12 +61,11 @@ internal fun SearchPillLoadingGlow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (progressStateFlow == null) return
-    val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
-    SearchPillLoadingGlowEffect(
-        isLoading = enabled && isLoading,
+    CoreSearchPillLoadingGlow(
+        progressStateFlow = progressStateFlow,
         isPrivate = isPrivate,
         modifier = modifier,
+        enabled = enabled,
     )
 }
 
@@ -105,131 +76,11 @@ internal fun SearchPillLoadingGlowEffect(
     modifier: Modifier = Modifier,
     initialAlpha: Float = 0f,
 ) {
-    val animationsEnabled = rememberAreAnimationsEnabled()
-    val glowAlpha = remember { Animatable(if (isLoading) initialAlpha else 0f) }
-
-    LaunchedEffect(isLoading, animationsEnabled) {
-        val target = if (isLoading) 1f else 0f
-        if (!animationsEnabled) {
-            glowAlpha.snapTo(target)
-        } else {
-            glowAlpha.animateTo(
-                targetValue = target,
-                animationSpec = tween(
-                    durationMillis = if (isLoading) GLOW_FADE_IN_MS else GLOW_FADE_OUT_MS,
-                    easing = BrowserStandardEasing,
-                ),
-            )
-        }
-    }
-
-    if (!isLoading && glowAlpha.value <= 0.001f) return
-
-    val sweepPhase = if (animationsEnabled) {
-        val transition = rememberInfiniteTransition(label = "search_pill_loading_glow")
-        val phase by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = GLOW_SWEEP_PERIOD_MS,
-                    easing = LinearEasing,
-                ),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "search_pill_loading_glow_phase",
-        )
-        phase
-    } else {
-        0.15f
-    }
-
-    SearchPillPerimeterGlowCanvas(
+    CoreSearchPillLoadingGlowEffect(
+        isLoading = isLoading,
         isPrivate = isPrivate,
-        alphaProvider = { glowAlpha.value },
-        phaseProvider = { sweepPhase },
         modifier = modifier,
-    )
-}
-
-@Composable
-private fun SearchPillPerimeterGlowCanvas(
-    isPrivate: Boolean,
-    alphaProvider: () -> Float,
-    phaseProvider: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    val palette = if (isPrivate) PrivateLoadingGlowColors else StandardLoadingGlowColors
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clip(CircleShape)
-            .drawWithCache {
-                val width = size.width
-                val height = size.height
-                val cx = width * 0.5f
-                val cy = height * 0.5f
-                val cornerRadius = height * 0.5f
-
-                val bloomStrokePx = 14.dp.toPx()
-                val bloomBlurPx = 10.dp.toPx()
-                val bloomInsetPx = 1.dp.toPx()
-
-                val rimStrokePx = 1.75.dp.toPx()
-                val rimBlurPx = 2.5.dp.toPx()
-                val rimInsetPx = 0.75.dp.toPx()
-
-                val shaderMatrix = Matrix()
-                val sweepShader: Shader = SweepGradient(cx, cy, palette, null)
-
-                val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = bloomStrokePx
-                    shader = sweepShader
-                    maskFilter = BlurMaskFilter(bloomBlurPx, BlurMaskFilter.Blur.NORMAL)
-                }
-                val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = rimStrokePx
-                    shader = sweepShader
-                    maskFilter = BlurMaskFilter(rimBlurPx, BlurMaskFilter.Blur.NORMAL)
-                }
-
-                onDrawBehind {
-                    val alpha = alphaProvider().coerceIn(0f, 1f)
-                    if (alpha <= 0.001f || width <= 0f || height <= 0f) return@onDrawBehind
-
-                    val angle = phaseProvider() * 360f
-                    shaderMatrix.setRotate(angle, cx, cy)
-                    sweepShader.setLocalMatrix(shaderMatrix)
-
-                    drawIntoCanvas { canvas ->
-                        val native = canvas.nativeCanvas
-
-                        bloomPaint.alpha = (alpha * 0.52f * 255f).roundToInt().coerceIn(0, 255)
-                        native.drawRoundRect(
-                            bloomInsetPx,
-                            bloomInsetPx,
-                            width - bloomInsetPx,
-                            height - bloomInsetPx,
-                            cornerRadius,
-                            cornerRadius,
-                            bloomPaint,
-                        )
-
-                        rimPaint.alpha = (alpha * 0.76f * 255f).roundToInt().coerceIn(0, 255)
-                        native.drawRoundRect(
-                            rimInsetPx,
-                            rimInsetPx,
-                            width - rimInsetPx,
-                            height - rimInsetPx,
-                            cornerRadius,
-                            cornerRadius,
-                            rimPaint,
-                        )
-                    }
-                }
-            },
+        initialAlpha = initialAlpha,
     )
 }
 

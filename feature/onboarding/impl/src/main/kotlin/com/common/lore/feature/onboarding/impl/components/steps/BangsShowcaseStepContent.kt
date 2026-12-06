@@ -15,7 +15,10 @@
  */
 package com.common.lore.feature.onboarding.impl.components.steps
 
+import android.view.View
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,9 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabNavigationState
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.feature.onboarding.impl.DemoBangSample
 import com.common.lore.feature.onboarding.impl.OnboardingDemoCatalog
@@ -58,43 +64,62 @@ import com.common.lore.feature.onboarding.impl.R
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
 import com.common.lore.feature.onboarding.impl.components.OnboardingPhoneFrame
-
-private val MiniAtmosphericTop = Color(0xFF0E1338)
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Step 3 (`BANGS_SHOWCASE`): Modeled on Figma Page 4 (`5:6` & `5:7`) using the 0.30/0.70
- * vertical rhythm. Inside the phone frame, renders an authentic miniature Lore
- * `NewTabSearchBottomSheet` (`SearchInputPill` + segmented `!bang` rows) that transitions to a
- * Page-4-inspired result screen while swapping the top headline into a centered checkmark badge.
+ * Step 3 (`BANGS_SHOWCASE`): Inside the phone frame, renders the authentic shared Lore search
+ * sheet (`LoreSearchInputPill` + `SearchSheetListItem` + `BangTriggerBadge`) that commits into a
+ * live GeckoView `BrowserSurface` with real transitions while swapping the top headline into a
+ * centered checkmark badge.
  */
 @Composable
 internal fun BangsShowcaseStepContent(
     selectedSample: DemoBangSample?,
+    surfaceHost: BrowserSurfaceHost,
+    navigationStateFlow: StateFlow<ActiveTabNavigationState>,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
     onSelectSample: (DemoBangSample?) -> Unit,
+    onReloadPage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.30f),
+                .weight(0.22f),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
                 targetState = selectedSample != null,
                 transitionSpec = {
-                    (
-                        fadeIn(tween(240, easing = BrowserStandardEasing)) +
-                            scaleIn(initialScale = 0.85f, animationSpec = tween(240))
-                        ).togetherWith(
-                        fadeOut(tween(150)) + scaleOut(targetScale = 0.85f, animationSpec = tween(150)),
-                    )
+                    if (targetState) {
+                        (
+                            fadeIn(tween(180, easing = BrowserStandardEasing)) +
+                                scaleIn(
+                                    initialScale = 0.22f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.62f,
+                                        stiffness = 420f,
+                                    ),
+                                )
+                            ).togetherWith(
+                            fadeOut(tween(140)) + scaleOut(targetScale = 0.92f, animationSpec = tween(140)),
+                        )
+                    } else {
+                        (
+                            fadeIn(tween(220, easing = BrowserStandardEasing)) +
+                                scaleIn(initialScale = 0.92f, animationSpec = tween(220))
+                            ).togetherWith(
+                            fadeOut(tween(140)) + scaleOut(targetScale = 0.5f, animationSpec = tween(140)),
+                        )
+                    }
                 },
                 label = "BangsStepHeaderTransition",
             ) { hasTriedBang ->
@@ -109,7 +134,7 @@ internal fun BangsShowcaseStepContent(
                             Icon(
                                 painter = painterResource(LoreIcons.Checkmark),
                                 contentDescription = stringResource(R.string.feature_onboarding_impl_bangs_checked_cd),
-                                tint = Color(0xFF5B1E9C),
+                                tint = Color(0xFF5C56C9),
                                 modifier = Modifier.size(28.dp),
                             )
                         }
@@ -140,20 +165,17 @@ internal fun BangsShowcaseStepContent(
         val isResultState = selectedSample != null
         OnboardingPhoneFrame(
             darkStatusBar = !isResultState,
-            statusBarBackgroundColor = if (isResultState) Color.White else MiniAtmosphericTop,
+            statusBarBackgroundColor = if (isResultState) Color.White else Color.Transparent,
             modifier = Modifier
-                .weight(0.70f)
-                .fillMaxWidth(),
+                .weight(0.78f)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
         ) {
             AnimatedContent(
                 targetState = selectedSample,
                 transitionSpec = {
-                    (
-                        fadeIn(tween(240, easing = BrowserStandardEasing)) +
-                            scaleIn(initialScale = 0.97f, animationSpec = tween(240))
-                        ).togetherWith(
-                        fadeOut(tween(160)) + scaleOut(targetScale = 0.97f, animationSpec = tween(160)),
-                    )
+                    fadeIn(tween(220, easing = BrowserStandardEasing))
+                        .togetherWith(fadeOut(tween(150)))
                 },
                 label = "OnboardingPhoneBangContent",
             ) { activeSample ->
@@ -162,12 +184,20 @@ internal fun BangsShowcaseStepContent(
                 } else {
                     MiniLoreResultPagePreview(
                         sample = activeSample,
+                        surfaceHost = surfaceHost,
+                        navigationStateFlow = navigationStateFlow,
+                        progressStateFlow = progressStateFlow,
                         onReset = { onSelectSample(null) },
+                        onReload = onReloadPage,
                     )
                 }
             }
         }
     }
+}
+
+private val PreviewSurfaceHost = object : BrowserSurfaceHost {
+    override fun attachView(view: View, selectedTabId: String?) = Unit
 }
 
 @ThemePreviews
@@ -178,7 +208,11 @@ private fun BangsShowcaseStepContentPreview() {
             OnboardingBackdrop(pageOffsetProvider = { 2f })
             BangsShowcaseStepContent(
                 selectedSample = null,
+                surfaceHost = PreviewSurfaceHost,
+                navigationStateFlow = MutableStateFlow(ActiveTabNavigationState()),
+                progressStateFlow = MutableStateFlow(ActiveTabProgressState()),
                 onSelectSample = {},
+                onReloadPage = {},
             )
             OnboardingBottomBar(
                 currentStep = OnboardingStep.BANGS_SHOWCASE,
@@ -200,7 +234,18 @@ private fun BangsShowcaseStepResultPreview() {
             OnboardingBackdrop(pageOffsetProvider = { 2f })
             BangsShowcaseStepContent(
                 selectedSample = OnboardingDemoCatalog.samples.first(),
+                surfaceHost = PreviewSurfaceHost,
+                navigationStateFlow = MutableStateFlow(
+                    ActiveTabNavigationState(
+                        tabId = "onboarding-demo-tab",
+                        url = "https://en.wikipedia.org/wiki/Florida_Man",
+                    ),
+                ),
+                progressStateFlow = MutableStateFlow(
+                    ActiveTabProgressState(hasPaintedFirstFrame = true),
+                ),
                 onSelectSample = {},
+                onReloadPage = {},
             )
             OnboardingBottomBar(
                 currentStep = OnboardingStep.BANGS_SHOWCASE,

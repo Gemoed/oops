@@ -426,7 +426,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun `onOpenPageOptions and onEditCurrentUrl prefill url with locked private toggle and navigate active tab`() = runTest {
+    fun `onOpenPageOptions and onEditCurrentUrl prefill url with enabled private toggle and navigate active tab`() = runTest {
         controller.state.value = ActiveTabNavigationState(
             url = "https://example.org",
             isPrivate = true,
@@ -445,9 +445,11 @@ class BrowserViewModelTest {
         assertEquals(SearchSheetTarget.EDIT_CURRENT_TAB, editSheet.target)
         assertEquals("https://example.org", editSheet.query)
         assertTrue(editSheet.isPrivate)
-        assertFalse(editSheet.canTogglePrivate)
+        assertTrue(editSheet.canTogglePrivate)
 
-        // Private toggle must stay locked in EDIT_CURRENT_TAB mode
+        // Private toggle is enabled in EDIT_CURRENT_TAB mode
+        viewModel.onToggleSearchPrivateMode()
+        assertFalse(assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet).isPrivate)
         viewModel.onToggleSearchPrivateMode()
         assertTrue(assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet).isPrivate)
 
