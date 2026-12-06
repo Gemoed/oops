@@ -36,6 +36,7 @@ data class SearchSheetState(
     val query: String = "",
     val isPrivate: Boolean = false,
     val canTogglePrivate: Boolean = true,
+    val typedInput: AddressBarSuggestion.TypedInput? = null,
     val pinnedSites: List<BookmarkItem> = emptyList(),
     val recentSearches: List<AddressBarSuggestion.RecentSearch> = emptyList(),
     val historyItems: List<HistoryEntry> = emptyList(),

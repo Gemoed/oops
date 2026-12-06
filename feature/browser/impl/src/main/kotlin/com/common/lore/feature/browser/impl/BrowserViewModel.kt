@@ -331,7 +331,7 @@ class BrowserViewModel private constructor(
     fun onToggleSearchPrivateMode() {
         var nextPrivate: Boolean? = null
         searchDraft.update { current ->
-            if (current == null || current.target != SearchSheetTarget.NEW_TAB) {
+            if (current == null) {
                 current
             } else {
                 val toggled = !current.isPrivate
@@ -346,12 +346,27 @@ class BrowserViewModel private constructor(
 
     fun onSubmitSearchInput(rawInput: String = searchDraft.value?.query.orEmpty()) {
         val draft = searchDraft.value ?: return
+        val trimmed = rawInput.trim()
+        val catalog = effectiveBangCatalog()
+        if (draft.activeBang == null &&
+            latestUserData.bangsEnabled &&
+            trimmed.startsWith('!') &&
+            trimmed.length > 1 &&
+            trimmed.none { it.isWhitespace() }
+        ) {
+            val trigger = trimmed.substring(1).lowercase()
+            val standaloneBang = catalog.byTrigger[trigger]
+            if (standaloneBang != null) {
+                onSelectBangSuggestion(standaloneBang)
+                return
+            }
+        }
         val (resolvedUrl, searchQuery) = resolveSearchSubmissionUrl(
             rawInput = rawInput,
             userData = latestUserData,
             resolveNavigationInput = resolveNavigationInput,
             activeBang = draft.activeBang,
-            bangCatalog = effectiveBangCatalog(),
+            bangCatalog = catalog,
         ) ?: return
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
         if (searchQuery != null) {
@@ -364,6 +379,35 @@ class BrowserViewModel private constructor(
                 recentSearchRepository.recordSearch(
                     query = searchQuery,
                     isPrivate = draft.isPrivate,
+                    searchEngineId = engineId,
+                    faviconUrl = engineFaviconUrl,
+                )
+            }
+        }
+    }
+
+    fun onSubmitVoiceQuery(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
+        val (resolvedUrl, searchQuery) = resolveSearchSubmissionUrl(
+            rawInput = trimmed,
+            userData = latestUserData,
+            resolveNavigationInput = resolveNavigationInput,
+            activeBang = null,
+            bangCatalog = effectiveBangCatalog(),
+        ) ?: return
+        val isPrivate = controller.activeNavigationState.value.isPrivate
+        controller.openUrlInActiveOrNewTab(resolvedUrl)
+        if (searchQuery != null) {
+            val engineId = latestUserData.searchEngineId
+            val engineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
+                searchEngineId = engineId,
+                customSearchUrl = latestUserData.customSearchEngineUrl,
+            )
+            viewModelScope.launch {
+                recentSearchRepository.recordSearch(
+                    query = searchQuery,
+                    isPrivate = isPrivate,
                     searchEngineId = engineId,
                     faviconUrl = engineFaviconUrl,
                 )

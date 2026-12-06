@@ -15,14 +15,8 @@
  */
 package com.common.lore.feature.onboarding.impl.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -59,12 +53,17 @@ import com.common.lore.feature.onboarding.impl.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import androidx.compose.ui.graphics.lerp as lerpColor
 
 private const val DOT_COUNT = 4
 private val PrimaryActionBlue = Color(0xFF0C4BF2)
-private val ActiveDotColor = Color(0xFF0C4BF2)
-private val InactiveDotColor = Color(0xFF1A153A).copy(alpha = 0.24f)
+private val StepIndicatorColors = listOf(
+    Color(0xFFD6546A), // Step 2: Editorial coral-rose
+    Color(0xFF6B62D6), // Step 3: Dusk periwinkle
+    Color(0xFF2F84EB), // Step 4: Azure sky
+    Color(0xFF0C4BF2), // Step 5: Set default cobalt
+)
 
 /**
  * Smooth, rounded sinusoidal wave top edge matching Figma Page 5 (`03`–`06`).
@@ -97,9 +96,9 @@ internal class SmoothWaveTopShape(
 }
 
 /**
- * Shared onboarding bottom bar hosting ALL bottom actions across Steps 1–5 with uniform default
- * paddings, medium button height, zero button icons, and a translucent (`alpha = 0.80f`) smooth
- * wavy container on Steps 2–5.
+ * Shared onboarding bottom bar hosting bottom actions across Steps 2–5 with uniform default
+ * paddings, medium button height, zero button icons, and an opaque smooth wavy container.
+ * Smoothly reveals as the user advances past Step 1.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -129,99 +128,77 @@ internal fun OnboardingBottomBar(
         },
     )
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val reveal = pageOffsetProvider().coerceIn(0f, 1f)
+                alpha = reveal
+                translationY = size.height * (1f - reveal)
+            },
+    ) {
         Surface(
             shape = SmoothWaveTopShape(),
-            color = Color.White.copy(alpha = 0.80f),
-            shadowElevation = 0.dp,
+            color = Color.White,
+            shadowElevation = 14.dp,
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    val reveal = pageOffsetProvider().coerceIn(0f, 1f)
-                    alpha = reveal
-                    translationY = size.height * (1f - reveal)
+                    shadowElevation = 14.dp.toPx()
+                    shape = SmoothWaveTopShape()
+                    ambientShadowColor = Color(0xFF161336)
+                    spotShadowColor = Color(0xFF161336)
                 },
         ) {}
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier.width(88.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (currentStep == OnboardingStep.SET_DEFAULT) {
-                    TextButton(
-                        onClick = onSkip,
-                        modifier = Modifier.heightIn(min = buttonHeight),
-                        contentPadding = buttonPadding,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.feature_onboarding_impl_skip),
-                            style = buttonTextStyle,
-                            color = PrimaryActionBlue,
-                            maxLines = 1,
-                        )
-                    }
+            if (currentStep == OnboardingStep.SET_DEFAULT) {
+                TextButton(
+                    onClick = onSkip,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .heightIn(min = buttonHeight),
+                    contentPadding = buttonPadding,
+                ) {
+                    Text(
+                        text = stringResource(R.string.feature_onboarding_impl_skip),
+                        style = buttonTextStyle,
+                        color = PrimaryActionBlue,
+                        maxLines = 1,
+                    )
                 }
             }
 
             OnboardingDotIndicator(
                 pageOffsetProvider = pageOffsetProvider,
-                modifier = Modifier.graphicsLayer {
-                    alpha = pageOffsetProvider().coerceIn(0f, 1f)
-                },
+                modifier = Modifier.align(Alignment.Center),
             )
 
-            Box(
-                modifier = Modifier.width(136.dp),
-                contentAlignment = Alignment.CenterEnd,
+            Button(
+                onClick = onPrimaryAction,
+                enabled = isPrimaryCtaEnabled,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PrimaryActionBlue,
+                    contentColor = Color.White,
+                    disabledContainerColor = PrimaryActionBlue.copy(alpha = 0.38f),
+                    disabledContentColor = Color.White.copy(alpha = 0.72f),
+                ),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .heightIn(min = buttonHeight),
+                contentPadding = buttonPadding,
             ) {
-                AnimatedContent(
-                    targetState = currentStep == OnboardingStep.WELCOME,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "OnboardingBottomCta",
-                ) { isWelcome ->
-                    if (isWelcome) {
-                        TextButton(
-                            onClick = onPrimaryAction,
-                            modifier = Modifier.heightIn(min = buttonHeight),
-                            contentPadding = buttonPadding,
-                        ) {
-                            Text(
-                                text = ctaText,
-                                style = buttonTextStyle,
-                                color = Color.White,
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        Button(
-                            onClick = onPrimaryAction,
-                            enabled = isPrimaryCtaEnabled,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryActionBlue,
-                                contentColor = Color.White,
-                                disabledContainerColor = PrimaryActionBlue.copy(alpha = 0.38f),
-                                disabledContentColor = Color.White.copy(alpha = 0.72f),
-                            ),
-                            modifier = Modifier.heightIn(min = buttonHeight),
-                            contentPadding = buttonPadding,
-                        ) {
-                            Text(
-                                text = ctaText,
-                                style = buttonTextStyle,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = ctaText,
+                    style = buttonTextStyle,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -247,12 +224,21 @@ private fun OnboardingDotIndicator(
         val gapPx = gap.toPx()
         val radiusPx = dotPx / 2f
         val barProgress = (pageOffsetProvider() - 1f).coerceIn(0f, (DOT_COUNT - 1).toFloat())
+        val baseIndex = floor(barProgress).toInt().coerceIn(0, StepIndicatorColors.lastIndex)
+        val nextIndex = (baseIndex + 1).coerceAtMost(StepIndicatorColors.lastIndex)
+        val colorFraction = barProgress - baseIndex
+        val activePageColor = lerpColor(
+            StepIndicatorColors[baseIndex],
+            StepIndicatorColors[nextIndex],
+            colorFraction,
+        )
+        val inactivePageColor = activePageColor.copy(alpha = 0.24f)
 
         var cursorX = 0f
         for (dotIndex in 0 until DOT_COUNT) {
             val activeWeight = (1f - abs(barProgress - dotIndex)).coerceIn(0f, 1f)
             val widthPx = dotPx + (activePx - dotPx) * activeWeight
-            val color = lerpColor(InactiveDotColor, ActiveDotColor, activeWeight)
+            val color = lerpColor(inactivePageColor, activePageColor, activeWeight)
             drawRoundRect(
                 color = color,
                 topLeft = Offset(cursorX, 0f),

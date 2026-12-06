@@ -47,10 +47,7 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphConstraints
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMetrics
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
-import com.common.lore.feature.browser.impl.components.chrome.rememberLucentFrostGrainBrush
-import com.common.lore.feature.browser.impl.components.chrome.translucentSurfaceOverlay
 import kotlin.math.roundToInt
 
 @Composable
@@ -58,7 +55,6 @@ internal fun FloatingBottomSheetPreviewShell(
     modifier: Modifier,
     containerColor: Color,
     contentColor: Color,
-    borderColor: Color?,
     scrimColor: Color,
     fillMaxHeightFraction: Float?,
     anchorOrigin: FloatingSheetAnchorOrigin,
@@ -121,11 +117,6 @@ internal fun FloatingBottomSheetPreviewShell(
             mode = morphMode,
             sheetCornerPx = sheetCornerPx,
         )
-        val isDarkSheet = containerColor.luminance() < 0.5f
-        val translucentContainerColor = containerColor.copy(
-            alpha = containerColor.alpha * TranslucentSurfaceTokens.floatingSheetAlpha(isDarkSheet),
-        )
-        val frostGrainBrush = rememberLucentFrostGrainBrush()
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -136,16 +127,9 @@ internal fun FloatingBottomSheetPreviewShell(
                         Modifier
                     },
                 )
-                .clip(resolvedShape)
-                .translucentSurfaceOverlay(
-                    shape = resolvedShape,
-                    isDarkSurface = isDarkSheet,
-                    borderColor = borderColor ?: Color.Transparent,
-                    frostVeilScale = 0.85f,
-                    frostGrainBrush = frostGrainBrush,
-                ),
+                .clip(resolvedShape),
             shape = resolvedShape,
-            color = translucentContainerColor,
+            color = containerColor,
             contentColor = contentColor,
         ) {
             Column(

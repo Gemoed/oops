@@ -21,7 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +32,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -61,7 +65,8 @@ private data class HighlightFeatureRow(
     @param:DrawableRes val icon: Int,
     @param:StringRes val titleRes: Int,
     @param:StringRes val descRes: Int,
-    val badgeColor: Color,
+    val badgeContainerColor: Color,
+    val badgeContentColor: Color = Color.White,
 )
 
 private val HighlightRows = listOf(
@@ -69,114 +74,148 @@ private val HighlightRows = listOf(
         icon = LoreIcons.ShieldCheckFilled,
         titleRes = R.string.feature_onboarding_impl_highlight_privacy_title,
         descRes = R.string.feature_onboarding_impl_highlight_privacy_desc,
-        badgeColor = Color(0xFFE53958),
-    ),
-    HighlightFeatureRow(
-        icon = LoreIcons.ArchiveFilled,
-        titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
-        descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
-        badgeColor = Color(0xFF9C46C7),
+        badgeContainerColor = Color(0xFFE8505B),
     ),
     HighlightFeatureRow(
         icon = LoreIcons.SearchIntelligence,
         titleRes = R.string.feature_onboarding_impl_highlight_bangs_title,
         descRes = R.string.feature_onboarding_impl_highlight_bangs_desc,
-        badgeColor = Color(0xFF2B46E5),
+        badgeContainerColor = Color(0xFF1532F4),
     ),
     HighlightFeatureRow(
-        icon = LoreIcons.ArrowsZoom,
+        icon = LoreIcons.CompassRoundFilled,
         titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
         descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
-        badgeColor = Color(0xFF3FA8C8),
+        badgeContainerColor = Color(0xFF56B7DB),
+    ),
+    HighlightFeatureRow(
+        icon = LoreIcons.PuzzleFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_extensions_title,
+        descRes = R.string.feature_onboarding_impl_highlight_extensions_desc,
+        badgeContainerColor = Color(0xFF2FA86E),
+    ),
+    HighlightFeatureRow(
+        icon = LoreIcons.ArchiveFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
+        descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
+        badgeContainerColor = Color(0xFFA06498),
     ),
 )
 
+private val HighlightSegmentedContainerColor = Color(0xFFFFF6F7)
+private val HighlightSegmentedContentColor = Color(0xFF161336)
+private val HighlightSegmentedSupportingColor = Color(0xFF5D505A)
+private val HighlightSegmentedContentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+private val HighlightSegmentedOuterCorner = CornerSize(26.dp)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun highlightSegmentedShapes(
+    index: Int,
+    count: Int,
+): ListItemShapes {
+    val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return baseShapes
+    val resolvedShape = when {
+        count <= 1 -> baseCornerShape.copy(all = HighlightSegmentedOuterCorner)
+
+        index == 0 -> baseCornerShape.copy(
+            topStart = HighlightSegmentedOuterCorner,
+            topEnd = HighlightSegmentedOuterCorner,
+        )
+
+        index == count - 1 -> baseCornerShape.copy(
+            bottomStart = HighlightSegmentedOuterCorner,
+            bottomEnd = HighlightSegmentedOuterCorner,
+        )
+
+        else -> baseCornerShape
+    }
+    return baseShapes.copy(shape = resolvedShape)
+}
+
 /**
- * Step 2 (`HIGHLIGHTS`): Centered `"Meet your new favorite browser"` headline and unified
- * stacked capability card matching Figma Page 5 `#03`.
+ * Step 2 (`HIGHLIGHTS`): Centered `"Meet your new browser"` headline and blush-tinted
+ * [SegmentedListItem] card stack over the coral paper backdrop.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HighlightsStepContent(
     modifier: Modifier = Modifier,
 ) {
+    val itemColors = ListItemDefaults.segmentedColors(
+        containerColor = HighlightSegmentedContainerColor,
+        contentColor = HighlightSegmentedContentColor,
+        supportingContentColor = HighlightSegmentedSupportingColor,
+        leadingContentColor = HighlightSegmentedContentColor,
+        trailingContentColor = HighlightSegmentedSupportingColor,
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(top = 32.dp, bottom = 104.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 16.dp, bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = stringResource(R.string.feature_onboarding_impl_highlights_title),
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.feature_onboarding_impl_highlights_title),
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.Bold,
 
-        Spacer(modifier = Modifier.height(36.dp))
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White.copy(alpha = 0.90f),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth(),
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(2f),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HighlightRows.forEachIndexed { index, row ->
-                    HighlightRowItem(row = row)
-                    if (index < HighlightRows.lastIndex) {
-                        HorizontalDivider(
-                            color = Color(0xFF1A153A).copy(alpha = 0.08f),
-                            thickness = 1.dp,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+            HighlightRows.forEachIndexed { index, row ->
+                SegmentedListItem(
+                    shapes = highlightSegmentedShapes(
+                        index = index,
+                        count = HighlightRows.size,
+                    ),
+                    colors = itemColors,
+                    contentPadding = HighlightSegmentedContentPadding,
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(row.badgeContainerColor),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(row.icon),
+                                contentDescription = null,
+                                tint = row.badgeContentColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    supportingContent = {
+                        Text(
+                            text = stringResource(row.descRes),
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                    }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(row.titleRes),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HighlightRowItem(
-    row: HighlightFeatureRow,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(row.badgeColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(row.icon),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = stringResource(row.titleRes),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = Color(0xFF1A153A),
-            )
-            Text(
-                text = stringResource(row.descRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF5D5775),
-            )
         }
     }
 }

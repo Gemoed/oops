@@ -46,8 +46,6 @@ fun BrowserSurface(
     coverColor: Color = Color.Black,
     cornerRadiusPx: Float = 0f,
     onUpdateCornerRadiusPx: (View, Float) -> Unit = { _, _ -> },
-    isBackdropSamplingEnabled: Boolean = false,
-    onUpdateBackdropSampling: (View, Boolean) -> Unit = { _, _ -> },
     dynamicToolbarMaxHeightPx: Int = 0,
     onUpdateDynamicToolbarMaxHeight: (View, Int) -> Unit = { _, _ -> },
     verticalClippingPx: Int = 0,
@@ -57,7 +55,6 @@ fun BrowserSurface(
     var lastPaintedFirstFrame by remember { mutableStateOf(hasPaintedFirstFrame) }
     var lastContentVisible by remember { mutableStateOf(isContentVisible) }
     var lastCornerRadiusPx by remember { mutableStateOf(cornerRadiusPx) }
-    var lastBackdropSamplingEnabled by remember { mutableStateOf(isBackdropSamplingEnabled) }
     var lastDynamicToolbarMaxHeightPx by remember { mutableStateOf(dynamicToolbarMaxHeightPx) }
     var lastVerticalClippingPx by remember { mutableStateOf(verticalClippingPx) }
 
@@ -73,10 +70,8 @@ fun BrowserSurface(
                 lastPaintedFirstFrame = hasPaintedFirstFrame
                 lastContentVisible = isContentVisible
                 lastCornerRadiusPx = cornerRadiusPx
-                lastBackdropSamplingEnabled = isBackdropSamplingEnabled
                 lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
                 lastVerticalClippingPx = verticalClippingPx
-                onUpdateBackdropSampling(this, isBackdropSamplingEnabled)
                 onUpdateCornerRadiusPx(this, cornerRadiusPx)
                 onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
                 onUpdateVerticalClipping(this, verticalClippingPx)
@@ -87,10 +82,6 @@ fun BrowserSurface(
             if (lastContentVisible != isContentVisible) {
                 view.visibility = if (isContentVisible) View.VISIBLE else View.INVISIBLE
                 lastContentVisible = isContentVisible
-            }
-            if (lastBackdropSamplingEnabled != isBackdropSamplingEnabled) {
-                lastBackdropSamplingEnabled = isBackdropSamplingEnabled
-                onUpdateBackdropSampling(view, isBackdropSamplingEnabled)
             }
             if (lastCornerRadiusPx != cornerRadiusPx) {
                 lastCornerRadiusPx = cornerRadiusPx

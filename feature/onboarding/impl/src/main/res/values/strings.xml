@@ -15,11 +15,11 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_onboarding_impl_emblem_cd">Lore emblem</string>
+    <string name="feature_onboarding_impl_emblem_cd">Lore logo</string>
     <string name="feature_onboarding_impl_lets_go">Let\'s go</string>
     <string name="feature_onboarding_impl_next">Next</string>
     <string name="feature_onboarding_impl_skip">Skip</string>
-    <string name="feature_onboarding_impl_set_default">Set default</string>
+    <string name="feature_onboarding_impl_set_default">Set as default</string>
 
     <!-- Step 1: Welcome -->
     <string name="feature_onboarding_impl_welcome_line_one">Get where you</string>
@@ -28,15 +28,17 @@
     <string name="feature_onboarding_impl_welcome_line_three">friction.</string>
 
     <!-- Step 2: Highlights -->
-    <string name="feature_onboarding_impl_highlights_title">Meet your new\nbrowser</string>
-    <string name="feature_onboarding_impl_highlight_privacy_title">Protect your privacy</string>
-    <string name="feature_onboarding_impl_highlight_privacy_desc">Block known trackers as you browse</string>
-    <string name="feature_onboarding_impl_highlight_archive_title">Archive inactive tabs</string>
-    <string name="feature_onboarding_impl_highlight_archive_desc">Keep inactive tabs out of the way</string>
+    <string name="feature_onboarding_impl_highlights_title">Built to get out\nof your way</string>
+    <string name="feature_onboarding_impl_highlight_privacy_title">Block trackers</string>
+    <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers are blocked as you browse</string>
+    <string name="feature_onboarding_impl_highlight_archive_title">Tabs that tidy themselves</string>
+    <string name="feature_onboarding_impl_highlight_archive_desc">Inactive tabs move to your archive instead of piling up</string>
     <string name="feature_onboarding_impl_highlight_bangs_title">Search or ask with !bangs</string>
-    <string name="feature_onboarding_impl_highlight_bangs_desc">Send searches to sites and questions to AI tools</string>
-    <string name="feature_onboarding_impl_highlight_navigate_title">Navigate faster</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Search a site or ask an AI tool, straight from the address bar</string>
+    <string name="feature_onboarding_impl_highlight_navigate_title">Navigate with a swipe</string>
     <string name="feature_onboarding_impl_highlight_navigate_desc">Swipe anywhere to go back</string>
+    <string name="feature_onboarding_impl_highlight_extensions_title">Make it yours with extensions</string>
+    <string name="feature_onboarding_impl_highlight_extensions_desc">Add extensions to change how sites look and work</string>
 
     <!-- Step 3: !Bangs Showcase -->
     <string name="feature_onboarding_impl_bangs_prefix">Search</string>
@@ -46,26 +48,17 @@
     <string name="feature_onboarding_impl_bangs_try_another">Try another</string>
     <string name="feature_onboarding_impl_bangs_search_placeholder">Search or enter an address</string>
     <string name="feature_onboarding_impl_bangs_checked_cd">Bang tried</string>
-    <string name="feature_onboarding_impl_bangs_direct_jump">Direct jump • !%1$s</string>
+    <string name="feature_onboarding_impl_bangs_direct_jump">Straight to the site • !%1$s</string>
     <string name="feature_onboarding_impl_bangs_action_search">Search %1$s</string>
     <string name="feature_onboarding_impl_bangs_action_ask">Ask %1$s</string>
 
     <!-- Step 4: Block Ads -->
-    <string name="feature_onboarding_impl_block_ads_title">Browse with less\nnoise</string>
+    <string name="feature_onboarding_impl_block_ads_title">Browse without\nthe noise</string>
     <string name="feature_onboarding_impl_block_ads_switch_label">Block ads</string>
-    <string name="feature_onboarding_impl_article_advertisement">ADVERTISEMENT</string>
-    <string name="feature_onboarding_impl_article_ad_brand">ElevateSound.</string>
-    <string name="feature_onboarding_impl_article_ad_copy">Quality Speakers.\nUnrivaled Performance.</string>
-    <string name="feature_onboarding_impl_article_masthead">Out West</string>
-    <string name="feature_onboarding_impl_article_nav_one">Things to Do</string>
-    <string name="feature_onboarding_impl_article_nav_two">Eat &amp; Drink</string>
-    <string name="feature_onboarding_impl_article_nav_three">Happening this</string>
-    <string name="feature_onboarding_impl_article_kicker">Things to Do / Outdoors</string>
-    <string name="feature_onboarding_impl_article_headline">A Guide to LA\'s Best Hiking Trails</string>
-    <string name="feature_onboarding_impl_article_date">JULY 17, 2022</string>
-    <string name="feature_onboarding_impl_simulated_cookie_copy">We use cookies to enhance your browsing experience and serve personalized content.</string>
+    <string name="feature_onboarding_impl_article_preview_noisy_cd">Article page with ads and a cookie banner</string>
+    <string name="feature_onboarding_impl_article_preview_clean_cd">The same article page without the ads and cookie banner</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Browse with fewer ads</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Open links from messages and other apps in Lore, with ad blocking.</string>
+    <string name="feature_onboarding_impl_set_default_title">Make Lore your default browser</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Open links from messages and other apps in Lore.</string>
 </resources>

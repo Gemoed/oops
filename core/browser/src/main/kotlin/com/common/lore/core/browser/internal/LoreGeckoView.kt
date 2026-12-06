@@ -76,8 +76,8 @@ internal object GeckoTouchScrollPolicy {
 }
 
 /**
- * [GeckoView] subclass supporting nested scrolling, dynamic toolbar clipping, backdrop backend
- * switching, and safe session detachment across Compose recompositions and configuration changes
+ * [GeckoView] subclass supporting nested scrolling, dynamic toolbar clipping,
+ * and safe session detachment across Compose recompositions and configuration changes
  * (adapted from Firefox's `NestedGeckoView` and `GeckoEngineView`).
  */
 internal class LoreGeckoView @JvmOverloads constructor(
@@ -91,7 +91,6 @@ internal class LoreGeckoView @JvmOverloads constructor(
     private val scrollConsumed = IntArray(2)
     private var touchScrollState = GeckoTouchScrollState()
     private var velocityTracker: VelocityTracker? = null
-    private var isBackdropSamplingActive: Boolean = false
     private var lastDynamicToolbarMaxHeightPx: Int = 0
     private var lastVerticalClippingPx: Int = 0
     private var cornerRadiusPx: Float = 0f
@@ -142,15 +141,6 @@ internal class LoreGeckoView @JvmOverloads constructor(
             view.clipToOutline = false
             view.outlineProvider = ViewOutlineProvider.BACKGROUND
         }
-    }
-
-    fun setBackdropSamplingEnabled(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        if (isBackdropSamplingActive == enabled) return
-        isBackdropSamplingActive = enabled
-        setViewBackend(
-            if (enabled) BACKEND_TEXTURE_VIEW else BACKEND_SURFACE_VIEW,
-        )
     }
 
     fun updateDynamicToolbarMaxHeight(heightPx: Int) {

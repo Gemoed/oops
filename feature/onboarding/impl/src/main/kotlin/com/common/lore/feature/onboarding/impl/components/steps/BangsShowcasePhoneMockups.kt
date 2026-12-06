@@ -15,6 +15,7 @@
  */
 package com.common.lore.feature.onboarding.impl.components.steps
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -22,59 +23,70 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.data.BangCategory
+import com.common.lore.core.ui.BrowserExitEasing
+import com.common.lore.core.ui.RoundedScrollingLazyColumn
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
+import com.common.lore.core.ui.search.BangTriggerBadge
+import com.common.lore.core.ui.search.LeadingDrawableIcon
+import com.common.lore.core.ui.search.LoreFloatingSheetTokens
+import com.common.lore.core.ui.search.LoreSearchInputPill
+import com.common.lore.core.ui.search.SearchSheetListItem
 import com.common.lore.feature.onboarding.impl.DemoBangSample
 import com.common.lore.feature.onboarding.impl.OnboardingDemoCatalog
 import com.common.lore.feature.onboarding.impl.R
+import kotlinx.coroutines.delay
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
-
-internal val MockupPurple = Color(0xFF7C3AED)
-internal val MockupInk = Color(0xFF1A153A)
-internal val MockupMuted = Color(0xFF5A5572)
 
 @Composable
 internal fun MiniLoreSearchSheetPreview(
@@ -97,6 +109,21 @@ internal fun MiniLoreSearchSheetPreview(
         0f
     }
 
+    var pendingSample by remember { mutableStateOf<DemoBangSample?>(null) }
+    val commitProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(pendingSample) {
+        val target = pendingSample ?: return@LaunchedEffect
+        if (animationsEnabled) {
+            delay(280L)
+            commitProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 210, easing = BrowserExitEasing),
+            )
+        }
+        onSelectSample(target)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LoreAtmosphericBackdrop(
             fluidController = null,
@@ -104,220 +131,204 @@ internal fun MiniLoreSearchSheetPreview(
             modifier = Modifier.fillMaxSize(),
         )
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 1f - commitProgress.value }
+                .background(LoreFloatingSheetTokens.ScrimColor),
+        )
+
         Column(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(82.dp),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .graphicsLayer { alpha = 1f - commitProgress.value },
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 Text(
                     text = stringResource(R.string.feature_onboarding_impl_bangs_try_it),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                     modifier = Modifier
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 20.dp)
                         .graphicsLayer { translationY = pointerBob },
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shadowElevation = 8.dp,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 6.dp),
+                    .graphicsLayer {
+                        val p = commitProgress.value
+                        translationY = p * 260f
+                        val scale = 1f - (p * 0.14f)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - p
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    },
             ) {
-                Column(
+                RealDemoFloatingSearchSheet(
+                    pendingSample = pendingSample,
+                    onSelectSample = { sample ->
+                        if (pendingSample == null) {
+                            pendingSample = sample
+                        }
+                    },
+                    onClearPending = { pendingSample = null },
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = "!",
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    painter = painterResource(LoreIcons.MicrophoneFilled),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                                Icon(
-                                    painter = painterResource(LoreIcons.Anonymous),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-                    }
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 8.dp),
+                )
 
-                    Column(
+                if (pendingSample == null) {
+                    SmoothTryItCurveArrow(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp)),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        OnboardingDemoCatalog.samples.forEachIndexed { index, sample ->
-                            MiniLoreBangSuggestionItem(
-                                sample = sample,
-                                index = index,
-                                count = OnboardingDemoCatalog.samples.size,
-                                highlighted = index == 0,
-                                onClick = { onSelectSample(sample) },
-                            )
-                        }
-                    }
+                            .align(Alignment.TopEnd)
+                            .offset(y = (-18).dp)
+                            .padding(end = 28.dp)
+                            .size(width = 104.dp, height = 106.dp)
+                            .graphicsLayer { translationY = pointerBob },
+                    )
                 }
             }
 
-            MiniKeyboardStrip()
+            // Non-functional Material 3 Portrait Keyboard exported from Figma
+            Image(
+                painter = painterResource(R.drawable.feature_onboarding_impl_keyboard_mockup),
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val p = commitProgress.value
+                        translationY = p * 180f
+                        alpha = 1f - p
+                    },
+            )
         }
-
-        SmoothTryItCurveArrow(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 56.dp, end = 34.dp)
-                .size(width = 112.dp, height = 98.dp)
-                .graphicsLayer { translationY = pointerBob },
-        )
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MiniLoreBangSuggestionItem(
-    sample: DemoBangSample,
-    index: Int,
-    count: Int,
-    highlighted: Boolean,
-    onClick: () -> Unit,
+private fun RealDemoFloatingSearchSheet(
+    pendingSample: DemoBangSample?,
+    onSelectSample: (DemoBangSample) -> Unit,
+    onClearPending: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val isAi = sample.category == BangCategory.AI
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        leadingContent = {
-            Icon(
-                painter = painterResource(
-                    if (isAi) LoreIcons.SearchIntelligence else LoreIcons.MagnifyingGlass,
-                ),
-                contentDescription = null,
-                tint = if (isAi) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-        },
-        trailingContent = {
-            Surface(
-                shape = CircleShape,
-                color = if (highlighted) {
-                    MockupPurple
-                } else if (isAi) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-            ) {
-                Text(
-                    text = "!${sample.trigger}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = if (highlighted) {
-                        Color.White
-                    } else if (isAi) {
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    },
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
-            }
-        },
-        supportingContent = {
-            Text(
-                text = stringResource(
-                    if (isAi) {
-                        R.string.feature_onboarding_impl_bangs_action_ask
-                    } else {
-                        R.string.feature_onboarding_impl_bangs_action_search
-                    },
-                    sample.siteName,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-    ) {
-        Text(
-            text = sample.siteName,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+    val textFieldState = rememberTextFieldState()
+    val focusRequester = remember { FocusRequester() }
+    var isPrivatePreview by remember { mutableStateOf(false) }
 
-@Composable
-private fun MiniKeyboardStrip() {
-    val rows = listOf("Q W E R T Y U I O P", "A S D F G H J K L", "Z X C V B N M")
+    LaunchedEffect(pendingSample) {
+        if (pendingSample != null) {
+            textFieldState.setTextAndPlaceCursorAtEnd(pendingSample.sampleQuery)
+        } else {
+            textFieldState.setTextAndPlaceCursorAtEnd("")
+        }
+    }
+
+    val sheetContainerColor = if (isPrivatePreview) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+
     Surface(
-        color = Color(0xFFDDE0EA),
-        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(LoreFloatingSheetTokens.CornerRadius),
+        color = sheetContainerColor,
+        shadowElevation = 10.dp,
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LoreFloatingSheetTokens.InnerPadding),
+            verticalArrangement = Arrangement.spacedBy(LoreFloatingSheetTokens.HeaderBodyGap),
         ) {
-            rows.forEach { row ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    row.split(' ').forEach { keyLabel ->
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color.White,
-                        ) {
-                            Text(
-                                text = keyLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = MockupInk,
-                                modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 3.dp),
-                            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                event.changes.forEach { it.consume() }
+                            }
                         }
-                    }
+                    },
+            ) {
+                LoreSearchInputPill(
+                    state = textFieldState,
+                    isPrivate = isPrivatePreview,
+                    canTogglePrivate = true,
+                    focusRequester = focusRequester,
+                    onClearQuery = onClearPending,
+                    onTogglePrivateMode = { isPrivatePreview = !isPrivatePreview },
+                    onSubmit = { pendingSample?.let(onSelectSample) },
+                    readOnlyOverride = true,
+                    voiceActionButton = {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            IconButton(onClick = {}) {
+                                Icon(
+                                    painter = painterResource(LoreIcons.Microphone),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    activeBang = pendingSample?.toActiveSelection(),
+                    onClearActiveBang = onClearPending,
+                )
+            }
+
+            RoundedScrollingLazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = 24.dp,
+                    bottomEnd = 24.dp,
+                ),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 0.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                items(
+                    count = OnboardingDemoCatalog.samples.size,
+                    key = { index -> OnboardingDemoCatalog.samples[index].trigger },
+                ) { index ->
+                    val sample = OnboardingDemoCatalog.samples[index]
+                    val isAi = sample.category == BangCategory.AI
+                    SearchSheetListItem(
+                        title = "!${sample.trigger} ${sample.sampleQuery}",
+                        subtitle = null,
+                        index = index,
+                        count = OnboardingDemoCatalog.samples.size,
+                        leadingContent = {
+                            LeadingDrawableIcon(
+                                icon = LoreIcons.SearchIntelligence,
+                                tint = if (isAi) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            )
+                        },
+                        trailingContent = {
+                            BangTriggerBadge(trigger = sample.trigger)
+                        },
+                        isPrivate = isPrivatePreview,
+                        onClick = { onSelectSample(sample) },
+                    )
                 }
             }
         }

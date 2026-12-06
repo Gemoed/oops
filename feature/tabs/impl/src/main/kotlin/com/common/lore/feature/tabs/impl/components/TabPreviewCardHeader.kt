@@ -31,17 +31,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
@@ -121,22 +122,26 @@ internal fun TabFaviconBadge(
     isPrivate: Boolean,
     size: Dp,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(size / 3.2f),
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val cs = MaterialTheme.colorScheme
     val letter = host.firstOrNull()?.uppercase() ?: if (isPrivate) "P" else "•"
     val letterColor = if (isPrivate) cs.tertiary else cs.primary
 
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(containerColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!faviconUrl.isNullOrBlank()) {
-            val painter = rememberAsyncImagePainter(model = faviconUrl)
+    if (!faviconUrl.isNullOrBlank()) {
+        val context = LocalContext.current
+        val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
+        val request = remember(faviconUrl, sizePx) {
+            ImageRequest.Builder(context)
+                .data(faviconUrl)
+                .size(sizePx)
+                .crossfade(true)
+                .build()
+        }
+        val painter = rememberAsyncImagePainter(model = request)
+        Box(
+            modifier = modifier.size(size),
+            contentAlignment = Alignment.Center,
+        ) {
             if (painter.state !is AsyncImagePainter.State.Success) {
                 FaviconInitialText(letter = letter, size = size, color = letterColor)
             }
@@ -144,11 +149,14 @@ internal fun TabFaviconBadge(
                 painter = painter,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(size * 0.62f)
-                    .clip(RoundedCornerShape(size / 8)),
+                modifier = Modifier.size(size),
             )
-        } else {
+        }
+    } else {
+        Box(
+            modifier = modifier.size(size),
+            contentAlignment = Alignment.Center,
+        ) {
             FaviconInitialText(letter = letter, size = size, color = letterColor)
         }
     }

@@ -42,6 +42,8 @@ import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserB
 import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuSheet
 import com.common.lore.feature.browser.impl.components.security.SiteSecuritySheet
 import com.common.lore.feature.browser.impl.components.translate.TranslatePageSheet
+import com.common.lore.feature.browser.impl.components.voice.InlineVoiceSearchErrorOverlay
+import com.common.lore.feature.browser.impl.components.voice.rememberInlineVoiceSearchController
 import kotlinx.coroutines.launch
 
 /**
@@ -90,6 +92,12 @@ fun BrowserPersistentChromeHost(
     val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
+    val voiceController = rememberInlineVoiceSearchController(
+        onRecognizedQuery = { query ->
+            onDismissTabSwitcherIfOpen()
+            viewModel.onSubmitVoiceQuery(query)
+        },
+    )
     DisposableEffect(commitCoordinator, onSearchCommitActiveChanged) {
         onDispose {
             onSearchCommitActiveChanged(false)
@@ -154,6 +162,16 @@ fun BrowserPersistentChromeHost(
             progressStateFlow = viewModel.activeProgressState,
             activeSheetOriginProvider = { activeSheetOrigin },
             sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
+            voiceStatus = voiceController.status,
+            voiceRmsLevelFlow = voiceController.rmsLevelFlow,
+            voiceHasPartialTranscript = voiceController.hasPartialTranscript,
+            onStopVoiceSearch = voiceController.stopVoiceSearch,
+            onCancelVoiceSearch = voiceController.cancelVoiceSearch,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+
+        InlineVoiceSearchErrorOverlay(
+            controller = voiceController,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -162,6 +180,7 @@ fun BrowserPersistentChromeHost(
             progressStateFlow = viewModel.activeProgressState,
             commitCoordinator = commitCoordinator,
             isTwoButtonMode = isTabSwitcherOpen || !activeState.hasOpenTabs,
+            onVoiceSearchClick = voiceController.startVoiceSearch,
             onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
             onSheetMorphStateChanged = { origin, progress ->
                 if (activeSheetOrigin != origin) {

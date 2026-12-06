@@ -48,6 +48,7 @@ import javax.inject.Inject
  * clipboard link, inline URL autocompletion, `!bang` shortcuts, and remote search suggestions.
  */
 data class AddressBarSuggestionsResult(
+    val typedInput: AddressBarSuggestion.TypedInput? = null,
     val pinnedSites: List<BookmarkItem> = emptyList(),
     val recentSearches: List<AddressBarSuggestion.RecentSearch> = emptyList(),
     val historyMatches: List<AddressBarSuggestion.HistoryMatch> = emptyList(),
@@ -167,7 +168,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
         }
 
         val remoteFlow: Flow<List<AddressBarSuggestion.SearchSuggestion>> =
-            if (userData.showSearchSuggestions && trimmed.isNotEmpty() && activeBang == null) {
+            if (!isPrivate && userData.showSearchSuggestions && trimmed.isNotEmpty() && activeBang == null) {
                 bangCatalogFlow
                     .map { catalog ->
                         userData.bangsEnabled && BangQueryResolver.shouldSuppressOpenSearch(
@@ -258,6 +259,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
                 )
             }
             AddressBarSuggestionsResult(
+                typedInput = if (trimmed.isNotEmpty()) AddressBarSuggestion.TypedInput(trimmed) else null,
                 pinnedSites = pinnedSites,
                 recentSearches = filteredRecent,
                 historyMatches = dedupedHistory.map { AddressBarSuggestion.HistoryMatch(it) },

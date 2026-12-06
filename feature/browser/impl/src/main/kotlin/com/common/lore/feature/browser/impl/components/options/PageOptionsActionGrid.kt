@@ -46,7 +46,6 @@ import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.Extension
 import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -78,42 +77,38 @@ internal fun PageOptionsActionGrid(
     onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val chromeHaptics = rememberLoreChromeHaptics()
-    val rawContainerColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
+    val baseContainerColor = if (session.isPrivate) {
         MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
     }
-    val itemAlpha = TranslucentSurfaceTokens.floatingSheetItemAlpha(
-        isDarkSurface = rawContainerColor.luminance() < 0.5f,
-    )
-    val baseContainerColor = rawContainerColor.copy(alpha = itemAlpha)
-    val selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = itemAlpha)
+    val selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
     val tileColors = ListItemDefaults.segmentedColors(
         containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingContentColor = MaterialTheme.colorScheme.onSurface,
         selectedContainerColor = selectedContainerColor,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        disabledContainerColor = rawContainerColor.copy(alpha = itemAlpha * 0.55f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.55f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-        disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        disabledLeadingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
     )
     val rowItemColors = ListItemDefaults.segmentedColors(
         containerColor = baseContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingContentColor = MaterialTheme.colorScheme.onSurface,
+        trailingContentColor = MaterialTheme.colorScheme.onSurface,
         selectedContainerColor = selectedContainerColor,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
-        disabledContainerColor = rawContainerColor.copy(alpha = itemAlpha * 0.55f),
+        disabledContainerColor = baseContainerColor.copy(alpha = 0.55f),
         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-        disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-        disabledTrailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        disabledLeadingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledTrailingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
     )
 
     Column(

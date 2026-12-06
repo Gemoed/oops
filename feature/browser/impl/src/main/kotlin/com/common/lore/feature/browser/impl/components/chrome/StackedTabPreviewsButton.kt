@@ -65,8 +65,6 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.LocalTranslucentBackdrop
-import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.feature.browser.impl.R
 import java.io.File
@@ -111,18 +109,7 @@ internal fun StackedTabPreviewsButton(
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "StackedTabButtonContentColor",
     )
-    val isDarkSurface = containerColor.luminance() < 0.5f
-    val buttonBorderColor by animateColorAsState(
-        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
-            isDarkSurface = isDarkSurface,
-            accentTint = if (isPrivate) cs.tertiary else null,
-        ),
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "StackedTabButtonBorderColor",
-    )
     val interactionSource = remember { MutableInteractionSource() }
-    val frostGrainBrush = rememberLucentFrostGrainBrush()
-    val backdropState = LocalTranslucentBackdrop.current
 
     Surface(
         onClick = onClick,
@@ -139,41 +126,18 @@ internal fun StackedTabPreviewsButton(
                 enabled = enabled,
             )
             .clip(IconButtonDefaults.mediumRoundShape)
-            .translucentSurfaceOverlay(
-                shape = IconButtonDefaults.mediumRoundShape,
-                isDarkSurface = isDarkSurface,
-                borderColor = buttonBorderColor,
-                frostGrainBrush = frostGrainBrush,
-            )
             .semantics {
                 this.role = Role.Button
                 this.contentDescription = description
             },
         shape = IconButtonDefaults.mediumRoundShape,
-        color = Color.Transparent,
+        color = containerColor,
         contentColor = contentColor,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            TranslucentBackdropBlur(
-                state = backdropState,
-                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
-                modifier = Modifier.matchParentSize(),
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        containerColor.copy(
-                            alpha = TranslucentSurfaceTokens.floatingControlAlpha(
-                                isDarkSurface = isDarkSurface,
-                                hasLiveBlur = backdropState != null,
-                            ),
-                        ),
-                    ),
-            )
             val frontTab = tabPreviews.lastOrNull()
             val backTab = if (tabPreviews.size >= 2) {
                 tabPreviews[tabPreviews.size - 2]

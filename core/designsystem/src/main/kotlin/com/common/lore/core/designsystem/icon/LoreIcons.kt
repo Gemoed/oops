@@ -33,6 +33,9 @@ object LoreIcons {
     val ArchiveFilled = R.drawable.core_designsystem_ic_archive_filled
 
     @DrawableRes
+    val ArrowRight = R.drawable.core_designsystem_ic_arrow_right
+
+    @DrawableRes
     val ArrowRotateClockwise = R.drawable.core_designsystem_ic_arrow_rotate_clockwise
 
     @DrawableRes
@@ -81,6 +84,9 @@ object LoreIcons {
     val ChevronUp = R.drawable.core_designsystem_ic_chevron_up
 
     @DrawableRes
+    val CircleBanSign = R.drawable.core_designsystem_ic_circle_ban_sign
+
+    @DrawableRes
     val CircleInfo = R.drawable.core_designsystem_ic_circle_info
 
     @DrawableRes
@@ -100,6 +106,12 @@ object LoreIcons {
 
     @DrawableRes
     val ColorPaletteFilled = R.drawable.core_designsystem_ic_color_palette_filled
+
+    @DrawableRes
+    val CompassRound = R.drawable.core_designsystem_ic_compass_round
+
+    @DrawableRes
+    val CompassRoundFilled = R.drawable.core_designsystem_ic_compass_round_filled
 
     @DrawableRes
     val CookiesFilled = R.drawable.core_designsystem_ic_cookies_filled

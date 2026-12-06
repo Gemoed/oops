@@ -24,7 +24,10 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.browser)
+    implementation(projects.core.common)
     implementation(projects.core.data)
+    implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.feature.onboarding.api)
 

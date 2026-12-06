@@ -30,14 +30,14 @@ private val provider = GoogleFont.Provider(
 
 internal val bodyFontFamily = FontFamily(
     Font(
-        googleFont = GoogleFont("Inter Tight"),
+        googleFont = GoogleFont("Geist"),
         fontProvider = provider,
     ),
 )
 
 internal val displayFontFamily = FontFamily(
     Font(
-        googleFont = GoogleFont("Inter"),
+        googleFont = GoogleFont("TikTok Sans"),
         fontProvider = provider,
     ),
 )
@@ -55,7 +55,6 @@ internal val LoreTypography = Typography(
     headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
     headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
     titleLarge = baseline.titleLarge.copy(fontFamily = bodyFontFamily),
-    titleLargeEmphasized = baseline.titleLargeEmphasized.copy(fontFamily = bodyFontFamily),
     titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
     titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
     bodyLarge = baseline.bodyLarge.copy(fontFamily = bodyFontFamily),
@@ -64,4 +63,19 @@ internal val LoreTypography = Typography(
     labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
     labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
     labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
+    displayLargeEmphasized = baseline.displayLargeEmphasized.copy(fontFamily = displayFontFamily),
+    displayMediumEmphasized = baseline.displayMediumEmphasized.copy(fontFamily = displayFontFamily),
+    displaySmallEmphasized = baseline.displaySmallEmphasized.copy(fontFamily = displayFontFamily),
+    headlineLargeEmphasized = baseline.headlineLargeEmphasized.copy(fontFamily = displayFontFamily),
+    headlineMediumEmphasized = baseline.headlineMediumEmphasized.copy(fontFamily = displayFontFamily),
+    headlineSmallEmphasized = baseline.headlineSmallEmphasized.copy(fontFamily = displayFontFamily),
+    titleLargeEmphasized = baseline.titleLargeEmphasized.copy(fontFamily = bodyFontFamily),
+    titleMediumEmphasized = baseline.titleMediumEmphasized.copy(fontFamily = bodyFontFamily),
+    titleSmallEmphasized = baseline.titleSmallEmphasized.copy(fontFamily = bodyFontFamily),
+    bodyLargeEmphasized = baseline.bodyLargeEmphasized.copy(fontFamily = bodyFontFamily),
+    bodyMediumEmphasized = baseline.bodyMediumEmphasized.copy(fontFamily = bodyFontFamily),
+    bodySmallEmphasized = baseline.bodySmallEmphasized.copy(fontFamily = bodyFontFamily),
+    labelLargeEmphasized = baseline.labelLargeEmphasized.copy(fontFamily = bodyFontFamily),
+    labelMediumEmphasized = baseline.labelMediumEmphasized.copy(fontFamily = bodyFontFamily),
+    labelSmallEmphasized = baseline.labelSmallEmphasized.copy(fontFamily = bodyFontFamily),
 )

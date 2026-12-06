@@ -67,7 +67,6 @@ import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
 import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
-import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
@@ -120,6 +119,8 @@ internal fun PageOptionsBottomSheet(
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
+    onTogglePrivateMode: () -> Unit = {},
+    onVoiceSearchClick: (() -> Unit)? = null,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     originDisplayHost: String? = null,
     originFaviconUrl: String? = null,
@@ -147,14 +148,6 @@ internal fun PageOptionsBottomSheet(
         },
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "PageOptionsSheetContainerColor",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = TranslucentSurfaceTokens.hairlineBorderColor(
-            isDarkSurface = containerColor.luminance() < 0.5f,
-            accentTint = if (session.isPrivate) cs.tertiary else null,
-        ),
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "PageOptionsSheetBorderColor",
     )
 
     var lastEditSheetState by remember { mutableStateOf(editSheetState) }
@@ -243,7 +236,6 @@ internal fun PageOptionsBottomSheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         containerColor = containerColor,
-        borderColor = borderColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
         anchorOrigin = anchorOrigin,
         commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
@@ -263,11 +255,18 @@ internal fun PageOptionsBottomSheet(
                 originFaviconUrl = resolvedOriginFaviconUrl,
                 originSearchEngineId = originSearchEngineId,
                 originIsSearchQuery = originIsSearchQuery,
-                isPrivate = session.isPrivate,
-                canTogglePrivate = false,
+                isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate,
+                canTogglePrivate = activeEditSheet?.canTogglePrivate ?: true,
                 focusRequester = focusRequester,
                 onClearQuery = inputController::clear,
-                onTogglePrivateMode = {},
+                onTogglePrivateMode = onTogglePrivateMode,
+                onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
+                    {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        callback()
+                    }
+                },
                 onSubmit = {
                     val raw = inputController.textFieldState.text.toString()
                     if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {

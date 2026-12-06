@@ -447,7 +447,6 @@ private fun TabPreviewFallback(
     host: String,
 ) {
     val cs = MaterialTheme.colorScheme
-    val badgeContainer = if (tab.isPrivate) cs.tertiaryContainer else cs.primaryContainer
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -463,9 +462,7 @@ private fun TabPreviewFallback(
                 faviconUrl = tab.faviconUrl,
                 host = host,
                 isPrivate = tab.isPrivate,
-                size = 80.dp,
-                shape = RoundedCornerShape(24.dp),
-                containerColor = badgeContainer,
+                size = 56.dp,
             )
             if (host.isNotBlank()) {
                 Text(

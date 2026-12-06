@@ -129,6 +129,79 @@ object BangQueryResolver {
         }
     }
 
+    @Volatile
+    private var cachedIndexCatalog: BangCatalogSnapshot? = null
+
+    @Volatile
+    private var cachedPrefixIndex: BangPrefixIndex? = null
+
+    private class BangPrefixIndex(shortcuts: List<BangShortcut>) {
+        private val byOneChar: Map<Char, List<BangShortcut>>
+        private val byTwoChars: Map<String, List<BangShortcut>>
+
+        init {
+            val oneCharMap = HashMap<Char, MutableList<BangShortcut>>(64)
+            val twoCharMap = HashMap<String, MutableList<BangShortcut>>(512)
+            for (shortcut in shortcuts) {
+                val trigger = shortcut.trigger
+                val siteLower = shortcut.siteName.lowercase(Locale.ROOT)
+                val firstChars = HashSet<Char>(4)
+                val twoCharPrefixes = HashSet<String>(4)
+
+                if (trigger.isNotEmpty()) {
+                    firstChars.add(trigger[0])
+                    if (trigger.length >= 2) {
+                        twoCharPrefixes.add(trigger.substring(0, 2))
+                    }
+                }
+                var wordStart = true
+                for (i in siteLower.indices) {
+                    val ch = siteLower[i]
+                    if (ch == ' ' || ch == '-' || ch == '_') {
+                        wordStart = true
+                    } else if (wordStart) {
+                        firstChars.add(ch)
+                        if (i + 1 < siteLower.length && siteLower[i + 1] != ' ' && siteLower[i + 1] != '-' && siteLower[i + 1] != '_') {
+                            twoCharPrefixes.add(siteLower.substring(i, i + 2))
+                        }
+                        wordStart = false
+                    }
+                }
+
+                for (c in firstChars) {
+                    oneCharMap.getOrPut(c) { ArrayList() }.add(shortcut)
+                }
+                for (p in twoCharPrefixes) {
+                    twoCharMap.getOrPut(p) { ArrayList() }.add(shortcut)
+                }
+            }
+            byOneChar = oneCharMap
+            byTwoChars = twoCharMap
+        }
+
+        fun candidatesFor(prefix: String): List<BangShortcut> {
+            if (prefix.length >= 2) {
+                return byTwoChars[prefix.substring(0, 2)].orEmpty()
+            }
+            if (prefix.length == 1) {
+                return byOneChar[prefix[0]].orEmpty()
+            }
+            return emptyList()
+        }
+    }
+
+    private fun indexFor(catalog: BangCatalogSnapshot): BangPrefixIndex {
+        val existingCatalog = cachedIndexCatalog
+        val existingIndex = cachedPrefixIndex
+        if (existingCatalog === catalog && existingIndex != null) {
+            return existingIndex
+        }
+        val built = BangPrefixIndex(catalog.shortcuts)
+        cachedIndexCatalog = catalog
+        cachedPrefixIndex = built
+        return built
+    }
+
     /**
      * Suggests matching `!bang` shortcuts when the active token starts with `!`.
      */
@@ -145,6 +218,9 @@ object BangQueryResolver {
             return featuredSuggestions(catalog, limit)
         }
 
+        val candidates = indexFor(catalog).candidatesFor(prefix)
+        if (candidates.isEmpty()) return emptyList()
+
         val exactMatches = ArrayList<BangShortcut>()
         val prefixMatches = ArrayList<BangShortcut>()
         val siteNameMatches = ArrayList<BangShortcut>()
@@ -157,7 +233,7 @@ object BangQueryResolver {
             }
         }
 
-        for (shortcut in catalog.shortcuts) {
+        for (shortcut in candidates) {
             val trigger = shortcut.trigger
             val siteLower = shortcut.siteName.lowercase(Locale.ROOT)
             when {

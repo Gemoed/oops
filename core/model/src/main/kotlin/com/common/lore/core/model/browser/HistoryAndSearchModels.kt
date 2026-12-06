@@ -80,6 +80,8 @@ data class VisitedPageEvent(
  * Unified suggestion item displayed in the address bar / new-tab search sheet.
  */
 sealed interface AddressBarSuggestion {
+    data class TypedInput(val query: String) : AddressBarSuggestion
+
     data class HistoryMatch(val entry: HistoryEntry) : AddressBarSuggestion
 
     data class RecentSearch(

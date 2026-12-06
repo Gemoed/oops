@@ -93,6 +93,7 @@ internal fun SearchCommitOverlayLayer(
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
     isTwoButtonMode: Boolean = !activeState.hasOpenTabs,
+    onVoiceSearchClick: (() -> Unit)? = null,
     onCommitTransitionStarted: () -> Unit = {},
     onSheetMorphStateChanged: (FloatingSheetAnchorOrigin?, Float) -> Unit = { _, _ -> },
     scrimColor: Color = LoreFloatingSheetScrimColor,
@@ -191,6 +192,13 @@ internal fun SearchCommitOverlayLayer(
             onOpenClipboardLink = onOpenClipboardLink,
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
+            onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
+                {
+                    searchExitState.markInternalDismiss()
+                    onDismissSearchSheet()
+                    callback()
+                }
+            },
             scrimColor = scrimColor,
             startExpanded = startExpanded,
             anchorOrigin = searchOpeningOrigin,
@@ -261,6 +269,14 @@ internal fun SearchCommitOverlayLayer(
             onOpenClipboardLink = onOpenClipboardLink,
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
+            onTogglePrivateMode = onToggleSearchPrivateMode,
+            onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
+                {
+                    pageOptionsExitState.markInternalDismiss()
+                    onDismissPageOptions()
+                    callback()
+                }
+            },
             anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
             originDisplayHost = snapshot.originDisplayHost,
             originFaviconUrl = snapshot.originFaviconUrl,

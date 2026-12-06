@@ -66,7 +66,6 @@ internal fun DynamicClipBrowserSurface(
     baseBottomBarPx: Int,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
     modifier: Modifier = Modifier,
-    isBackdropSamplingEnabled: Boolean = false,
 ) {
     val verticalClippingPx by remember(
         useDynamicToolbarClipping,
@@ -95,7 +94,6 @@ internal fun DynamicClipBrowserSurface(
         isContentVisible = isContentVisible,
         coverColor = coverColor,
         cornerRadiusPx = cornerRadiusPx,
-        isBackdropSamplingEnabled = isBackdropSamplingEnabled,
         dynamicToolbarMaxHeightPx = if (useDynamicToolbarClipping) baseBottomBarPx else 0,
         verticalClippingPx = verticalClippingPx,
     )
@@ -108,7 +106,6 @@ internal fun ControllerBrowserSurface(
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
     cornerRadiusPx: Float = 0f,
-    isBackdropSamplingEnabled: Boolean = false,
     dynamicToolbarMaxHeightPx: Int = 0,
     verticalClippingPx: Int = 0,
 ) {
@@ -128,8 +125,6 @@ internal fun ControllerBrowserSurface(
         coverColor = coverColor,
         cornerRadiusPx = cornerRadiusPx,
         onUpdateCornerRadiusPx = surfaceHost::setCornerRadiusPx,
-        isBackdropSamplingEnabled = isBackdropSamplingEnabled,
-        onUpdateBackdropSampling = surfaceHost::setBackdropSamplingEnabled,
         dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,
         onUpdateDynamicToolbarMaxHeight = surfaceHost::setDynamicToolbarMaxHeightPx,
         verticalClippingPx = verticalClippingPx,

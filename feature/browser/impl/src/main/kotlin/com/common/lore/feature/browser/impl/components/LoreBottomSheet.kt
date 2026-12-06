@@ -78,8 +78,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.common.lore.core.ui.LocalTranslucentBackdrop
-import com.common.lore.core.ui.TranslucentBackdropBlur
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBarBottomMargin
 import com.common.lore.feature.browser.impl.components.chrome.FloatingBarHorizontalPadding
@@ -90,8 +88,6 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorph
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
 import com.common.lore.feature.browser.impl.components.chrome.TranslucentSurfaceTokens
 import com.common.lore.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
-import com.common.lore.feature.browser.impl.components.chrome.rememberLucentFrostGrainBrush
-import com.common.lore.feature.browser.impl.components.chrome.translucentDynamicRoundedOverlay
 import kotlin.math.roundToInt
 
 private val BottomSheetMorphSpring = spring<Float>(
@@ -126,9 +122,6 @@ internal fun LoreBottomSheet(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = contentColorFor(containerColor),
-    borderColor: Color? = TranslucentSurfaceTokens.hairlineBorderColor(
-        isDarkSurface = containerColor.luminance() < 0.5f,
-    ),
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     handleBackPress: Boolean = true,
@@ -172,7 +165,6 @@ internal fun LoreBottomSheet(
             modifier = modifier,
             containerColor = containerColor,
             contentColor = contentColor,
-            borderColor = borderColor,
             scrimColor = scrimColor,
             fillMaxHeightFraction = fillMaxHeightFraction,
             anchorOrigin = anchorOrigin,
@@ -368,15 +360,6 @@ internal fun LoreBottomSheet(
                 .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Bottom)),
             contentAlignment = Alignment.TopStart,
         ) {
-            val isDarkSheet = containerColor.luminance() < 0.5f
-            val backdropState = LocalTranslucentBackdrop.current
-            val translucentContainerColor = containerColor.copy(
-                alpha = containerColor.alpha * TranslucentSurfaceTokens.floatingSheetAlpha(
-                    isDarkSurface = isDarkSheet,
-                    hasLiveBlur = backdropState != null,
-                ),
-            )
-            val frostGrainBrush = rememberLucentFrostGrainBrush()
             Surface(
                 modifier = Modifier
                     .offset {
@@ -393,26 +376,6 @@ internal fun LoreBottomSheet(
                             clip = true
                         }
                     }
-                    .translucentDynamicRoundedOverlay(
-                        cornerRadiusProvider = {
-                            if (constraintsHolder.current != null) {
-                                readMetrics().sheetCornerRadiusPx
-                            } else {
-                                sheetCornerPx
-                            }
-                        },
-                        isDarkSurface = isDarkSheet,
-                        borderColor = borderColor ?: Color.Transparent,
-                        frostVeilScale = 0.85f,
-                        frostGrainBrush = frostGrainBrush,
-                        overlayAlphaProvider = {
-                            if (constraintsHolder.current != null) {
-                                readMetrics().progress
-                            } else {
-                                0f
-                            }
-                        },
-                    )
                     .nestedScroll(nestedScrollConnection)
                     .draggable(
                         state = draggableState,
@@ -429,30 +392,23 @@ internal fun LoreBottomSheet(
             ) {
                 Layout(
                     content = {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            TranslucentBackdropBlur(
-                                state = backdropState,
-                                blurRadius = TranslucentSurfaceTokens.BackdropBlurRadius,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val progress = if (constraintsHolder.current != null) {
-                                            readMetrics().progress
-                                        } else {
-                                            0f
-                                        }
-                                        alpha = if (headerContent != null) {
-                                            sheetTintSmoothStep(progress)
-                                        } else {
-                                            1f
-                                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val progress = if (constraintsHolder.current != null) {
+                                        readMetrics().progress
+                                    } else {
+                                        0f
                                     }
-                                    .background(translucentContainerColor),
-                            )
-                        }
+                                    alpha = if (headerContent != null) {
+                                        sheetTintSmoothStep(progress)
+                                    } else {
+                                        1f
+                                    }
+                                }
+                                .background(containerColor),
+                        )
                         if (headerContent != null) {
                             Box {
                                 headerContent(readMetrics)
