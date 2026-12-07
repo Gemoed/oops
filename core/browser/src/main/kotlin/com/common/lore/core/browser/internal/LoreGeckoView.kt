@@ -20,16 +20,35 @@ import android.content.Context
 import android.graphics.Outline
 import android.os.Build
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.core.view.NestedScrollingChild
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.PanZoomController
 import kotlin.math.roundToInt
+
+internal object ScrollOnlyTouchPolicy {
+    fun hasCrossedTouchSlop(
+        downX: Float,
+        downY: Float,
+        currentX: Float,
+        currentY: Float,
+        touchSlopPx: Int,
+    ): Boolean {
+        val dx = currentX - downX
+        val dy = currentY - downY
+        val slop = touchSlopPx.coerceAtLeast(1)
+        return (dx * dx + dy * dy) >= (slop * slop)
+    }
+}
 
 internal data class GeckoTouchScrollState(
     val inputResult: Int = PanZoomController.INPUT_RESULT_UNHANDLED,
@@ -94,6 +113,13 @@ internal class LoreGeckoView @JvmOverloads constructor(
     private var lastDynamicToolbarMaxHeightPx: Int = 0
     private var lastVerticalClippingPx: Int = 0
     private var cornerRadiusPx: Float = 0f
+    private var scrollOnlyMode: Boolean = false
+    private val touchSlopPx: Int = ViewConfiguration.get(context).scaledTouchSlop
+    private var scrollOnlyActivePointerId: Int = MotionEvent.INVALID_POINTER_ID
+    private var scrollOnlyDownX: Float = 0f
+    private var scrollOnlyDownY: Float = 0f
+    private var scrollOnlyIsDragging: Boolean = false
+    private var scrollOnlyPendingDown: MotionEvent? = null
     private val childHelper = NestedScrollingChildHelper(this)
     private val roundedOutlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
@@ -113,6 +139,33 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
     fun applyFirstPaintCover(colorInt: Int) {
         coverUntilFirstPaint(colorInt)
+    }
+
+    fun setScrollOnlyMode(scrollOnly: Boolean) {
+        if (scrollOnlyMode == scrollOnly) return
+        scrollOnlyMode = scrollOnly
+        isFocusable = !scrollOnly
+        isFocusableInTouchMode = !scrollOnly
+        isLongClickable = !scrollOnly
+        resetScrollOnlyGestureState()
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = if (scrollOnlyMode) {
+        false
+    } else {
+        super.onCheckIsTextEditor()
+    }
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? = if (scrollOnlyMode) {
+        null
+    } else {
+        super.onCreateInputConnection(outAttrs)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = if (scrollOnlyMode) {
+        false
+    } else {
+        super.dispatchKeyEvent(event)
     }
 
     fun setCornerRadiusPx(radiusPx: Float) {
@@ -163,6 +216,7 @@ internal class LoreGeckoView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        resetScrollOnlyGestureState()
         recycleVelocityTracker()
         // Release the session before GeckoView detaches so GeckoView does not close it automatically.
         releaseSession()
@@ -171,6 +225,142 @@ internal class LoreGeckoView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (scrollOnlyMode) {
+            return handleScrollOnlyTouchEvent(ev)
+        }
+        return handleNormalTouchEvent(ev)
+    }
+
+    private fun handleScrollOnlyTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                resetScrollOnlyGestureState()
+                scrollOnlyActivePointerId = ev.getPointerId(0)
+                scrollOnlyDownX = ev.x
+                scrollOnlyDownY = ev.y
+                scrollOnlyPendingDown = MotionEvent.obtain(
+                    ev.downTime,
+                    ev.eventTime,
+                    MotionEvent.ACTION_DOWN,
+                    ev.x,
+                    ev.y,
+                    ev.metaState,
+                )
+                return true
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // Block multi-touch gestures (such as pinch-to-zoom) in scroll-only mode.
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val pointerIndex = ev.findPointerIndex(scrollOnlyActivePointerId)
+                if (pointerIndex < 0) return true
+                val x = ev.getX(pointerIndex)
+                val y = ev.getY(pointerIndex)
+
+                if (!scrollOnlyIsDragging) {
+                    if (!ScrollOnlyTouchPolicy.hasCrossedTouchSlop(
+                            downX = scrollOnlyDownX,
+                            downY = scrollOnlyDownY,
+                            currentX = x,
+                            currentY = y,
+                            touchSlopPx = touchSlopPx,
+                        )
+                    ) {
+                        return true
+                    }
+                    scrollOnlyIsDragging = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    scrollOnlyPendingDown?.let { pending ->
+                        val downEvent = MotionEvent.obtain(
+                            ev.eventTime,
+                            ev.eventTime,
+                            MotionEvent.ACTION_DOWN,
+                            pending.x,
+                            pending.y,
+                            pending.metaState,
+                        )
+                        handleNormalTouchEvent(downEvent)
+                        downEvent.recycle()
+                        pending.recycle()
+                        scrollOnlyPendingDown = null
+                    }
+                }
+
+                val moveEvent = MotionEvent.obtain(
+                    ev.eventTime,
+                    ev.eventTime,
+                    MotionEvent.ACTION_MOVE,
+                    x,
+                    y,
+                    ev.metaState,
+                )
+                val handled = handleNormalTouchEvent(moveEvent)
+                moveEvent.recycle()
+                return handled
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                val pointerIndex = ev.actionIndex
+                val pointerId = ev.getPointerId(pointerIndex)
+                if (pointerId != scrollOnlyActivePointerId) {
+                    return true
+                }
+                val x = ev.getX(pointerIndex)
+                val y = ev.getY(pointerIndex)
+                val wasDragging = scrollOnlyIsDragging
+                resetScrollOnlyGestureState()
+                if (!wasDragging) return true
+                val upEvent = MotionEvent.obtain(
+                    ev.eventTime,
+                    ev.eventTime,
+                    MotionEvent.ACTION_UP,
+                    x,
+                    y,
+                    ev.metaState,
+                )
+                val handled = handleNormalTouchEvent(upEvent)
+                upEvent.recycle()
+                return handled
+            }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL,
+            -> {
+                val action = ev.actionMasked
+                val pointerIndex = ev.findPointerIndex(scrollOnlyActivePointerId).takeIf { it >= 0 } ?: 0
+                val x = ev.getX(pointerIndex)
+                val y = ev.getY(pointerIndex)
+                val wasDragging = scrollOnlyIsDragging
+                resetScrollOnlyGestureState()
+                if (!wasDragging) return true
+                val endEvent = MotionEvent.obtain(
+                    ev.eventTime,
+                    ev.eventTime,
+                    action,
+                    x,
+                    y,
+                    ev.metaState,
+                )
+                val handled = handleNormalTouchEvent(endEvent)
+                endEvent.recycle()
+                return handled
+            }
+
+            else -> return true
+        }
+    }
+
+    private fun resetScrollOnlyGestureState() {
+        scrollOnlyActivePointerId = MotionEvent.INVALID_POINTER_ID
+        scrollOnlyIsDragging = false
+        scrollOnlyPendingDown?.recycle()
+        scrollOnlyPendingDown = null
+    }
+
+    private fun handleNormalTouchEvent(ev: MotionEvent): Boolean {
         val event = MotionEvent.obtain(ev)
         val action = event.actionMasked
         val eventY = event.y.toInt()

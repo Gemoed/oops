@@ -15,22 +15,10 @@
  */
 package com.common.lore.feature.settings.impl
 
-import android.content.Context
-import android.graphics.drawable.AdaptiveIconDrawable
-import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.common.lore.core.model.data.UserData
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal object SettingsBadgeSeeds {
     val DefaultBrowser = Color(0xFF2E7D32)
@@ -98,22 +86,4 @@ internal fun appearanceSummary(
     "$themeLabel · ${stringResource(R.string.feature_settings_impl_dynamic_color)}"
 } else {
     themeLabel
-}
-
-@Composable
-internal fun adaptiveIconPainterResource(
-    context: Context,
-    @DrawableRes id: Int,
-): Painter? {
-    val asyncPainter by produceState<Painter?>(initialValue = null, id, context) {
-        value = withContext(Dispatchers.IO) {
-            val drawable = ResourcesCompat.getDrawable(context.resources, id, context.theme)
-            if (drawable is AdaptiveIconDrawable) {
-                BitmapPainter(drawable.toBitmap().asImageBitmap())
-            } else {
-                null
-            }
-        }
-    }
-    return asyncPainter
 }

@@ -20,8 +20,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,26 +33,30 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -60,6 +64,7 @@ import com.common.lore.feature.onboarding.impl.OnboardingStep
 import com.common.lore.feature.onboarding.impl.R
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 
 private data class HighlightFeatureRow(
     @param:DrawableRes val icon: Int,
@@ -74,39 +79,27 @@ private val HighlightRows = listOf(
         icon = LoreIcons.ShieldCheckFilled,
         titleRes = R.string.feature_onboarding_impl_highlight_privacy_title,
         descRes = R.string.feature_onboarding_impl_highlight_privacy_desc,
-        badgeContainerColor = Color(0xFFE8505B),
-    ),
-    HighlightFeatureRow(
-        icon = LoreIcons.SearchIntelligence,
-        titleRes = R.string.feature_onboarding_impl_highlight_bangs_title,
-        descRes = R.string.feature_onboarding_impl_highlight_bangs_desc,
-        badgeContainerColor = Color(0xFF1532F4),
-    ),
-    HighlightFeatureRow(
-        icon = LoreIcons.CompassRoundFilled,
-        titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
-        descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
-        badgeContainerColor = Color(0xFF56B7DB),
+        badgeContainerColor = OnboardingTokens.BadgePrivacyRose,
     ),
     HighlightFeatureRow(
         icon = LoreIcons.PuzzleFilled,
         titleRes = R.string.feature_onboarding_impl_highlight_extensions_title,
         descRes = R.string.feature_onboarding_impl_highlight_extensions_desc,
-        badgeContainerColor = Color(0xFF2FA86E),
+        badgeContainerColor = OnboardingTokens.BadgeExtensionsPlum,
     ),
     HighlightFeatureRow(
-        icon = LoreIcons.ArchiveFilled,
-        titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
-        descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
-        badgeContainerColor = Color(0xFFA06498),
+        icon = LoreIcons.SearchIntelligence,
+        titleRes = R.string.feature_onboarding_impl_highlight_bangs_title,
+        descRes = R.string.feature_onboarding_impl_highlight_bangs_desc,
+        badgeContainerColor = OnboardingTokens.BadgeBangsCobalt,
+    ),
+    HighlightFeatureRow(
+        icon = LoreIcons.CompassRoundFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
+        descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
+        badgeContainerColor = OnboardingTokens.BadgeNavigateCerulean,
     ),
 )
-
-private val HighlightSegmentedContainerColor = Color(0xFFFFF6F7)
-private val HighlightSegmentedContentColor = Color(0xFF161336)
-private val HighlightSegmentedSupportingColor = Color(0xFF5D505A)
-private val HighlightSegmentedContentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-private val HighlightSegmentedOuterCorner = CornerSize(26.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -117,16 +110,16 @@ private fun highlightSegmentedShapes(
     val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return baseShapes
     val resolvedShape = when {
-        count <= 1 -> baseCornerShape.copy(all = HighlightSegmentedOuterCorner)
+        count <= 1 -> baseCornerShape.copy(all = OnboardingTokens.HighlightCardOuterCorner)
 
         index == 0 -> baseCornerShape.copy(
-            topStart = HighlightSegmentedOuterCorner,
-            topEnd = HighlightSegmentedOuterCorner,
+            topStart = OnboardingTokens.HighlightCardOuterCorner,
+            topEnd = OnboardingTokens.HighlightCardOuterCorner,
         )
 
         index == count - 1 -> baseCornerShape.copy(
-            bottomStart = HighlightSegmentedOuterCorner,
-            bottomEnd = HighlightSegmentedOuterCorner,
+            bottomStart = OnboardingTokens.HighlightCardOuterCorner,
+            bottomEnd = OnboardingTokens.HighlightCardOuterCorner,
         )
 
         else -> baseCornerShape
@@ -135,8 +128,8 @@ private fun highlightSegmentedShapes(
 }
 
 /**
- * Step 2 (`HIGHLIGHTS`): Centered `"Meet your new browser"` headline and blush-tinted
- * [SegmentedListItem] card stack over the coral paper backdrop.
+ * Step 2 (`HIGHLIGHTS`): Centered `"Built to get out of your way"` headline with italic emphasis
+ * and blush-tinted [SegmentedListItem] card stack over the pastel backdrop.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -144,77 +137,126 @@ internal fun HighlightsStepContent(
     modifier: Modifier = Modifier,
 ) {
     val itemColors = ListItemDefaults.segmentedColors(
-        containerColor = HighlightSegmentedContainerColor,
-        contentColor = HighlightSegmentedContentColor,
-        supportingContentColor = HighlightSegmentedSupportingColor,
-        leadingContentColor = HighlightSegmentedContentColor,
-        trailingContentColor = HighlightSegmentedSupportingColor,
+        containerColor = OnboardingTokens.HighlightCardContainer,
+        contentColor = OnboardingTokens.InkCardPrimary,
+        supportingContentColor = OnboardingTokens.InkCardSecondary,
+        leadingContentColor = OnboardingTokens.InkCardPrimary,
+        trailingContentColor = OnboardingTokens.InkCardSecondary,
     )
+    val prefix = stringResource(R.string.feature_onboarding_impl_highlights_prefix)
+    val emphasis = stringResource(R.string.feature_onboarding_impl_highlights_emphasis)
+    val suffix = stringResource(R.string.feature_onboarding_impl_highlights_suffix)
+    val headline = remember(prefix, emphasis, suffix) {
+        buildAnnotatedString {
+            append(prefix)
+            append(' ')
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                append(emphasis)
+            }
+            append('\n')
+            append(suffix)
+        }
+    }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 16.dp, bottom = 96.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .navigationBarsPadding(),
     ) {
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.feature_onboarding_impl_highlights_title),
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
+        if (maxHeight >= OnboardingTokens.CompactHeightBreakpoint) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
+                    .padding(top = 16.dp, bottom = OnboardingTokens.ContentBottomClearance),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.weight(0.85f))
 
-                ),
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkDeepPlum,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(OnboardingTokens.HighlightsHeadlineGap))
+
+                HighlightCardsStack(itemColors = itemColors)
+
+                Spacer(modifier = Modifier.weight(1.0f))
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
+                    .padding(top = 24.dp, bottom = OnboardingTokens.ContentBottomClearance),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(OnboardingTokens.HighlightsCompactSpacing),
+            ) {
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkDeepPlum,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                HighlightCardsStack(itemColors = itemColors)
+            }
         }
+    }
+}
 
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(2f),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            HighlightRows.forEachIndexed { index, row ->
-                SegmentedListItem(
-                    shapes = highlightSegmentedShapes(
-                        index = index,
-                        count = HighlightRows.size,
-                    ),
-                    colors = itemColors,
-                    contentPadding = HighlightSegmentedContentPadding,
-                    leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(row.badgeContainerColor),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(row.icon),
-                                contentDescription = null,
-                                tint = row.badgeContentColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    },
-                    supportingContent = {
-                        Text(
-                            text = stringResource(row.descRes),
-                            style = MaterialTheme.typography.bodyMedium,
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HighlightCardsStack(
+    itemColors: ListItemColors,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
+        HighlightRows.forEachIndexed { index, row ->
+            SegmentedListItem(
+                shapes = highlightSegmentedShapes(
+                    index = index,
+                    count = HighlightRows.size,
+                ),
+                colors = itemColors,
+                contentPadding = OnboardingTokens.HighlightCardContentPadding,
+                leadingContent = {
+                    Box(
+                        modifier = Modifier
+                            .size(OnboardingTokens.HighlightBadgeSize)
+                            .clip(CircleShape)
+                            .background(row.badgeContainerColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(row.icon),
+                            contentDescription = null,
+                            tint = row.badgeContentColor,
+                            modifier = Modifier.size(OnboardingTokens.HighlightBadgeIconSize),
                         )
-                    },
-                ) {
+                    }
+                },
+                supportingContent = {
                     Text(
-                        text = stringResource(row.titleRes),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        text = stringResource(row.descRes),
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                }
+                },
+            ) {
+                Text(
+                    text = stringResource(row.titleRes),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
             }
         }
     }

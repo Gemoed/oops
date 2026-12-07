@@ -32,10 +32,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -64,6 +62,7 @@ import com.common.lore.feature.onboarding.impl.R
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
 import com.common.lore.feature.onboarding.impl.components.OnboardingPhoneFrame
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -73,6 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
  * live GeckoView `BrowserSurface` with real transitions while swapping the top headline into a
  * centered checkmark badge.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BangsShowcaseStepContent(
     selectedSample: DemoBangSample?,
@@ -87,13 +87,13 @@ internal fun BangsShowcaseStepContent(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.22f),
+                .weight(OnboardingTokens.HEADER_WEIGHT),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
@@ -124,21 +124,12 @@ internal fun BangsShowcaseStepContent(
                 label = "BangsStepHeaderTransition",
             ) { hasTriedBang ->
                 if (hasTriedBang) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        shadowElevation = 6.dp,
+                    Icon(
+                        painter = painterResource(LoreIcons.CheckCircleFilled),
+                        contentDescription = stringResource(R.string.feature_onboarding_impl_bangs_checked_cd),
+                        tint = OnboardingTokens.InkOceanNavy,
                         modifier = Modifier.size(58.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(LoreIcons.Checkmark),
-                                contentDescription = stringResource(R.string.feature_onboarding_impl_bangs_checked_cd),
-                                tint = Color(0xFF5C56C9),
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                    }
+                    )
                 } else {
                     val prefix = stringResource(R.string.feature_onboarding_impl_bangs_prefix)
                     val emphasis = stringResource(R.string.feature_onboarding_impl_bangs_emphasis)
@@ -154,8 +145,8 @@ internal fun BangsShowcaseStepContent(
                     }
                     Text(
                         text = headline,
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
+                        style = MaterialTheme.typography.displaySmallEmphasized,
+                        color = OnboardingTokens.InkOceanNavy,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -167,9 +158,9 @@ internal fun BangsShowcaseStepContent(
             darkStatusBar = !isResultState,
             statusBarBackgroundColor = if (isResultState) Color.White else Color.Transparent,
             modifier = Modifier
-                .weight(0.78f)
+                .weight(OnboardingTokens.PHONE_FRAME_WEIGHT)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = OnboardingTokens.PhoneFrameHorizontalInset),
         ) {
             AnimatedContent(
                 targetState = selectedSample,

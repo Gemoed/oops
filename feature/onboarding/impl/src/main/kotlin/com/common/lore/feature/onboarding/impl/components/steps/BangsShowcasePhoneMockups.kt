@@ -27,11 +27,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,13 +72,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.model.data.BangCategory
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.RoundedScrollingLazyColumn
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import com.common.lore.core.ui.search.BangTriggerBadge
 import com.common.lore.core.ui.search.LeadingDrawableIcon
 import com.common.lore.core.ui.search.LoreFloatingSheetTokens
 import com.common.lore.core.ui.search.LoreSearchInputPill
@@ -83,8 +86,8 @@ import com.common.lore.core.ui.search.SearchSheetListItem
 import com.common.lore.feature.onboarding.impl.DemoBangSample
 import com.common.lore.feature.onboarding.impl.OnboardingDemoCatalog
 import com.common.lore.feature.onboarding.impl.R
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.delay
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -138,77 +141,93 @@ internal fun MiniLoreSearchSheetPreview(
                 .background(LoreFloatingSheetTokens.ScrimColor),
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .graphicsLayer { alpha = 1f - commitProgress.value },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Text(
-                    text = stringResource(R.string.feature_onboarding_impl_bangs_try_it),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
-                    modifier = Modifier
-                        .padding(bottom = 20.dp)
-                        .graphicsLayer { translationY = pointerBob },
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val p = commitProgress.value
-                        translationY = p * 260f
-                        val scale = 1f - (p * 0.14f)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - p
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    },
-            ) {
-                RealDemoFloatingSearchSheet(
-                    pendingSample = pendingSample,
-                    onSelectSample = { sample ->
-                        if (pendingSample == null) {
-                            pendingSample = sample
-                        }
-                    },
-                    onClearPending = { pendingSample = null },
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isCompactPreview = maxHeight < 480.dp
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .padding(bottom = 8.dp),
-                )
-
-                if (pendingSample == null) {
-                    SmoothTryItCurveArrow(
+                        .weight(1f)
+                        .heightIn(min = if (isCompactPreview) 36.dp else 48.dp)
+                        .graphicsLayer { alpha = 1f - commitProgress.value },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Text(
+                        text = stringResource(R.string.feature_onboarding_impl_bangs_try_it),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(y = (-18).dp)
-                            .padding(end = 28.dp)
-                            .size(width = 104.dp, height = 106.dp)
+                            .padding(bottom = if (isCompactPreview) 24.dp else 30.dp)
                             .graphicsLayer { translationY = pointerBob },
                     )
                 }
-            }
 
-            // Non-functional Material 3 Portrait Keyboard exported from Figma
-            Image(
-                painter = painterResource(R.drawable.feature_onboarding_impl_keyboard_mockup),
-                contentDescription = null,
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val p = commitProgress.value
-                        translationY = p * 180f
-                        alpha = 1f - p
-                    },
-            )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val p = commitProgress.value
+                            translationY = p * 260f
+                            val scale = 1f - (p * 0.14f)
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - p
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        },
+                ) {
+                    RealDemoFloatingSearchSheet(
+                        pendingSample = pendingSample,
+                        onSelectSample = { sample ->
+                            if (pendingSample == null) {
+                                pendingSample = sample
+                            }
+                        },
+                        onClearPending = { pendingSample = null },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = OnboardingTokens.Step3SheetOuterMargin)
+                            .padding(bottom = OnboardingTokens.Step3SheetOuterMargin),
+                    )
+
+                    if (pendingSample == null) {
+                        SmoothTryItCurveArrow(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .fillMaxWidth(0.5f)
+                                .offset(y = (-24).dp)
+                                .height(94.dp)
+                                .graphicsLayer { translationY = pointerBob },
+                        )
+                    }
+                }
+
+                // Non-functional Material 3 Portrait Keyboard exported from Figma
+                val keyboardHeight = if (isCompactPreview) {
+                    OnboardingTokens.Step3CompactKeyboardHeight
+                } else {
+                    OnboardingTokens.Step3KeyboardHeight
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(OnboardingTokens.Step3KeyboardBackground)
+                        .navigationBarsPadding()
+                        .height(keyboardHeight)
+                        .graphicsLayer {
+                            val p = commitProgress.value
+                            translationY = p * 180f
+                            alpha = 1f - p
+                        },
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.feature_onboarding_impl_keyboard_mockup),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 }
@@ -240,7 +259,7 @@ private fun RealDemoFloatingSearchSheet(
     }
 
     Surface(
-        shape = RoundedCornerShape(LoreFloatingSheetTokens.CornerRadius),
+        shape = RoundedCornerShape(OnboardingTokens.Step3SheetCornerRadius),
         color = sheetContainerColor,
         shadowElevation = 10.dp,
         modifier = modifier,
@@ -248,8 +267,8 @@ private fun RealDemoFloatingSearchSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(LoreFloatingSheetTokens.InnerPadding),
-            verticalArrangement = Arrangement.spacedBy(LoreFloatingSheetTokens.HeaderBodyGap),
+                .padding(OnboardingTokens.Step3SheetInnerPadding),
+            verticalArrangement = Arrangement.spacedBy(OnboardingTokens.Step3SheetHeaderBodyGap),
         ) {
             Box(
                 modifier = Modifier
@@ -294,12 +313,12 @@ private fun RealDemoFloatingSearchSheet(
             RoundedScrollingLazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(
-                    topStart = 18.dp,
-                    topEnd = 18.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp,
+                    topStart = OnboardingTokens.Step3SheetListTopCorner,
+                    topEnd = OnboardingTokens.Step3SheetListTopCorner,
+                    bottomStart = OnboardingTokens.Step3SheetListBottomCorner,
+                    bottomEnd = OnboardingTokens.Step3SheetListBottomCorner,
                 ),
-                contentPadding = PaddingValues(top = 2.dp, bottom = 0.dp),
+                contentPadding = PaddingValues(0.dp),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 items(
@@ -323,9 +342,6 @@ private fun RealDemoFloatingSearchSheet(
                                 },
                             )
                         },
-                        trailingContent = {
-                            BangTriggerBadge(trigger = sample.trigger)
-                        },
                         isPrivate = isPrivatePreview,
                         onClick = { onSelectSample(sample) },
                     )
@@ -338,28 +354,60 @@ private fun RealDemoFloatingSearchSheet(
 @Composable
 private fun SmoothTryItCurveArrow(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val start = Offset(size.width * 0.08f, size.height * 0.06f)
-        val c1 = Offset(size.width * 0.04f, size.height * 0.62f)
-        val c2 = Offset(size.width * 0.84f, size.height * 0.24f)
-        val end = Offset(size.width * 0.86f, size.height * 0.90f)
+        val startX = 2.dp.toPx()
+        val startY = 2.dp.toPx()
+        val endX = (size.width - 48.dp.toPx()).coerceAtLeast(startX + 24.dp.toPx())
+        val endY = size.height - 2.dp.toPx()
+
+        val elbowY1 = size.height * 0.34f
+        val elbowY2 = size.height * 0.44f
+        val midX = (startX + endX) * 0.5f
+        val midY = (elbowY1 + elbowY2) * 0.5f
+
+        val c1Control1 = Offset(startX, elbowY1)
+        val c1Control2 = Offset(lerp(startX, midX, 0.40f), elbowY1)
+        val midPoint = Offset(midX, midY)
+        val c2Control1 = Offset(lerp(midX, endX, 0.60f), elbowY2)
+        val c2Control2 = Offset(endX, elbowY2)
+        val start = Offset(startX, startY)
+        val end = Offset(endX, endY)
 
         val curve = Path().apply {
             moveTo(start.x, start.y)
-            cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
+            cubicTo(
+                c1Control1.x,
+                c1Control1.y,
+                c1Control2.x,
+                c1Control2.y,
+                midPoint.x,
+                midPoint.y,
+            )
+            cubicTo(
+                c2Control1.x,
+                c2Control1.y,
+                c2Control2.x,
+                c2Control2.y,
+                end.x,
+                end.y,
+            )
         }
         drawPath(
             path = curve,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF9E7BFF), Color(0xFFFF4D94)),
+                colors = listOf(
+                    OnboardingTokens.TryItArrowStartColor,
+                    OnboardingTokens.TryItArrowMidColor,
+                    OnboardingTokens.TryItArrowEndColor,
+                ),
                 start = start,
                 end = end,
             ),
-            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round),
+            style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
-        val angle = atan2(end.y - c2.y, end.x - c2.x)
-        val headLen = 10.dp.toPx()
-        val wingAngle = 0.55f
+        val angle = (Math.PI / 2.0).toFloat()
+        val headLen = 7.dp.toPx()
+        val wingAngle = 0.60f
         val leftWing = Offset(
             end.x - headLen * cos(angle - wingAngle),
             end.y - headLen * sin(angle - wingAngle),
@@ -375,8 +423,8 @@ private fun SmoothTryItCurveArrow(modifier: Modifier = Modifier) {
         }
         drawPath(
             path = head,
-            color = Color(0xFFFF4D94),
-            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            color = OnboardingTokens.TryItArrowEndColor,
+            style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }

@@ -69,6 +69,9 @@ object LoreIcons {
     val ChainLink = R.drawable.core_designsystem_ic_chain_link
 
     @DrawableRes
+    val CheckCircleFilled = R.drawable.core_designsystem_ic_check_circle_filled
+
+    @DrawableRes
     val Checkmark = R.drawable.core_designsystem_ic_checkmark
 
     @DrawableRes
@@ -160,6 +163,9 @@ object LoreIcons {
 
     @DrawableRes
     val InputFormFilled = R.drawable.core_designsystem_ic_input_form_filled
+
+    @DrawableRes
+    val LauncherForeground = R.drawable.ic_launcher_foreground
 
     @DrawableRes
     val LauncherPreview = R.drawable.ic_launcher_preview

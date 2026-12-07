@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,8 +59,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -71,20 +76,17 @@ import com.common.lore.feature.onboarding.impl.R
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
 import com.common.lore.feature.onboarding.impl.components.OnboardingPhoneFrame
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val ToggleCardInk = Color(0xFF121622)
-private val ToggleCardContainerColor = Color(0xFFF4F9FE)
-private val ToggleCardBorderColor = Color(0xFFD6E8F8)
-private val ToggleCardCheckedTrackColor = Color(0xFF0C4BF2)
-
 /**
- * Step 4 (`BLOCK_ADS`): Gives the phone frame generous vertical room (`0.22f` / `0.78f`),
+ * Step 4 (`BLOCK_ADS`): Shares the unified phone-frame header geometry with Step 3,
  * hosts stationary pre-rendered webpage screenshots (noisy vs. ad-free) with a horizontal
  * wipe-reveal crop transition, a lower gradient scrim, and a tilted bottom slide-in entry for
  * the elevated `"Block ads"` switch card.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BlockAdsStepContent(
     isActiveStep: Boolean,
@@ -178,19 +180,33 @@ internal fun BlockAdsStepContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.22f),
+                    .weight(OnboardingTokens.HEADER_WEIGHT),
                 contentAlignment = Alignment.Center,
             ) {
+                val prefix = stringResource(R.string.feature_onboarding_impl_block_ads_prefix)
+                val emphasis = stringResource(R.string.feature_onboarding_impl_block_ads_emphasis)
+                val suffix = stringResource(R.string.feature_onboarding_impl_block_ads_suffix)
+                val headline = remember(prefix, emphasis, suffix) {
+                    buildAnnotatedString {
+                        append(prefix)
+                        append(' ')
+                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                            append(emphasis)
+                        }
+                        append('\n')
+                        append(suffix)
+                    }
+                }
                 Text(
-                    text = stringResource(R.string.feature_onboarding_impl_block_ads_title),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkTwilightIndigo,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -199,9 +215,9 @@ internal fun BlockAdsStepContent(
                 darkStatusBar = false,
                 statusBarBackgroundColor = Color.White,
                 modifier = Modifier
-                    .weight(0.78f)
+                    .weight(OnboardingTokens.PHONE_FRAME_WEIGHT)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = OnboardingTokens.PhoneFrameHorizontalInset),
             ) {
                 Box(
                     modifier = Modifier
@@ -253,13 +269,13 @@ internal fun BlockAdsStepContent(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(210.dp)
+                            .height(OnboardingTokens.BlockAdsScrimHeight)
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        Color(0xFFF3F6FA).copy(alpha = 0.55f),
-                                        Color(0xFFEAF0F7).copy(alpha = 0.94f),
+                                        OnboardingTokens.ToggleCardScrimMid,
+                                        OnboardingTokens.ToggleCardScrimBottom,
                                     ),
                                 ),
                             ),
@@ -277,8 +293,8 @@ internal fun BlockAdsStepContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 148.dp)
+                .padding(horizontal = OnboardingTokens.BlockAdsCardHorizontalMargin)
+                .padding(bottom = OnboardingTokens.BlockAdsCardBottomClearance)
                 .graphicsLayer {
                     val progress = cardEntryProgress.value
                     alpha = (progress * 1.4f).coerceIn(0f, 1f)
@@ -296,9 +312,9 @@ private fun BlockAdsToggleCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = ToggleCardContainerColor,
-        border = BorderStroke(width = 1.dp, color = ToggleCardBorderColor),
+        shape = RoundedCornerShape(OnboardingTokens.BlockAdsCardCornerRadius),
+        color = OnboardingTokens.ToggleCardContainer,
+        border = BorderStroke(width = 1.dp, color = OnboardingTokens.ToggleCardBorder),
         shadowElevation = 10.dp,
         onClick = { onToggle(!checked) },
         modifier = modifier.fillMaxWidth(),
@@ -311,13 +327,13 @@ private fun BlockAdsToggleCard(
             Icon(
                 painter = painterResource(LoreIcons.CircleBanSign),
                 contentDescription = null,
-                tint = ToggleCardInk,
+                tint = OnboardingTokens.InkToggleCard,
                 modifier = Modifier.size(22.dp),
             )
             Text(
                 text = stringResource(R.string.feature_onboarding_impl_block_ads_switch_label),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = ToggleCardInk,
+                color = OnboardingTokens.InkToggleCard,
                 modifier = Modifier.weight(1f),
             )
             Switch(
@@ -325,9 +341,9 @@ private fun BlockAdsToggleCard(
                 onCheckedChange = onToggle,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
-                    checkedTrackColor = ToggleCardCheckedTrackColor,
-                    uncheckedThumbColor = Color(0xFF6B7280),
-                    uncheckedTrackColor = Color(0xFFE5E7EB),
+                    checkedTrackColor = OnboardingTokens.ActionCobalt,
+                    uncheckedThumbColor = OnboardingTokens.ToggleCardUncheckedThumb,
+                    uncheckedTrackColor = OnboardingTokens.ToggleCardUncheckedTrack,
                 ),
             )
         }
