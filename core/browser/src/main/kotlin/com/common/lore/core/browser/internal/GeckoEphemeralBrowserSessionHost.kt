@@ -16,6 +16,7 @@
 package com.common.lore.core.browser.internal
 
 import android.content.Context
+import android.net.Uri
 import android.view.View
 import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.browser.EphemeralBrowserSessionHost
@@ -32,10 +33,12 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import java.lang.ref.WeakReference
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val EPHEMERAL_TAB_ID = "ephemeral-onboarding-demo"
+private val ALLOWED_EPHEMERAL_SCHEMES = setOf("http", "https")
 
 /**
  * GeckoView-backed [EphemeralBrowserSessionHost] managing a single isolated private [GeckoSession]
@@ -90,6 +93,10 @@ internal class GeckoEphemeralBrowserSessionHost @Inject constructor(
 
         override fun setCornerRadiusPx(view: View, radiusPx: Float) {
             (view as? LoreGeckoView)?.setCornerRadiusPx(radiusPx)
+        }
+
+        override fun setScrollOnlyMode(view: View, scrollOnly: Boolean) {
+            (view as? LoreGeckoView)?.setScrollOnlyMode(scrollOnly)
         }
     }
 
@@ -157,7 +164,85 @@ internal class GeckoEphemeralBrowserSessionHost @Inject constructor(
                 override fun onLoadRequest(
                     session: GeckoSession,
                     request: GeckoSession.NavigationDelegate.LoadRequest,
-                ): GeckoResult<AllowOrDeny> = GeckoResult.allow()
+                ): GeckoResult<AllowOrDeny> {
+                    val scheme = Uri.parse(request.uri).scheme?.lowercase(Locale.ROOT)
+                    val isAllowedScheme = scheme in ALLOWED_EPHEMERAL_SCHEMES
+                    val isNewWindow = request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW
+                    return if (!isAllowedScheme || isNewWindow || request.hasUserGesture) {
+                        GeckoResult.deny()
+                    } else {
+                        GeckoResult.allow()
+                    }
+                }
+
+                override fun onNewSession(
+                    session: GeckoSession,
+                    uri: String,
+                ): GeckoResult<GeckoSession> = GeckoResult.fromValue(null)
+            }
+
+            permissionDelegate = object : GeckoSession.PermissionDelegate {
+                override fun onAndroidPermissionsRequest(
+                    session: GeckoSession,
+                    permissions: Array<out String>?,
+                    callback: GeckoSession.PermissionDelegate.Callback,
+                ) {
+                    callback.reject()
+                }
+
+                override fun onContentPermissionRequest(
+                    session: GeckoSession,
+                    perm: GeckoSession.PermissionDelegate.ContentPermission,
+                ): GeckoResult<Int> = GeckoResult.fromValue(
+                    GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY,
+                )
+
+                override fun onMediaPermissionRequest(
+                    session: GeckoSession,
+                    uri: String,
+                    video: Array<out GeckoSession.PermissionDelegate.MediaSource>?,
+                    audio: Array<out GeckoSession.PermissionDelegate.MediaSource>?,
+                    callback: GeckoSession.PermissionDelegate.MediaCallback,
+                ) {
+                    callback.reject()
+                }
+            }
+
+            promptDelegate = object : GeckoSession.PromptDelegate {
+                override fun onAlertPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.AlertPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onButtonPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.ButtonPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onTextPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.TextPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onFilePrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.FilePrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onChoicePrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.ChoicePrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onAuthPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.AuthPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
+
+                override fun onPopupPrompt(
+                    session: GeckoSession,
+                    prompt: GeckoSession.PromptDelegate.PopupPrompt,
+                ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> = GeckoResult.fromValue(prompt.dismiss())
             }
 
             progressDelegate = object : GeckoSession.ProgressDelegate {

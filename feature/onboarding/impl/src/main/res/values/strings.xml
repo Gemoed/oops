@@ -15,50 +15,52 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_onboarding_impl_emblem_cd">Lore logo</string>
-    <string name="feature_onboarding_impl_lets_go">Let\'s go</string>
-    <string name="feature_onboarding_impl_next">Next</string>
-    <string name="feature_onboarding_impl_skip">Skip</string>
-    <string name="feature_onboarding_impl_set_default">Set as default</string>
+    <string name="feature_onboarding_impl_emblem_cd">Lore browser logo</string>
+    <string name="feature_onboarding_impl_lets_go">Start browsing</string>
+    <string name="feature_onboarding_impl_next">Continue</string>
+    <string name="feature_onboarding_impl_skip">Not now</string>
+    <string name="feature_onboarding_impl_set_default">Set default</string>
 
     <!-- Step 1: Welcome -->
-    <string name="feature_onboarding_impl_welcome_line_one">Get where you</string>
-    <string name="feature_onboarding_impl_welcome_want">want</string>
-    <string name="feature_onboarding_impl_welcome_emphasis">with less</string>
-    <string name="feature_onboarding_impl_welcome_line_three">friction.</string>
+    <string name="feature_onboarding_impl_welcome_line_one">Get there</string>
+    <string name="feature_onboarding_impl_welcome_want">faster,</string>
+    <string name="feature_onboarding_impl_welcome_emphasis">minus the</string>
+    <string name="feature_onboarding_impl_welcome_line_three">detours.</string>
 
     <!-- Step 2: Highlights -->
-    <string name="feature_onboarding_impl_highlights_title">Built to get out\nof your way</string>
-    <string name="feature_onboarding_impl_highlight_privacy_title">Block trackers</string>
-    <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers are blocked as you browse</string>
-    <string name="feature_onboarding_impl_highlight_archive_title">Tabs that tidy themselves</string>
-    <string name="feature_onboarding_impl_highlight_archive_desc">Inactive tabs move to your archive instead of piling up</string>
-    <string name="feature_onboarding_impl_highlight_bangs_title">Search or ask with !bangs</string>
-    <string name="feature_onboarding_impl_highlight_bangs_desc">Search a site or ask an AI tool, straight from the address bar</string>
-    <string name="feature_onboarding_impl_highlight_navigate_title">Navigate with a swipe</string>
-    <string name="feature_onboarding_impl_highlight_navigate_desc">Swipe anywhere to go back</string>
-    <string name="feature_onboarding_impl_highlight_extensions_title">Make it yours with extensions</string>
-    <string name="feature_onboarding_impl_highlight_extensions_desc">Add extensions to change how sites look and work</string>
+    <string name="feature_onboarding_impl_highlights_prefix">Lore</string>
+    <string name="feature_onboarding_impl_highlights_emphasis">steps aside</string>
+    <string name="feature_onboarding_impl_highlights_suffix">so you can browse</string>
+    <string name="feature_onboarding_impl_highlight_privacy_title">Stop trackers</string>
+    <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers get cut off as you browse</string>
+    <string name="feature_onboarding_impl_highlight_bangs_title">Skip ahead with !bangs</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Type a !bang to search a site or ask an AI tool</string>
+    <string name="feature_onboarding_impl_highlight_navigate_title">Swipe to go back</string>
+    <string name="feature_onboarding_impl_highlight_navigate_desc">No hunting for a back button</string>
+    <string name="feature_onboarding_impl_highlight_extensions_title">Bring your own extensions</string>
+    <string name="feature_onboarding_impl_highlight_extensions_desc">Change how sites look and behave</string>
 
     <!-- Step 3: !Bangs Showcase -->
-    <string name="feature_onboarding_impl_bangs_prefix">Search</string>
-    <string name="feature_onboarding_impl_bangs_emphasis">anywhere</string>
-    <string name="feature_onboarding_impl_bangs_suffix">with !bangs</string>
-    <string name="feature_onboarding_impl_bangs_try_it">Try it</string>
-    <string name="feature_onboarding_impl_bangs_try_another">Try another</string>
-    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or enter an address</string>
-    <string name="feature_onboarding_impl_bangs_checked_cd">Bang tried</string>
-    <string name="feature_onboarding_impl_bangs_direct_jump">Straight to the site • !%1$s</string>
-    <string name="feature_onboarding_impl_bangs_action_search">Search %1$s</string>
-    <string name="feature_onboarding_impl_bangs_action_ask">Ask %1$s</string>
+    <string name="feature_onboarding_impl_bangs_prefix">Jump to</string>
+    <string name="feature_onboarding_impl_bangs_emphasis">any site</string>
+    <string name="feature_onboarding_impl_bangs_suffix">via !bangs</string>
+    <string name="feature_onboarding_impl_bangs_try_it">Try a bang</string>
+    <string name="feature_onboarding_impl_bangs_try_another">Another bang</string>
+    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or type an address</string>
+    <string name="feature_onboarding_impl_bangs_checked_cd">Bang already tried</string>
+    <string name="feature_onboarding_impl_bangs_direct_jump">Goes straight to the site • !%1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_search">Search in %1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_ask">Ask in %1$s</string>
 
     <!-- Step 4: Block Ads -->
-    <string name="feature_onboarding_impl_block_ads_title">Browse without\nthe noise</string>
-    <string name="feature_onboarding_impl_block_ads_switch_label">Block ads</string>
-    <string name="feature_onboarding_impl_article_preview_noisy_cd">Article page with ads and a cookie banner</string>
-    <string name="feature_onboarding_impl_article_preview_clean_cd">The same article page without the ads and cookie banner</string>
+    <string name="feature_onboarding_impl_block_ads_prefix">Turn down</string>
+    <string name="feature_onboarding_impl_block_ads_emphasis">the noise</string>
+    <string name="feature_onboarding_impl_block_ads_suffix">on the web</string>
+    <string name="feature_onboarding_impl_block_ads_switch_label">Ad blocking</string>
+    <string name="feature_onboarding_impl_article_preview_noisy_cd">Preview of an article crowded with ads and a cookie banner</string>
+    <string name="feature_onboarding_impl_article_preview_clean_cd">The same article without the ads or the cookie banner</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Make Lore your default browser</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Open links from messages and other apps in Lore.</string>
+    <string name="feature_onboarding_impl_set_default_title">Make Lore your\ndefault browser</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Links you tap in messages and other apps will open in Lore.</string>
 </resources>

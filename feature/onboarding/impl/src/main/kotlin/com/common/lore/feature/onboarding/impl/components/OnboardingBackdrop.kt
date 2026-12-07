@@ -22,18 +22,11 @@ import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -44,16 +37,15 @@ import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.sin
 import android.graphics.Color as AndroidColor
 
 private const val ONBOARDING_GRAIN_AGSL = """
@@ -73,64 +65,209 @@ half4 main(float2 fragCoord) {
 }
 """
 
+private data class RadialGlowSpec(
+    val centerXFraction: Float,
+    val centerYFraction: Float,
+    val radiusMinDimFraction: Float,
+    val color: Color,
+    val peakAlpha: Float,
+)
+
 private data class StepBackdropPalette(
-    val top: Color,
-    val middle: Color,
-    val bottom: Color,
-    val glow: Color,
-    val glowAlpha: Float,
+    val stop0: Color,
+    val stop1: Color,
+    val stop2: Color,
+    val stop3: Color,
+    val stop4: Color,
+    val stop2Pos: Float,
+    val gradientTransformA: Float,
+    val gradientTransformB: Float,
+    val gradientTransformTx: Float,
+    val radialGlows: List<RadialGlowSpec> = emptyList(),
     val frostAlpha: Float,
     val grainStrength: Float,
 )
 
+private fun threeStopPalette(
+    top: Color,
+    middle: Color,
+    bottom: Color,
+    midStop: Float,
+    gradientTransformA: Float,
+    gradientTransformB: Float,
+    gradientTransformTx: Float,
+    radialGlows: List<RadialGlowSpec> = emptyList(),
+    frostAlpha: Float,
+    grainStrength: Float,
+): StepBackdropPalette = StepBackdropPalette(
+    stop0 = top,
+    stop1 = lerp(top, middle, 0.25f / midStop),
+    stop2 = middle,
+    stop3 = lerp(middle, bottom, (0.62f - midStop) / (1f - midStop)),
+    stop4 = bottom,
+    stop2Pos = midStop,
+    gradientTransformA = gradientTransformA,
+    gradientTransformB = gradientTransformB,
+    gradientTransformTx = gradientTransformTx,
+    radialGlows = radialGlows,
+    frostAlpha = frostAlpha,
+    grainStrength = grainStrength,
+)
+
 private val StepPalettes = listOf(
-    // Step 1: Welcome (Deep royal indigo -> electric blue with rose-pink & lavender mesh wash)
-    StepBackdropPalette(
-        top = Color(0xFF230CD0),
-        middle = Color(0xFF2E1AE2),
-        bottom = Color(0xFF0A24FF),
-        glow = Color(0xFFF3317B),
-        glowAlpha = 0.72f,
-        frostAlpha = 0.08f,
-        grainStrength = 0.45f,
-    ),
-    // Step 2: Highlights (Editorial coral-rose -> warm rose-blush with soft peach glow)
-    StepBackdropPalette(
-        top = Color(0xFFD6546A),
-        middle = Color(0xFFE36E7E),
-        bottom = Color(0xFFF09199),
-        glow = Color(0xFFFFB5AE),
-        glowAlpha = 0.40f,
-        frostAlpha = 0.05f,
+    // Step 1: Welcome (pastel lavender -> ice blue -> blush pink + balanced sky/rose/blush blooms)
+    threeStopPalette(
+        top = OnboardingTokens.PastelLavender,
+        middle = OnboardingTokens.PastelIceBlue,
+        bottom = OnboardingTokens.PastelBlushPink,
+        midStop = 0.52f,
+        gradientTransformA = 0.85f,
+        gradientTransformB = 0.52f,
+        gradientTransformTx = 0.05f,
+        radialGlows = listOf(
+            RadialGlowSpec(
+                centerXFraction = 0.20f,
+                centerYFraction = 0.28f,
+                radiusMinDimFraction = 0.42f,
+                color = OnboardingTokens.PastelSkyBlue,
+                peakAlpha = 0.55f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.85f,
+                centerYFraction = 0.46f,
+                radiusMinDimFraction = 0.42f,
+                color = OnboardingTokens.PastelRosePink,
+                peakAlpha = 0.48f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.30f,
+                centerYFraction = 1.00f,
+                radiusMinDimFraction = 0.58f,
+                color = OnboardingTokens.PastelSkyBlue,
+                peakAlpha = 0.62f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.74f,
+                centerYFraction = 0.98f,
+                radiusMinDimFraction = 0.46f,
+                color = OnboardingTokens.PastelBlushPink,
+                peakAlpha = 0.58f,
+            ),
+        ),
+        frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
-    // Step 3: !Bangs Showcase (Soft dusk-periwinkle -> iris-lavender with rose-lavender glow)
-    StepBackdropPalette(
-        top = Color(0xFF5C56C9),
-        middle = Color(0xFF7A6FE0),
-        bottom = Color(0xFFA392F2),
-        glow = Color(0xFFF0A6D8),
-        glowAlpha = 0.38f,
-        frostAlpha = 0.05f,
+    // Step 2: Built to get out of your way (pastel lavender -> rose -> blush + sky blooms)
+    threeStopPalette(
+        top = OnboardingTokens.PastelLavender,
+        middle = OnboardingTokens.PastelRosePink,
+        bottom = OnboardingTokens.PastelBlushPink,
+        midStop = 0.52f,
+        gradientTransformA = 0.85f,
+        gradientTransformB = 0.52f,
+        gradientTransformTx = 0.05f,
+        radialGlows = listOf(
+            RadialGlowSpec(
+                centerXFraction = 0.78f,
+                centerYFraction = 0.32f,
+                radiusMinDimFraction = 0.40f,
+                color = OnboardingTokens.PastelIceBlue,
+                peakAlpha = 0.52f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.26f,
+                centerYFraction = 0.74f,
+                radiusMinDimFraction = 0.42f,
+                color = OnboardingTokens.PastelSkyBlue,
+                peakAlpha = 0.46f,
+            ),
+        ),
+        frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
-    // Step 4: Block Ads (Crisp azure -> vibrant sky -> airy ice-blue with cyan-sky glow)
-    StepBackdropPalette(
-        top = Color(0xFF2574E8),
-        middle = Color(0xFF479CEE),
-        bottom = Color(0xFF88CCF5),
-        glow = Color(0xFFB3E8FF),
-        glowAlpha = 0.42f,
-        frostAlpha = 0.06f,
+    // Step 3: Search anywhere with !bangs (pastel sky -> ice -> lavender + lavender/blush blooms)
+    threeStopPalette(
+        top = OnboardingTokens.PastelSkyBlue,
+        middle = OnboardingTokens.PastelIceBlue,
+        bottom = OnboardingTokens.PastelLavender,
+        midStop = 0.52f,
+        gradientTransformA = 0.85f,
+        gradientTransformB = 0.52f,
+        gradientTransformTx = 0.05f,
+        radialGlows = listOf(
+            RadialGlowSpec(
+                centerXFraction = 0.82f,
+                centerYFraction = 0.32f,
+                radiusMinDimFraction = 0.42f,
+                color = OnboardingTokens.PastelLavender,
+                peakAlpha = 0.55f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.20f,
+                centerYFraction = 0.74f,
+                radiusMinDimFraction = 0.40f,
+                color = OnboardingTokens.PastelBlushPink,
+                peakAlpha = 0.44f,
+            ),
+        ),
+        frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
-    // Step 5: Set Default (Blush pink -> soft white)
+    // Step 4: Browse without the noise (pastel ice -> blush -> rose + sky/lavender blooms)
+    threeStopPalette(
+        top = OnboardingTokens.PastelIceBlue,
+        middle = OnboardingTokens.PastelBlushPink,
+        bottom = OnboardingTokens.PastelRosePink,
+        midStop = 0.52f,
+        gradientTransformA = 0.85f,
+        gradientTransformB = 0.52f,
+        gradientTransformTx = 0.05f,
+        radialGlows = listOf(
+            RadialGlowSpec(
+                centerXFraction = 0.24f,
+                centerYFraction = 0.34f,
+                radiusMinDimFraction = 0.40f,
+                color = OnboardingTokens.PastelSkyBlue,
+                peakAlpha = 0.55f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.86f,
+                centerYFraction = 0.70f,
+                radiusMinDimFraction = 0.42f,
+                color = OnboardingTokens.PastelLavender,
+                peakAlpha = 0.46f,
+            ),
+        ),
+        frostAlpha = 0f,
+        grainStrength = 0.78f,
+    ),
+    // Step 5: Set Default (sky -> softened lavender -> softened blush -> crisp white + top blooms)
     StepBackdropPalette(
-        top = Color(0xFFEE93AC),
-        middle = Color(0xFFF7DCE8),
-        bottom = Color(0xFFFFFAFC),
-        glow = Color.White,
-        glowAlpha = 0.72f,
+        stop0 = OnboardingTokens.PastelSkyBlue,
+        stop1 = lerp(OnboardingTokens.PastelLavender, Color.White, 0.28f),
+        stop2 = lerp(OnboardingTokens.PastelBlushPink, Color.White, 0.45f),
+        stop3 = OnboardingTokens.PastelSurfaceBase,
+        stop4 = Color.White,
+        stop2Pos = 0.45f,
+        gradientTransformA = 0.15f,
+        gradientTransformB = 0.98f,
+        gradientTransformTx = 0f,
+        radialGlows = listOf(
+            RadialGlowSpec(
+                centerXFraction = 0.18f,
+                centerYFraction = 0.12f,
+                radiusMinDimFraction = 0.36f,
+                color = OnboardingTokens.PastelSkyBlue,
+                peakAlpha = 0.62f,
+            ),
+            RadialGlowSpec(
+                centerXFraction = 0.86f,
+                centerYFraction = 0.14f,
+                radiusMinDimFraction = 0.38f,
+                color = OnboardingTokens.PastelRosePink,
+                peakAlpha = 0.60f,
+            ),
+        ),
         frostAlpha = 0.04f,
         grainStrength = 0.45f,
     ),
@@ -174,14 +311,38 @@ private fun tileHash(x: Int, y: Int): Float {
     return (h ushr 8).toFloat() / 16777216f
 }
 
-private val WelcomeLavenderBloom = Color(0xFF7B6CF8)
-private val WelcomeCobaltPool = Color(0xFF0014FF)
+private data class WelcomeGrainSpeckSpec(
+    val xFraction: Float,
+    val yFraction: Float,
+    val radiusDp: Float,
+    val alphaFactor: Float,
+)
+
+private val WelcomeGrainSpeckColor = OnboardingTokens.InkOceanNavy
+private val WelcomeGrainSpecks: List<WelcomeGrainSpeckSpec> = buildList {
+    // 56 tiny dark grains scattered organically across Step 1
+    for (i in 0 until 56) {
+        val x = 0.03f + tileHash(i * 13 + 7, i * 29 + 11) * 0.94f
+        val y = 0.03f + tileHash(i * 31 + 19, i * 17 + 43) * 0.94f
+        val radius = 0.55f + tileHash(i * 41 + 3, i * 23 + 5) * 0.65f
+        val alpha = 0.28f + tileHash(i * 37 + 13, i * 19 + 29) * 0.34f
+        add(WelcomeGrainSpeckSpec(x, y, radius, alpha))
+    }
+    // 14 slightly larger dark grains for visual depth
+    for (i in 0 until 14) {
+        val seed = i + 100
+        val x = 0.04f + tileHash(seed * 17 + 5, seed * 43 + 23) * 0.92f
+        val y = 0.04f + tileHash(seed * 23 + 31, seed * 11 + 37) * 0.92f
+        val radius = 1.65f + tileHash(seed * 29 + 7, seed * 13 + 17) * 1.0f
+        val alpha = 0.45f + tileHash(seed * 19 + 41, seed * 7 + 53) * 0.30f
+        add(WelcomeGrainSpeckSpec(x, y, radius, alpha))
+    }
+}
 private val WelcomeSweepEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Full-bleed onboarding backdrop interpolating Step 1's animated mesh gradient, solid matte
- * paper-textured backdrops on Steps 2–4, and Step 5's soft blush gradient using Phase-3
- * [drawBehind] reads.
+ * Full-bleed onboarding backdrop interpolating Figma pastel gradients with radial color blooms
+ * and paper-grain texture across Steps 1–5 using Phase-3 [drawBehind] reads.
  */
 @Composable
 internal fun OnboardingBackdrop(
@@ -214,128 +375,97 @@ internal fun OnboardingBackdrop(
         }
     }
 
-    val ambientPhaseState: State<Float> = if (shouldAnimateIntro) {
-        val transition = rememberInfiniteTransition(label = "OnboardingBackdropDrift")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 10_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "OnboardingBackdropPhase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
+                if (size.width <= 0f || size.height <= 0f) return@drawBehind
                 val clamped = pageOffsetProvider().coerceIn(0f, StepPalettes.lastIndex.toFloat())
                 val baseIndex = floor(clamped).toInt().coerceIn(0, StepPalettes.lastIndex)
                 val nextIndex = (baseIndex + 1).coerceAtMost(StepPalettes.lastIndex)
                 val fraction = clamped - baseIndex
                 val welcomeWeight = (1f - clamped).coerceIn(0f, 1f)
                 val intro = step1IntroProgress.value
-                val ambientPhase = ambientPhaseState.value
 
                 val from = StepPalettes[baseIndex]
                 val to = StepPalettes[nextIndex]
-                val topColor = lerp(from.top, to.top, fraction)
-                val midColor = lerp(from.middle, to.middle, fraction)
-                val bottomColor = lerp(from.bottom, to.bottom, fraction)
-                val glowColor = lerp(from.glow, to.glow, fraction)
-                val baseGlowAlpha = from.glowAlpha + (to.glowAlpha - from.glowAlpha) * fraction
+                val stop0Color = lerp(from.stop0, to.stop0, fraction)
+                val stop1Color = lerp(from.stop1, to.stop1, fraction)
+                val stop2Color = lerp(from.stop2, to.stop2, fraction)
+                val stop3Color = lerp(from.stop3, to.stop3, fraction)
+                val stop4Color = lerp(from.stop4, to.stop4, fraction)
+                val stop2Pos = from.stop2Pos + (to.stop2Pos - from.stop2Pos) * fraction
+                val transformA =
+                    from.gradientTransformA + (to.gradientTransformA - from.gradientTransformA) * fraction
+                val transformB =
+                    from.gradientTransformB + (to.gradientTransformB - from.gradientTransformB) * fraction
+                val transformTx =
+                    from.gradientTransformTx + (to.gradientTransformTx - from.gradientTransformTx) * fraction
                 val frostAlpha = from.frostAlpha + (to.frostAlpha - from.frostAlpha) * fraction
                 val grainStrength = from.grainStrength + (to.grainStrength - from.grainStrength) * fraction
 
-                if (topColor == midColor && midColor == bottomColor) {
-                    drawRect(color = topColor)
-                } else {
+                if (stop0Color == stop2Color && stop2Color == stop4Color) {
+                    drawRect(color = stop0Color)
+                } else if (transformA == 0f && transformB == 1f && transformTx == 0f) {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0f to topColor,
-                            0.48f to midColor,
-                            1f to bottomColor,
+                            0f to stop0Color,
+                            0.25f to stop1Color,
+                            stop2Pos to stop2Color,
+                            0.62f to stop3Color,
+                            1f to stop4Color,
                         ),
                     )
+                } else {
+                    val gx = transformA / size.width
+                    val gy = transformB / size.height
+                    val lenSq = gx * gx + gy * gy
+                    if (lenSq > 0f) {
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                0f to stop0Color,
+                                0.25f to stop1Color,
+                                stop2Pos to stop2Color,
+                                0.62f to stop3Color,
+                                1f to stop4Color,
+                                start = Offset(
+                                    x = (-transformTx * gx) / lenSq,
+                                    y = (-transformTx * gy) / lenSq,
+                                ),
+                                end = Offset(
+                                    x = ((1f - transformTx) * gx) / lenSq,
+                                    y = ((1f - transformTx) * gy) / lenSq,
+                                ),
+                            ),
+                        )
+                    }
                 }
 
-                // Mid-left periwinkle-lavender light bloom for Step 1 mesh depth.
+                val fromGlowWeight = if (baseIndex == nextIndex) 1f else 1f - fraction
+                val fromIntroScale = if (baseIndex == 0) 0.55f + 0.45f * intro else 1f
+                if (fromGlowWeight > 0.005f) {
+                    from.radialGlows.forEach { spec ->
+                        drawRadialGlow(spec = spec, weight = fromGlowWeight * fromIntroScale)
+                    }
+                }
+                if (baseIndex != nextIndex && fraction > 0.005f) {
+                    to.radialGlows.forEach { spec ->
+                        drawRadialGlow(spec = spec, weight = fraction)
+                    }
+                }
+
                 if (welcomeWeight > 0.005f && intro > 0.005f) {
-                    val lavenderCenter = Offset(
-                        x = size.width * (0.22f + 0.05f * sin(ambientPhase)),
-                        y = size.height * (0.58f + 0.05f * cos(ambientPhase)),
-                    )
-                    val lavenderRadius = size.maxDimension * 0.58f
-                    val lavenderAlpha = 0.56f * intro * welcomeWeight
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                WelcomeLavenderBloom.copy(alpha = lavenderAlpha),
-                                WelcomeLavenderBloom.copy(alpha = lavenderAlpha * 0.28f),
-                                WelcomeLavenderBloom.copy(alpha = 0f),
+                    val baseAlpha = welcomeWeight * intro
+                    WelcomeGrainSpecks.forEach { speck ->
+                        drawCircle(
+                            color = WelcomeGrainSpeckColor.copy(alpha = speck.alphaFactor * baseAlpha),
+                            radius = speck.radiusDp.dp.toPx(),
+                            center = Offset(
+                                x = size.width * speck.xFraction,
+                                y = size.height * speck.yFraction,
                             ),
-                            center = lavenderCenter,
-                            radius = lavenderRadius,
-                        ),
-                        radius = lavenderRadius,
-                        center = lavenderCenter,
-                    )
-
-                    val cobaltCenter = Offset(
-                        x = size.width * (0.36f + 0.06f * cos(ambientPhase + 1.2f)),
-                        y = size.height * (0.90f + 0.04f * sin(ambientPhase)),
-                    )
-                    val cobaltRadius = size.maxDimension * 0.52f
-                    val cobaltAlpha = 0.68f * intro * welcomeWeight
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                WelcomeCobaltPool.copy(alpha = cobaltAlpha),
-                                WelcomeCobaltPool.copy(alpha = cobaltAlpha * 0.25f),
-                                WelcomeCobaltPool.copy(alpha = 0f),
-                            ),
-                            center = cobaltCenter,
-                            radius = cobaltRadius,
-                        ),
-                        radius = cobaltRadius,
-                        center = cobaltCenter,
-                    )
-                }
-
-                // Step 1 rose-pink glow sweeps up from bottom-right during intro; other steps drift gently.
-                val startGlowX = size.width * 0.90f
-                val startGlowY = size.height * 1.04f
-                val settledGlowX = size.width * (0.90f + 0.06f * cos(ambientPhase))
-                val settledGlowY = size.height * (0.40f + 0.06f * sin(ambientPhase))
-                val welcomeGlowX = startGlowX + (settledGlowX - startGlowX) * intro
-                val welcomeGlowY = startGlowY + (settledGlowY - startGlowY) * intro
-
-                val otherGlowX = size.width * (0.82f + 0.08f * cos(ambientPhase))
-                val otherGlowY = size.height * (0.34f + 0.08f * sin(ambientPhase))
-
-                val driftX = otherGlowX + (welcomeGlowX - otherGlowX) * welcomeWeight
-                val driftY = otherGlowY + (welcomeGlowY - otherGlowY) * welcomeWeight
-                val glowPeakAlpha = baseGlowAlpha + 0.14f * welcomeWeight * intro
-                val glowRadius = size.maxDimension * (0.62f + 0.08f * welcomeWeight * intro)
-
-                if (glowPeakAlpha > 0.005f) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowColor.copy(alpha = glowPeakAlpha),
-                                glowColor.copy(alpha = glowPeakAlpha * 0.30f),
-                                glowColor.copy(alpha = 0f),
-                            ),
-                            center = Offset(driftX, driftY),
-                            radius = glowRadius,
-                        ),
-                        radius = glowRadius,
-                        center = Offset(driftX, driftY),
-                    )
+                        )
+                    }
                 }
 
                 if (frostAlpha > 0.005f) {
@@ -359,10 +489,67 @@ internal fun OnboardingBackdrop(
     )
 }
 
+private fun DrawScope.drawRadialGlow(
+    spec: RadialGlowSpec,
+    weight: Float,
+) {
+    val peakAlpha = spec.peakAlpha * weight
+    if (peakAlpha <= 0.005f) return
+    val center = Offset(
+        x = size.width * spec.centerXFraction,
+        y = size.height * spec.centerYFraction,
+    )
+    val radius = size.minDimension * spec.radiusMinDimFraction
+    if (radius <= 0f) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to spec.color.copy(alpha = peakAlpha),
+            0.55f to spec.color.copy(alpha = peakAlpha * 0.35f),
+            1f to spec.color.copy(alpha = 0f),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+}
+
 @ThemePreviews
 @Composable
 private fun OnboardingBackdropPreview() {
     LoreTheme {
         OnboardingBackdrop(pageOffsetProvider = { 0f })
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingBackdropHighlightsPreview() {
+    LoreTheme {
+        OnboardingBackdrop(pageOffsetProvider = { 1f })
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingBackdropBangsPreview() {
+    LoreTheme {
+        OnboardingBackdrop(pageOffsetProvider = { 2f })
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingBackdropBlockAdsPreview() {
+    LoreTheme {
+        OnboardingBackdrop(pageOffsetProvider = { 3f })
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingBackdropSetDefaultPreview() {
+    LoreTheme {
+        OnboardingBackdrop(pageOffsetProvider = { 4f })
     }
 }

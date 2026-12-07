@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +65,7 @@ import com.common.lore.core.ui.search.FaviconLeadingIcon
 import com.common.lore.core.ui.search.SearchPillLoadingGlow
 import com.common.lore.feature.onboarding.impl.DemoBangSample
 import com.common.lore.feature.onboarding.impl.R
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.flow.StateFlow
 
 private const val DEMO_TAB_ID = "onboarding-demo-tab"
@@ -107,6 +109,8 @@ internal fun MiniLoreResultPagePreview(
             attachView = surfaceHost::attachView,
             releaseView = surfaceHost::releaseView,
             coverColor = MaterialTheme.colorScheme.surface,
+            scrollOnlyMode = true,
+            onUpdateScrollOnlyMode = surfaceHost::setScrollOnlyMode,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -145,9 +149,9 @@ internal fun MiniLoreResultPagePreview(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
                             0.18f to surfaceColor.copy(alpha = 0.86f),
-                            0.45f to Color(0xFF6B4FE0).copy(alpha = 0.92f),
-                            0.82f to Color(0xFF4B37B8).copy(alpha = 0.96f),
-                            1.0f to Color(0xFF7B44C8),
+                            0.45f to OnboardingTokens.LoadingCurtainMidTop.copy(alpha = 0.92f),
+                            0.82f to OnboardingTokens.LoadingCurtainMidBottom.copy(alpha = 0.96f),
+                            1.0f to OnboardingTokens.LoadingCurtainEdge,
                         ),
                     ),
             )
@@ -157,7 +161,9 @@ internal fun MiniLoreResultPagePreview(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = OnboardingTokens.BottomBarOverlayClearance),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             BrowserLoadingBar(

@@ -28,10 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -77,20 +73,6 @@ internal fun OnboardingScreen(
         pageCount = { OnboardingStep.entries.size },
     )
 
-    val forwardGateConnection = remember(uiState.currentStep, uiState.selectedDemoBang) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val blockForwardOnBangs = uiState.currentStep == OnboardingStep.BANGS_SHOWCASE &&
-                    uiState.selectedDemoBang == null
-                return if (blockForwardOnBangs && available.x < 0f) {
-                    Offset(x = available.x, y = 0f)
-                } else {
-                    Offset.Zero
-                }
-            }
-        }
-    }
-
     LaunchedEffect(uiState.currentStep) {
         val targetPage = uiState.currentStep.index
         if (pagerState.currentPage != targetPage) {
@@ -128,10 +110,9 @@ internal fun OnboardingScreen(
 
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = false,
             beyondViewportPageCount = if (isInspectionMode) 0 else 1,
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(forwardGateConnection),
+            modifier = Modifier.fillMaxSize(),
         ) { pageIndex ->
             when (OnboardingStep.fromIndex(pageIndex)) {
                 OnboardingStep.WELCOME -> WelcomeStepContent(

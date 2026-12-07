@@ -17,9 +17,15 @@ package com.common.lore.core.designsystem.theme
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.googlefonts.Font
 import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.common.lore.core.designsystem.R
 
 private val provider = GoogleFont.Provider(
@@ -37,9 +43,28 @@ internal val bodyFontFamily = FontFamily(
 
 internal val displayFontFamily = FontFamily(
     Font(
-        googleFont = GoogleFont("TikTok Sans"),
+        googleFont = GoogleFont("Instrument Serif"),
         fontProvider = provider,
+        weight = FontWeight.Normal,
+        style = FontStyle.Normal,
     ),
+    Font(
+        googleFont = GoogleFont("Instrument Serif"),
+        fontProvider = provider,
+        weight = FontWeight.Normal,
+        style = FontStyle.Italic,
+    ),
+)
+
+private val DisplayLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both,
+)
+
+private fun TextStyle.withDisplayMetrics(lineHeight: TextUnit): TextStyle = copy(
+    fontFamily = displayFontFamily,
+    lineHeight = lineHeight,
+    lineHeightStyle = DisplayLineHeightStyle,
 )
 
 // Default Material 3 typography values
@@ -48,12 +73,12 @@ private val baseline = Typography()
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal val LoreTypography = Typography(
-    displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
-    displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
-    displaySmall = baseline.displaySmall.copy(fontFamily = displayFontFamily),
-    headlineLarge = baseline.headlineLarge.copy(fontFamily = displayFontFamily),
-    headlineMedium = baseline.headlineMedium.copy(fontFamily = displayFontFamily),
-    headlineSmall = baseline.headlineSmall.copy(fontFamily = displayFontFamily),
+    displayLarge = baseline.displayLarge.withDisplayMetrics(lineHeight = 58.sp),
+    displayMedium = baseline.displayMedium.withDisplayMetrics(lineHeight = 46.sp),
+    displaySmall = baseline.displaySmall.withDisplayMetrics(lineHeight = 38.sp),
+    headlineLarge = baseline.headlineLarge.withDisplayMetrics(lineHeight = 35.sp),
+    headlineMedium = baseline.headlineMedium.withDisplayMetrics(lineHeight = 31.sp),
+    headlineSmall = baseline.headlineSmall.withDisplayMetrics(lineHeight = 27.sp),
     titleLarge = baseline.titleLarge.copy(fontFamily = bodyFontFamily),
     titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
     titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
@@ -63,12 +88,12 @@ internal val LoreTypography = Typography(
     labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
     labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
     labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
-    displayLargeEmphasized = baseline.displayLargeEmphasized.copy(fontFamily = displayFontFamily),
-    displayMediumEmphasized = baseline.displayMediumEmphasized.copy(fontFamily = displayFontFamily),
-    displaySmallEmphasized = baseline.displaySmallEmphasized.copy(fontFamily = displayFontFamily),
-    headlineLargeEmphasized = baseline.headlineLargeEmphasized.copy(fontFamily = displayFontFamily),
-    headlineMediumEmphasized = baseline.headlineMediumEmphasized.copy(fontFamily = displayFontFamily),
-    headlineSmallEmphasized = baseline.headlineSmallEmphasized.copy(fontFamily = displayFontFamily),
+    displayLargeEmphasized = baseline.displayLargeEmphasized.withDisplayMetrics(lineHeight = 58.sp),
+    displayMediumEmphasized = baseline.displayMediumEmphasized.withDisplayMetrics(lineHeight = 46.sp),
+    displaySmallEmphasized = baseline.displaySmallEmphasized.withDisplayMetrics(lineHeight = 38.sp),
+    headlineLargeEmphasized = baseline.headlineLargeEmphasized.withDisplayMetrics(lineHeight = 35.sp),
+    headlineMediumEmphasized = baseline.headlineMediumEmphasized.withDisplayMetrics(lineHeight = 31.sp),
+    headlineSmallEmphasized = baseline.headlineSmallEmphasized.withDisplayMetrics(lineHeight = 27.sp),
     titleLargeEmphasized = baseline.titleLargeEmphasized.copy(fontFamily = bodyFontFamily),
     titleMediumEmphasized = baseline.titleMediumEmphasized.copy(fontFamily = bodyFontFamily),
     titleSmallEmphasized = baseline.titleSmallEmphasized.copy(fontFamily = bodyFontFamily),

@@ -54,8 +54,8 @@ import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.AppIconVariant
+import com.common.lore.core.ui.adaptiveIconPainterResource
 import com.common.lore.feature.settings.impl.R
-import com.common.lore.feature.settings.impl.adaptiveIconPainterResource
 import com.common.lore.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.lore.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.lore.feature.settings.impl.labelRes

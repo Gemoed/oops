@@ -56,6 +56,8 @@ interface BrowserSurfaceHost {
     fun setDynamicToolbarMaxHeightPx(view: View, heightPx: Int) = Unit
 
     fun setVerticalClippingPx(view: View, clippingPx: Int) = Unit
+
+    fun setScrollOnlyMode(view: View, scrollOnly: Boolean) = Unit
 }
 
 /**

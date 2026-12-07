@@ -113,4 +113,35 @@ class GeckoTouchScrollPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `scroll-only touch slop rejects taps and activates on vertical or horizontal drag`() {
+        assertFalse(
+            ScrollOnlyTouchPolicy.hasCrossedTouchSlop(
+                downX = 100f,
+                downY = 200f,
+                currentX = 104f,
+                currentY = 205f,
+                touchSlopPx = 24,
+            ),
+        )
+        assertTrue(
+            ScrollOnlyTouchPolicy.hasCrossedTouchSlop(
+                downX = 100f,
+                downY = 200f,
+                currentX = 100f,
+                currentY = 224f,
+                touchSlopPx = 24,
+            ),
+        )
+        assertTrue(
+            ScrollOnlyTouchPolicy.hasCrossedTouchSlop(
+                downX = 100f,
+                downY = 200f,
+                currentX = 124f,
+                currentY = 200f,
+                touchSlopPx = 24,
+            ),
+        )
+    }
 }

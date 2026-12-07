@@ -19,18 +19,26 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,33 +55,29 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.common.lore.core.designsystem.component.LoreForegroundEmblem
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.onboarding.impl.R
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
+import com.common.lore.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.delay
 
 private val WelcomeIntroEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private val WelcomeEmblemTopOffset = 56.dp
-private val WelcomeEmblemSize = 80.dp
-private const val WELCOME_EMBLEM_START_SCALE = 2.45f
+private const val WELCOME_EMBLEM_START_SCALE = 2.0f
 private val WelcomeHeadlineStartBlur = 20.dp
 private val WelcomeHeadlineStartOffset = 12.dp
 private val WelcomeButtonStartOffset = 16.dp
@@ -82,9 +86,10 @@ private val WelcomeButtonStartOffset = 16.dp
  * Step 1 (`WELCOME`): Standalone welcome screen without the shared bottom bar.
  *
  * Choreographs the two-stage entrance:
- * 1. Lore emblem scales down from center to top-center while the centered
- *    `displayMediumEmphasized` headline sharpens out of blur in the lower section.
- * 2. The Material 3 Expressive medium `"Let's go"` button with trailing arrow fades and lifts in.
+ * 1. The current foreground logo scales down from center to top-center while the centered
+ *    `displayMediumEmphasized` headline sharpens out of blur in the middle of the screen.
+ * 2. The Material 3 Expressive medium `"Let's go"` button fades and lifts in at the bottom
+ *    with content-aware width.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -147,89 +152,164 @@ internal fun WelcomeStepContent(
     var containerHeightPx by remember { mutableFloatStateOf(0f) }
     val buttonHeight = ButtonDefaults.MediumContainerHeight
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 28.dp)
+            .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
             .onSizeChanged { size ->
                 containerHeightPx = size.height.toFloat()
             },
     ) {
-        LoreForegroundEmblem(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = WelcomeEmblemTopOffset)
-                .size(WelcomeEmblemSize)
-                .semantics { contentDescription = emblemDesc }
-                .graphicsLayer {
-                    val progress = introProgress.value
-                    val scale = lerp(WELCOME_EMBLEM_START_SCALE, 1f, progress)
-                    val restingCenterY = WelcomeEmblemTopOffset.toPx() + WelcomeEmblemSize.toPx() * 0.5f
-                    val startTranslationY = if (containerHeightPx > 0f) {
-                        (containerHeightPx * 0.5f) - restingCenterY
-                    } else {
-                        0f
-                    }
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = startTranslationY * (1f - progress)
-                },
-        )
+        if (maxHeight >= OnboardingTokens.CompactHeightBreakpoint) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = OnboardingTokens.WelcomeEmblemTopOffset)
+                    .size(
+                        width = OnboardingTokens.WelcomeEmblemLayoutWidth,
+                        height = OnboardingTokens.WelcomeEmblemLayoutHeight,
+                    )
+                    .graphicsLayer {
+                        val progress = introProgress.value
+                        val scale = lerp(WELCOME_EMBLEM_START_SCALE, 1f, progress)
+                        val restingCenterY =
+                            OnboardingTokens.WelcomeEmblemTopOffset.toPx() +
+                                OnboardingTokens.WelcomeEmblemLayoutHeight.toPx() * 0.5f
+                        val startTranslationY = if (containerHeightPx > 0f) {
+                            (containerHeightPx * 0.5f) - restingCenterY
+                        } else {
+                            0f
+                        }
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = startTranslationY * (1f - progress)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(LoreIcons.LauncherForeground),
+                    contentDescription = emblemDesc,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.requiredSize(OnboardingTokens.WelcomeEmblemCanvasSize),
+                )
+            }
 
-        Text(
-            text = headline,
-            style = MaterialTheme.typography.displayMediumEmphasized,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    val progress = introProgress.value
-                    val blurPx = WelcomeHeadlineStartBlur.toPx() * (1f - progress)
-                    val scale = lerp(1.06f, 1f, progress)
-                    alpha = lerp(0.30f, 1f, progress)
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = WelcomeHeadlineStartOffset.toPx() * (1f - progress)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.5f) {
-                        renderEffect = BlurEffect(blurPx, blurPx, TileMode.Decal)
-                    } else {
-                        renderEffect = null
-                    }
-                },
-        )
-
-        Button(
-            onClick = {
-                if (buttonProgress.value > 0.25f) {
-                    onPrimaryAction()
-                }
-            },
-            shapes = ButtonDefaults.shapesFor(buttonHeight),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp)
-                .heightIn(min = buttonHeight)
-                .graphicsLayer {
-                    val progress = buttonProgress.value
-                    val scale = lerp(0.95f, 1f, progress)
-                    alpha = progress
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = WelcomeButtonStartOffset.toPx() * (1f - progress)
-                },
-            contentPadding = ButtonDefaults.contentPaddingFor(
-                buttonHeight = buttonHeight,
-                hasEndIcon = false,
-            ),
-        ) {
             Text(
-                text = stringResource(R.string.feature_onboarding_impl_lets_go),
-                style = ButtonDefaults.textStyleFor(buttonHeight),
+                text = headline,
+                style = MaterialTheme.typography.displayMediumEmphasized,
+                color = OnboardingTokens.InkOceanNavy,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        val progress = introProgress.value
+                        val blurPx = WelcomeHeadlineStartBlur.toPx() * (1f - progress)
+                        val scale = lerp(1.06f, 1f, progress)
+                        alpha = lerp(0.30f, 1f, progress)
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = WelcomeHeadlineStartOffset.toPx() * (1f - progress)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.5f) {
+                            renderEffect = BlurEffect(blurPx, blurPx, TileMode.Decal)
+                        } else {
+                            renderEffect = null
+                        }
+                    },
             )
+
+            Button(
+                onClick = {
+                    if (buttonProgress.value > 0.25f) {
+                        onPrimaryAction()
+                    }
+                },
+                shapes = ButtonDefaults.shapesFor(buttonHeight),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnboardingTokens.ActionCobalt,
+                    contentColor = Color.White,
+                    disabledContainerColor = OnboardingTokens.ActionCobalt.copy(alpha = 0.38f),
+                    disabledContentColor = Color.White.copy(alpha = 0.72f),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = OnboardingTokens.WelcomeButtonBottomPadding)
+                    .heightIn(min = buttonHeight)
+                    .graphicsLayer {
+                        val progress = buttonProgress.value
+                        val scale = lerp(0.95f, 1f, progress)
+                        alpha = progress
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = WelcomeButtonStartOffset.toPx() * (1f - progress)
+                    },
+                contentPadding = ButtonDefaults.contentPaddingFor(
+                    buttonHeight = buttonHeight,
+                    hasEndIcon = false,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.feature_onboarding_impl_lets_go),
+                    style = ButtonDefaults.textStyleFor(buttonHeight),
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = OnboardingTokens.WelcomeCompactSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(
+                    OnboardingTokens.WelcomeCompactSpacing,
+                    Alignment.CenterVertically,
+                ),
+            ) {
+                Box(
+                    modifier = Modifier.size(
+                        width = OnboardingTokens.WelcomeEmblemLayoutWidth,
+                        height = OnboardingTokens.WelcomeEmblemLayoutHeight,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(LoreIcons.LauncherForeground),
+                        contentDescription = emblemDesc,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.requiredSize(OnboardingTokens.WelcomeEmblemCanvasSize),
+                    )
+                }
+
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displayMediumEmphasized,
+                    color = OnboardingTokens.InkOceanNavy,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Button(
+                    onClick = onPrimaryAction,
+                    shapes = ButtonDefaults.shapesFor(buttonHeight),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OnboardingTokens.ActionCobalt,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.heightIn(min = buttonHeight),
+                    contentPadding = ButtonDefaults.contentPaddingFor(
+                        buttonHeight = buttonHeight,
+                        hasEndIcon = false,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.feature_onboarding_impl_lets_go),
+                        style = ButtonDefaults.textStyleFor(buttonHeight),
+                    )
+                }
+            }
         }
     }
 }

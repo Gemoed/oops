@@ -50,6 +50,8 @@ fun BrowserSurface(
     onUpdateDynamicToolbarMaxHeight: (View, Int) -> Unit = { _, _ -> },
     verticalClippingPx: Int = 0,
     onUpdateVerticalClipping: (View, Int) -> Unit = { _, _ -> },
+    scrollOnlyMode: Boolean = false,
+    onUpdateScrollOnlyMode: (View, Boolean) -> Unit = { _, _ -> },
 ) {
     var lastAttachedTabId by remember { mutableStateOf<String?>(null) }
     var lastPaintedFirstFrame by remember { mutableStateOf(hasPaintedFirstFrame) }
@@ -57,6 +59,7 @@ fun BrowserSurface(
     var lastCornerRadiusPx by remember { mutableStateOf(cornerRadiusPx) }
     var lastDynamicToolbarMaxHeightPx by remember { mutableStateOf(dynamicToolbarMaxHeightPx) }
     var lastVerticalClippingPx by remember { mutableStateOf(verticalClippingPx) }
+    var lastScrollOnlyMode by remember { mutableStateOf(scrollOnlyMode) }
 
     AndroidView(
         modifier = modifier,
@@ -72,9 +75,11 @@ fun BrowserSurface(
                 lastCornerRadiusPx = cornerRadiusPx
                 lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
                 lastVerticalClippingPx = verticalClippingPx
+                lastScrollOnlyMode = scrollOnlyMode
                 onUpdateCornerRadiusPx(this, cornerRadiusPx)
                 onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
                 onUpdateVerticalClipping(this, verticalClippingPx)
+                onUpdateScrollOnlyMode(this, scrollOnlyMode)
                 attachView(this, selectedTabId)
             }
         },
@@ -94,6 +99,10 @@ fun BrowserSurface(
             if (lastVerticalClippingPx != verticalClippingPx) {
                 lastVerticalClippingPx = verticalClippingPx
                 onUpdateVerticalClipping(view, verticalClippingPx)
+            }
+            if (lastScrollOnlyMode != scrollOnlyMode) {
+                lastScrollOnlyMode = scrollOnlyMode
+                onUpdateScrollOnlyMode(view, scrollOnlyMode)
             }
             if (selectedTabId != lastAttachedTabId || lastPaintedFirstFrame != hasPaintedFirstFrame) {
                 if (selectedTabId != lastAttachedTabId && !hasPaintedFirstFrame) {

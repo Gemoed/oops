@@ -54,9 +54,15 @@ internal fun OnboardingPhoneFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val outerShape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp)
-    val innerShape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
-    val hardwareButtonColor = Color.White.copy(alpha = 0.88f)
+    val outerShape = RoundedCornerShape(
+        topStart = OnboardingTokens.PhoneFrameOuterCorner,
+        topEnd = OnboardingTokens.PhoneFrameOuterCorner,
+    )
+    val innerShape = RoundedCornerShape(
+        topStart = OnboardingTokens.PhoneFrameInnerCorner,
+        topEnd = OnboardingTokens.PhoneFrameInnerCorner,
+    )
+    val hardwareButtonColor = OnboardingTokens.PhoneFrameHardwareButtonColor
 
     Box(modifier = modifier.fillMaxWidth()) {
         // Left-side volume buttons (~35% height)
@@ -95,12 +101,16 @@ internal fun OnboardingPhoneFrame(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 3.dp)
-                .border(width = 1.dp, color = Color.White.copy(alpha = 0.95f), shape = outerShape),
+                .border(width = 1.dp, color = OnboardingTokens.PhoneFrameBezelBorderColor, shape = outerShape),
         ) {
             if (statusBarBackgroundColor == Color.Transparent) {
                 Box(
                     modifier = Modifier
-                        .padding(start = 10.dp, end = 10.dp, top = 10.dp)
+                        .padding(
+                            start = OnboardingTokens.PhoneFrameBezelPadding,
+                            end = OnboardingTokens.PhoneFrameBezelPadding,
+                            top = OnboardingTokens.PhoneFrameBezelPadding,
+                        )
                         .clip(innerShape),
                 ) {
                     Box(
@@ -116,7 +126,11 @@ internal fun OnboardingPhoneFrame(
             } else {
                 Column(
                     modifier = Modifier
-                        .padding(start = 10.dp, end = 10.dp, top = 10.dp)
+                        .padding(
+                            start = OnboardingTokens.PhoneFrameBezelPadding,
+                            end = OnboardingTokens.PhoneFrameBezelPadding,
+                            top = OnboardingTokens.PhoneFrameBezelPadding,
+                        )
                         .clip(innerShape)
                         .background(statusBarBackgroundColor),
                 ) {
@@ -142,7 +156,7 @@ private fun MiniDeviceStatusBar(
     backgroundColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val fg = if (lightContent) Color.White else Color(0xFF151824)
+    val fg = if (lightContent) Color.White else OnboardingTokens.PhoneFrameDarkInk
     Row(
         modifier = modifier
             .fillMaxWidth()
