@@ -29,7 +29,6 @@ import com.common.lore.core.model.browser.SitePermissionEntry
 import com.common.lore.core.model.browser.SitePermissionScope
 import com.common.lore.core.model.browser.SitePermissionState
 import com.common.lore.core.model.browser.SiteSecurityInfo
-import com.common.lore.core.model.browser.TabTranslationState
 import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.CookieBannerMode
@@ -70,8 +69,6 @@ interface BrowserController {
     val activeNavigationState: StateFlow<ActiveTabNavigationState>
     val activeSiteSecurityState: StateFlow<SiteSecurityInfo?>
         get() = EmptySiteSecurityStateFlow
-    val activeTranslationState: StateFlow<TabTranslationState>
-        get() = EmptyTranslationStateFlow
     val contextMenuRequest: StateFlow<ContextMenuTarget?>
         get() = EmptyContextMenuFlow
 
@@ -183,15 +180,8 @@ interface BrowserController {
     fun dismissContextMenu() = Unit
     fun startDownloadFromUrl(url: String, fileName: String? = null, isPrivate: Boolean) = Unit
 
-    // On-device page translations
-    fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
-    fun translateActivePage(fromLanguage: String, toLanguage: String) = Unit
-    fun restoreActivePageOriginal() = Unit
-    fun setNeverTranslateActiveSite(neverTranslate: Boolean) = Unit
-
     private companion object {
         val EmptySiteSecurityStateFlow = MutableStateFlow<SiteSecurityInfo?>(null)
-        val EmptyTranslationStateFlow = MutableStateFlow(TabTranslationState())
         val EmptyContextMenuFlow = MutableStateFlow<ContextMenuTarget?>(null)
     }
 }

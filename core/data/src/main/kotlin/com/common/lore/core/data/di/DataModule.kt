@@ -16,23 +16,18 @@
 package com.common.lore.core.data.di
 
 import com.common.lore.core.data.browser.BrowserBrowsingDataCleanupPort
-import com.common.lore.core.data.browser.BrowserTranslationsPort
 import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
-import com.common.lore.core.data.browser.GeckoBrowserTranslationsPort
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.downloads.DownloadRepository
 import com.common.lore.core.data.downloads.DownloadRepositoryImpl
 import com.common.lore.core.data.downloads.DownloadTransferPort
-import com.common.lore.core.data.extensions.ExtensionUpdateScheduler
 import com.common.lore.core.data.platform.AndroidDefaultBrowserStatusChecker
 import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.AndroidClipboardRepository
 import com.common.lore.core.data.repository.BangRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
-import com.common.lore.core.data.repository.DefaultExtensionRepository
-import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.NetworkSearchSuggestionsRepository
 import com.common.lore.core.data.repository.OfflineFirstBangRepository
@@ -105,19 +100,6 @@ abstract class DataModule {
     internal abstract fun bindsBrowsingDataCleanupPort(
         browsingDataCleanupPort: BrowserBrowsingDataCleanupPort,
     ): BrowsingDataCleanupPort
-
-    @Binds
-    internal abstract fun bindsBrowserTranslationsPort(
-        browserTranslationsPort: GeckoBrowserTranslationsPort,
-    ): BrowserTranslationsPort
-
-    @Binds
-    internal abstract fun bindsExtensionRepository(
-        extensionRepository: DefaultExtensionRepository,
-    ): ExtensionRepository
-
-    @BindsOptionalOf
-    internal abstract fun optionalExtensionUpdateScheduler(): ExtensionUpdateScheduler
 
     @Binds
     internal abstract fun bindsDownloadRepository(

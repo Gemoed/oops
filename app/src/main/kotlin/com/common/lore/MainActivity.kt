@@ -146,6 +146,11 @@ class MainActivity : ComponentActivity() {
                     pendingExternalUrl = pendingExternalUrl,
                     onConsumePendingExternalUrl = viewModel::consumePendingExternalUrl,
                     onOpenPendingExternalUrl = { url -> openExternalUrlInNewTab(url) },
+                    onOpenUrlInNewTab = { url ->
+                        val tabsSnapshot = browserController.tabsState.value
+                        val isPrivate = tabsSnapshot.tabs.firstOrNull { it.id == tabsSnapshot.selectedTabId }?.isPrivate ?: false
+                        browserController.openNewTab(url = url, select = true, isPrivate = isPrivate)
+                    },
                 )
             }
         }

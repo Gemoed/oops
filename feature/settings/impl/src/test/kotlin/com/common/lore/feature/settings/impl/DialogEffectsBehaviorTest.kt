@@ -23,14 +23,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.feature.settings.impl.components.AddSearchEngineDialog
-import com.common.lore.feature.settings.impl.connections.DohSettingsScreen
-import com.common.lore.feature.settings.impl.connections.SecureConnectionsSlice
-import com.common.lore.feature.settings.impl.developer.DeveloperOptionsScreen
-import com.common.lore.feature.settings.impl.developer.DeveloperOptionsSlice
 import com.common.lore.feature.settings.impl.search.CustomSearchUrlError
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -82,77 +77,5 @@ class DialogEffectsBehaviorTest {
         composeTestRule.waitForIdle()
         assertThat(firstCallbackCount).isEqualTo(0)
         assertThat(secondCallbackCount).isEqualTo(2)
-    }
-
-    @Test
-    fun customDohProviderDialog_reinitializesWhenInitialUrlChanges() {
-        val context = RuntimeEnvironment.getApplication()
-        var slice by mutableStateOf(
-            SecureConnectionsSlice(dohCustomProviderUrl = "https://dns.example.one/dns-query"),
-        )
-
-        composeTestRule.setContent {
-            LoreTheme {
-                DohSettingsScreen(
-                    slice = slice,
-                    onNavigateBack = {},
-                    onSelectProtectionLevel = {},
-                    onSelectProvider = { _, _ -> },
-                )
-            }
-        }
-
-        val customLabel = context.getString(R.string.feature_settings_impl_doh_provider_custom)
-        composeTestRule.onNodeWithText(customLabel).performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNode(hasSetTextAction()).assertTextContains("https://dns.example.one/dns-query")
-
-        slice = slice.copy(dohCustomProviderUrl = "https://dns.example.two/dns-query")
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNode(hasSetTextAction()).assertTextContains("https://dns.example.two/dns-query")
-    }
-
-    @Test
-    fun customCollectionDialog_reinitializesWhenInitialParamsChange() {
-        val context = RuntimeEnvironment.getApplication()
-        var slice by mutableStateOf(
-            DeveloperOptionsSlice(
-                developerOptionsEnabled = true,
-                customAmoUser = "user_one",
-                customAmoCollection = "collection_one",
-            ),
-        )
-
-        composeTestRule.setContent {
-            LoreTheme {
-                DeveloperOptionsScreen(
-                    slice = slice,
-                    onNavigateBack = {},
-                    onToggleDeveloperOptions = {},
-                    onPickExtensionPackage = {},
-                    onSaveCustomCollection = { _, _ -> },
-                )
-            }
-        }
-
-        val collectionRowTitle = context.getString(R.string.feature_settings_impl_custom_amo_collection)
-        composeTestRule.onNodeWithText(collectionRowTitle).performClick()
-        composeTestRule.waitForIdle()
-
-        val textFields = composeTestRule.onAllNodes(hasSetTextAction())
-        textFields[0].assertTextContains("user_one")
-        textFields[1].assertTextContains("collection_one")
-
-        slice = slice.copy(
-            customAmoUser = "user_two",
-            customAmoCollection = "collection_two",
-        )
-        composeTestRule.waitForIdle()
-
-        val updatedTextFields = composeTestRule.onAllNodes(hasSetTextAction())
-        updatedTextFields[0].assertTextContains("user_two")
-        updatedTextFields[1].assertTextContains("collection_two")
     }
 }

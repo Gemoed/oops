@@ -43,7 +43,6 @@ import com.common.lore.feature.settings.impl.labelRes
 internal fun AppearanceSettingsRoute(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onNavigateToAppIcon: () -> Unit = {},
     viewModel: AppearanceSettingsViewModel = hiltViewModel(),
 ) {
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,7 +52,6 @@ internal fun AppearanceSettingsRoute(
         onNavigateBack = onNavigateBack,
         onSelectDarkThemeConfig = viewModel::onSelectDarkThemeConfig,
         onToggleDynamicColor = viewModel::onToggleDynamicColor,
-        onNavigateToAppIcon = onNavigateToAppIcon,
         onTogglePullToRefresh = viewModel::onTogglePullToRefresh,
         onToggleScrollToHideToolbar = viewModel::onToggleScrollToHideToolbar,
         onToggleSwipeAddressBarToSwitchTabs = viewModel::onToggleSwipeAddressBarToSwitchTabs,
@@ -68,7 +66,6 @@ internal fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onSelectDarkThemeConfig: (DarkThemeConfig) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
-    onNavigateToAppIcon: () -> Unit = {},
     onTogglePullToRefresh: (Boolean) -> Unit = {},
     onToggleScrollToHideToolbar: (Boolean) -> Unit = {},
     onToggleSwipeAddressBarToSwitchTabs: (Boolean) -> Unit = {},
@@ -136,18 +133,6 @@ internal fun AppearanceSettingsScreen(
                         Text(text = stringResource(R.string.feature_settings_impl_dynamic_color))
                     }
                 }
-            }
-
-            SegmentedListItem(
-                onClick = onNavigateToAppIcon,
-                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                colors = itemColors,
-                contentPadding = SettingsSegmentedContentPadding,
-                supportingContent = {
-                    Text(text = stringResource(slice.appIcon.labelRes()))
-                },
-            ) {
-                Text(text = stringResource(R.string.feature_settings_impl_app_icon))
             }
 
             SettingsSectionGroup(

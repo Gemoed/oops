@@ -46,12 +46,10 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.feature.settings.api.AboutSettingsNavKey
 import com.common.lore.feature.settings.api.AddressBarSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
-import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
 import com.common.lore.feature.settings.api.PrivacySettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.lore.feature.settings.api.TabsAndLinksSettingsNavKey
-import com.common.lore.feature.settings.api.WebsitesSettingsNavKey
 import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.SettingsBadgeSeeds
 import com.common.lore.feature.settings.impl.components.SettingsIconBadge
@@ -106,13 +104,6 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
         navKey = SecureConnectionsSettingsNavKey,
     ),
     RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_websites_title,
-        subtitleRes = R.string.feature_settings_impl_root_websites_subtitle,
-        iconRes = LoreIcons.GlobeFilled,
-        seedColor = SettingsBadgeSeeds.Websites,
-        navKey = WebsitesSettingsNavKey,
-    ),
-    RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_tabs_title,
         subtitleRes = R.string.feature_settings_impl_root_tabs_subtitle,
         iconRes = LoreIcons.BrowserTabsFilled,
@@ -122,13 +113,6 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
 )
 
 private val UTILITY_SETTINGS_DESTINATIONS = listOf(
-    RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_advanced_title,
-        subtitleRes = R.string.feature_settings_impl_root_advanced_subtitle,
-        iconRes = LoreIcons.CodeFilled,
-        seedColor = SettingsBadgeSeeds.Advanced,
-        navKey = DeveloperOptionsSettingsNavKey,
-    ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_help_and_settings,
         subtitleRes = R.string.feature_settings_impl_help_and_settings_subtitle,

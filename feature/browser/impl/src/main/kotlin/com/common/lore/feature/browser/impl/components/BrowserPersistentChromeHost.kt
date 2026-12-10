@@ -36,14 +36,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.BrowserViewModel
+import com.common.lore.feature.browser.impl.ExternalAppLinkHandler
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
-import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuSheet
+import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuAction
+import com.common.lore.feature.browser.impl.components.contextmenu.WebContextMenuPopup
+import com.common.lore.feature.browser.impl.components.contextmenu.resolvedDisplayLink
 import com.common.lore.feature.browser.impl.components.security.SiteSecuritySheet
-import com.common.lore.feature.browser.impl.components.translate.TranslatePageSheet
-import com.common.lore.feature.browser.impl.components.voice.InlineVoiceSearchErrorOverlay
-import com.common.lore.feature.browser.impl.components.voice.rememberInlineVoiceSearchController
 import kotlinx.coroutines.launch
 
 /**
@@ -64,9 +64,6 @@ fun BrowserPersistentChromeHost(
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    onOpenExtensions: () -> Unit = {},
-    onOpenInstalledExtension: (String) -> Unit = {},
-    onOpenExtensionDetails: (String) -> Unit = {},
     onOpenUrlInNewTab: (String) -> Unit = {},
     onShowSnackbar: suspend (String) -> Unit = {},
     isColdLaunchSearchGlowActive: Boolean = false,
@@ -78,26 +75,18 @@ fun BrowserPersistentChromeHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
-    val copiedCleanUrlMessage = stringResource(R.string.feature_browser_impl_copied_clean_link)
-    val copiedImageLocationMessage = stringResource(R.string.feature_browser_impl_copied_image_location)
+    val copiedImageMessage = stringResource(R.string.feature_browser_impl_copied_image)
+    val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
     val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
     val siteSecurityInfo by viewModel.siteSecurityCoordinator.activeSiteSecurityState.collectAsStateWithLifecycle()
     val isSiteSecurityOpen by viewModel.siteSecurityCoordinator.isSheetOpen.collectAsStateWithLifecycle()
     val sitePermissions by viewModel.siteSecurityCoordinator.sitePermissions.collectAsStateWithLifecycle()
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
-    val translationState by viewModel.translationCoordinator.activeTranslationState.collectAsStateWithLifecycle()
-    val isTranslateSheetOpen by viewModel.translationCoordinator.isSheetOpen.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
     var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
     val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
-    val voiceController = rememberInlineVoiceSearchController(
-        onRecognizedQuery = { query ->
-            onDismissTabSwitcherIfOpen()
-            viewModel.onSubmitVoiceQuery(query)
-        },
-    )
     DisposableEffect(commitCoordinator, onSearchCommitActiveChanged) {
         onDispose {
             onSearchCommitActiveChanged(false)
@@ -162,16 +151,6 @@ fun BrowserPersistentChromeHost(
             progressStateFlow = viewModel.activeProgressState,
             activeSheetOriginProvider = { activeSheetOrigin },
             sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
-            voiceStatus = voiceController.status,
-            voiceRmsLevelFlow = voiceController.rmsLevelFlow,
-            voiceHasPartialTranscript = voiceController.hasPartialTranscript,
-            onStopVoiceSearch = voiceController.stopVoiceSearch,
-            onCancelVoiceSearch = voiceController.cancelVoiceSearch,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
-
-        InlineVoiceSearchErrorOverlay(
-            controller = voiceController,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -180,7 +159,6 @@ fun BrowserPersistentChromeHost(
             progressStateFlow = viewModel.activeProgressState,
             commitCoordinator = commitCoordinator,
             isTwoButtonMode = isTabSwitcherOpen || !activeState.hasOpenTabs,
-            onVoiceSearchClick = voiceController.startVoiceSearch,
             onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
             onSheetMorphStateChanged = { origin, progress ->
                 if (activeSheetOrigin != origin) {
@@ -263,7 +241,6 @@ fun BrowserPersistentChromeHost(
             },
             siteSecurityInfo = siteSecurityInfo,
             onOpenSiteSecurity = viewModel.siteSecurityCoordinator::openSheet,
-            onOpenTranslatePage = viewModel.translationCoordinator::openSheet,
             onOpenDownloads = {
                 viewModel.onDismissPageOptions()
                 onOpenDownloads()
@@ -271,32 +248,6 @@ fun BrowserPersistentChromeHost(
             onZoomIn = viewModel::onZoomIn,
             onZoomOut = viewModel::onZoomOut,
             onResetZoom = viewModel::onResetZoom,
-            extensionsStateFlow = viewModel.pageOptionsExtensionsState,
-            onEnsureExtensionCatalogLoaded = viewModel::onEnsureExtensionCatalogLoaded,
-            onTriggerExtensionAction = { extId, isPageAction ->
-                viewModel.onDismissPageOptions()
-                viewModel.onTriggerExtensionAction(extId, isPageAction)
-            },
-            onOpenInstalledExtension = { extId ->
-                viewModel.onDismissPageOptions()
-                onOpenInstalledExtension(extId)
-            },
-            onOpenExtensionDetails = { extId ->
-                viewModel.onDismissPageOptions()
-                onOpenExtensionDetails(extId)
-            },
-            onQuickInstallExtension = { ext ->
-                viewModel.onDismissPageOptions()
-                viewModel.onQuickInstallExtension(ext)
-            },
-            onOpenManageExtensions = {
-                viewModel.onDismissPageOptions()
-                onOpenExtensions()
-            },
-            onOpenDiscoverExtensions = { url ->
-                viewModel.onDismissPageOptions()
-                onOpenUrlInNewTab(url)
-            },
         )
 
         if (isSiteSecurityOpen && siteSecurityInfo != null) {
@@ -316,39 +267,72 @@ fun BrowserPersistentChromeHost(
         }
 
         contextMenuTarget?.let { target ->
-            WebContextMenuSheet(
+            val canOpenInExternalApp = remember(target.requestId, target.linkUrl, target.srcUrl) {
+                val candidate = target.resolvedDisplayLink()
+                candidate.isNotBlank() && ExternalAppLinkHandler.resolveTargetAppLabel(context, candidate) != null
+            }
+            WebContextMenuPopup(
                 target = target,
+                canOpenInExternalApp = canOpenInExternalApp,
                 onDismiss = viewModel.contextMenuCoordinator::dismiss,
-                onOpenInNewTab = { url -> viewModel.contextMenuCoordinator.openInNewTab(url, isPrivate = false) },
-                onOpenInPrivateTab = { url -> viewModel.contextMenuCoordinator.openInNewTab(url, isPrivate = true) },
-                onCopyLink = { url ->
-                    viewModel.contextMenuCoordinator.copyRawUrl(url)
-                    scope.launch { onShowSnackbar(copiedUrlMessage) }
-                },
-                onCopyCleanLink = { url ->
-                    viewModel.contextMenuCoordinator.copyCleanUrl(url)
-                    scope.launch { onShowSnackbar(copiedCleanUrlMessage) }
-                },
-                onShareLink = { url ->
-                    viewModel.contextMenuCoordinator.dismiss()
-                    sharePageLink(context, target.linkText ?: target.titleOrAlt.orEmpty(), url)
-                },
-                onDownloadUrl = { url -> viewModel.contextMenuCoordinator.downloadUrl(url, target.isPrivate) },
-                onCopyImageLocation = { url ->
-                    viewModel.contextMenuCoordinator.copyRawUrl(url)
-                    scope.launch { onShowSnackbar(copiedImageLocationMessage) }
-                },
-            )
-        }
+                onAction = { action ->
+                    when (action) {
+                        is WebContextMenuAction.OpenInNewTab ->
+                            viewModel.contextMenuCoordinator.openInNewTab(action.url, isPrivate = false)
 
-        if (isTranslateSheetOpen) {
-            TranslatePageSheet(
-                state = translationState,
-                isPrivate = activeState.session.isPrivate,
-                onDismiss = viewModel.translationCoordinator::dismissSheet,
-                onTranslate = viewModel.translationCoordinator::translate,
-                onRestoreOriginal = viewModel.translationCoordinator::restoreOriginal,
-                onToggleNeverTranslateSite = viewModel.translationCoordinator::setNeverTranslateSite,
+                        is WebContextMenuAction.OpenInPrivateTab ->
+                            viewModel.contextMenuCoordinator.openInNewTab(action.url, isPrivate = true)
+
+                        is WebContextMenuAction.CopyLink -> {
+                            viewModel.contextMenuCoordinator.copyCleanUrl(action.url)
+                            scope.launch { onShowSnackbar(copiedUrlMessage) }
+                        }
+
+                        is WebContextMenuAction.ShareLink -> {
+                            viewModel.contextMenuCoordinator.dismiss()
+                            sharePageLink(context, target.linkText ?: target.titleOrAlt.orEmpty(), action.url)
+                        }
+
+                        is WebContextMenuAction.ShareImage -> {
+                            viewModel.contextMenuCoordinator.dismiss()
+                            sharePageLink(context, target.titleOrAlt.orEmpty(), action.imageUrl)
+                        }
+
+                        is WebContextMenuAction.OpenImageInNewTab ->
+                            viewModel.contextMenuCoordinator.openInNewTab(action.imageUrl, isPrivate = target.isPrivate)
+
+                        is WebContextMenuAction.CopyImage -> {
+                            viewModel.contextMenuCoordinator.copyRawUrl(action.imageUrl, label = "Image URL")
+                            scope.launch { onShowSnackbar(copiedImageMessage) }
+                        }
+
+                        is WebContextMenuAction.SaveImage ->
+                            viewModel.contextMenuCoordinator.downloadUrl(action.imageUrl, target.isPrivate)
+
+                        is WebContextMenuAction.SaveFileToDevice ->
+                            viewModel.contextMenuCoordinator.downloadUrl(action.mediaUrl, target.isPrivate)
+
+                        is WebContextMenuAction.AddToContact -> {
+                            viewModel.contextMenuCoordinator.dismiss()
+                            addEmailToContact(context, action.email)
+                        }
+
+                        is WebContextMenuAction.ShareEmailAddress -> {
+                            viewModel.contextMenuCoordinator.dismiss()
+                            sharePageLink(context, title = "", url = action.email)
+                        }
+
+                        is WebContextMenuAction.CopyEmailAddress -> {
+                            viewModel.contextMenuCoordinator.copyRawUrl(action.email, label = "Email")
+                            scope.launch { onShowSnackbar(copiedEmailMessage) }
+                        }
+
+                        is WebContextMenuAction.OpenInExternalApp -> {
+                            viewModel.contextMenuCoordinator.dismiss()
+                            ExternalAppLinkHandler.launchExternalApp(context, action.url)
+                        }
+                    }
+                },
             )
         }
     }

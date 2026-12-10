@@ -24,20 +24,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.common.lore.core.common.url.LoreUrlUtils
-import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.BangShortcut
-import com.common.lore.core.model.data.Extension
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class PageOptionsSnapshot(
@@ -87,24 +84,14 @@ internal fun SearchCommitOverlayLayer(
     onOpenSettings: () -> Unit,
     siteSecurityInfo: SiteSecurityInfo? = null,
     onOpenSiteSecurity: () -> Unit = {},
-    onOpenTranslatePage: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
     isTwoButtonMode: Boolean = !activeState.hasOpenTabs,
-    onVoiceSearchClick: (() -> Unit)? = null,
     onCommitTransitionStarted: () -> Unit = {},
     onSheetMorphStateChanged: (FloatingSheetAnchorOrigin?, Float) -> Unit = { _, _ -> },
     scrimColor: Color = LoreFloatingSheetScrimColor,
-    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
-    onEnsureExtensionCatalogLoaded: () -> Unit = {},
-    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
-    onOpenInstalledExtension: (String) -> Unit = {},
-    onOpenExtensionDetails: (String) -> Unit = {},
-    onQuickInstallExtension: (Extension) -> Unit = {},
-    onOpenManageExtensions: () -> Unit = {},
-    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
@@ -192,13 +179,6 @@ internal fun SearchCommitOverlayLayer(
             onOpenClipboardLink = onOpenClipboardLink,
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
-            onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
-                {
-                    searchExitState.markInternalDismiss()
-                    onDismissSearchSheet()
-                    callback()
-                }
-            },
             scrimColor = scrimColor,
             startExpanded = startExpanded,
             anchorOrigin = searchOpeningOrigin,
@@ -252,7 +232,6 @@ internal fun SearchCommitOverlayLayer(
             onOpenSettings = onOpenSettings,
             siteSecurityInfo = siteSecurityInfo,
             onOpenSiteSecurity = onOpenSiteSecurity,
-            onOpenTranslatePage = onOpenTranslatePage,
             onOpenDownloads = onOpenDownloads,
             onZoomIn = onZoomIn,
             onZoomOut = onZoomOut,
@@ -270,13 +249,6 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             onTogglePrivateMode = onToggleSearchPrivateMode,
-            onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
-                {
-                    pageOptionsExitState.markInternalDismiss()
-                    onDismissPageOptions()
-                    callback()
-                }
-            },
             anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
             originDisplayHost = snapshot.originDisplayHost,
             originFaviconUrl = snapshot.originFaviconUrl,
@@ -300,14 +272,6 @@ internal fun SearchCommitOverlayLayer(
             onMorphStateChanged = { origin, progress ->
                 onSheetMorphStateChanged(origin, progress)
             },
-            extensionsStateFlow = extensionsStateFlow,
-            onEnsureExtensionCatalogLoaded = onEnsureExtensionCatalogLoaded,
-            onTriggerExtensionAction = onTriggerExtensionAction,
-            onOpenInstalledExtension = onOpenInstalledExtension,
-            onOpenExtensionDetails = onOpenExtensionDetails,
-            onQuickInstallExtension = onQuickInstallExtension,
-            onOpenManageExtensions = onOpenManageExtensions,
-            onOpenDiscoverExtensions = onOpenDiscoverExtensions,
         )
     }
 }

@@ -17,6 +17,7 @@
 <resources>
     <string name="feature_onboarding_impl_emblem_cd">Lore browser logo</string>
     <string name="feature_onboarding_impl_lets_go">Start browsing</string>
+    <string name="feature_onboarding_impl_highlights_cta">Let\'s go</string>
     <string name="feature_onboarding_impl_next">Continue</string>
     <string name="feature_onboarding_impl_skip">Not now</string>
     <string name="feature_onboarding_impl_set_default">Set default</string>
@@ -34,9 +35,11 @@
     <string name="feature_onboarding_impl_highlight_privacy_title">Stop trackers</string>
     <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers get cut off as you browse</string>
     <string name="feature_onboarding_impl_highlight_bangs_title">Skip ahead with !bangs</string>
-    <string name="feature_onboarding_impl_highlight_bangs_desc">Type a !bang to search a site or ask an AI tool</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Search any site or AI with a !bang</string>
     <string name="feature_onboarding_impl_highlight_navigate_title">Swipe to go back</string>
     <string name="feature_onboarding_impl_highlight_navigate_desc">No hunting for a back button</string>
+    <string name="feature_onboarding_impl_highlight_archive_title">Auto-archive old tabs</string>
+    <string name="feature_onboarding_impl_highlight_archive_desc">Stale tabs get tidied away automatically</string>
     <string name="feature_onboarding_impl_highlight_extensions_title">Bring your own extensions</string>
     <string name="feature_onboarding_impl_highlight_extensions_desc">Change how sites look and behave</string>
 

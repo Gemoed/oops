@@ -64,7 +64,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.lerp as lerpColor
 
-private const val DOT_COUNT = 4
+private const val DOT_COUNT = 3
 
 private fun resolveStepColor(
     colors: List<Color>,
@@ -134,14 +134,9 @@ internal fun OnboardingBottomBar(
 
     val ctaText = stringResource(
         when (currentStep) {
-            OnboardingStep.WELCOME,
-            OnboardingStep.HIGHLIGHTS,
-            -> R.string.feature_onboarding_impl_lets_go
-
-            OnboardingStep.BANGS_SHOWCASE,
-            OnboardingStep.BLOCK_ADS,
-            -> R.string.feature_onboarding_impl_next
-
+            OnboardingStep.WELCOME -> R.string.feature_onboarding_impl_lets_go
+            OnboardingStep.HIGHLIGHTS -> R.string.feature_onboarding_impl_highlights_cta
+            OnboardingStep.BLOCK_ADS -> R.string.feature_onboarding_impl_next
             OnboardingStep.SET_DEFAULT -> R.string.feature_onboarding_impl_set_default
         },
     )
@@ -356,7 +351,7 @@ private fun OnboardingBottomBarStep2Preview() {
 private fun OnboardingBottomBarStep3Preview() {
     LoreTheme {
         OnboardingBottomBar(
-            currentStep = OnboardingStep.BANGS_SHOWCASE,
+            currentStep = OnboardingStep.BLOCK_ADS,
             isPrimaryCtaEnabled = true,
             pageOffsetProvider = { 2f },
             onPrimaryAction = {},
@@ -370,23 +365,9 @@ private fun OnboardingBottomBarStep3Preview() {
 private fun OnboardingBottomBarStep4Preview() {
     LoreTheme {
         OnboardingBottomBar(
-            currentStep = OnboardingStep.BLOCK_ADS,
-            isPrimaryCtaEnabled = true,
-            pageOffsetProvider = { 3f },
-            onPrimaryAction = {},
-            onSkip = {},
-        )
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun OnboardingBottomBarStep5Preview() {
-    LoreTheme {
-        OnboardingBottomBar(
             currentStep = OnboardingStep.SET_DEFAULT,
             isPrimaryCtaEnabled = true,
-            pageOffsetProvider = { 4f },
+            pageOffsetProvider = { 3f },
             onPrimaryAction = {},
             onSkip = {},
         )

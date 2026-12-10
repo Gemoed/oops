@@ -18,7 +18,6 @@ package com.common.lore.core.browser.internal
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.ContextElementType
 import com.common.lore.core.model.browser.ContextMenuTarget
-import com.common.lore.core.model.data.ExtensionInstallMethod
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -36,7 +35,6 @@ internal class LoreContentDelegate(
     private val interactionQueue: InteractionQueue,
     private val downloadHandoffHandler: DownloadHandoffHandler,
     private val userMessages: MutableSharedFlow<String>,
-    private val onInstallExtensionUri: (url: String, method: ExtensionInstallMethod) -> Unit,
     private val onReopenSession: (tabId: String, crashedSession: GeckoSession, lastUrl: String) -> Unit,
 ) : GeckoSession.ContentDelegate {
 
@@ -96,10 +94,11 @@ internal class LoreContentDelegate(
         screenY: Int,
         element: GeckoSession.ContentDelegate.ContextElement,
     ) {
-        val linkUrl = element.linkUri?.takeIf { it.isNotBlank() }
+        val rawLinkUrl = element.linkUri?.takeIf { it.isNotBlank() }
         val srcUrl = element.srcUri?.takeIf { it.isNotBlank() }
-        if (linkUrl == null && srcUrl == null) return
+        if (rawLinkUrl == null && srcUrl == null) return
 
+        val candidateUri = rawLinkUrl ?: srcUrl
         val elementType = when {
             element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO && srcUrl != null ->
                 ContextElementType.VIDEO
@@ -107,15 +106,34 @@ internal class LoreContentDelegate(
             element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO && srcUrl != null ->
                 ContextElementType.AUDIO
 
-            element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE && linkUrl != null && srcUrl != null ->
+            element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE && rawLinkUrl != null && srcUrl != null ->
                 ContextElementType.LINKED_IMAGE
 
             element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE && srcUrl != null ->
                 ContextElementType.IMAGE
 
-            linkUrl != null -> ContextElementType.LINK_ONLY
+            candidateUri != null && candidateUri.startsWith("mailto:", ignoreCase = true) ->
+                ContextElementType.EMAIL
+
+            candidateUri != null && (
+                candidateUri.startsWith("tel:", ignoreCase = true) ||
+                    candidateUri.startsWith("geo:", ignoreCase = true)
+                ) -> return
+
+            candidateUri != null -> ContextElementType.LINK_ONLY
 
             else -> return
+        }
+        val linkUrl = when (elementType) {
+            ContextElementType.EMAIL,
+            ContextElementType.LINK_ONLY,
+            ContextElementType.LINKED_IMAGE,
+            -> candidateUri
+
+            ContextElementType.IMAGE,
+            ContextElementType.VIDEO,
+            ContextElementType.AUDIO,
+            -> rawLinkUrl
         }
         val titleOrAlt = (element.title ?: element.altText)
             ?.take(MAX_CONTEXT_TEXT_LENGTH)
@@ -133,6 +151,8 @@ internal class LoreContentDelegate(
             linkText = linkText,
             srcUrl = srcUrl,
             titleOrAlt = titleOrAlt,
+            screenX = screenX,
+            screenY = screenY,
         )
         controller.onContextMenuRequested(target)
     }
@@ -140,11 +160,6 @@ internal class LoreContentDelegate(
     override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
         val rawContentType = response.headerIgnoreCase("Content-Type")?.trim()
         val mimeType = DownloadUtils.sanitizeMimeType(rawContentType)
-        if (isXpiPackageResponse(response.uri, mimeType)) {
-            appScope.launch { downloadHandoffHandler.discardDownload(response) }
-            onInstallExtensionUri(response.uri, ExtensionInstallMethod.MANAGER)
-            return
-        }
         val contentLength = response.headerIgnoreCase("Content-Length")?.trim()?.toLongOrNull()
         val contentDisposition = response.headerIgnoreCase("Content-Disposition")?.trim()
         val fileName = DownloadUtils.extractFileNameFromUrl(
@@ -200,12 +215,6 @@ internal class LoreContentDelegate(
     }
 
     private fun WebResponse.headerIgnoreCase(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
-
-    private fun isXpiPackageResponse(uri: String, mimeType: String?): Boolean {
-        if (mimeType.equals("application/x-xpinstall", ignoreCase = true)) return true
-        val path = runCatching { URI(uri).path }.getOrNull()?.lowercase().orEmpty()
-        return path.endsWith(".xpi")
-    }
 
     private companion object {
         const val ABOUT_BLANK = "about:blank"

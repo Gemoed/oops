@@ -204,9 +204,6 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                             privateMode = userData.cookieBannerModePrivate,
                         )
                     }
-                    if (prev == null || prev.translationOfferPopupEnabled != userData.translationOfferPopupEnabled) {
-                        browserController.setTranslationOfferPopupEnabled(userData.translationOfferPopupEnabled)
-                    }
                     previous = userData
                 }
             }

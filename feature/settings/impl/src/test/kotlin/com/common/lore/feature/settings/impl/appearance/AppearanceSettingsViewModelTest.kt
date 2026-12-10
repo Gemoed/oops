@@ -18,7 +18,6 @@ package com.common.lore.feature.settings.impl.appearance
 import android.content.Intent
 import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.test.repository.TestUserDataRepository
-import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.first
@@ -35,7 +34,7 @@ class AppearanceSettingsViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `theme, dynamic color, app icon, and gesture preferences persist`() = runTest {
+    fun `theme, dynamic color, and gesture preferences persist`() = runTest {
         val repository = TestUserDataRepository()
         val checker = object : DefaultBrowserStatusChecker {
             override fun isDefaultBrowser(): Boolean = false
@@ -45,14 +44,12 @@ class AppearanceSettingsViewModelTest {
         val viewModel = AppearanceSettingsViewModel(
             userDataRepository = repository,
             defaultBrowserChecker = checker,
-            appIconManager = null,
         )
 
         assertTrue(viewModel.uiState.value.supportsDynamicColor)
 
         viewModel.onSelectDarkThemeConfig(DarkThemeConfig.DARK)
         viewModel.onToggleDynamicColor(true)
-        viewModel.onSelectAppIcon(AppIconVariant.DARK)
         viewModel.onTogglePullToRefresh(false)
         viewModel.onToggleScrollToHideToolbar(false)
         viewModel.onToggleSwipeAddressBarToSwitchTabs(false)
@@ -60,7 +57,6 @@ class AppearanceSettingsViewModelTest {
         val updated = repository.userData.first()
         assertEquals(DarkThemeConfig.DARK, updated.darkThemeConfig)
         assertTrue(updated.useDynamicColor)
-        assertEquals(AppIconVariant.DARK, updated.appIcon)
         assertFalse(updated.pullToRefreshEnabled)
         assertFalse(updated.scrollToHideToolbarEnabled)
         assertFalse(updated.swipeAddressBarToSwitchTabsEnabled)

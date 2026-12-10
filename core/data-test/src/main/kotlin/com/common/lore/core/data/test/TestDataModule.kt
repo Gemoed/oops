@@ -15,7 +15,6 @@
  */
 package com.common.lore.core.data.test
 
-import com.common.lore.core.data.browser.BrowserTranslationsPort
 import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.di.DataModule
@@ -24,19 +23,16 @@ import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.BangRepository
 import com.common.lore.core.data.repository.BookmarkRepository
 import com.common.lore.core.data.repository.ClipboardRepository
-import com.common.lore.core.data.repository.ExtensionRepository
 import com.common.lore.core.data.repository.HistoryRepository
 import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.SearchSuggestionsRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.core.data.test.browser.TestBrowserTranslationsPort
 import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.lore.core.data.test.browser.TestTabSessionSynchronizer
 import com.common.lore.core.data.test.platform.FakeDefaultBrowserStatusChecker
 import com.common.lore.core.data.test.repository.FakeBangRepository
 import com.common.lore.core.data.test.repository.FakeDownloadRepository
-import com.common.lore.core.data.test.repository.FakeExtensionRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.data.test.repository.TestClipboardRepository
 import com.common.lore.core.data.test.repository.TestHistoryRepository
@@ -106,16 +102,6 @@ internal interface TestDataModule {
     fun bindsBrowsingDataCleanupPort(
         browsingDataCleanupPort: TestBrowsingDataCleanupPort,
     ): BrowsingDataCleanupPort
-
-    @Binds
-    fun bindsBrowserTranslationsPort(
-        browserTranslationsPort: TestBrowserTranslationsPort,
-    ): BrowserTranslationsPort
-
-    @Binds
-    fun bindsExtensionRepository(
-        extensionRepository: FakeExtensionRepository,
-    ): ExtensionRepository
 
     @Binds
     fun bindsDownloadRepository(

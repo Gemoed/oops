@@ -29,17 +29,12 @@ import com.common.lore.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
 import com.common.lore.core.domain.ResolveNavigationInputUseCase
 import com.common.lore.core.domain.SearchEngineCatalog
-import com.common.lore.core.domain.extensions.InstallExtensionUseCase
-import com.common.lore.core.domain.extensions.ObserveExtensionsOverviewUseCase
-import com.common.lore.core.domain.extensions.ObservePageOptionsExtensionsUseCase
-import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserExternalUriEvent
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangCatalogSnapshot
 import com.common.lore.core.model.data.BangShortcut
-import com.common.lore.core.model.data.Extension
 import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,9 +65,6 @@ class BrowserViewModel private constructor(
     private val recentSearchRepository: RecentSearchRepository,
     userDataRepository: UserDataRepository,
     private val clipboardRepository: ClipboardRepository?,
-    private val observePageOptionsExtensions: ObservePageOptionsExtensionsUseCase?,
-    private val observeExtensionsOverview: ObserveExtensionsOverviewUseCase?,
-    private val installExtensionUseCase: InstallExtensionUseCase?,
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     private val bangRepository: BangRepository?,
     @Suppress("UNUSED_PARAMETER") diMarker: Boolean,
@@ -89,9 +81,6 @@ class BrowserViewModel private constructor(
         recentSearchRepository: RecentSearchRepository,
         userDataRepository: UserDataRepository,
         clipboardRepository: ClipboardRepository,
-        observePageOptionsExtensions: ObservePageOptionsExtensionsUseCase,
-        observeExtensionsOverview: ObserveExtensionsOverviewUseCase,
-        installExtensionUseCase: InstallExtensionUseCase,
         cleanLinkUrlUseCase: CleanLinkUrlUseCase,
         bangRepository: BangRepository,
     ) : this(
@@ -104,9 +93,6 @@ class BrowserViewModel private constructor(
         recentSearchRepository = recentSearchRepository,
         userDataRepository = userDataRepository,
         clipboardRepository = clipboardRepository,
-        observePageOptionsExtensions = observePageOptionsExtensions,
-        observeExtensionsOverview = observeExtensionsOverview,
-        installExtensionUseCase = installExtensionUseCase,
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         bangRepository = bangRepository,
         diMarker = true,
@@ -132,9 +118,6 @@ class BrowserViewModel private constructor(
         recentSearchRepository = recentSearchRepository,
         userDataRepository = userDataRepository,
         clipboardRepository = null,
-        observePageOptionsExtensions = null,
-        observeExtensionsOverview = null,
-        installExtensionUseCase = null,
         cleanLinkUrlUseCase = CleanLinkUrlUseCase(),
         bangRepository = bangRepository,
         diMarker = false,
@@ -160,35 +143,6 @@ class BrowserViewModel private constructor(
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         scope = viewModelScope,
     )
-    internal val translationCoordinator = TranslationActionCoordinator(
-        controller = controller,
-        onDismissPageOptions = { isPageOptionsOpen.value = false },
-    )
-
-    val pageOptionsExtensionsState: StateFlow<PageOptionsExtensionsState> = (
-        observePageOptionsExtensions?.invoke(
-            controller.activeNavigationState.map { it.isPrivate }.distinctUntilChanged(),
-        ) ?: kotlinx.coroutines.flow.flowOf(PageOptionsExtensionsState())
-        ).stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = PageOptionsExtensionsState(),
-    )
-
-    fun onTriggerExtensionAction(extensionId: String, isPageAction: Boolean) {
-        observePageOptionsExtensions?.triggerAction(extensionId, isPageAction)
-    }
-
-    fun onQuickInstallExtension(extension: Extension) {
-        installExtensionUseCase?.fromCatalog(extension)
-    }
-
-    fun onEnsureExtensionCatalogLoaded() {
-        val overview = observeExtensionsOverview ?: return
-        viewModelScope.launch {
-            overview.refreshCatalog(allowCache = true)
-        }
-    }
 
     private val isCurrentPageBookmarkedFlow = controller.activeNavigationState
         .map { it.url }
@@ -379,35 +333,6 @@ class BrowserViewModel private constructor(
                 recentSearchRepository.recordSearch(
                     query = searchQuery,
                     isPrivate = draft.isPrivate,
-                    searchEngineId = engineId,
-                    faviconUrl = engineFaviconUrl,
-                )
-            }
-        }
-    }
-
-    fun onSubmitVoiceQuery(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return
-        val (resolvedUrl, searchQuery) = resolveSearchSubmissionUrl(
-            rawInput = trimmed,
-            userData = latestUserData,
-            resolveNavigationInput = resolveNavigationInput,
-            activeBang = null,
-            bangCatalog = effectiveBangCatalog(),
-        ) ?: return
-        val isPrivate = controller.activeNavigationState.value.isPrivate
-        controller.openUrlInActiveOrNewTab(resolvedUrl)
-        if (searchQuery != null) {
-            val engineId = latestUserData.searchEngineId
-            val engineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
-                searchEngineId = engineId,
-                customSearchUrl = latestUserData.customSearchEngineUrl,
-            )
-            viewModelScope.launch {
-                recentSearchRepository.recordSearch(
-                    query = searchQuery,
-                    isPrivate = isPrivate,
                     searchEngineId = engineId,
                     faviconUrl = engineFaviconUrl,
                 )

@@ -51,14 +51,12 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
-import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.BangShortcut
-import com.common.lore.core.model.data.Extension
 import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
@@ -102,7 +100,6 @@ internal fun PageOptionsBottomSheet(
     modifier: Modifier = Modifier,
     siteSecurityInfo: SiteSecurityInfo? = null,
     onOpenSiteSecurity: () -> Unit = {},
-    onOpenTranslatePage: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
@@ -120,7 +117,6 @@ internal fun PageOptionsBottomSheet(
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
     onTogglePrivateMode: () -> Unit = {},
-    onVoiceSearchClick: (() -> Unit)? = null,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
     originDisplayHost: String? = null,
     originFaviconUrl: String? = null,
@@ -130,14 +126,6 @@ internal fun PageOptionsBottomSheet(
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
     onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
-    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = kotlinx.coroutines.flow.MutableStateFlow(PageOptionsExtensionsState()),
-    onEnsureExtensionCatalogLoaded: () -> Unit = {},
-    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
-    onOpenInstalledExtension: (String) -> Unit = {},
-    onOpenExtensionDetails: (String) -> Unit = {},
-    onQuickInstallExtension: (Extension) -> Unit = {},
-    onOpenManageExtensions: () -> Unit = {},
-    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
@@ -260,13 +248,6 @@ internal fun PageOptionsBottomSheet(
                 focusRequester = focusRequester,
                 onClearQuery = inputController::clear,
                 onTogglePrivateMode = onTogglePrivateMode,
-                onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
-                    {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        callback()
-                    }
-                },
                 onSubmit = {
                     val raw = inputController.textFieldState.text.toString()
                     if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
@@ -381,16 +362,7 @@ internal fun PageOptionsBottomSheet(
                     onToggleDesktopMode = onToggleDesktopMode,
                     siteSecurityInfo = siteSecurityInfo,
                     onOpenSiteSecurity = onOpenSiteSecurity,
-                    onOpenTranslatePage = onOpenTranslatePage,
                     onOpenDownloads = onOpenDownloads,
-                    extensionsStateFlow = extensionsStateFlow,
-                    onEnsureExtensionCatalogLoaded = onEnsureExtensionCatalogLoaded,
-                    onTriggerExtensionAction = onTriggerExtensionAction,
-                    onOpenInstalledExtension = onOpenInstalledExtension,
-                    onOpenExtensionDetails = onOpenExtensionDetails,
-                    onQuickInstallExtension = onQuickInstallExtension,
-                    onOpenManageExtensions = onOpenManageExtensions,
-                    onOpenDiscoverExtensions = onOpenDiscoverExtensions,
                 )
             }
         }

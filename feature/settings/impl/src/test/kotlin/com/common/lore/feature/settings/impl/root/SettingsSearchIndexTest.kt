@@ -15,7 +15,7 @@
  */
 package com.common.lore.feature.settings.impl.root
 
-import com.common.lore.feature.settings.api.SitePermissionDetailNavKey
+import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.impl.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -135,26 +135,19 @@ class SettingsSearchIndexTest {
     fun partialAndMultiTokenQueriesMatchCaseInsensitivelyAndGroupBySection() {
         val context = SettingsAvailabilityContext(supportsDynamicColor = true)
 
-        val micState = SettingsSearchIndex.search("  MiC ", context, resolver)
-        assertThat(micState).isInstanceOf(SettingsSearchUiState.Results::class.java)
-        val micItems = (micState as SettingsSearchUiState.Results).groups.flatMap { it.items }
-        assertThat(micItems.map { it.id }).contains("websites.permission.microphone")
-        val micEntry = micItems.first { it.id == "websites.permission.microphone" }
-        assertThat(micEntry.action)
-            .isEqualTo(SettingsSearchAction.Navigate(SitePermissionDetailNavKey("MICROPHONE")))
+        val httpsState = SettingsSearchIndex.search("  HtTpS ", context, resolver)
+        assertThat(httpsState).isInstanceOf(SettingsSearchUiState.Results::class.java)
+        val httpsItems = (httpsState as SettingsSearchUiState.Results).groups.flatMap { it.items }
+        assertThat(httpsItems.map { it.id }).contains("connections.https_only")
+        val httpsEntry = httpsItems.first { it.id == "connections.https_only" }
+        assertThat(httpsEntry.action)
+            .isEqualTo(SettingsSearchAction.Navigate(HttpsOnlySettingsNavKey))
 
-        val siteSeState = SettingsSearchIndex.search("site se", context, resolver)
-        assertThat(siteSeState).isInstanceOf(SettingsSearchUiState.Results::class.java)
-        val siteGroups = (siteSeState as SettingsSearchUiState.Results).groups
-        assertThat(siteGroups.map { it.section }).contains(SettingsRootSection.WEBSITES)
-        val websitesGroup = siteGroups.first { it.section == SettingsRootSection.WEBSITES }
-        assertThat(websitesGroup.items.size).isAtLeast(8)
-
-        val dohState = SettingsSearchIndex.search("doh", context, resolver)
-        assertThat(dohState).isInstanceOf(SettingsSearchUiState.Results::class.java)
-        val dohGroups = (dohState as SettingsSearchUiState.Results).groups
-        assertThat(dohGroups.first().section).isEqualTo(SettingsRootSection.SECURE_CONNECTIONS)
-        assertThat(dohGroups.first().items.map { it.id }).contains("connections.doh")
+        val gpcState = SettingsSearchIndex.search("global privacy", context, resolver)
+        assertThat(gpcState).isInstanceOf(SettingsSearchUiState.Results::class.java)
+        val gpcGroups = (gpcState as SettingsSearchUiState.Results).groups
+        assertThat(gpcGroups.first().section).isEqualTo(SettingsRootSection.PRIVACY)
+        assertThat(gpcGroups.first().items.map { it.id }).contains("privacy.gpc")
     }
 
     @Test
@@ -194,7 +187,7 @@ class SettingsSearchIndexTest {
         val lookupsDuringPrepare = lookupCount
         assertThat(lookupsDuringPrepare).isGreaterThan(0)
 
-        val queries = listOf("  MiC ", "site se", "doh", "dynamic", "zzzz", "")
+        val queries = listOf("  HtTpS ", "global privacy", "dynamic", "zzzz", "")
         queries.forEach { query ->
             val result = SettingsSearchIndex.search(query, prepared)
             if (query.isBlank()) {
@@ -211,8 +204,8 @@ class SettingsSearchIndexTest {
     @Test
     fun preparedIndexRespectsUpdatedLocalizedStrings() {
         val localizedResolver: (Int) -> String = { resId ->
-            if (resId == R.string.feature_settings_impl_doh) {
-                "DNS sobre HTTPS"
+            if (resId == R.string.feature_settings_impl_https_only_mode) {
+                "Modo solo HTTPS"
             } else {
                 testStrings[resId].orEmpty()
             }
@@ -222,9 +215,9 @@ class SettingsSearchIndexTest {
             resolveString = localizedResolver,
         )
 
-        val result = SettingsSearchIndex.search("sobre", prepared)
+        val result = SettingsSearchIndex.search("solo", prepared)
         assertThat(result).isInstanceOf(SettingsSearchUiState.Results::class.java)
         val ids = (result as SettingsSearchUiState.Results).groups.flatMap { it.items }.map { it.id }
-        assertThat(ids).containsExactly("connections.doh")
+        assertThat(ids).containsExactly("connections.https_only")
     }
 }

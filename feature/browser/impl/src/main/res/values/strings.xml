@@ -145,13 +145,22 @@
     <string name="feature_browser_impl_context_open_private_tab">Open link in private tab</string>
     <string name="feature_browser_impl_context_copy_link">Copy link</string>
     <string name="feature_browser_impl_context_copy_clean_link">Copy clean link</string>
-    <string name="feature_browser_impl_context_share_link">Share link</string>
     <string name="feature_browser_impl_context_download_link">Download link</string>
+    <string name="feature_browser_impl_context_share_link">Share link</string>
+    <string name="feature_browser_impl_context_share_image">Share image</string>
     <string name="feature_browser_impl_context_open_image">Open image in new tab</string>
+    <string name="feature_browser_impl_context_copy_image">Copy image</string>
     <string name="feature_browser_impl_context_save_image">Save image</string>
+    <string name="feature_browser_impl_context_save_file_to_device">Save file to device</string>
     <string name="feature_browser_impl_context_copy_image_location">Copy image location</string>
+    <string name="feature_browser_impl_context_add_to_contact">Add to contact</string>
+    <string name="feature_browser_impl_context_share_email_address">Share email address</string>
+    <string name="feature_browser_impl_context_copy_email_address">Copy email address</string>
+    <string name="feature_browser_impl_context_open_external_app">Open link in external app</string>
     <string name="feature_browser_impl_copied_clean_link">Clean link copied</string>
     <string name="feature_browser_impl_copied_image_location">Image link copied</string>
+    <string name="feature_browser_impl_copied_image">Image link copied</string>
+    <string name="feature_browser_impl_copied_email_address">Email address copied to clipboard</string>
 
     <!-- Downloads Shortcut & Translation -->
     <string name="feature_browser_impl_menu_downloads">Downloads</string>

@@ -55,7 +55,6 @@ import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
@@ -86,11 +85,6 @@ internal fun PersistentBrowserBottomChrome(
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
-    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
-    voiceRmsLevelFlow: StateFlow<Float>? = null,
-    voiceHasPartialTranscript: Boolean = false,
-    onStopVoiceSearch: () -> Unit = {},
-    onCancelVoiceSearch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val isTwoButtonMode = state.isTwoButtonMode
@@ -200,11 +194,6 @@ internal fun PersistentBrowserBottomChrome(
                 } else {
                     onSwipeToAdjacentTab
                 },
-                voiceStatus = voiceStatus,
-                voiceRmsLevelFlow = voiceRmsLevelFlow,
-                voiceHasPartialTranscript = voiceHasPartialTranscript,
-                onStopVoiceSearch = onStopVoiceSearch,
-                onCancelVoiceSearch = onCancelVoiceSearch,
                 modifier = Modifier.padding(bottom = navBottomPadding),
             )
         }

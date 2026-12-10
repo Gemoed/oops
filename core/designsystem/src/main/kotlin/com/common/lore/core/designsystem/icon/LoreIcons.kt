@@ -24,6 +24,9 @@ import com.common.lore.core.designsystem.R
  */
 object LoreIcons {
     @DrawableRes
+    val AddImage = R.drawable.core_designsystem_ic_add_image
+
+    @DrawableRes
     val Anonymous = R.drawable.core_designsystem_ic_anonymous
 
     @DrawableRes
@@ -60,6 +63,9 @@ object LoreIcons {
     val BroomFilled = R.drawable.core_designsystem_ic_broom_filled
 
     @DrawableRes
+    val BroomSparkle = R.drawable.core_designsystem_ic_broom_sparkle
+
+    @DrawableRes
     val BroomSparkleFilled = R.drawable.core_designsystem_ic_broom_sparkle_filled
 
     @DrawableRes
@@ -67,6 +73,9 @@ object LoreIcons {
 
     @DrawableRes
     val ChainLink = R.drawable.core_designsystem_ic_chain_link
+
+    @DrawableRes
+    val ChainLink3 = R.drawable.core_designsystem_ic_chain_link_3
 
     @DrawableRes
     val CheckCircleFilled = R.drawable.core_designsystem_ic_check_circle_filled
@@ -126,7 +135,13 @@ object LoreIcons {
     val DatabaseFilled = R.drawable.core_designsystem_ic_database_filled
 
     @DrawableRes
+    val Download = R.drawable.core_designsystem_ic_download
+
+    @DrawableRes
     val DownloadFilled = R.drawable.core_designsystem_ic_download_filled
+
+    @DrawableRes
+    val Email = R.drawable.core_designsystem_ic_email
 
     @DrawableRes
     val EmailFilled = R.drawable.core_designsystem_ic_email_filled
@@ -157,6 +172,9 @@ object LoreIcons {
 
     @DrawableRes
     val HourglassFilled = R.drawable.core_designsystem_ic_hourglass_filled
+
+    @DrawableRes
+    val Images = R.drawable.core_designsystem_ic_images
 
     @DrawableRes
     val ImagesFilled = R.drawable.core_designsystem_ic_images_filled
@@ -300,6 +318,12 @@ object LoreIcons {
     val SquareArrowTopRight = R.drawable.core_designsystem_ic_square_arrow_top_right
 
     @DrawableRes
+    val SquareArrowTopRight2 = R.drawable.core_designsystem_ic_square_arrow_top_right_2
+
+    @DrawableRes
+    val SquareBehindSquare = R.drawable.core_designsystem_ic_square_behind_square
+
+    @DrawableRes
     val Star = R.drawable.core_designsystem_ic_star
 
     @DrawableRes
@@ -319,6 +343,9 @@ object LoreIcons {
 
     @DrawableRes
     val Unlocked = R.drawable.core_designsystem_ic_unlocked
+
+    @DrawableRes
+    val UserAdd = R.drawable.core_designsystem_ic_user_add
 
     @DrawableRes
     val VideoClipFilled = R.drawable.core_designsystem_ic_video_clip_filled

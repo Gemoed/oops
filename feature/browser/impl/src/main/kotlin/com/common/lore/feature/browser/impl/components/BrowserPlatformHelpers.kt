@@ -18,6 +18,7 @@ package com.common.lore.feature.browser.impl.components
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.provider.ContactsContract
 import android.webkit.MimeTypeMap
 
 internal fun sharePageLink(context: Context, title: String, url: String) {
@@ -34,6 +35,17 @@ internal fun sharePageLink(context: Context, title: String, url: String) {
         }
     }
     runCatching { context.startActivity(chooser) }
+}
+
+internal fun addEmailToContact(context: Context, email: String) {
+    val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+        type = ContactsContract.Contacts.CONTENT_TYPE
+        putExtra(ContactsContract.Intents.Insert.EMAIL, email)
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    runCatching { context.startActivity(intent) }
 }
 
 internal fun normalizeAcceptMimeTypes(rawTypes: List<String>): Array<String> {

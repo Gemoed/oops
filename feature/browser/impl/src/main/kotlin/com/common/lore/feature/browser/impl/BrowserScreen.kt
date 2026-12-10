@@ -62,9 +62,6 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.rememberSearchCommitTransitionCoordinator
 import com.common.lore.feature.browser.impl.components.sharePageLink
-import com.common.lore.feature.browser.impl.components.voice.InlineVoiceSearchErrorOverlay
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
-import com.common.lore.feature.browser.impl.components.voice.rememberInlineVoiceSearchController
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,7 +114,6 @@ internal fun BrowserRoute(
         onClearSearchQuery = viewModel::onClearSearchQuery,
         onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
         onSubmitSearchInput = viewModel::onSubmitSearchInput,
-        onSubmitVoiceQuery = viewModel::onSubmitVoiceQuery,
         onOpenHistoryItemFromSheet = viewModel::onOpenHistoryItemFromSheet,
         onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
         onOpenBookmarkFromSheet = viewModel::onOpenBookmarkFromSheet,
@@ -199,7 +195,6 @@ internal fun BrowserScreen(
     onClearSearchQuery: () -> Unit,
     onToggleSearchPrivateMode: () -> Unit,
     onSubmitSearchInput: (String) -> Unit,
-    onSubmitVoiceQuery: (String) -> Unit = {},
     onOpenHistoryItemFromSheet: (HistoryEntry) -> Unit,
     onDeleteHistoryItemFromSheet: (HistoryEntry) -> Unit,
     onOpenBookmarkFromSheet: (BookmarkItem) -> Unit,
@@ -309,11 +304,6 @@ internal fun BrowserScreen(
 
     var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
     val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
-    val voiceController = if (!useExternalBottomChrome && !isInspectionMode) {
-        rememberInlineVoiceSearchController(onRecognizedQuery = onSubmitVoiceQuery)
-    } else {
-        null
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (!activeState.hasOpenTabs) {
@@ -343,11 +333,6 @@ internal fun BrowserScreen(
                     onOpenSettings = onOpenSettings,
                     activeSheetOriginProvider = { activeSheetOrigin },
                     sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
-                    voiceStatus = voiceController?.status ?: VoiceSearchStatus.IDLE,
-                    voiceRmsLevelFlow = voiceController?.rmsLevelFlow,
-                    voiceHasPartialTranscript = voiceController?.hasPartialTranscript == true,
-                    onStopVoiceSearch = voiceController?.stopVoiceSearch ?: {},
-                    onCancelVoiceSearch = voiceController?.cancelVoiceSearch ?: {},
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -374,18 +359,11 @@ internal fun BrowserScreen(
         }
 
         if (!useExternalBottomChrome && localCommitCoordinator != null) {
-            if (voiceController != null) {
-                InlineVoiceSearchErrorOverlay(
-                    controller = voiceController,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
             SearchCommitOverlayLayer(
                 activeState = activeState,
                 progressStateFlow = controller.activeProgressState,
                 commitCoordinator = localCommitCoordinator,
                 isTwoButtonMode = !activeState.hasOpenTabs,
-                onVoiceSearchClick = voiceController?.startVoiceSearch,
                 scrimColor = LoreFloatingSheetScrimColor,
                 startExpanded = false,
                 onSheetMorphStateChanged = { origin, progress ->

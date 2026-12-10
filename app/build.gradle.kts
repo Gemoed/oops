@@ -72,8 +72,6 @@ dependencies {
     implementation(projects.feature.browser.impl)
     implementation(projects.feature.downloads.api)
     implementation(projects.feature.downloads.impl)
-    implementation(projects.feature.extensions.api)
-    implementation(projects.feature.extensions.impl)
     implementation(projects.feature.history.api)
     implementation(projects.feature.history.impl)
     implementation(projects.feature.onboarding.api)
@@ -82,7 +80,6 @@ dependencies {
     implementation(projects.feature.settings.impl)
     implementation(projects.feature.tabs.api)
     implementation(projects.feature.tabs.impl)
-    implementation(projects.sync.work)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

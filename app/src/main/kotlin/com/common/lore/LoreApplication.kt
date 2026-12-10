@@ -26,13 +26,11 @@ import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.ExtensionController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.sync.initializers.Sync
 import com.common.lore.util.ProfileVerifierLogger
 import com.common.lore.util.VisualCompletenessQueue
 import dagger.hilt.android.HiltAndroidApp
@@ -63,9 +61,6 @@ class LoreApplication :
     lateinit var browserController: BrowserController
 
     @Inject
-    lateinit var extensionController: ExtensionController
-
-    @Inject
     lateinit var userDataRepository: UserDataRepository
 
     @Inject
@@ -88,10 +83,8 @@ class LoreApplication :
         setStrictModePolicy()
         tabSessionSynchronizer.startObserving()
         browserController.warmUp()
-        extensionController.initialize()
 
         visualCompletenessQueue.runIfReadyOrQueue {
-            Sync.initialize(context = this)
             profileVerifierLogger()
         }
         appScope.launch {

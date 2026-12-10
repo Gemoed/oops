@@ -20,10 +20,7 @@ import androidx.tracing.trace
 import coil.ImageLoader
 import coil.decode.SvgDecoder
 import coil.util.DebugLogger
-import com.common.lore.core.network.AmoCatalogNetworkDataSource
 import com.common.lore.core.network.BuildConfig
-import com.common.lore.core.network.retrofit.RetrofitAmoCatalogNetworkDataSource
-import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -91,14 +88,4 @@ internal object NetworkModule {
             }
             .build()
     }
-}
-
-@Module
-@InstallIn(SingletonComponent::class)
-internal abstract class NetworkBindingsModule {
-    @Binds
-    @Singleton
-    abstract fun bindAmoCatalogNetworkDataSource(
-        impl: RetrofitAmoCatalogNetworkDataSource,
-    ): AmoCatalogNetworkDataSource
 }

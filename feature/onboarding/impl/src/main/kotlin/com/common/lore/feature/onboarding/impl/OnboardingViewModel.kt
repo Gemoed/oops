@@ -18,15 +18,10 @@ package com.common.lore.feature.onboarding.impl
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.lore.core.browser.BrowserSurfaceHost
-import com.common.lore.core.browser.EphemeralBrowserSessionHost
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.core.domain.BangQueryResolver
-import com.common.lore.core.model.browser.ActiveTabNavigationState
-import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,21 +43,11 @@ import javax.inject.Inject
 class OnboardingViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
-    private val ephemeralBrowserHost: EphemeralBrowserSessionHost,
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
-
-    val demoBrowserSurfaceHost: BrowserSurfaceHost
-        get() = ephemeralBrowserHost.surfaceHost
-
-    val demoBrowserNavigationState: StateFlow<ActiveTabNavigationState>
-        get() = ephemeralBrowserHost.navigationState
-
-    val demoBrowserProgressState: StateFlow<ActiveTabProgressState>
-        get() = ephemeralBrowserHost.progressState
 
     init {
         refreshDefaultBrowserStatus(completeIfDefault = false)
@@ -89,23 +74,6 @@ class OnboardingViewModel @Inject constructor(
             state.copy(currentStep = OnboardingStep.fromIndex(state.currentStep.index - 1))
         }
         return true
-    }
-
-    fun onSelectDemoBang(sample: DemoBangSample?) {
-        _uiState.update { it.copy(selectedDemoBang = sample) }
-        if (sample != null) {
-            val targetUrl = BangQueryResolver.buildTargetUrl(
-                shortcut = sample.toBangShortcut(),
-                remainingQuery = sample.sampleQuery,
-            )
-            ephemeralBrowserHost.loadUrl(targetUrl)
-        } else {
-            ephemeralBrowserHost.close()
-        }
-    }
-
-    fun onReloadDemoPage() {
-        ephemeralBrowserHost.reload()
     }
 
     fun onToggleBlockAds(enabled: Boolean) {
@@ -169,12 +137,6 @@ class OnboardingViewModel @Inject constructor(
 
     private suspend fun completeOnboardingInternal() {
         _uiState.update { it.copy(isCompleting = true) }
-        ephemeralBrowserHost.close()
         userDataRepository.setHasCompletedOnboarding(true)
-    }
-
-    override fun onCleared() {
-        ephemeralBrowserHost.close()
-        super.onCleared()
     }
 }

@@ -21,13 +21,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.common.lore.core.database.dao.BookmarkDao
 import com.common.lore.core.database.dao.DownloadDao
-import com.common.lore.core.database.dao.ExtensionUpdateAttemptDao
 import com.common.lore.core.database.dao.HistoryDao
 import com.common.lore.core.database.dao.RecentSearchDao
 import com.common.lore.core.database.dao.TabDao
 import com.common.lore.core.database.model.BookmarkEntity
 import com.common.lore.core.database.model.DownloadEntity
-import com.common.lore.core.database.model.ExtensionUpdateAttemptEntity
 import com.common.lore.core.database.model.HistoryEntity
 import com.common.lore.core.database.model.RecentSearchEntity
 import com.common.lore.core.database.model.TabEntity
@@ -38,10 +36,9 @@ import com.common.lore.core.database.model.TabEntity
         HistoryEntity::class,
         BookmarkEntity::class,
         RecentSearchEntity::class,
-        ExtensionUpdateAttemptEntity::class,
         DownloadEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 internal abstract class LoreDatabase : RoomDatabase() {
@@ -49,7 +46,6 @@ internal abstract class LoreDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun recentSearchDao(): RecentSearchDao
-    abstract fun extensionUpdateAttemptDao(): ExtensionUpdateAttemptDao
     abstract fun downloadDao(): DownloadDao
 }
 
@@ -157,6 +153,12 @@ internal object LoreDatabaseMigrations {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `recent_searches` ADD COLUMN `search_engine_id` TEXT")
             db.execSQL("ALTER TABLE `recent_searches` ADD COLUMN `favicon_url` TEXT")
+        }
+    }
+
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP TABLE IF EXISTS `extension_update_attempts`")
         }
     }
 }
