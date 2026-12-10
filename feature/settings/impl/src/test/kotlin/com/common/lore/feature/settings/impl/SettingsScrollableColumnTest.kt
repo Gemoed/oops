@@ -45,7 +45,6 @@ import com.common.lore.feature.settings.impl.search.SearchSettingsScreen
 import com.common.lore.feature.settings.impl.search.SearchSettingsSlice
 import com.common.lore.feature.settings.impl.tabslinks.TabsAndLinksSettingsScreen
 import com.common.lore.feature.settings.impl.tabslinks.TabsAndLinksSlice
-import com.common.lore.feature.settings.impl.websites.SitePermissionDetailScreen
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -144,7 +143,7 @@ class SettingsScrollableColumnTest {
             }
         }
         composeTestRule.onNode(hasScrollAction()).assertExists()
-        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_doh))
+        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_https_only_mode))
             .assertIsDisplayed()
     }
 
@@ -174,7 +173,7 @@ class SettingsScrollableColumnTest {
                 TabsAndLinksSettingsScreen(slice = TabsAndLinksSlice(), onNavigateBack = {})
             }
         }
-        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_auto_archive))
+        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_open_links_in_apps))
             .assertIsDisplayed()
     }
 
@@ -192,20 +191,5 @@ class SettingsScrollableColumnTest {
         composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_etp_block_redirects))
             .performScrollTo()
             .assertIsDisplayed()
-    }
-
-    @Test
-    fun sitePermissionDetailSettings_composesWithoutErrors() {
-        composeTestRule.setContent {
-            LoreTheme {
-                SitePermissionDetailScreen(
-                    permission = ConfigurableSitePermission.CAMERA,
-                    currentPolicy = GlobalPermissionPolicy.ASK_TO_ALLOW,
-                    onNavigateBack = {},
-                    onSelectPolicy = {},
-                )
-            }
-        }
-        composeTestRule.onNode(hasScrollAction()).assertExists()
     }
 }

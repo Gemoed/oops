@@ -48,10 +48,10 @@ internal class ContextMenuActionCoordinator(
         )
     }
 
-    fun copyRawUrl(url: String) {
+    fun copyRawUrl(url: String, label: String = "URL") {
         controller.dismissContextMenu()
         scope.launch {
-            clipboardRepository?.copyText("URL", url)
+            clipboardRepository?.copyText(label, url)
         }
     }
 

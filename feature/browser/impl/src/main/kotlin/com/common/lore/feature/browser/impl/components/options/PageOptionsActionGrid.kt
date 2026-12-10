@@ -39,15 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.domain.extensions.PageOptionsExtensionsState
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ConnectionSecurityState
 import com.common.lore.core.model.browser.SiteSecurityInfo
-import com.common.lore.core.model.data.Extension
 import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -65,16 +61,7 @@ internal fun PageOptionsActionGrid(
     modifier: Modifier = Modifier,
     siteSecurityInfo: SiteSecurityInfo? = null,
     onOpenSiteSecurity: () -> Unit = {},
-    onOpenTranslatePage: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    extensionsStateFlow: StateFlow<PageOptionsExtensionsState> = MutableStateFlow(PageOptionsExtensionsState()),
-    onEnsureExtensionCatalogLoaded: () -> Unit = {},
-    onTriggerExtensionAction: (extensionId: String, isPageAction: Boolean) -> Unit = { _, _ -> },
-    onOpenInstalledExtension: (String) -> Unit = {},
-    onOpenExtensionDetails: (String) -> Unit = {},
-    onQuickInstallExtension: (Extension) -> Unit = {},
-    onOpenManageExtensions: () -> Unit = {},
-    onOpenDiscoverExtensions: (String) -> Unit = {},
 ) {
     val chromeHaptics = rememberLoreChromeHaptics()
     val baseContainerColor = if (session.isPrivate) {
@@ -205,7 +192,7 @@ internal fun PageOptionsActionGrid(
                 icon = securityIcon,
                 label = stringResource(R.string.feature_browser_impl_security_row_title),
                 index = 0,
-                count = 5,
+                count = 4,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = false,
@@ -220,7 +207,7 @@ internal fun PageOptionsActionGrid(
                 icon = LoreIcons.ArrowsZoom,
                 label = stringResource(R.string.feature_browser_impl_menu_zoom),
                 index = 1,
-                count = 5,
+                count = 4,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.zoomLevel != 100,
@@ -257,7 +244,7 @@ internal fun PageOptionsActionGrid(
                 icon = LoreIcons.StudioDisplay,
                 label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
                 index = 2,
-                count = 5,
+                count = 4,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.isDesktopMode,
@@ -285,37 +272,16 @@ internal fun PageOptionsActionGrid(
                 onClick = onToggleDesktopMode,
             )
             SegmentedShortcutRow(
-                icon = LoreIcons.Translate,
-                label = stringResource(R.string.feature_browser_impl_menu_translate),
-                index = 3,
-                count = 5,
-                colors = rowItemColors,
-                enabled = hasActivePage,
-                selected = false,
-                onClick = onOpenTranslatePage,
-            )
-            SegmentedShortcutRow(
                 icon = LoreIcons.DownloadFilled,
                 label = stringResource(R.string.feature_browser_impl_menu_downloads),
-                index = 4,
-                count = 5,
+                index = 3,
+                count = 4,
                 colors = rowItemColors,
                 enabled = true,
                 selected = false,
                 onClick = onOpenDownloads,
             )
         }
-        PageOptionsExtensionsSection(
-            extensionsStateFlow = extensionsStateFlow,
-            rowItemColors = rowItemColors,
-            onEnsureCatalogLoaded = onEnsureExtensionCatalogLoaded,
-            onTriggerAction = onTriggerExtensionAction,
-            onOpenInstalledExtension = onOpenInstalledExtension,
-            onOpenExtensionDetails = onOpenExtensionDetails,
-            onQuickInstallExtension = onQuickInstallExtension,
-            onOpenManageExtensions = onOpenManageExtensions,
-            onOpenDiscoverExtensions = onOpenDiscoverExtensions,
-        )
     }
 }
 

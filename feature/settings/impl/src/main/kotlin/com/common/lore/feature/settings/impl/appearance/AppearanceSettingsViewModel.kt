@@ -20,7 +20,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.lore.core.data.platform.DefaultBrowserStatusChecker
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,7 +35,6 @@ import javax.inject.Inject
 internal data class AppearanceSlice(
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val useDynamicColor: Boolean = false,
-    val appIcon: AppIconVariant = AppIconVariant.DEFAULT,
     val pullToRefreshEnabled: Boolean = true,
     val scrollToHideToolbarEnabled: Boolean = true,
     val swipeAddressBarToSwitchTabsEnabled: Boolean = true,
@@ -47,7 +45,6 @@ internal data class AppearanceSlice(
 internal class AppearanceSettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
     defaultBrowserChecker: DefaultBrowserStatusChecker,
-    private val appIconManager: AppIconManager? = null,
 ) : ViewModel() {
 
     private val supportsDynamicColor: Boolean = defaultBrowserChecker.supportsDynamicColor()
@@ -69,13 +66,6 @@ internal class AppearanceSettingsViewModel @Inject constructor(
         viewModelScope.launch { userDataRepository.setDynamicColorPreference(enabled) }
     }
 
-    fun onSelectAppIcon(variant: AppIconVariant) {
-        viewModelScope.launch {
-            userDataRepository.setAppIcon(variant)
-            appIconManager?.applyIcon(variant)
-        }
-    }
-
     fun onTogglePullToRefresh(enabled: Boolean) {
         viewModelScope.launch { userDataRepository.setPullToRefreshEnabled(enabled) }
     }
@@ -91,7 +81,6 @@ internal class AppearanceSettingsViewModel @Inject constructor(
     private fun UserData.toSlice(): AppearanceSlice = AppearanceSlice(
         darkThemeConfig = darkThemeConfig,
         useDynamicColor = useDynamicColor,
-        appIcon = appIcon,
         pullToRefreshEnabled = pullToRefreshEnabled,
         scrollToHideToolbarEnabled = scrollToHideToolbarEnabled,
         swipeAddressBarToSwitchTabsEnabled = swipeAddressBarToSwitchTabsEnabled,

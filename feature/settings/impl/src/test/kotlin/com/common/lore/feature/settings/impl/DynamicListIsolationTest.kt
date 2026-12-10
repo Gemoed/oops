@@ -22,26 +22,15 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.model.browser.LanguageModelInfo
-import com.common.lore.core.model.browser.LanguageModelStatus
-import com.common.lore.core.model.browser.TranslationLanguage
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.feature.settings.impl.privacy.ClearBrowsingDataSettingsScreen
 import com.common.lore.feature.settings.impl.privacy.ClearBrowsingDataUiState
-import com.common.lore.feature.settings.impl.websites.TranslationLanguagesScreen
-import com.common.lore.feature.settings.impl.websites.TranslationSettingsUiState
-import com.common.lore.feature.settings.impl.websites.WebsitesSettingsScreen
-import com.common.lore.feature.settings.impl.websites.WebsitesSlice
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -104,95 +93,5 @@ class DynamicListIsolationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(deleteAction).assertIsEnabled()
         assertThat(confirmedCategories).isNull()
-    }
-
-    @Test
-    fun translationLanguages_busyStateUpdate_onlyChangesTargetLanguageActionAndFormatsSizes() {
-        val context = RuntimeEnvironment.getApplication()
-        val spanish = LanguageModelInfo(
-            language = TranslationLanguage("es", "Spanish"),
-            status = LanguageModelStatus.NOT_DOWNLOADED,
-            sizeBytes = 28_500_000L,
-        )
-        val french = LanguageModelInfo(
-            language = TranslationLanguage("fr", "French"),
-            status = LanguageModelStatus.DOWNLOADED,
-            sizeBytes = 512 * 1024L,
-        )
-        val models = listOf(spanish, french)
-        var uiState by mutableStateOf(
-            TranslationSettingsUiState(
-                isEngineLoading = false,
-                isSupported = true,
-                languageModels = models,
-                busyLanguageCodes = emptySet(),
-            ),
-        )
-
-        composeTestRule.setContent {
-            LoreTheme {
-                TranslationLanguagesScreen(
-                    uiState = uiState,
-                    onNavigateBack = {},
-                    onManageLanguageModel = { _, _ -> },
-                )
-            }
-        }
-
-        val downloadDesc = context.getString(R.string.feature_settings_impl_translations_download_action)
-        val deleteDesc = context.getString(R.string.feature_settings_impl_translations_delete_action)
-        val downloadedPrefix = context.getString(R.string.feature_settings_impl_translations_downloaded)
-
-        composeTestRule.onNodeWithText("27.2 MB").assertExists()
-        composeTestRule.onNodeWithText("$downloadedPrefix • 512 KB").assertExists()
-        composeTestRule.onNodeWithContentDescription(downloadDesc).assertExists()
-        composeTestRule.onNodeWithContentDescription(deleteDesc).assertExists()
-
-        // Mark only Spanish as busy; French delete button stays visible while Spanish download icon is replaced.
-        uiState = uiState.copy(busyLanguageCodes = setOf("es"))
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNode(hasContentDescription(downloadDesc)).assertDoesNotExist()
-        composeTestRule.onNode(hasContentDescription(deleteDesc)).assertExists()
-    }
-
-    @Test
-    fun websitesSettings_narrowedScalarFlags_controlTranslationAvailabilityAndOfferSwitch() {
-        val context = RuntimeEnvironment.getApplication()
-        var offerPopup by mutableStateOf(false)
-        var isSupported by mutableStateOf(true)
-        var toggleCalls = 0
-
-        composeTestRule.setContent {
-            LoreTheme {
-                WebsitesSettingsScreen(
-                    slice = WebsitesSlice(),
-                    isTranslationEngineLoading = false,
-                    isTranslationSupported = isSupported,
-                    offerTranslationPopupEnabled = offerPopup,
-                    onNavigateBack = {},
-                    onToggleOfferTranslation = { enabled ->
-                        toggleCalls++
-                        offerPopup = enabled
-                    },
-                )
-            }
-        }
-
-        val offerTitle = context.getString(R.string.feature_settings_impl_translations_offer_popup)
-        val unsupportedText = context.getString(R.string.feature_settings_impl_translations_unsupported)
-
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText(offerTitle))
-        composeTestRule.onNode(isToggleable()).assertIsOff()
-        composeTestRule.onNodeWithText(offerTitle).performClick()
-        composeTestRule.waitForIdle()
-        assertThat(toggleCalls).isEqualTo(1)
-        composeTestRule.onNode(isToggleable()).assertIsOn()
-        composeTestRule.onNode(hasText(unsupportedText)).assertDoesNotExist()
-
-        isSupported = false
-        composeTestRule.waitForIdle()
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText(unsupportedText))
-        composeTestRule.onNodeWithText(unsupportedText).assertExists()
     }
 }

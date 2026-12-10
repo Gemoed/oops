@@ -16,14 +16,8 @@
 package com.common.lore.core.browser.di
 
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserTranslationsDelegate
-import com.common.lore.core.browser.EphemeralBrowserSessionHost
-import com.common.lore.core.browser.ExtensionController
 import com.common.lore.core.browser.internal.GeckoBrowserController
-import com.common.lore.core.browser.internal.GeckoEphemeralBrowserSessionHost
 import com.common.lore.core.browser.internal.GeckoRuntimeManager
-import com.common.lore.core.browser.internal.GeckoTranslationController
-import com.common.lore.core.browser.internal.extensions.GeckoExtensionController
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -41,24 +35,6 @@ internal abstract class BrowserModule {
     abstract fun bindBrowserController(
         impl: GeckoBrowserController,
     ): BrowserController
-
-    @Binds
-    @Singleton
-    abstract fun bindEphemeralBrowserSessionHost(
-        impl: GeckoEphemeralBrowserSessionHost,
-    ): EphemeralBrowserSessionHost
-
-    @Binds
-    @Singleton
-    abstract fun bindExtensionController(
-        impl: GeckoExtensionController,
-    ): ExtensionController
-
-    @Binds
-    @Singleton
-    abstract fun bindBrowserTranslationsDelegate(
-        impl: GeckoTranslationController,
-    ): BrowserTranslationsDelegate
 
     companion object {
         @Provides

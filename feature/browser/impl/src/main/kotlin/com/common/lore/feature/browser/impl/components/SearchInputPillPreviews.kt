@@ -32,8 +32,6 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.model.data.BangCategory
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
-import kotlinx.coroutines.flow.MutableStateFlow
 
 internal data class SearchInputPillPreviewState(
     val query: String,
@@ -42,8 +40,6 @@ internal data class SearchInputPillPreviewState(
     val isEditing: Boolean = true,
     val showPageActions: Boolean = false,
     val activeBang: ActiveBangSelection? = null,
-    val voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
-    val voiceRms: Float = 0f,
 )
 
 internal class SearchInputPillPreviewParameterProvider : PreviewParameterProvider<SearchInputPillPreviewState> {
@@ -52,19 +48,6 @@ internal class SearchInputPillPreviewParameterProvider : PreviewParameterProvide
             query = "",
             isPrivate = false,
             canTogglePrivate = true,
-        ),
-        SearchInputPillPreviewState(
-            query = "",
-            isPrivate = false,
-            canTogglePrivate = true,
-            voiceStatus = VoiceSearchStatus.LISTENING,
-            voiceRms = 0.65f,
-        ),
-        SearchInputPillPreviewState(
-            query = "",
-            isPrivate = false,
-            canTogglePrivate = true,
-            voiceStatus = VoiceSearchStatus.PROCESSING,
         ),
         SearchInputPillPreviewState(
             query = "kotlin coroutines",
@@ -100,13 +83,6 @@ internal class SearchInputPillPreviewParameterProvider : PreviewParameterProvide
             isPrivate = true,
             canTogglePrivate = true,
         ),
-        SearchInputPillPreviewState(
-            query = "",
-            isPrivate = true,
-            canTogglePrivate = true,
-            voiceStatus = VoiceSearchStatus.LISTENING,
-            voiceRms = 0.55f,
-        ),
     )
 }
 
@@ -118,7 +94,6 @@ private fun SearchInputPillPreview(
 ) {
     val textFieldState = rememberTextFieldState(initialText = previewState.query)
     val focusRequester = remember { FocusRequester() }
-    val rmsFlow = remember(previewState.voiceRms) { MutableStateFlow(previewState.voiceRms) }
     val pageActions = if (previewState.showPageActions) {
         PageOptionsPillActions(
             canGoBack = true,
@@ -156,9 +131,6 @@ private fun SearchInputPillPreview(
                     onSubmit = {},
                     isEditing = previewState.isEditing,
                     pageActions = pageActions,
-                    onVoiceSearchClick = {},
-                    voiceStatus = previewState.voiceStatus,
-                    voiceRmsLevelFlow = rmsFlow,
                     activeBang = previewState.activeBang,
                 )
             }

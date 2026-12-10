@@ -58,7 +58,6 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.rememberLoreChromeHaptics
 import com.common.lore.feature.browser.impl.R
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
 import kotlinx.coroutines.flow.StateFlow
 
 internal val FloatingBarHorizontalPadding = 12.dp
@@ -93,11 +92,6 @@ internal fun FloatingBrowserBottomBar(
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
-    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
-    voiceRmsLevelFlow: StateFlow<Float>? = null,
-    voiceHasPartialTranscript: Boolean = false,
-    onStopVoiceSearch: () -> Unit = {},
-    onCancelVoiceSearch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -141,11 +135,6 @@ internal fun FloatingBrowserBottomBar(
                 onClick = onEditCurrentUrl,
                 onOpenPageOptions = onOpenPageOptions,
                 onSwipeToAdjacentTab = onSwipeToAdjacentTab,
-                voiceStatus = voiceStatus,
-                voiceRmsLevelFlow = voiceRmsLevelFlow,
-                voiceHasPartialTranscript = voiceHasPartialTranscript,
-                onStopVoiceSearch = onStopVoiceSearch,
-                onCancelVoiceSearch = onCancelVoiceSearch,
             )
 
             StackedTabPreviewsButton(
@@ -170,7 +159,6 @@ internal fun FloatingBrowserBottomBar(
             InsetPageOptionsButton(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
-                suppressForVoice = voiceStatus.isPillVoiceActive,
                 morphProgressProvider = morphProgressProvider,
                 activeSheetOriginProvider = activeSheetOriginProvider,
                 sheetMorphProgressProvider = sheetMorphProgressProvider,
@@ -230,7 +218,6 @@ internal fun FloatingBrowserBottomBar(
 private fun InsetPageOptionsButton(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
-    suppressForVoice: Boolean = false,
     morphProgressProvider: () -> Float,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
     sheetMorphProgressProvider: () -> Float,
@@ -250,7 +237,7 @@ private fun InsetPageOptionsButton(
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
     val interactionSource = remember { MutableInteractionSource() }
 
-    val isDisabled = isTwoButtonMode || suppressForVoice
+    val isDisabled = isTwoButtonMode
     val interactiveModifier = if (!isDisabled) {
         Modifier
             .clickable(
@@ -276,7 +263,7 @@ private fun InsetPageOptionsButton(
                 val suppressAnchor = sheetProgress > 0.001f &&
                     activeOrigin == FloatingSheetAnchorOrigin.SearchPill &&
                     barProgress <= 0.5f
-                alpha = if (suppressAnchor || suppressForVoice) 0f else morphChevronAlpha(barProgress)
+                alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
             }
             .translucentPressScale(
                 interactionSource = interactionSource,

@@ -28,11 +28,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.common.lore.core.designsystem.theme.LoreTheme
-import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.HttpsOnlyMode
 import com.common.lore.core.model.data.OpenLinksInAppsMode
 import com.common.lore.feature.settings.impl.connections.HttpsOnlySettingsScreen
-import com.common.lore.feature.settings.impl.tabslinks.AutoArchiveSettingsScreen
 import com.common.lore.feature.settings.impl.tabslinks.OpenLinksInAppsSettingsScreen
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -89,37 +87,6 @@ class MasterToggleBehaviorTest {
             HttpsOnlyMode.OFF,
             HttpsOnlyMode.PRIVATE_TABS,
         ).inOrder()
-    }
-
-    @Test
-    fun autoArchive_toggleOffAndBackOn_restoresPriorActiveDuration() {
-        val context = RuntimeEnvironment.getApplication()
-        var currentDuration by mutableStateOf(AutoArchiveDuration.HOURS_24)
-
-        composeTestRule.setContent {
-            LoreTheme {
-                AutoArchiveSettingsScreen(
-                    currentDuration = currentDuration,
-                    onNavigateBack = {},
-                    onSelectAutoArchiveDuration = { currentDuration = it },
-                )
-            }
-        }
-
-        val thirtyDaysLabel = context.getString(R.string.feature_settings_impl_archive_30d)
-        composeTestRule.onNodeWithText(thirtyDaysLabel).performScrollTo().performClick()
-        composeTestRule.waitForIdle()
-        assertThat(currentDuration).isEqualTo(AutoArchiveDuration.DAYS_30)
-
-        composeTestRule.onNode(isToggleable()).performScrollTo().assertIsOn().performClick()
-        composeTestRule.waitForIdle()
-        assertThat(currentDuration).isEqualTo(AutoArchiveDuration.NEVER)
-
-        composeTestRule.onNode(isToggleable()).performScrollTo().assertIsOff().performClick()
-        composeTestRule.waitForIdle()
-        assertThat(currentDuration).isEqualTo(AutoArchiveDuration.DAYS_30)
-        composeTestRule.onNode(isSelectable() and androidx.compose.ui.test.hasText(thirtyDaysLabel, substring = true))
-            .assertIsSelected()
     }
 
     @Test

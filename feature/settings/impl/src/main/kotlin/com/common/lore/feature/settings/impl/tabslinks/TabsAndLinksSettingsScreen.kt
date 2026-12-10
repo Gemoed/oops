@@ -39,7 +39,6 @@ import com.common.lore.feature.settings.impl.labelRes
 @Composable
 internal fun TabsAndLinksSettingsRoute(
     onNavigateBack: () -> Unit,
-    onOpenAutoArchive: () -> Unit,
     onOpenLinksInApps: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TabsAndLinksViewModel = hiltViewModel(),
@@ -49,7 +48,6 @@ internal fun TabsAndLinksSettingsRoute(
     TabsAndLinksSettingsScreen(
         slice = slice,
         onNavigateBack = onNavigateBack,
-        onOpenAutoArchive = onOpenAutoArchive,
         onOpenLinksInApps = onOpenLinksInApps,
         modifier = modifier,
     )
@@ -60,7 +58,6 @@ internal fun TabsAndLinksSettingsRoute(
 internal fun TabsAndLinksSettingsScreen(
     slice: TabsAndLinksSlice,
     onNavigateBack: () -> Unit,
-    onOpenAutoArchive: () -> Unit = {},
     onOpenLinksInApps: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -72,22 +69,6 @@ internal fun TabsAndLinksSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         SettingsScrollableColumn(padding = padding) {
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_tabs_subsection_management),
-            ) {
-                SegmentedListItem(
-                    onClick = onOpenAutoArchive,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(text = stringResource(slice.autoArchiveDuration.labelRes()))
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_auto_archive))
-                }
-            }
-
             SettingsSectionGroup(
                 title = stringResource(R.string.feature_settings_impl_tabs_subsection_open_links),
             ) {

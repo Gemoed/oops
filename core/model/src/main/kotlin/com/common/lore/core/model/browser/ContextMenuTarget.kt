@@ -24,10 +24,11 @@ enum class ContextElementType {
     LINKED_IMAGE,
     VIDEO,
     AUDIO,
+    EMAIL,
 }
 
 /**
- * Target metadata emitted when the user long-presses a link, image, or media element in the
+ * Target metadata emitted when the user long-presses a link, image, email, or media element in the
  * active GeckoView session.
  */
 data class ContextMenuTarget(
@@ -40,4 +41,6 @@ data class ContextMenuTarget(
     val linkText: String? = null,
     val srcUrl: String? = null,
     val titleOrAlt: String? = null,
+    val screenX: Int = 0,
+    val screenY: Int = 0,
 )

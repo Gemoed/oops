@@ -82,9 +82,9 @@ private val HighlightRows = listOf(
         badgeContainerColor = OnboardingTokens.BadgePrivacyRose,
     ),
     HighlightFeatureRow(
-        icon = LoreIcons.PuzzleFilled,
-        titleRes = R.string.feature_onboarding_impl_highlight_extensions_title,
-        descRes = R.string.feature_onboarding_impl_highlight_extensions_desc,
+        icon = LoreIcons.BroomSparkleFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
+        descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
         badgeContainerColor = OnboardingTokens.BadgeExtensionsPlum,
     ),
     HighlightFeatureRow(

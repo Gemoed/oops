@@ -41,14 +41,9 @@ fun OnboardingRoute(
 
     OnboardingScreen(
         uiState = uiState,
-        demoBrowserSurfaceHost = viewModel.demoBrowserSurfaceHost,
-        demoBrowserNavigationState = viewModel.demoBrowserNavigationState,
-        demoBrowserProgressState = viewModel.demoBrowserProgressState,
         onStepSelected = viewModel::onStepSelected,
         onAdvanceStep = viewModel::onAdvanceStep,
         onNavigateBackStep = viewModel::onNavigateBackStep,
-        onSelectDemoBang = viewModel::onSelectDemoBang,
-        onReloadDemoPage = viewModel::onReloadDemoPage,
         onToggleBlockAds = viewModel::onToggleBlockAds,
         onSetDefaultClicked = {
             viewModel.onSetDefaultClicked { intent ->

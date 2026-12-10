@@ -29,21 +29,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
-import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.model.browser.ActiveTabNavigationState
-import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.lore.feature.onboarding.impl.components.OnboardingBottomBar
-import com.common.lore.feature.onboarding.impl.components.steps.BangsShowcaseStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.BlockAdsStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.HighlightsStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.SetDefaultStepContent
 import com.common.lore.feature.onboarding.impl.components.steps.WelcomeStepContent
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -53,14 +47,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Composable
 internal fun OnboardingScreen(
     uiState: OnboardingUiState,
-    demoBrowserSurfaceHost: BrowserSurfaceHost,
-    demoBrowserNavigationState: StateFlow<ActiveTabNavigationState>,
-    demoBrowserProgressState: StateFlow<ActiveTabProgressState>,
     onStepSelected: (OnboardingStep) -> Unit,
     onAdvanceStep: () -> Unit,
     onNavigateBackStep: () -> Boolean,
-    onSelectDemoBang: (DemoBangSample?) -> Unit,
-    onReloadDemoPage: () -> Unit,
     onToggleBlockAds: (Boolean) -> Unit,
     onSetDefaultClicked: () -> Unit,
     onSkipOnboarding: () -> Unit,
@@ -121,15 +110,6 @@ internal fun OnboardingScreen(
 
                 OnboardingStep.HIGHLIGHTS -> HighlightsStepContent()
 
-                OnboardingStep.BANGS_SHOWCASE -> BangsShowcaseStepContent(
-                    selectedSample = uiState.selectedDemoBang,
-                    surfaceHost = demoBrowserSurfaceHost,
-                    navigationStateFlow = demoBrowserNavigationState,
-                    progressStateFlow = demoBrowserProgressState,
-                    onSelectSample = onSelectDemoBang,
-                    onReloadPage = onReloadDemoPage,
-                )
-
                 OnboardingStep.BLOCK_ADS -> BlockAdsStepContent(
                     isActiveStep = uiState.currentStep == OnboardingStep.BLOCK_ADS,
                     blockAdsEnabled = uiState.blockAdsEnabled,
@@ -164,16 +144,9 @@ private fun OnboardingScreenPreviewContent(state: OnboardingUiState) {
     LoreTheme {
         OnboardingScreen(
             uiState = state,
-            demoBrowserSurfaceHost = object : BrowserSurfaceHost {
-                override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
-            },
-            demoBrowserNavigationState = MutableStateFlow(ActiveTabNavigationState()),
-            demoBrowserProgressState = MutableStateFlow(ActiveTabProgressState()),
             onStepSelected = {},
             onAdvanceStep = {},
             onNavigateBackStep = { false },
-            onSelectDemoBang = {},
-            onReloadDemoPage = {},
             onToggleBlockAds = {},
             onSetDefaultClicked = {},
             onSkipOnboarding = {},
@@ -199,26 +172,7 @@ private fun OnboardingStep2HighlightsPreview() {
 
 @ThemePreviews
 @Composable
-private fun OnboardingStep3BangsPreview() {
-    OnboardingScreenPreviewContent(
-        state = OnboardingUiState(currentStep = OnboardingStep.BANGS_SHOWCASE),
-    )
-}
-
-@ThemePreviews
-@Composable
-private fun OnboardingStep3BangsResultPreview() {
-    OnboardingScreenPreviewContent(
-        state = OnboardingUiState(
-            currentStep = OnboardingStep.BANGS_SHOWCASE,
-            selectedDemoBang = OnboardingDemoCatalog.samples.first(),
-        ),
-    )
-}
-
-@ThemePreviews
-@Composable
-private fun OnboardingStep4BlockAdsPreview() {
+private fun OnboardingStep3BlockAdsPreview() {
     OnboardingScreenPreviewContent(
         state = OnboardingUiState(
             currentStep = OnboardingStep.BLOCK_ADS,

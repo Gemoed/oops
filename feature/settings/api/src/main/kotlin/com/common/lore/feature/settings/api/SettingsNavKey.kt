@@ -56,12 +56,6 @@ data object AddressBarSettingsNavKey : SettingsDestinationNavKey
 data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the custom app icon settings sub-page.
- */
-@Serializable
-data object AppIconSettingsNavKey : SettingsDestinationNavKey
-
-/**
  * Navigation 3 destination key for the Privacy settings destination.
  */
 @Serializable
@@ -106,66 +100,16 @@ data object SecureConnectionsSettingsNavKey : SettingsDestinationNavKey
 data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the DNS over HTTPS settings sub-page.
- */
-@Serializable
-data object DohSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Websites settings destination.
- */
-@Serializable
-data object WebsitesSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for a single site permission detail settings sub-page.
- */
-@Serializable
-data class SitePermissionDetailNavKey(
-    val permissionName: String,
-) : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the autoplay policy settings sub-page.
- */
-@Serializable
-data object SiteAutoplaySettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for downloadable translation language packs.
- */
-@Serializable
-data object TranslationLanguagesNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for never-translate sites management.
- */
-@Serializable
-data object TranslationNeverSitesNavKey : SettingsDestinationNavKey
-
-/**
  * Navigation 3 destination key for the Tabs & links settings destination.
  */
 @Serializable
 data object TabsAndLinksSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the auto-archive inactive tabs settings sub-page.
- */
-@Serializable
-data object AutoArchiveSettingsNavKey : SettingsDestinationNavKey
-
-/**
  * Navigation 3 destination key for the open links in apps settings sub-page.
  */
 @Serializable
 data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Advanced (Developer options) settings destination.
- */
-@Serializable
-data object DeveloperOptionsSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the About & support settings destination.

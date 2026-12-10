@@ -57,10 +57,6 @@ import com.common.lore.core.model.data.SearchEngineId
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.search.FaviconLeadingIcon
-import com.common.lore.feature.browser.impl.components.voice.VoicePillActionButton
-import com.common.lore.feature.browser.impl.components.voice.VoicePillInputOverlay
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 
@@ -85,14 +81,8 @@ internal fun FloatingSearchPillSlot(
     onClick: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
-    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
-    voiceRmsLevelFlow: StateFlow<Float>? = null,
-    voiceHasPartialTranscript: Boolean = false,
-    onStopVoiceSearch: () -> Unit = {},
-    onCancelVoiceSearch: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
-    val isVoiceInPill = !isTwoButtonMode && voiceStatus.isPillVoiceActive
     val pillContainerColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHighest else cs.surfaceBright,
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
@@ -112,7 +102,7 @@ internal fun FloatingSearchPillSlot(
     val editUrlDescription = stringResource(R.string.feature_browser_impl_edit_url)
     val interactionSource = remember { MutableInteractionSource() }
 
-    val interactiveModifier = if (!isTwoButtonMode && !isVoiceInPill) {
+    val interactiveModifier = if (!isTwoButtonMode) {
         Modifier
             .pointerInput(onOpenPageOptions, onSwipeToAdjacentTab) {
                 var totalDx = 0f
@@ -170,7 +160,7 @@ internal fun FloatingSearchPillSlot(
             }
             .translucentPressScale(
                 interactionSource = interactionSource,
-                enabled = !isTwoButtonMode && !isVoiceInPill,
+                enabled = !isTwoButtonMode,
                 pressedScale = 0.985f,
             )
             .clip(CircleShape)
@@ -185,46 +175,34 @@ internal fun FloatingSearchPillSlot(
         SearchPillLoadingGlow(
             progressStateFlow = progressStateFlow,
             isPrivate = isPrivate,
-            enabled = hasDisplayHost && !isTwoButtonMode && !isVoiceInPill,
+            enabled = hasDisplayHost && !isTwoButtonMode,
             modifier = Modifier.matchParentSize(),
         )
-        if (!isVoiceInPill) {
-            if (hasDisplayHost) {
-                val fallbackIcon = searchBarFallbackIcon(
-                    searchEngineId = searchEngineId,
-                    isSearchQuery = isSearchQuery,
+        if (hasDisplayHost) {
+            val fallbackIcon = searchBarFallbackIcon(
+                searchEngineId = searchEngineId,
+                isSearchQuery = isSearchQuery,
+            )
+            val fallbackTint = searchBarFallbackTint(
+                searchEngineId = searchEngineId,
+                isPrivate = isPrivate,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = SearchPillIconStartPadding, end = SearchPillTextEndPadding)
+                    .graphicsLayer {
+                        alpha = morphPillTextAlpha(morphProgressProvider())
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SearchPillIconTextGap),
+            ) {
+                FaviconLeadingIcon(
+                    faviconUrl = faviconUrl,
+                    fallbackIcon = fallbackIcon,
+                    fallbackTint = fallbackTint,
+                    iconSize = SearchPillLeadingIconSize,
                 )
-                val fallbackTint = searchBarFallbackTint(
-                    searchEngineId = searchEngineId,
-                    isPrivate = isPrivate,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = SearchPillIconStartPadding, end = SearchPillTextEndPadding)
-                        .graphicsLayer {
-                            alpha = morphPillTextAlpha(morphProgressProvider())
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SearchPillIconTextGap),
-                ) {
-                    FaviconLeadingIcon(
-                        faviconUrl = faviconUrl,
-                        fallbackIcon = fallbackIcon,
-                        fallbackTint = fallbackTint,
-                        iconSize = SearchPillLeadingIconSize,
-                    )
-                    Text(
-                        text = pillText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = pillTextColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
                 Text(
                     text = pillText,
                     style = MaterialTheme.typography.bodyLarge,
@@ -232,32 +210,23 @@ internal fun FloatingSearchPillSlot(
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = SearchPillPlaceholderStartPadding, end = SearchPillTextEndPadding)
-                        .graphicsLayer {
-                            alpha = morphPillTextAlpha(morphProgressProvider())
-                        },
+                    modifier = Modifier.weight(1f),
                 )
             }
-        }
-        VoicePillInputOverlay(
-            visible = isVoiceInPill,
-            voiceStatus = voiceStatus,
-            rmsLevelFlow = voiceRmsLevelFlow,
-            modifier = Modifier.matchParentSize(),
-        )
-        if (isVoiceInPill) {
-            VoicePillActionButton(
-                voiceStatus = voiceStatus,
-                isPrivate = isPrivate,
-                hasPartialTranscript = voiceHasPartialTranscript,
-                onStartVoiceSearch = {},
-                onStopVoiceSearch = onStopVoiceSearch,
-                onCancelVoiceSearch = onCancelVoiceSearch,
+        } else {
+            Text(
+                text = pillText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = pillTextColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp),
+                    .fillMaxWidth()
+                    .padding(start = SearchPillPlaceholderStartPadding, end = SearchPillTextEndPadding)
+                    .graphicsLayer {
+                        alpha = morphPillTextAlpha(morphProgressProvider())
+                    },
             )
         }
     }
@@ -292,34 +261,4 @@ internal fun searchBarFallbackTint(
     SearchEngineId.CUSTOM,
     null,
     -> MaterialTheme.colorScheme.onSurface
-}
-
-@ThemePreviews
-@Composable
-private fun FloatingSearchPillVoiceListeningPreview() {
-    LoreTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-        ) {
-            FloatingSearchPillSlot(
-                displayHost = "kotlinlang.org",
-                faviconUrl = null,
-                searchEngineId = null,
-                isSearchQuery = false,
-                progressStateFlow = null,
-                isPrivate = false,
-                isTwoButtonMode = false,
-                morphProgressProvider = { 0f },
-                activeSheetOriginProvider = { null },
-                sheetMorphProgressProvider = { 0f },
-                onClick = {},
-                onOpenPageOptions = {},
-                onSwipeToAdjacentTab = null,
-                voiceStatus = VoiceSearchStatus.LISTENING,
-                voiceRmsLevelFlow = MutableStateFlow(0.45f),
-            )
-        }
-    }
 }

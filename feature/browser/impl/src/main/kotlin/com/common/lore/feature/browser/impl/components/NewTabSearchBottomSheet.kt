@@ -72,7 +72,6 @@ internal fun NewTabSearchBottomSheet(
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
-    onVoiceSearchClick: (() -> Unit)? = null,
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
@@ -170,13 +169,6 @@ internal fun NewTabSearchBottomSheet(
                     }
                 },
                 enabled = exitMode == null,
-                onVoiceSearchClick = onVoiceSearchClick?.let { callback ->
-                    {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        callback()
-                    }
-                },
                 activeBang = state.activeBang,
                 onClearActiveBang = onClearActiveBang,
             )

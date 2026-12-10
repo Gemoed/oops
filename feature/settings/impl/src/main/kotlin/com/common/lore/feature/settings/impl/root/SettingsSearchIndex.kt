@@ -16,16 +16,11 @@
 package com.common.lore.feature.settings.impl.root
 
 import androidx.annotation.StringRes
-import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.feature.settings.api.AboutSettingsNavKey
 import com.common.lore.feature.settings.api.AddressBarSettingsNavKey
-import com.common.lore.feature.settings.api.AppIconSettingsNavKey
 import com.common.lore.feature.settings.api.AppearanceSettingsNavKey
-import com.common.lore.feature.settings.api.AutoArchiveSettingsNavKey
 import com.common.lore.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.lore.feature.settings.api.CookieBannerSettingsNavKey
-import com.common.lore.feature.settings.api.DeveloperOptionsSettingsNavKey
-import com.common.lore.feature.settings.api.DohSettingsNavKey
 import com.common.lore.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.lore.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.lore.feature.settings.api.OpenSourceLicensesNavKey
@@ -34,15 +29,9 @@ import com.common.lore.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.lore.feature.settings.api.SearchSettingsNavKey
 import com.common.lore.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.lore.feature.settings.api.SettingsDestinationNavKey
-import com.common.lore.feature.settings.api.SiteAutoplaySettingsNavKey
-import com.common.lore.feature.settings.api.SitePermissionDetailNavKey
 import com.common.lore.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.lore.feature.settings.api.TrackingProtectionSettingsNavKey
-import com.common.lore.feature.settings.api.TranslationLanguagesNavKey
-import com.common.lore.feature.settings.api.TranslationNeverSitesNavKey
-import com.common.lore.feature.settings.api.WebsitesSettingsNavKey
 import com.common.lore.feature.settings.impl.R
-import com.common.lore.feature.settings.impl.labelRes
 import java.util.Locale
 
 internal enum class SettingsRootSection(
@@ -54,9 +43,7 @@ internal enum class SettingsRootSection(
     APPEARANCE_BEHAVIOR(R.string.feature_settings_impl_root_appearance_title),
     PRIVACY(R.string.feature_settings_impl_root_privacy_title),
     SECURE_CONNECTIONS(R.string.feature_settings_impl_root_connections_title),
-    WEBSITES(R.string.feature_settings_impl_root_websites_title),
     TABS_LINKS(R.string.feature_settings_impl_root_tabs_title),
-    ADVANCED(R.string.feature_settings_impl_root_advanced_title),
     ABOUT_SUPPORT(R.string.feature_settings_impl_help_and_settings),
 }
 
@@ -272,16 +259,6 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
-                id = "appearance.app_icon",
-                titleRes = R.string.feature_settings_impl_app_icon,
-                subtitleRes = R.string.feature_settings_impl_app_icon_subtitle,
-                section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                keywords = listOf("app", "icon", "launcher", "monochrome", "dark", "light"),
-                action = SettingsSearchAction.Navigate(AppIconSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
                 id = "appearance.pull_to_refresh",
                 titleRes = R.string.feature_settings_impl_pull_to_refresh,
                 subtitleRes = R.string.feature_settings_impl_pull_to_refresh_subtitle,
@@ -403,80 +380,6 @@ internal object SettingsSearchIndex {
                 action = SettingsSearchAction.Navigate(HttpsOnlySettingsNavKey),
             ),
         )
-        add(
-            SettingsSearchEntry(
-                id = "connections.doh",
-                titleRes = R.string.feature_settings_impl_doh,
-                subtitleRes = R.string.feature_settings_impl_doh_subtitle,
-                section = SettingsRootSection.SECURE_CONNECTIONS,
-                keywords = listOf("dns", "doh", "resolver", "cloudflare", "nextdns", "custom"),
-                action = SettingsSearchAction.Navigate(DohSettingsNavKey),
-            ),
-        )
-
-        // Websites
-        add(
-            SettingsSearchEntry(
-                id = "websites.root",
-                titleRes = R.string.feature_settings_impl_root_websites_title,
-                subtitleRes = R.string.feature_settings_impl_root_websites_subtitle,
-                section = SettingsRootSection.WEBSITES,
-                keywords = listOf("websites", "site", "settings", "permissions", "autoplay", "translation"),
-                action = SettingsSearchAction.Navigate(WebsitesSettingsNavKey),
-            ),
-        )
-        ConfigurableSitePermission.entries.forEach { permission ->
-            add(
-                SettingsSearchEntry(
-                    id = "websites.permission.${permission.name.lowercase(Locale.ROOT)}",
-                    titleRes = permission.labelRes(),
-                    subtitleRes = R.string.feature_settings_impl_site_settings_subtitle,
-                    section = SettingsRootSection.WEBSITES,
-                    keywords = permissionKeywords(permission),
-                    action = SettingsSearchAction.Navigate(SitePermissionDetailNavKey(permission.name)),
-                ),
-            )
-        }
-        add(
-            SettingsSearchEntry(
-                id = "websites.autoplay",
-                titleRes = R.string.feature_settings_impl_site_autoplay,
-                subtitleRes = R.string.feature_settings_impl_site_autoplay_subtitle,
-                section = SettingsRootSection.WEBSITES,
-                keywords = listOf("autoplay", "media", "video", "audio", "cellular", "wifi"),
-                action = SettingsSearchAction.Navigate(SiteAutoplaySettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "websites.translation_offer",
-                titleRes = R.string.feature_settings_impl_translations_offer_popup,
-                subtitleRes = R.string.feature_settings_impl_translations_offer_popup_subtitle,
-                section = SettingsRootSection.WEBSITES,
-                keywords = listOf("translate", "translation", "offer", "language"),
-                action = SettingsSearchAction.Navigate(WebsitesSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "websites.translation_languages",
-                titleRes = R.string.feature_settings_impl_translations_languages_title,
-                subtitleRes = R.string.feature_settings_impl_translations_languages_subtitle,
-                section = SettingsRootSection.WEBSITES,
-                keywords = listOf("translate", "language", "packs", "offline", "download"),
-                action = SettingsSearchAction.Navigate(TranslationLanguagesNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "websites.translation_never_sites",
-                titleRes = R.string.feature_settings_impl_translations_never_sites_title,
-                subtitleRes = R.string.feature_settings_impl_translations_never_sites_subtitle,
-                section = SettingsRootSection.WEBSITES,
-                keywords = listOf("translate", "never", "excluded", "sites"),
-                action = SettingsSearchAction.Navigate(TranslationNeverSitesNavKey),
-            ),
-        )
 
         // Tabs & links
         add(
@@ -485,18 +388,8 @@ internal object SettingsSearchIndex {
                 titleRes = R.string.feature_settings_impl_root_tabs_title,
                 subtitleRes = R.string.feature_settings_impl_root_tabs_subtitle,
                 section = SettingsRootSection.TABS_LINKS,
-                keywords = listOf("tabs", "links", "archive", "apps"),
+                keywords = listOf("tabs", "links", "apps"),
                 action = SettingsSearchAction.Navigate(TabsAndLinksSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "tabs_links.auto_archive",
-                titleRes = R.string.feature_settings_impl_auto_archive,
-                subtitleRes = R.string.feature_settings_impl_auto_archive_toggle_subtitle,
-                section = SettingsRootSection.TABS_LINKS,
-                keywords = listOf("archive", "inactive", "tabs", "auto", "duration"),
-                action = SettingsSearchAction.Navigate(AutoArchiveSettingsNavKey),
             ),
         )
         add(
@@ -507,18 +400,6 @@ internal object SettingsSearchIndex {
                 section = SettingsRootSection.TABS_LINKS,
                 keywords = listOf("open", "links", "apps", "external"),
                 action = SettingsSearchAction.Navigate(OpenLinksInAppsSettingsNavKey),
-            ),
-        )
-
-        // Advanced
-        add(
-            SettingsSearchEntry(
-                id = "advanced.developer_options",
-                titleRes = R.string.feature_settings_impl_developer_options,
-                subtitleRes = R.string.feature_settings_impl_developer_options_subtitle,
-                section = SettingsRootSection.ADVANCED,
-                keywords = listOf("advanced", "developer", "extensions", "addons", "xpi", "zip", "amo", "collection"),
-                action = SettingsSearchAction.Navigate(DeveloperOptionsSettingsNavKey),
             ),
         )
 
@@ -644,30 +525,6 @@ internal object SettingsSearchIndex {
         query = query,
         preparedIndex = prepare(availability = availability, resolveString = resolveString),
     )
-
-    private fun permissionKeywords(permission: ConfigurableSitePermission): List<String> = when (permission) {
-        ConfigurableSitePermission.CAMERA -> listOf("camera", "video", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.CROSS_SITE_COOKIES ->
-            listOf("cross-site", "cookies", "third-party", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.LOCAL_NETWORK_DEVICES ->
-            listOf("local", "network", "devices", "lan", "cast", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.LOCATION -> listOf("location", "gps", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.MICROPHONE ->
-            listOf("mic", "microphone", "audio", "voice", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.NOTIFICATIONS ->
-            listOf("notifications", "alerts", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.PERSISTENT_STORAGE ->
-            listOf("persistent", "storage", "site", "settings", "permissions")
-
-        ConfigurableSitePermission.DRM_CONTENT ->
-            listOf("drm", "protected", "media", "widevine", "site", "settings", "permissions")
-    }
 
     private val WHITESPACE_REGEX = Regex("\\s+")
 }

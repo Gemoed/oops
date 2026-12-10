@@ -81,8 +81,6 @@ include(":feature:browser:api")
 include(":feature:browser:impl")
 include(":feature:downloads:api")
 include(":feature:downloads:impl")
-include(":feature:extensions:api")
-include(":feature:extensions:impl")
 include(":feature:history:api")
 include(":feature:history:impl")
 include(":feature:onboarding:api")
@@ -91,7 +89,6 @@ include(":feature:settings:api")
 include(":feature:settings:impl")
 include(":feature:tabs:api")
 include(":feature:tabs:impl")
-include(":sync:work")
 
 check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
     """

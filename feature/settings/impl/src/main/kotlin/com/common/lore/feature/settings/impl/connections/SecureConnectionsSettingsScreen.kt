@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
-import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.feature.settings.impl.R
 import com.common.lore.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.lore.feature.settings.impl.components.SettingsSegmentedContentPadding
@@ -42,7 +41,6 @@ import com.common.lore.feature.settings.impl.labelRes
 internal fun SecureConnectionsSettingsRoute(
     onNavigateBack: () -> Unit,
     onOpenHttpsOnly: () -> Unit,
-    onOpenDoh: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SecureConnectionsViewModel = hiltViewModel(),
 ) {
@@ -52,7 +50,6 @@ internal fun SecureConnectionsSettingsRoute(
         slice = slice,
         onNavigateBack = onNavigateBack,
         onOpenHttpsOnly = onOpenHttpsOnly,
-        onOpenDoh = onOpenDoh,
         modifier = modifier,
     )
 }
@@ -63,7 +60,6 @@ internal fun SecureConnectionsSettingsScreen(
     slice: SecureConnectionsSlice,
     onNavigateBack: () -> Unit,
     onOpenHttpsOnly: () -> Unit = {},
-    onOpenDoh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -73,19 +69,12 @@ internal fun SecureConnectionsSettingsScreen(
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
-        val dohSubtitle = if (slice.dohProtectionLevel == DohProtectionLevel.OFF) {
-            stringResource(slice.dohProtectionLevel.labelRes())
-        } else {
-            "${stringResource(slice.dohProtectionLevel.labelRes())} · ${
-                stringResource(slice.dohProviderId.labelRes())
-            }"
-        }
 
         SettingsScrollableColumn(padding = padding) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 SegmentedListItem(
                     onClick = onOpenHttpsOnly,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -97,22 +86,6 @@ internal fun SecureConnectionsSettingsScreen(
                     },
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
-                }
-
-                SegmentedListItem(
-                    onClick = onOpenDoh,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(
-                            text = "$dohSubtitle · ${
-                                stringResource(R.string.feature_settings_impl_doh_subtitle)
-                            }",
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_doh))
                 }
             }
         }

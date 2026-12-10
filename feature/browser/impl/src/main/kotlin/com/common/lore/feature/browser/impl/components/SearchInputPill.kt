@@ -25,10 +25,6 @@ import androidx.compose.ui.graphics.Color
 import com.common.lore.core.model.data.ActiveBangSelection
 import com.common.lore.core.ui.search.LorePageOptionsPillActions
 import com.common.lore.core.ui.search.LoreSearchInputPill
-import com.common.lore.feature.browser.impl.components.voice.VoicePillActionButton
-import com.common.lore.feature.browser.impl.components.voice.VoicePillInputOverlay
-import com.common.lore.feature.browser.impl.components.voice.VoiceSearchStatus
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Navigation, copy, and reload actions displayed by [SearchInputPill] when resting inside
@@ -62,12 +58,6 @@ internal fun SearchInputPill(
     enabled: Boolean = true,
     isEditing: Boolean = true,
     pageActions: PageOptionsPillActions? = null,
-    onVoiceSearchClick: (() -> Unit)? = null,
-    voiceStatus: VoiceSearchStatus = VoiceSearchStatus.IDLE,
-    voiceRmsLevelFlow: StateFlow<Float>? = null,
-    voiceHasPartialTranscript: Boolean = false,
-    onStopVoiceSearch: () -> Unit = {},
-    onCancelVoiceSearch: () -> Unit = {},
     activeBang: ActiveBangSelection? = null,
     onClearActiveBang: () -> Unit = {},
     containerColorOverride: Color? = null,
@@ -89,9 +79,6 @@ internal fun SearchInputPill(
             )
         }
     }
-    val showPageActions = pageActions != null && !isEditing
-    val isVoiceInPill = !showPageActions && voiceStatus.isPillVoiceActive
-
     LoreSearchInputPill(
         state = state,
         isPrivate = isPrivate,
@@ -104,30 +91,6 @@ internal fun SearchInputPill(
         enabled = enabled,
         isEditing = isEditing,
         pageActions = mappedPageActions,
-        isVoiceInPill = isVoiceInPill,
-        isVoiceProcessing = voiceStatus == VoiceSearchStatus.PROCESSING,
-        voiceActionButton = if (onVoiceSearchClick != null || isVoiceInPill) {
-            {
-                VoicePillActionButton(
-                    voiceStatus = voiceStatus,
-                    isPrivate = isPrivate,
-                    hasPartialTranscript = voiceHasPartialTranscript,
-                    onStartVoiceSearch = { onVoiceSearchClick?.invoke() },
-                    onStopVoiceSearch = onStopVoiceSearch,
-                    onCancelVoiceSearch = onCancelVoiceSearch,
-                )
-            }
-        } else {
-            null
-        },
-        voiceOverlay = {
-            VoicePillInputOverlay(
-                visible = isVoiceInPill,
-                voiceStatus = voiceStatus,
-                rmsLevelFlow = voiceRmsLevelFlow,
-                modifier = Modifier.fillMaxSize(),
-            )
-        },
         activeBang = activeBang,
         onClearActiveBang = onClearActiveBang,
         containerColorOverride = containerColorOverride,

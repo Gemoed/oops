@@ -23,7 +23,6 @@ import android.os.Looper
 import android.view.View
 import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.browser.BrowserSurfaceHost
-import com.common.lore.core.browser.internal.extensions.GeckoExtensionController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.common.network.di.ApplicationScope
@@ -79,8 +78,6 @@ internal class GeckoBrowserController @Inject constructor(
     @Dispatcher(LoreDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
     private val downloadHandoffHandler: DownloadHandoffHandler,
     private val thumbnailStore: TabThumbnailStore,
-    private val extensionController: Lazy<GeckoExtensionController>,
-    private val translationController: GeckoTranslationController,
 ) : BrowserController {
 
     private val stateLock = Any()
@@ -134,9 +131,6 @@ internal class GeckoBrowserController @Inject constructor(
         sessionPermissionStore = sessionPermissionStore,
         externalUriEvents = _externalUriEvents,
         userMessages = _userMessages,
-        onInstallExtensionUri = { url, method ->
-            extensionController.get().installExtension(url = url, method = method)
-        },
         runOnMainThread = ::runOnMainThread,
     )
     private val sessionCoordinator = GeckoTabSessionCoordinator(
@@ -163,7 +157,6 @@ internal class GeckoBrowserController @Inject constructor(
         getSelectedTabId = { synchronized(stateLock) { stateStore.selectedTabId } },
     )
     override val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = siteSecurityController.activeSiteSecurityState
-    override val activeTranslationState: StateFlow<TabTranslationState> = translationController.activeTranslationState
     private val findInPageHelper = GeckoFindInPageHelper(
         runOnMainThread = ::runOnMainThread,
         updateTabSessionState = ::updateTabSessionState,
@@ -423,25 +416,6 @@ internal class GeckoBrowserController @Inject constructor(
 
     override suspend fun clearSiteData(domain: String): Result<Unit> = siteSecurityController.clearSiteData(domain)
 
-    override fun setTranslationOfferPopupEnabled(enabled: Boolean) {
-        runOnMainThread { RuntimeSettingsMapper.applyTranslationsOfferPopup(enabled, runtime.get().settings) }
-    }
-
-    override fun translateActivePage(fromLanguage: String, toLanguage: String) {
-        val (tabId, session) = activeTabIdAndSession() ?: return
-        translationController.translateSession(tabId, session, fromLanguage, toLanguage)
-    }
-
-    override fun restoreActivePageOriginal() {
-        val (tabId, session) = activeTabIdAndSession() ?: return
-        translationController.restoreOriginal(tabId, session)
-    }
-
-    override fun setNeverTranslateActiveSite(neverTranslate: Boolean) {
-        val (tabId, session) = activeTabIdAndSession() ?: return
-        translationController.setNeverTranslateSite(tabId, session, neverTranslate)
-    }
-
     override fun allowHttpsOnlyBypassAndReload() {
         val (failingUrl, session) = synchronized(stateLock) {
             val targetId = stateStore.selectedTabId ?: return
@@ -504,14 +478,11 @@ internal class GeckoBrowserController @Inject constructor(
             null
         }
 
-        val (selectedSession, isPrivate) = synchronized(stateLock) {
+        synchronized(stateLock) {
             if (!stateStore.selectTab(tabId)) return
-            val session = ensureSessionLocked(tabId)
-            val priv = stateStore.getTab(tabId)?.isPrivate ?: false
+            ensureSessionLocked(tabId)
             emitSnapshotsLocked()
-            session to priv
         }
-        extensionController.get().onActiveSessionChanged(previousSession, selectedSession, isPrivate)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
     }
 
@@ -525,7 +496,6 @@ internal class GeckoBrowserController @Inject constructor(
         }
         sessionToClose?.let { closeAndDetachSessions(listOf(it)) }
         siteSecurityController.onTabClosed(removed.id)
-        translationController.onTabClosed(removed.id)
         thumbnailStore.deleteThumbnails(listOf(removed.id))
         if (privateSessionEnded) _privateSessionEndedEvents.tryEmit(Unit)
         sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
@@ -544,7 +514,6 @@ internal class GeckoBrowserController @Inject constructor(
         closeAndDetachSessions(sessionsToClose)
         removed.forEach {
             siteSecurityController.onTabClosed(it.id)
-            translationController.onTabClosed(it.id)
         }
         thumbnailStore.deleteThumbnails(removed.map { it.id })
         if (privateSessionEnded) _privateSessionEndedEvents.tryEmit(Unit)
@@ -577,14 +546,12 @@ internal class GeckoBrowserController @Inject constructor(
         closeAndDetachSessions(sessionsToClose)
         removed.forEach {
             siteSecurityController.onTabClosed(it.id)
-            translationController.onTabClosed(it.id)
         }
         thumbnailStore.deleteThumbnails(removed.map { it.id })
     }
 
     private fun closeAndDetachSessions(sessions: List<GeckoSession>) {
         for (session in sessions) {
-            extensionController.get().onSessionClosed(session)
             sessionCoordinator.detachViewIfShowing(session)
             sessionCoordinator.closeSessionSafely(session)
         }
@@ -674,7 +641,6 @@ internal class GeckoBrowserController @Inject constructor(
         } else {
             sessionCoordinator.syncAttachedView(stateStore.selectedTabId)
         }
-        extensionController.get().onTabsRestored()
     }
 
     override fun currentPersistedSnapshot(): List<PersistedTab> = synchronized(stateLock) {
@@ -844,7 +810,6 @@ internal class GeckoBrowserController @Inject constructor(
         }
         holder.session = created
         holder.awaitingExternalOpen = false
-        extensionController.get().onSessionCreated(created, isPrivate, stateStore.selectedTabId == tabId)
         zoomExtensionBridge.attachZoomExtension(
             tabId = tabId,
             session = created,
@@ -902,7 +867,6 @@ internal class GeckoBrowserController @Inject constructor(
                 controller = this,
                 trackingProtectionLevel = currentTrackingProtectionLevel,
                 sitePermissionSettings = currentSitePermissionSettings,
-                translationController = translationController,
                 onReopenSession = onReopen,
             )
         } else {
@@ -913,7 +877,6 @@ internal class GeckoBrowserController @Inject constructor(
                 isDesktopMode = isDesktopMode,
                 trackingProtectionLevel = currentTrackingProtectionLevel,
                 sitePermissionSettings = currentSitePermissionSettings,
-                translationController = translationController,
                 onReopenSession = onReopen,
             )
         }
@@ -987,7 +950,6 @@ internal class GeckoBrowserController @Inject constructor(
         if (_activeNavigationState.value != newNav) _activeNavigationState.value = newNav
 
         siteSecurityController.onActiveTabChanged(selectedId)
-        translationController.onActiveTabChanged(selectedId)
 
         if (notifyPersistence) {
             _persistedSnapshot.tryEmit(stateStore.toPersistedSnapshot())
@@ -1001,22 +963,4 @@ internal class GeckoBrowserController @Inject constructor(
     override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = interactionQueue.takeIfMatches<PendingInteraction.OsPermission>(requestId) { it.resolve(grants) }
     override fun resolveSitePermission(requestId: String, allow: Boolean) = interactionQueue.takeIfMatches<PendingInteraction.SitePermission>(requestId) { it.resolve(allow) }
     override fun resolveDownload(requestId: String, confirmed: Boolean) = interactionQueue.takeIfMatches<PendingInteraction.DownloadConfirmation>(requestId) { it.resolve(confirmed) }
-
-    internal fun openTabFromExtension(url: String?, select: Boolean, isPrivate: Boolean): GeckoSession = openNewTab(url = url, select = select, isPrivate = isPrivate).let { tabId -> synchronized(stateLock) { ensureSessionLocked(tabId) } }
-
-    internal fun closeTabBySession(session: GeckoSession): Boolean = synchronized(stateLock) { sessionHolders.entries.firstOrNull { it.value.session === session }?.key }?.let(::closeTab) ?: false
-
-    internal fun updateTabBySession(session: GeckoSession, active: Boolean?, url: String?): Boolean {
-        val tabId = synchronized(stateLock) { sessionHolders.entries.firstOrNull { it.value.session === session }?.key } ?: return false
-        if (active == true) selectTab(tabId)
-        if (!url.isNullOrBlank()) runOnMainThread { session.loadUri(url) }
-        return true
-    }
-
-    internal fun closeOrphanedExtensionTabs(activeBaseUrls: Set<String>) {
-        val orphanIds = currentPersistedSnapshot().filter { tab ->
-            tab.url.startsWith("moz-extension://", ignoreCase = true) && activeBaseUrls.none { base -> tab.url.startsWith(base, ignoreCase = true) }
-        }.map { it.id }.toSet()
-        if (orphanIds.isNotEmpty()) closeTabs(orphanIds)
-    }
 }

@@ -22,7 +22,6 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.common.lore.core.database.model.DownloadEntity
-import com.common.lore.core.database.model.ExtensionUpdateAttemptEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -84,6 +83,7 @@ class LoreDatabaseMigrationTest {
                 LoreDatabaseMigrations.MIGRATION_3_4,
                 LoreDatabaseMigrations.MIGRATION_4_5,
                 LoreDatabaseMigrations.MIGRATION_5_6,
+                LoreDatabaseMigrations.MIGRATION_6_7,
             )
             .allowMainThreadQueries()
             .build()
@@ -124,19 +124,6 @@ class LoreDatabaseMigrationTest {
             assertEquals(1, recentSearches.size)
             assertEquals("GOOGLE", recentSearches.single().searchEngineId)
             assertEquals("https://www.google.com/favicon.ico", recentSearches.single().faviconUrl)
-
-            migratedDb.extensionUpdateAttemptDao().upsert(
-                ExtensionUpdateAttemptEntity(
-                    extensionId = "uBlock0@raymondhill.net",
-                    attemptEpochMs = 6_000L,
-                    status = "SUCCESSFULLY_UPDATED",
-                    errorMessage = null,
-                ),
-            )
-            assertEquals(
-                "SUCCESSFULLY_UPDATED",
-                migratedDb.extensionUpdateAttemptDao().getByExtensionId("uBlock0@raymondhill.net")?.status,
-            )
 
             migratedDb.downloadDao().upsert(
                 DownloadEntity(

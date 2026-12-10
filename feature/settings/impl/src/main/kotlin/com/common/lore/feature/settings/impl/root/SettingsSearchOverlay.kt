@@ -333,10 +333,10 @@ private fun SettingsSearchResultsPreview() {
     LoreTheme {
         LoreBackground {
             val sampleGroup = SettingsSearchResultGroup(
-                section = SettingsRootSection.WEBSITES,
-                sectionTitleRes = SettingsRootSection.WEBSITES.titleRes,
+                section = SettingsRootSection.PRIVACY,
+                sectionTitleRes = SettingsRootSection.PRIVACY.titleRes,
                 items = SettingsSearchIndex.entries.filter {
-                    it.section == SettingsRootSection.WEBSITES
+                    it.section == SettingsRootSection.PRIVACY
                 }.take(3),
             )
             SettingsSearchResultsContent(
