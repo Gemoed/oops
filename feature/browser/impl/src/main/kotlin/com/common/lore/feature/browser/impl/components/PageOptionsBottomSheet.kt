@@ -15,10 +15,8 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -32,8 +30,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,13 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.common.url.LoreUrlUtils
+import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
@@ -63,11 +64,10 @@ import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
-import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
-import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
 import com.common.lore.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -127,17 +127,6 @@ internal fun PageOptionsBottomSheet(
     onCommitNavigation: (() -> Unit)? = null,
     onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val containerColor by animateColorAsState(
-        targetValue = if (session.isPrivate) {
-            cs.surfaceContainerLow
-        } else {
-            cs.surfaceContainer
-        },
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "PageOptionsSheetContainerColor",
-    )
-
     var lastEditSheetState by remember { mutableStateOf(editSheetState) }
     LaunchedEffect(editSheetState) {
         if (editSheetState != null) {
@@ -145,18 +134,9 @@ internal fun PageOptionsBottomSheet(
         }
     }
     val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT && lastEditSheetState != null)
-    val morphMode = if (isEditing) FloatingSheetMorphMode.EditSearch else FloatingSheetMorphMode.PageOptions
     val activeEditSheet = editSheetState ?: lastEditSheetState
     val displayUrl = remember(hasActivePage, session.url) {
         if (hasActivePage) LoreUrlUtils.extractDisplayHost(session.url) else ""
-    }
-    val resolvedOriginDisplayHost = originDisplayHost?.takeIf { it.isNotBlank() } ?: displayUrl
-    val resolvedOriginFaviconUrl = remember(hasActivePage, session.url, originFaviconUrl) {
-        when {
-            !hasActivePage -> null
-            !originFaviconUrl.isNullOrBlank() -> originFaviconUrl
-            else -> LoreUrlUtils.deriveDefaultFaviconUrl(session.url)
-        }
     }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -221,60 +201,48 @@ internal fun PageOptionsBottomSheet(
 
     val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
 
-    LoreBottomSheet(
+    DockedBrowserModalSheet(
         onDismiss = onDismiss,
-        containerColor = containerColor,
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
-        anchorOrigin = anchorOrigin,
-        commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
-        morphMode = morphMode,
-        handleBackPress = exitMode == null,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,
-        onMorphStateChanged = onMorphStateChanged,
         modifier = modifier,
-        headerContent = { metricsProvider ->
-            MorphingSheetHeaderPill(
-                anchorOrigin = anchorOrigin,
-                morphMode = morphMode,
-                metricsProvider = metricsProvider,
-                textFieldState = inputController.textFieldState,
-                originDisplayHost = resolvedOriginDisplayHost,
-                originFaviconUrl = resolvedOriginFaviconUrl,
-                originSearchEngineId = originSearchEngineId,
-                originIsSearchQuery = originIsSearchQuery,
-                isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate,
-                canTogglePrivate = activeEditSheet?.canTogglePrivate ?: true,
-                focusRequester = focusRequester,
-                onClearQuery = inputController::clear,
-                onTogglePrivateMode = onTogglePrivateMode,
-                onSubmit = {
-                    val raw = inputController.textFieldState.text.toString()
-                    if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
-                        dispatchCommit { onSubmitUrlOrSearch(raw) }
-                    }
-                },
-                isEditing = isEditing,
-                activeBang = if (isEditing) activeEditSheet?.activeBang else null,
-                onClearActiveBang = onClearActiveBang,
-                pageActions = PageOptionsPillActions(
-                    canGoBack = hasActivePage && session.canGoBack,
-                    canGoForward = hasActivePage && session.canGoForward,
-                    canCopyAndReload = hasActivePage,
-                    isLoading = isLoading,
-                    onGoBack = onGoBack,
-                    onGoForward = onGoForward,
-                    onCopyLink = onCopyLink,
-                    onReloadOrStop = onReloadOrStop,
-                    onEnterEditMode = onEditCurrentUrl,
-                ),
-                modifier = Modifier.graphicsLayer {
+    ) {
+        SearchInputPill(
+            state = inputController.textFieldState,
+            isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate,
+            canTogglePrivate = activeEditSheet?.canTogglePrivate ?: true,
+            focusRequester = focusRequester,
+            onClearQuery = inputController::clear,
+            onTogglePrivateMode = onTogglePrivateMode,
+            onSubmit = {
+                val raw = inputController.textFieldState.text.toString()
+                if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
+                    dispatchCommit { onSubmitUrlOrSearch(raw) }
+                }
+            },
+            isEditing = isEditing,
+            activeBang = if (isEditing) activeEditSheet?.activeBang else null,
+            onClearActiveBang = onClearActiveBang,
+            pageActions = PageOptionsPillActions(
+                canGoBack = hasActivePage && session.canGoBack,
+                canGoForward = hasActivePage && session.canGoForward,
+                canCopyAndReload = hasActivePage,
+                isLoading = isLoading,
+                onGoBack = onGoBack,
+                onGoForward = onGoForward,
+                onCopyLink = onCopyLink,
+                onReloadOrStop = onReloadOrStop,
+                onEnterEditMode = onEditCurrentUrl,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp)
+                .graphicsLayer {
                     scaleX = pillPinScale.value
                     scaleY = pillPinScale.value
                 },
-            )
-        },
-    ) {
+        )
         AnimatedContent(
             targetState = isEditing,
             modifier = if (isEditing) {
@@ -282,7 +250,9 @@ internal fun PageOptionsBottomSheet(
                     .fillMaxWidth()
                     .weight(1f)
             } else {
-                Modifier.fillMaxWidth()
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             },
             transitionSpec = {
                 (
@@ -366,5 +336,38 @@ internal fun PageOptionsBottomSheet(
                 )
             }
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun PageOptionsBottomSheetPreview() {
+    LoreTheme {
+        val previewProgressState = remember {
+            MutableStateFlow(ActiveTabProgressState(isLoading = false))
+        }
+        PageOptionsBottomSheet(
+            session = ActiveTabNavigationState(
+                url = "https://developer.android.com/jetpack/compose",
+                title = "Jetpack Compose",
+                canGoBack = true,
+                canGoForward = false,
+                isSecure = true,
+                isDesktopMode = false,
+            ),
+            progressStateFlow = previewProgressState,
+            hasActivePage = true,
+            isCurrentPageBookmarked = false,
+            onDismiss = {},
+            onGoBack = {},
+            onGoForward = {},
+            onEditCurrentUrl = {},
+            onCopyLink = {},
+            onReloadOrStop = {},
+            onToggleBookmark = {},
+            onFindInPage = {},
+            onShareLink = {},
+            onToggleDesktopMode = {},
+        )
     }
 }

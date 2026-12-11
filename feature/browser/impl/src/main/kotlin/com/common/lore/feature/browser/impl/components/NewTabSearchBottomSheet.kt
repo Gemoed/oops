@@ -15,24 +15,22 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.AddressBarSuggestion
@@ -40,13 +38,10 @@ import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.SearchEngineId
-import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LorePreviewParameterData
 import com.common.lore.feature.browser.impl.SearchSheetState
 import com.common.lore.feature.browser.impl.SearchSheetTarget
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
-import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetMorphMode
-import com.common.lore.feature.browser.impl.components.chrome.MorphingSheetHeaderPill
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
 
@@ -72,7 +67,7 @@ internal fun NewTabSearchBottomSheet(
     onOpenClipboardLink: (String) -> Unit = onSelectSearchSuggestion,
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
-    scrimColor: Color = LoreFloatingSheetScrimColor,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
     startExpanded: Boolean = false,
     anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
     originDisplayHost: String = "",
@@ -116,64 +111,34 @@ internal fun NewTabSearchBottomSheet(
         }
     }
 
-    val cs = MaterialTheme.colorScheme
-    val sheetContainerColor by animateColorAsState(
-        targetValue = if (state.isPrivate) {
-            cs.surfaceContainerLow
-        } else {
-            cs.surfaceContainer
-        },
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-        label = "SearchSheetContainerColor",
-    )
-
-    val morphMode = if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
-        FloatingSheetMorphMode.EditSearch
-    } else {
-        FloatingSheetMorphMode.NewSearch
-    }
-
-    LoreBottomSheet(
+    DockedBrowserModalSheet(
         onDismiss = onDismiss,
-        containerColor = sheetContainerColor,
         scrimColor = scrimColor,
-        startExpanded = startExpanded,
-        handleBackPress = exitMode == null,
         fillMaxHeightFraction = 0.7f,
-        anchorOrigin = anchorOrigin,
-        commitTargetOrigin = FloatingSheetAnchorOrigin.SearchPill,
-        morphMode = morphMode,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,
-        onMorphStateChanged = onMorphStateChanged,
         modifier = modifier,
-        headerContent = { metricsProvider ->
-            MorphingSheetHeaderPill(
-                anchorOrigin = anchorOrigin,
-                morphMode = morphMode,
-                metricsProvider = metricsProvider,
-                textFieldState = inputController.textFieldState,
-                originDisplayHost = originDisplayHost,
-                originFaviconUrl = originFaviconUrl,
-                originSearchEngineId = originSearchEngineId,
-                originIsSearchQuery = originIsSearchQuery,
-                isPrivate = state.isPrivate,
-                canTogglePrivate = state.canTogglePrivate,
-                focusRequester = focusRequester,
-                onClearQuery = inputController::clear,
-                onTogglePrivateMode = onTogglePrivateMode,
-                onSubmit = {
-                    val raw = inputController.textFieldState.text.toString()
-                    if (raw.isNotBlank() || state.activeBang != null) {
-                        dispatchCommit { onSubmit(raw) }
-                    }
-                },
-                enabled = exitMode == null,
-                activeBang = state.activeBang,
-                onClearActiveBang = onClearActiveBang,
-            )
-        },
     ) {
+        SearchInputPill(
+            state = inputController.textFieldState,
+            isPrivate = state.isPrivate,
+            canTogglePrivate = state.canTogglePrivate,
+            focusRequester = focusRequester,
+            onClearQuery = inputController::clear,
+            onTogglePrivateMode = onTogglePrivateMode,
+            onSubmit = {
+                val raw = inputController.textFieldState.text.toString()
+                if (raw.isNotBlank() || state.activeBang != null) {
+                    dispatchCommit { onSubmit(raw) }
+                }
+            },
+            enabled = exitMode == null,
+            activeBang = state.activeBang,
+            onClearActiveBang = onClearActiveBang,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp),
+        )
         SearchSheetSuggestionsContent(
             state = state,
             textFieldTextProvider = { inputController.textFieldState.text.toString() },

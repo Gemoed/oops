@@ -326,7 +326,7 @@ fun LoreSearchInputPill(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     CorePillActionIconButton(
-                                        icon = LoreIcons.ChainLink,
+                                        icon = LoreIcons.ChainLink3,
                                         contentDescription = stringResource(R.string.core_ui_copy_link),
                                         enabled = pageActions!!.canCopyAndReload,
                                         onClick = pageActions.onCopyLink,

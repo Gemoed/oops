@@ -51,7 +51,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 count = 1,
                 leadingContent = {
                     LeadingDrawableIcon(
-                        icon = LoreIcons.ChainLink,
+                        icon = LoreIcons.ChainLink3,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 },

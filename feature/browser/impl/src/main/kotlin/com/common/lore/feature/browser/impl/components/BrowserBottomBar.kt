@@ -15,27 +15,42 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FlexibleBottomAppBar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.common.lore.core.common.url.LoreUrlUtils
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.data.SearchEngineId
-import com.common.lore.feature.browser.impl.components.chrome.FloatingBrowserBottomBar
+import com.common.lore.core.ui.rememberLoreChromeHaptics
+import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import com.common.lore.feature.browser.impl.components.chrome.StackedTabPreviewsButton
 import kotlinx.coroutines.flow.StateFlow
 
 /** Maximum height of the compact browser bottom bar (`<= 64.dp`). */
@@ -77,6 +92,13 @@ data class BrowserChromeVisibilityState(
         get() = mode == FloatingBottomChromeMode.TWO_BUTTON_OVERVIEW
 }
 
+internal val DockedBarHorizontalPadding = 20.dp
+private val TopOutlineHairlineWidth = 0.75.dp
+private val TopInnerHighlightHeight = 1.5.dp
+private val DockedPlusButtonWidth = 80.dp
+private val DockedPlusButtonHeight = 46.dp
+private const val DOCKED_PLUS_CONTAINER_ALPHA = 0.72f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserBottomBar(
@@ -99,49 +121,169 @@ internal fun BrowserBottomBar(
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {
-    val displayHost = remember(addressBarDisplayText, currentUrl) {
-        when {
-            addressBarDisplayText.isNotBlank() -> addressBarDisplayText
-            currentUrl.isBlank() -> ""
-            else -> LoreUrlUtils.extractDisplayHost(currentUrl)
-        }
-    }
-    val resolvedFaviconUrl = remember(addressBarFaviconUrl, currentUrl) {
-        addressBarFaviconUrl?.takeIf { it.isNotBlank() }
-            ?: currentUrl.takeIf { it.isNotBlank() }?.let(LoreUrlUtils::deriveDefaultFaviconUrl)
-    }
+    DockedBrowserBottomBar(
+        activeTabCount = activeTabCount,
+        tabPreviews = tabPreviews,
+        isPrivate = isPrivate,
+        onOpenTabs = onOpenTabs,
+        onOpenNewTabSearch = onOpenNewTabSearch,
+        onOpenPageOptions = onOpenPageOptions,
+        scrollBehavior = scrollBehavior,
+        modifier = modifier,
+    )
+}
 
-    Box(
+/**
+ * Full-width docked Material 3 Expressive [FlexibleBottomAppBar] with three balanced controls:
+ * - Left: stacked tab preview cards button (`[onOpenTabs]`)
+ * - Center: wide pill `FilledTonalIconButton` with `+` (`[onOpenNewTabSearch]`)
+ * - Right: chevron-up `IconButton` for page options (`[onOpenPageOptions]`)
+ *
+ * Uses Material 3 [BottomAppBarDefaults] tokens for container color, arrangement, height, and
+ * window insets, and draws a subtle top hairline outline and inner sheen on the top edge.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DockedBrowserBottomBar(
+    activeTabCount: Int,
+    tabPreviews: List<TabSummary>,
+    isPrivate: Boolean,
+    onOpenTabs: () -> Unit,
+    onOpenNewTabSearch: () -> Unit,
+    onOpenPageOptions: () -> Unit,
+    modifier: Modifier = Modifier,
+    scrollBehavior: BottomAppBarScrollBehavior? = null,
+    controlsEnabled: Boolean = true,
+    showCenterPlusButton: Boolean = true,
+    stackedCardsScaleProvider: () -> Float = { 1f },
+    stackedCardsAlphaProvider: () -> Float = { 1f },
+) {
+    val cs = MaterialTheme.colorScheme
+    val chromeHaptics = rememberLoreChromeHaptics()
+    val containerColor = BottomAppBarDefaults.containerColor
+    val isDarkContainer = containerColor.luminance() < 0.5f
+    val topHairlineColor = cs.outlineVariant.copy(alpha = if (isDarkContainer) 0.35f else 0.55f)
+    val topInnerHighlightColor = if (isDarkContainer) {
+        cs.onSurface.copy(alpha = 0.04f)
+    } else {
+        cs.surfaceContainerLowest.copy(alpha = 0.72f)
+    }
+    val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
+
+    FlexibleBottomAppBar(
         modifier = modifier
             .fillMaxWidth()
-            .height(BrowserBottomBarHeight)
-            .onSizeChanged { size ->
-                scrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
-            }
-            .graphicsLayer {
-                translationY = -(scrollBehavior?.state?.heightOffset ?: 0f)
+            .drawWithCache {
+                val hairlinePx = TopOutlineHairlineWidth.toPx()
+                val innerHighlightPx = TopInnerHighlightHeight.toPx()
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(
+                        color = topHairlineColor,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, hairlinePx),
+                    )
+                    drawRect(
+                        color = topInnerHighlightColor,
+                        topLeft = Offset(0f, hairlinePx),
+                        size = Size(size.width, innerHighlightPx),
+                    )
+                }
             },
-        contentAlignment = Alignment.BottomCenter,
+        containerColor = containerColor,
+        contentColor = cs.onSurface,
+        contentPadding = PaddingValues(horizontal = DockedBarHorizontalPadding),
+        horizontalArrangement = BottomAppBarDefaults.FlexibleHorizontalArrangement,
+        expandedHeight = BottomAppBarDefaults.FlexibleBottomAppBarHeight,
+        windowInsets = BottomAppBarDefaults.windowInsets,
+        scrollBehavior = scrollBehavior,
     ) {
-        FloatingBrowserBottomBar(
-            displayHost = displayHost,
+        StackedTabPreviewsButton(
             tabPreviews = tabPreviews,
-            activeTabCount = activeTabCount,
+            totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
             isPrivate = isPrivate,
-            isTwoButtonMode = false,
-            morphProgressProvider = { 0f },
-            faviconUrl = resolvedFaviconUrl,
-            searchEngineId = addressBarSearchEngineId,
-            isSearchQuery = isAddressBarSearchQuery,
-            progressStateFlow = progressStateFlow,
-            activeSheetOriginProvider = activeSheetOriginProvider,
-            sheetMorphProgressProvider = sheetMorphProgressProvider,
-            onEditCurrentUrl = onEditCurrentUrl,
-            onOpenPageOptions = onOpenPageOptions,
-            onOpenTabs = onOpenTabs,
-            onOpenNewTabSearch = onOpenNewTabSearch,
-            onOpenSettings = {},
-            onSwipeToAdjacentTab = onSwipeToAdjacentTab,
+            enabled = controlsEnabled,
+            showContainerBackground = false,
+            cardsScaleProvider = stackedCardsScaleProvider,
+            cardsAlphaProvider = stackedCardsAlphaProvider,
+            onClick = {
+                chromeHaptics.performTabsSwitcherClick()
+                onOpenTabs()
+            },
+        )
+
+        if (showCenterPlusButton) {
+            DockedCenterPlusButton(
+                onClick = onOpenNewTabSearch,
+                enabled = controlsEnabled,
+            )
+        } else {
+            Spacer(
+                modifier = Modifier.size(
+                    width = DockedPlusButtonWidth,
+                    height = DockedPlusButtonHeight,
+                ),
+            )
+        }
+
+        IconButton(
+            onClick = {
+                chromeHaptics.performSecondaryActionClick()
+                onOpenPageOptions()
+            },
+            enabled = controlsEnabled,
+            modifier = Modifier
+                .size(
+                    IconButtonDefaults.mediumContainerSize(
+                        IconButtonDefaults.IconButtonWidthOption.Uniform,
+                    ),
+                )
+                .semantics { contentDescription = pageOptionsDescription },
+            shape = IconButtonDefaults.mediumRoundShape,
+        ) {
+            Icon(
+                painter = painterResource(LoreIcons.ChevronUp),
+                contentDescription = null,
+                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+            )
+        }
+    }
+}
+
+/**
+ * Shared wide pill `FilledTonalIconButton` with `+` for both the docked browser bar and the
+ * two-button overview chrome, keeping the center action stationary across transitions.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DockedCenterPlusButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val chromeHaptics = rememberLoreChromeHaptics()
+    val newTabDescription = stringResource(R.string.feature_browser_impl_new_tab_search_button)
+
+    FilledTonalIconButton(
+        onClick = {
+            chromeHaptics.performPrimaryPlusClick()
+            onClick()
+        },
+        enabled = enabled,
+        modifier = modifier
+            .size(width = DockedPlusButtonWidth, height = DockedPlusButtonHeight)
+            .semantics { contentDescription = newTabDescription },
+        shape = IconButtonDefaults.mediumRoundShape,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(
+                alpha = DOCKED_PLUS_CONTAINER_ALPHA,
+            ),
+        ),
+    ) {
+        Icon(
+            painter = painterResource(LoreIcons.Plus),
+            contentDescription = null,
+            modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
         )
     }
 }

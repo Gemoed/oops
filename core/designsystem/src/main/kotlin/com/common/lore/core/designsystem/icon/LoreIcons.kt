@@ -72,9 +72,6 @@ object LoreIcons {
     val BugFilled = R.drawable.core_designsystem_ic_bug_filled
 
     @DrawableRes
-    val ChainLink = R.drawable.core_designsystem_ic_chain_link
-
-    @DrawableRes
     val ChainLink3 = R.drawable.core_designsystem_ic_chain_link_3
 
     @DrawableRes
