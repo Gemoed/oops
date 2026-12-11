@@ -184,7 +184,7 @@ internal fun DownloadListItem(
                         }
                         IconButton(onClick = onCopyLink) {
                             Icon(
-                                painter = painterResource(LoreIcons.ChainLink),
+                                painter = painterResource(LoreIcons.ChainLink3),
                                 contentDescription = stringResource(R.string.feature_downloads_impl_copy_link),
                             )
                         }

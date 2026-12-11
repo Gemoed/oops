@@ -207,7 +207,7 @@ internal fun SearchSheetSuggestionsContent(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 shape = RoundedCornerShape(
                     topStart = 18.dp,
                     topEnd = 18.dp,

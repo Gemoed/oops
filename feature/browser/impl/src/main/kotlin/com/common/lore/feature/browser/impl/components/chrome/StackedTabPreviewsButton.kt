@@ -26,9 +26,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,11 +69,9 @@ import com.common.lore.core.ui.rememberTabThumbnail
 import com.common.lore.feature.browser.impl.R
 import java.io.File
 
-private val MiniCardCornerRadius = 5.dp
 private val MiniCardCutoutStrokeWidth = 2.dp
-private val MiniCardShape = RoundedCornerShape(MiniCardCornerRadius)
-private val MiniCardWidth = 19.dp
-private val MiniCardHeight = 20.dp
+private val MiniCardWidth = 24.dp
+private val MiniCardHeight = 26.dp
 
 /**
  * Medium round tonal button rendering two diagonally stacked miniature tab preview cards inside its
@@ -91,6 +89,7 @@ internal fun StackedTabPreviewsButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isSettingsMode: Boolean = false,
+    showContainerBackground: Boolean = true,
     cardsScaleProvider: () -> Float = { 1f },
     cardsAlphaProvider: () -> Float = { 1f },
     settingsAlphaProvider: () -> Float = { 0f },
@@ -99,41 +98,26 @@ internal fun StackedTabPreviewsButton(
     val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
     val description = if (isSettingsMode) settingsDescription else tabsDescription
     val cs = MaterialTheme.colorScheme
-    val containerColor by animateColorAsState(
-        targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
+    val surfaceReferenceColor by animateColorAsState(
+        targetValue = when {
+            !showContainerBackground -> cs.surfaceContainer
+            isPrivate -> cs.surfaceContainerHigh
+            else -> cs.secondaryContainer
+        },
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "StackedTabButtonContainerColor",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
+        targetValue = when {
+            !showContainerBackground -> cs.onSurface
+            isPrivate -> cs.onSurface
+            else -> cs.onSecondaryContainer
+        },
         animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
         label = "StackedTabButtonContentColor",
     )
-    val interactionSource = remember { MutableInteractionSource() }
 
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .size(
-                IconButtonDefaults.mediumContainerSize(
-                    widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
-                ),
-            )
-            .translucentPressScale(
-                interactionSource = interactionSource,
-                enabled = enabled,
-            )
-            .clip(IconButtonDefaults.mediumRoundShape)
-            .semantics {
-                this.role = Role.Button
-                this.contentDescription = description
-            },
-        shape = IconButtonDefaults.mediumRoundShape,
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
+    val stackedContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
@@ -162,32 +146,95 @@ internal fun StackedTabPreviewsButton(
                     tab = backTab,
                     isFront = false,
                     isPrivate = isPrivate,
-                    containerColor = containerColor,
+                    showContainerBackground = showContainerBackground,
+                    containerColor = surfaceReferenceColor,
                     contentColor = contentColor,
                     cardWidth = MiniCardWidth,
                     cardHeight = MiniCardHeight,
                     modifier = Modifier
-                        .offset(x = (-3.5).dp, y = 3.dp)
-                        .graphicsLayer {
-                            rotationZ = -13f
-                            scaleX = 0.94f
-                            scaleY = 0.94f
-                        },
+                        .offset(x = (-4.5).dp, y = 4.dp)
+                        .graphicsLayer { rotationZ = -13f },
                 )
                 MiniTabPreviewCard(
                     tab = frontTab,
                     isFront = true,
                     isPrivate = isPrivate,
-                    containerColor = containerColor,
+                    showContainerBackground = showContainerBackground,
+                    containerColor = surfaceReferenceColor,
                     contentColor = contentColor,
                     cardWidth = MiniCardWidth,
                     cardHeight = MiniCardHeight,
                     modifier = Modifier
-                        .offset(x = 3.5.dp, y = (-3).dp)
+                        .offset(x = 4.5.dp, y = (-4).dp)
                         .graphicsLayer { rotationZ = 11f },
                 )
             }
 
+            if (isSettingsMode && cardsAlphaProvider() <= 0.01f) {
+                IconButton(
+                    onClick = onClick,
+                    enabled = enabled,
+                    modifier = modifier
+                        .size(
+                            IconButtonDefaults.mediumContainerSize(
+                                IconButtonDefaults.IconButtonWidthOption.Uniform,
+                            ),
+                        )
+                        .semantics {
+                            this.contentDescription = description
+                        },
+                    shape = IconButtonDefaults.mediumRoundShape,
+                ) {
+                    Icon(
+                        painter = painterResource(LoreIcons.SettingsGearFilled),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(IconButtonDefaults.mediumIconSize)
+                            .graphicsLayer {
+                                val settingsAlpha = settingsAlphaProvider()
+                                alpha = settingsAlpha
+                                val scale = 0.65f + 0.35f * settingsAlpha
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin.Center
+                            },
+                    )
+                }
+            } else if (showContainerBackground) {
+                Icon(
+                    painter = painterResource(LoreIcons.SettingsGearFilled),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(IconButtonDefaults.mediumIconSize)
+                        .graphicsLayer {
+                            val settingsAlpha = settingsAlphaProvider()
+                            alpha = settingsAlpha
+                            val scale = 0.65f + 0.35f * settingsAlpha
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin.Center
+                        },
+                )
+            }
+        }
+    }
+
+    if (isSettingsMode && cardsAlphaProvider() <= 0.01f) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier
+                .size(
+                    IconButtonDefaults.mediumContainerSize(
+                        IconButtonDefaults.IconButtonWidthOption.Uniform,
+                    ),
+                )
+                .semantics {
+                    this.contentDescription = description
+                },
+            shape = IconButtonDefaults.mediumRoundShape,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = cs.onSurface),
+        ) {
             Icon(
                 painter = painterResource(LoreIcons.SettingsGearFilled),
                 contentDescription = null,
@@ -203,6 +250,48 @@ internal fun StackedTabPreviewsButton(
                     },
             )
         }
+    } else if (showContainerBackground) {
+        val interactionSource = remember { MutableInteractionSource() }
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            modifier = modifier
+                .size(
+                    IconButtonDefaults.mediumContainerSize(
+                        widthOption = IconButtonDefaults.IconButtonWidthOption.Uniform,
+                    ),
+                )
+                .translucentPressScale(
+                    interactionSource = interactionSource,
+                    enabled = enabled,
+                )
+                .clip(IconButtonDefaults.mediumRoundShape)
+                .semantics {
+                    this.role = Role.Button
+                    this.contentDescription = description
+                },
+            shape = IconButtonDefaults.mediumRoundShape,
+            color = surfaceReferenceColor,
+            contentColor = contentColor,
+            content = stackedContent,
+        )
+    } else {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier
+                .size(
+                    IconButtonDefaults.mediumContainerSize(
+                        IconButtonDefaults.IconButtonWidthOption.Uniform,
+                    ),
+                )
+                .semantics {
+                    this.contentDescription = description
+                },
+            shape = IconButtonDefaults.mediumRoundShape,
+            content = stackedContent,
+        )
     }
 }
 
@@ -211,6 +300,7 @@ private fun MiniTabPreviewCard(
     tab: TabSummary?,
     isFront: Boolean,
     isPrivate: Boolean,
+    showContainerBackground: Boolean,
     containerColor: Color,
     contentColor: Color,
     cardWidth: Dp,
@@ -218,8 +308,11 @@ private fun MiniTabPreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    val cardShape = MaterialTheme.shapes.extraSmall
     val isDarkContainer = containerColor.luminance() < 0.5f
     val cardFill = when {
+        !showContainerBackground && isDarkContainer -> lerp(containerColor, contentColor, 0.20f)
+        !showContainerBackground -> cs.surfaceContainerLowest
         isPrivate && isFront -> lerp(containerColor, cs.tertiary, 0.42f)
         isPrivate -> lerp(containerColor, cs.tertiary, 0.20f)
         isFront && isDarkContainer -> lerp(containerColor, contentColor, 0.46f)
@@ -228,6 +321,7 @@ private fun MiniTabPreviewCard(
         else -> lerp(containerColor, contentColor, 0.22f)
     }
     val cardOutlineColor = when {
+        !showContainerBackground -> Color.Transparent
         isPrivate -> cs.tertiary.copy(alpha = if (isFront) 0.68f else 0.42f)
         isFront -> contentColor.copy(alpha = if (isDarkContainer) 0.56f else 0.44f)
         else -> contentColor.copy(alpha = if (isDarkContainer) 0.34f else 0.32f)
@@ -240,7 +334,7 @@ private fun MiniTabPreviewCard(
                 height = cardHeight + MiniCardCutoutStrokeWidth * 2,
             )
             .drawBehind {
-                val cornerPx = (MiniCardCornerRadius + MiniCardCutoutStrokeWidth).toPx()
+                val cornerPx = cardShape.topStart.toPx(size, this) + MiniCardCutoutStrokeWidth.toPx()
                 drawRoundRect(
                     color = Color.Black,
                     cornerRadius = CornerRadius(cornerPx, cornerPx),
@@ -256,9 +350,15 @@ private fun MiniTabPreviewCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(MiniCardShape)
+                .clip(cardShape)
                 .background(cardFill)
-                .border(1.dp, cardOutlineColor, MiniCardShape),
+                .then(
+                    if (cardOutlineColor != Color.Transparent) {
+                        Modifier.border(1.dp, cardOutlineColor, cardShape)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             if (tab != null) {
                 val thumbnailFlow = remember(tab.id) { TabPreviewBitmapCache.observeThumbnail(tab.id) }

@@ -101,7 +101,7 @@ internal fun PageOptionsActionGrid(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(

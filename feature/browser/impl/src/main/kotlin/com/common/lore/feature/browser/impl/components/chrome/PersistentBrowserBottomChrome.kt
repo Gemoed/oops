@@ -32,19 +32,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import com.common.lore.core.common.url.LoreUrlUtils
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.common.lore.core.designsystem.component.LoreAtmosphericBackdrop
+import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabProgressState
@@ -53,25 +70,37 @@ import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
-import com.common.lore.feature.browser.impl.components.BrowserBottomBarHeight
+import com.common.lore.core.ui.rememberLoreChromeHaptics
+import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
+import com.common.lore.feature.browser.impl.components.DockedBarHorizontalPadding
+import com.common.lore.feature.browser.impl.components.DockedBrowserBottomBar
+import com.common.lore.feature.browser.impl.components.DockedCenterPlusButton
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 private val BottomChromeMorphSpring = spring<Float>(
-    dampingRatio = 0.96f,
-    stiffness = 750f,
+    dampingRatio = 0.94f,
+    stiffness = 1100f,
 )
 
 /**
- * Persistent floating bottom chrome layer shared across active browsing (`BROWSER`),
+ * Persistent bottom chrome layer shared across active browsing (`BROWSER`),
  * Tab Preview Sheet (`TWO_BUTTON_OVERVIEW`), and No Open Tabs (`TWO_BUTTON_OVERVIEW`).
  *
- * Drives a single interruptible [Animatable] spring (`0f` = 3-control floating browser bar,
- * `1f` = 2-control Settings + centered wide `+` overview bar) inside [FloatingBrowserBottomBar],
- * ensuring symmetric forward/reverse transitions, zero Phase-1 composition reads, and scroll-offset reset.
+ * Layers three elements inside a single scroll-aware container:
+ * 1. Bottom layer: Overview Settings button sitting beneath the docked bar on the right.
+ * 2. Middle layer: [DockedBrowserBottomBar] container with the stacked tab preview button and
+ *    chevron-up page options button, sliding down cohesively (`0f -> 1f`) when entering overview
+ *    while the stacked preview cards shrink and fade out on their axis.
+ * 3. Top layer: Stationary centered `+` [DockedCenterPlusButton] that stays in place across
+ *    browser <-> overview transitions and scrolls together with the bar during webpage scrolling.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class,
+)
 @Composable
 internal fun PersistentBrowserBottomChrome(
     state: BrowserChromeVisibilityState,
@@ -121,15 +150,22 @@ internal fun PersistentBrowserBottomChrome(
             .then(overlayModifier),
     ) {
         val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val barContainerHeight = BrowserBottomBarHeight + navBottomPadding
-        val barContainerHeightPx = with(LocalDensity.current) { barContainerHeight.toPx() }
+        val fallbackBarHeightPx = with(LocalDensity.current) {
+            (BottomAppBarDefaults.FlexibleBottomAppBarHeight + navBottomPadding).toPx()
+        }
+        var measuredBarHeightPx by remember { mutableIntStateOf(0) }
+        val effectiveBarHeightPx = if (measuredBarHeightPx > 0) {
+            measuredBarHeightPx.toFloat()
+        } else {
+            fallbackBarHeightPx
+        }
         val activeScrollBehavior = if (isTwoButtonMode) null else scrollBehavior
         val morphProgress = remember {
             Animatable(if (isTwoButtonMode) 1f else 0f)
         }
 
         SideEffect {
-            activeScrollBehavior?.state?.heightOffsetLimit = -barContainerHeightPx
+            activeScrollBehavior?.state?.heightOffsetLimit = -effectiveBarHeightPx
         }
 
         LaunchedEffect(isTwoButtonMode, animationsEnabled) {
@@ -144,26 +180,11 @@ internal fun PersistentBrowserBottomChrome(
             }
         }
 
-        val displayHost = remember(state.addressBarDisplayText, state.currentUrl, state.hasOpenTabs) {
-            when {
-                !state.hasOpenTabs || state.currentUrl.isBlank() -> ""
-                state.addressBarDisplayText.isNotBlank() -> state.addressBarDisplayText
-                else -> LoreUrlUtils.extractDisplayHost(state.currentUrl)
-            }
-        }
-        val resolvedFaviconUrl = remember(state.addressBarFaviconUrl, state.currentUrl, state.hasOpenTabs) {
-            when {
-                !state.hasOpenTabs || state.currentUrl.isBlank() -> null
-                !state.addressBarFaviconUrl.isNullOrBlank() -> state.addressBarFaviconUrl
-                else -> LoreUrlUtils.deriveDefaultFaviconUrl(state.currentUrl)
-            }
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barContainerHeight)
                 .clipToBounds()
+                .onSizeChanged { measuredBarHeightPx = it.height }
                 .graphicsLayer {
                     translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
                         .roundToInt()
@@ -171,33 +192,112 @@ internal fun PersistentBrowserBottomChrome(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            FloatingBrowserBottomBar(
-                displayHost = displayHost,
-                tabPreviews = state.tabPreviews,
-                activeTabCount = state.activeTabCount,
-                isPrivate = state.isPrivate,
-                isTwoButtonMode = isTwoButtonMode,
+            OverviewSettingsButtonSlot(
+                isOverviewActive = isTwoButtonMode,
                 morphProgressProvider = { morphProgress.value },
-                faviconUrl = resolvedFaviconUrl,
-                searchEngineId = state.addressBarSearchEngineId,
-                isSearchQuery = state.isAddressBarSearchQuery,
-                progressStateFlow = progressStateFlow,
-                activeSheetOriginProvider = activeSheetOriginProvider,
-                sheetMorphProgressProvider = sheetMorphProgressProvider,
-                onEditCurrentUrl = onEditCurrentUrl,
-                onOpenPageOptions = onOpenPageOptions,
+                onOpenSettings = onOpenSettings,
+            )
+
+            DockedBrowserBottomBar(
+                activeTabCount = state.activeTabCount,
+                tabPreviews = state.tabPreviews,
+                isPrivate = state.isPrivate,
                 onOpenTabs = onOpenTabs,
                 onOpenNewTabSearch = onOpenNewTabSearch,
-                onOpenSettings = onOpenSettings,
-                onSwipeToAdjacentTab = if (isTwoButtonMode) {
-                    null
-                } else {
-                    onSwipeToAdjacentTab
+                onOpenPageOptions = onOpenPageOptions,
+                controlsEnabled = !isTwoButtonMode,
+                showCenterPlusButton = false,
+                stackedCardsScaleProvider = {
+                    1f - 0.5f * smoothStep(0f, 0.75f, morphProgress.value)
                 },
-                modifier = Modifier.padding(bottom = navBottomPadding),
+                stackedCardsAlphaProvider = {
+                    1f - smoothStep(0f, 0.6f, morphProgress.value)
+                },
+                modifier = Modifier
+                    .graphicsLayer {
+                        translationY = effectiveBarHeightPx * morphProgress.value
+                    }
+                    .then(
+                        if (isTwoButtonMode) {
+                            Modifier.clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                    .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+                    .padding(horizontal = DockedBarHorizontalPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                DockedCenterPlusButton(onClick = onOpenNewTabSearch)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewSettingsButtonSlot(
+    isOverviewActive: Boolean,
+    morphProgressProvider: () -> Float,
+    onOpenSettings: () -> Unit,
+) {
+    val chromeHaptics = rememberLoreChromeHaptics()
+    val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+            .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+            .padding(horizontal = DockedBarHorizontalPadding),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        IconButton(
+            onClick = {
+                chromeHaptics.performSecondaryActionClick()
+                onOpenSettings()
+            },
+            enabled = isOverviewActive,
+            modifier = Modifier
+                .size(
+                    IconButtonDefaults.mediumContainerSize(
+                        IconButtonDefaults.IconButtonWidthOption.Uniform,
+                    ),
+                )
+                .graphicsLayer {
+                    alpha = if (isOverviewActive || morphProgressProvider() > 0.001f) 1f else 0f
+                }
+                .then(
+                    if (isOverviewActive) {
+                        Modifier.semantics { contentDescription = settingsDescription }
+                    } else {
+                        Modifier.clearAndSetSemantics {}
+                    },
+                ),
+            shape = IconButtonDefaults.mediumRoundShape,
+            colors = IconButtonDefaults.iconButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Icon(
+                painter = painterResource(LoreIcons.SettingsGearFilled),
+                contentDescription = null,
+                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )
         }
     }
+}
+
+private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
