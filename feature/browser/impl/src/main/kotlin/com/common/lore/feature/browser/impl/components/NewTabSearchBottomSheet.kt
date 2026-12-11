@@ -114,6 +114,11 @@ internal fun NewTabSearchBottomSheet(
 
     DockedBrowserModalSheet(
         onDismiss = onDismiss,
+        containerColor = if (state.isPrivate) {
+            MaterialTheme.colorScheme.surfaceDim
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
         scrimColor = scrimColor,
         fillMaxHeightFraction = 0.7f,
         exitMode = exitMode,
