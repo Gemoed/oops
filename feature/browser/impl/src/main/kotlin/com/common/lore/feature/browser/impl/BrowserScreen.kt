@@ -38,14 +38,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.designsystem.theme.LoreBackground
+import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.OpenLinksInAppsMode
+import com.common.lore.core.ui.DevicePreviews
 import com.common.lore.feature.browser.api.PostSplashEntryMode
 import com.common.lore.feature.browser.impl.components.ActiveBrowserViewport
 import com.common.lore.feature.browser.impl.components.BrowserChromeVisibilityState
@@ -312,9 +317,6 @@ internal fun BrowserScreen(
                 onEmblemEntryConsumed = { animateLogoEntry = false },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (!useExternalBottomChrome && localCommitCoordinator != null) {
-                SearchCommitTransitionVeil(coordinator = localCommitCoordinator)
-            }
             if (!useExternalBottomChrome) {
                 PersistentBrowserBottomChrome(
                     state = BrowserChromeVisibilityState(
@@ -352,13 +354,13 @@ internal fun BrowserScreen(
                 onClearFindInPage = onClearFindInPage,
                 onRetryLoad = onRetryLoad,
                 onContinueToHttpSite = onContinueToHttpSite,
-                commitCoordinator = if (!useExternalBottomChrome) localCommitCoordinator else null,
                 activeSheetOriginProvider = { activeSheetOrigin },
                 sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             )
         }
 
         if (!useExternalBottomChrome && localCommitCoordinator != null) {
+            SearchCommitTransitionVeil(coordinator = localCommitCoordinator)
             SearchCommitOverlayLayer(
                 activeState = activeState,
                 progressStateFlow = controller.activeProgressState,
@@ -435,5 +437,76 @@ internal fun BrowserScreen(
         onCancelDownload = { requestId ->
             onResolveDownload(requestId, false)
         },
+    )
+}
+
+@DevicePreviews
+@Composable
+private fun BrowserScreenPreview(
+    @PreviewParameter(BrowserUiStatePreviewParameterProvider::class)
+    uiState: BrowserUiState,
+) {
+    LoreTheme {
+        LoreBackground {
+            BrowserScreenPreviewContent(uiState = uiState)
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowserScreenThemePreview() {
+    LoreTheme {
+        LoreBackground {
+            BrowserScreenPreviewContent(uiState = BrowserPreviewData.emptyStartState)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowserScreenPreviewContent(uiState: BrowserUiState) {
+    BrowserScreen(
+        controller = PreviewBrowserController,
+        uiState = uiState,
+        onOpenTabs = {},
+        onOpenNewTabSearch = {},
+        onDismissSearchSheet = {},
+        onSearchQueryChanged = {},
+        onClearSearchQuery = {},
+        onToggleSearchPrivateMode = {},
+        onSubmitSearchInput = {},
+        onOpenHistoryItemFromSheet = {},
+        onDeleteHistoryItemFromSheet = {},
+        onOpenBookmarkFromSheet = {},
+        onOpenPageOptions = {},
+        onDismissPageOptions = {},
+        onEditCurrentUrl = {},
+        onToggleDesktopMode = {},
+        onToggleBookmark = {},
+        onStartFindInPage = {},
+        onFindInPageQueryChanged = {},
+        onFindNextInPage = {},
+        onClearFindInPage = {},
+        onShareLink = {},
+        onCopyLink = {},
+        onNewPrivateTab = {},
+        onOpenHistory = {},
+        onOpenBookmarks = {},
+        onOpenSettings = {},
+        onGoBack = {},
+        onGoForward = {},
+        onReloadOrStop = {},
+        onRetryLoad = {},
+        onExitFullscreen = {},
+        onProcessBackPressed = { false },
+        onDismissActiveInteraction = {},
+        onDismissScriptAlert = {},
+        onConfirmScriptDialog = { _, _ -> },
+        onSubmitScriptPrompt = { _, _ -> },
+        onResolveFileUpload = { _, _ -> },
+        onResolveOsPermission = { _, _ -> },
+        onResolveSitePermission = { _, _ -> },
+        onResolveDownload = { _, _ -> },
     )
 }

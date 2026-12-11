@@ -180,6 +180,9 @@ internal class CommittedSheetExitState<T> {
     private var internallyDismissed by mutableStateOf(false)
 
     fun resolveDisplayed(currentValue: T?): T? {
+        if (exitMode == SheetExitMode.COMMIT) {
+            return retainedValue
+        }
         if (currentValue != null) {
             internallyDismissed = false
             retainedValue = currentValue
@@ -318,9 +321,9 @@ internal fun SearchCommitTransitionVeilContent(
     modifier: Modifier = Modifier,
 ) {
     val veilColor = if (isPrivate) {
-        Color.Black
+        MaterialTheme.colorScheme.surfaceDim
     } else {
-        MaterialTheme.colorScheme.surface
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
     Box(
         modifier = modifier
@@ -343,8 +346,8 @@ internal fun SearchCommitTransitionVeilContent(
     )
 }
 
-internal const val COMMIT_SHEET_EXIT_DURATION_MS = 200
-internal const val REVEAL_FADE_DURATION_MS = 220
+internal const val COMMIT_SHEET_EXIT_DURATION_MS = 175
+internal const val REVEAL_FADE_DURATION_MS = 160
 internal const val COMMIT_PAGE_READY_FALLBACK_TIMEOUT_MS = 420L
 private const val COMMIT_SHEET_EXIT_SAFETY_MARGIN_MS = 220L
 
