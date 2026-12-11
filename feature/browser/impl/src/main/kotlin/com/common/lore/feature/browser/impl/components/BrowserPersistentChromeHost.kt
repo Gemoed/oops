@@ -109,8 +109,6 @@ fun BrowserPersistentChromeHost(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        SearchCommitTransitionVeil(coordinator = commitCoordinator)
-
         PersistentBrowserBottomChrome(
             state = BrowserChromeVisibilityState(
                 isVisible = isChromeVisible,
@@ -153,6 +151,8 @@ fun BrowserPersistentChromeHost(
             sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        SearchCommitTransitionVeil(coordinator = commitCoordinator)
 
         SearchCommitOverlayLayer(
             activeState = activeState,

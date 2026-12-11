@@ -97,7 +97,6 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
-    commitCoordinator: SearchCommitTransitionCoordinator? = null,
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
@@ -378,10 +377,6 @@ internal fun ActiveBrowserViewport(
                         onContinueToHttpSite = onContinueToHttpSite,
                         modifier = Modifier.fillMaxSize(),
                     )
-                }
-
-                if (commitCoordinator != null) {
-                    SearchCommitTransitionVeil(coordinator = commitCoordinator)
                 }
             }
 

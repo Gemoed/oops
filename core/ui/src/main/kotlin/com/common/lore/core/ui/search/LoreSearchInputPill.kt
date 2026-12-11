@@ -18,7 +18,8 @@ package com.common.lore.core.ui.search
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -174,9 +175,6 @@ fun LoreSearchInputPill(
         unfocusedTrailingIconColor = pillContentColor,
     )
 
-    val leadingVisibleState = remember { MutableTransitionState(showPageActions) }.apply {
-        targetState = showPageActions
-    }
     val interactionSource = remember { MutableInteractionSource() }
 
     LaunchedEffect(showPageActions, pageActions) {
@@ -204,33 +202,27 @@ fun LoreSearchInputPill(
         voiceActionButton != null
 
     val leadingSlot: (@Composable () -> Unit)? = when {
-        pageActions != null && (leadingVisibleState.currentState || leadingVisibleState.targetState) -> {
+        showPageActions -> {
             {
-                AnimatedVisibility(
-                    visibleState = leadingVisibleState,
-                    enter = fadeIn(tween(150)) + expandHorizontally(tween(170)),
-                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(150)),
+                Row(
+                    modifier = Modifier
+                        .morphReveal(pageActionsRevealAlphaProvider)
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .morphReveal(pageActionsRevealAlphaProvider)
-                            .padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CorePillActionIconButton(
-                            icon = LoreIcons.ChevronLeft,
-                            contentDescription = stringResource(R.string.core_ui_back),
-                            enabled = pageActions.canGoBack,
-                            onClick = pageActions.onGoBack,
-                        )
-                        CorePillActionIconButton(
-                            icon = LoreIcons.ChevronRight,
-                            contentDescription = stringResource(R.string.core_ui_forward),
-                            enabled = pageActions.canGoForward,
-                            onClick = pageActions.onGoForward,
-                        )
-                    }
+                    CorePillActionIconButton(
+                        icon = LoreIcons.ChevronLeft,
+                        contentDescription = stringResource(R.string.core_ui_back),
+                        enabled = pageActions!!.canGoBack,
+                        onClick = pageActions.onGoBack,
+                    )
+                    CorePillActionIconButton(
+                        icon = LoreIcons.ChevronRight,
+                        contentDescription = stringResource(R.string.core_ui_forward),
+                        enabled = pageActions.canGoForward,
+                        onClick = pageActions.onGoForward,
+                    )
                 }
             }
         }
@@ -307,114 +299,120 @@ fun LoreSearchInputPill(
             leadingIcon = leadingSlot,
             trailingIcon = if (hasTrailingSlot) {
                 {
-                    AnimatedContent(
-                        targetState = trailingMode,
-                        transitionSpec = {
-                            (fadeIn() + scaleIn(initialScale = 0.8f))
-                                .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
-                        },
-                        contentAlignment = Alignment.Center,
-                        label = "SearchInputPillTrailingAction",
-                    ) { mode ->
-                        when (mode) {
-                            CorePillTrailingMode.PAGE_ACTIONS -> {
-                                Row(
-                                    modifier = Modifier
-                                        .morphReveal(pageActionsRevealAlphaProvider)
-                                        .padding(horizontal = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    CorePillActionIconButton(
-                                        icon = LoreIcons.ChainLink3,
-                                        contentDescription = stringResource(R.string.core_ui_copy_link),
-                                        enabled = pageActions!!.canCopyAndReload,
-                                        onClick = pageActions.onCopyLink,
-                                    )
-                                    CorePillActionIconButton(
-                                        icon = if (pageActions.isLoading) {
-                                            LoreIcons.Cross
-                                        } else {
-                                            LoreIcons.ArrowRotateClockwise
-                                        },
-                                        contentDescription = stringResource(
-                                            if (pageActions.isLoading) {
-                                                R.string.core_ui_stop
-                                            } else {
-                                                R.string.core_ui_reload
-                                            },
-                                        ),
-                                        enabled = pageActions.canCopyAndReload,
-                                        onClick = pageActions.onReloadOrStop,
-                                    )
+                    if (showPageActions) {
+                        Row(
+                            modifier = Modifier
+                                .morphReveal(pageActionsRevealAlphaProvider)
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CorePillActionIconButton(
+                                icon = LoreIcons.ChainLink3,
+                                contentDescription = stringResource(R.string.core_ui_copy_link),
+                                enabled = pageActions!!.canCopyAndReload,
+                                onClick = pageActions.onCopyLink,
+                            )
+                            CorePillActionIconButton(
+                                icon = if (pageActions.isLoading) {
+                                    LoreIcons.Cross
+                                } else {
+                                    LoreIcons.ArrowRotateClockwise
+                                },
+                                contentDescription = stringResource(
+                                    if (pageActions.isLoading) {
+                                        R.string.core_ui_stop
+                                    } else {
+                                        R.string.core_ui_reload
+                                    },
+                                ),
+                                enabled = pageActions.canCopyAndReload,
+                                onClick = pageActions.onReloadOrStop,
+                            )
+                        }
+                    } else {
+                        AnimatedContent(
+                            targetState = trailingMode,
+                            transitionSpec = {
+                                if (initialState == CorePillTrailingMode.PAGE_ACTIONS) {
+                                    EnterTransition.None.togetherWith(ExitTransition.None)
+                                } else {
+                                    (fadeIn() + scaleIn(initialScale = 0.8f))
+                                        .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
                                 }
-                            }
+                            },
+                            contentAlignment = Alignment.Center,
+                            label = "SearchInputPillTrailingAction",
+                        ) { mode ->
+                            when (mode) {
+                                CorePillTrailingMode.PAGE_ACTIONS -> Unit
 
-                            CorePillTrailingMode.CLEAR -> {
-                                IconButton(
-                                    onClick = onClearQuery,
-                                    modifier = Modifier
-                                        .morphReveal(trailingActionAlphaProvider)
-                                        .padding(end = 4.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(LoreIcons.CircleX),
-                                        contentDescription = stringResource(R.string.core_ui_clear_input),
-                                    )
-                                }
-                            }
-
-                            CorePillTrailingMode.IDLE_ACTIONS -> {
-                                Row(
-                                    modifier = Modifier
-                                        .morphReveal(trailingActionAlphaProvider)
-                                        .padding(end = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    voiceActionButton?.invoke()
-
-                                    AnimatedVisibility(
-                                        visible = canTogglePrivate && !voiceActive,
-                                        enter = fadeIn(tween(durationMillis = 150, easing = BrowserStandardEasing)) +
-                                            expandHorizontally(tween(durationMillis = 180, easing = BrowserStandardEasing)),
-                                        exit = fadeOut(tween(durationMillis = 110, easing = BrowserExitEasing)) +
-                                            shrinkHorizontally(tween(durationMillis = 150, easing = BrowserExitEasing)),
+                                CorePillTrailingMode.CLEAR -> {
+                                    IconButton(
+                                        onClick = onClearQuery,
+                                        modifier = Modifier
+                                            .morphReveal(trailingActionAlphaProvider)
+                                            .padding(end = 4.dp),
                                     ) {
-                                        val toggleIcon = if (isPrivate) {
-                                            LoreIcons.AnonymousFilled
-                                        } else {
-                                            LoreIcons.Anonymous
-                                        }
-                                        val toggleDescription = stringResource(
-                                            if (isPrivate) {
-                                                R.string.core_ui_private_toggle_on
-                                            } else {
-                                                R.string.core_ui_private_toggle_off
-                                            },
+                                        Icon(
+                                            painter = painterResource(LoreIcons.CircleX),
+                                            contentDescription = stringResource(R.string.core_ui_clear_input),
                                         )
+                                    }
+                                }
 
-                                        FilledIconToggleButton(
-                                            checked = isPrivate,
-                                            onCheckedChange = { onTogglePrivateMode() },
-                                            shape = CircleShape,
-                                            colors = IconButtonDefaults.filledIconToggleButtonColors(
-                                                containerColor = Color.Transparent,
-                                                contentColor = pillContentColor,
-                                                checkedContainerColor = MaterialTheme.colorScheme.tertiary,
-                                                checkedContentColor = MaterialTheme.colorScheme.onTertiary,
-                                            ),
+                                CorePillTrailingMode.IDLE_ACTIONS -> {
+                                    Row(
+                                        modifier = Modifier
+                                            .morphReveal(trailingActionAlphaProvider)
+                                            .padding(end = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        voiceActionButton?.invoke()
+
+                                        AnimatedVisibility(
+                                            visible = canTogglePrivate && !voiceActive,
+                                            enter = fadeIn(tween(durationMillis = 150, easing = BrowserStandardEasing)) +
+                                                expandHorizontally(tween(durationMillis = 180, easing = BrowserStandardEasing)),
+                                            exit = fadeOut(tween(durationMillis = 110, easing = BrowserExitEasing)) +
+                                                shrinkHorizontally(tween(durationMillis = 150, easing = BrowserExitEasing)),
                                         ) {
-                                            Icon(
-                                                painter = painterResource(toggleIcon),
-                                                contentDescription = toggleDescription,
+                                            val toggleIcon = if (isPrivate) {
+                                                LoreIcons.AnonymousFilled
+                                            } else {
+                                                LoreIcons.Anonymous
+                                            }
+                                            val toggleDescription = stringResource(
+                                                if (isPrivate) {
+                                                    R.string.core_ui_private_toggle_on
+                                                } else {
+                                                    R.string.core_ui_private_toggle_off
+                                                },
                                             )
+
+                                            FilledIconToggleButton(
+                                                checked = isPrivate,
+                                                onCheckedChange = { onTogglePrivateMode() },
+                                                shape = CircleShape,
+                                                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                                                    containerColor = Color.Transparent,
+                                                    contentColor = pillContentColor,
+                                                    checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+                                                    checkedContentColor = MaterialTheme.colorScheme.onTertiary,
+                                                ),
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(toggleIcon),
+                                                    contentDescription = toggleDescription,
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
 
-                            CorePillTrailingMode.NONE -> Unit
+                                CorePillTrailingMode.NONE -> Unit
+                            }
                         }
                     }
                 }

@@ -15,20 +15,11 @@
  */
 package com.common.lore.feature.browser.impl.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -42,10 +33,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -60,7 +50,6 @@ import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.SearchEngineId
-import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import com.common.lore.feature.browser.impl.SearchSheetState
@@ -68,6 +57,7 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.lore.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.lore.feature.browser.impl.components.search.rememberSearchInputController
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -160,6 +150,7 @@ internal fun PageOptionsBottomSheet(
         if (editSheetState != null && exitMode == null) {
             inputController.resetText(editSheetState.query, selectAll = true)
             if (!isInspectionMode) {
+                delay(160)
                 focusRequester.requestFocus()
                 keyboardController?.show()
             }
@@ -179,7 +170,6 @@ internal fun PageOptionsBottomSheet(
         action()
     }
 
-    val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
     val pillPinScale = remember { Animatable(1f) }
     var previousBookmarked by remember { mutableStateOf(isCurrentPageBookmarked) }
 
@@ -250,82 +240,50 @@ internal fun PageOptionsBottomSheet(
                     scaleY = pillPinScale.value
                 },
         )
-        AnimatedContent(
-            targetState = isEditing,
-            modifier = if (isEditing) {
-                Modifier
+        val resolvedSheetState = activeEditSheet
+        if (isEditing && resolvedSheetState != null) {
+            SearchSheetSuggestionsContent(
+                state = resolvedSheetState,
+                textFieldTextProvider = { inputController.textFieldState.text.toString() },
+                onSubmit = { raw ->
+                    if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
+                        dispatchCommit { onSubmitUrlOrSearch(raw) }
+                    }
+                },
+                onHistoryItemClick = { entry ->
+                    if (entry.url.isNotBlank()) {
+                        dispatchCommit { onHistoryItemClick(entry) }
+                    }
+                },
+                onDeleteHistoryItem = onDeleteHistoryItem,
+                onBookmarkClick = { bookmark ->
+                    if (bookmark.url.isNotBlank()) {
+                        dispatchCommit { onBookmarkClick(bookmark) }
+                    }
+                },
+                onSelectSearchSuggestion = { query ->
+                    if (query.isNotBlank()) {
+                        dispatchCommit { onSelectSearchSuggestion(query) }
+                    }
+                },
+                onDeleteRecentSearch = onDeleteRecentSearch,
+                onOpenClipboardLink = { url ->
+                    if (url.isNotBlank()) {
+                        dispatchCommit { onOpenClipboardLink(url) }
+                    }
+                },
+                onSelectBangSuggestion = onSelectBangSuggestion,
+                modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-            } else {
-                Modifier
+                    .clipToBounds(),
+            )
+        } else {
+            Box(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            },
-            transitionSpec = {
-                (
-                    slideInVertically(
-                        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-                    ) { slideOffsetPx } +
-                        fadeIn(
-                            animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
-                        ) +
-                        scaleIn(
-                            initialScale = 0.94f,
-                            transformOrigin = TransformOrigin.Center,
-                            animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
-                        )
-                    ).togetherWith(
-                    slideOutVertically(
-                        animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
-                    ) { slideOffsetPx } +
-                        fadeOut(
-                            animationSpec = tween(durationMillis = 140, easing = BrowserExitEasing),
-                        ) +
-                        scaleOut(
-                            targetScale = 0.94f,
-                            transformOrigin = TransformOrigin.Center,
-                            animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
-                        ),
-                ).using(SizeTransform(clip = false))
-            },
-            label = "PageOptionsMorphContent",
-        ) { showSuggestions ->
-            val resolvedSheetState = editSheetState ?: lastEditSheetState
-            if (showSuggestions && resolvedSheetState != null) {
-                SearchSheetSuggestionsContent(
-                    state = resolvedSheetState,
-                    textFieldTextProvider = { inputController.textFieldState.text.toString() },
-                    onSubmit = { raw ->
-                        if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
-                            dispatchCommit { onSubmitUrlOrSearch(raw) }
-                        }
-                    },
-                    onHistoryItemClick = { entry ->
-                        if (entry.url.isNotBlank()) {
-                            dispatchCommit { onHistoryItemClick(entry) }
-                        }
-                    },
-                    onDeleteHistoryItem = onDeleteHistoryItem,
-                    onBookmarkClick = { bookmark ->
-                        if (bookmark.url.isNotBlank()) {
-                            dispatchCommit { onBookmarkClick(bookmark) }
-                        }
-                    },
-                    onSelectSearchSuggestion = { query ->
-                        if (query.isNotBlank()) {
-                            dispatchCommit { onSelectSearchSuggestion(query) }
-                        }
-                    },
-                    onDeleteRecentSearch = onDeleteRecentSearch,
-                    onOpenClipboardLink = { url ->
-                        if (url.isNotBlank()) {
-                            dispatchCommit { onOpenClipboardLink(url) }
-                        }
-                    },
-                    onSelectBangSuggestion = onSelectBangSuggestion,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 PageOptionsActionGrid(
                     session = session,
                     hasActivePage = hasActivePage,
