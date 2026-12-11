@@ -15,7 +15,7 @@
  */
 package com.common.lore.feature.browser.impl
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.testing.FakeBrowserController
 import com.common.lore.core.data.repository.DomainAutocompleteRepository
 import com.common.lore.core.data.test.repository.FakeBangRepository
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
@@ -30,26 +30,13 @@ import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
-import com.common.lore.core.model.browser.BrowserExternalUriEvent
-import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.HistoryEntry
-import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabSummary
-import com.common.lore.core.model.browser.VisitedPageEvent
-import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.SearchEngineId
-import com.common.lore.core.model.data.TrackingProtectionLevel
 import com.common.lore.core.testing.util.TestDispatcherRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -118,7 +105,7 @@ class BrowserViewModelTest {
     fun `initial state seeds hasOpenTabs synchronously when controller already holds restored tabs`() = runTest {
         val now = System.currentTimeMillis()
         val preRestoredController = FakeBrowserController().apply {
-            tabs.value = BrowserTabsSnapshot(
+            mutableTabsState.value = BrowserTabsSnapshot(
                 tabs = listOf(
                     TabSummary(
                         id = "restored-1",
@@ -130,11 +117,11 @@ class BrowserViewModelTest {
                 ),
                 selectedTabId = "restored-1",
             )
-            state.value = ActiveTabNavigationState(
+            mutableActiveNavigationState.value = ActiveTabNavigationState(
                 url = "https://example.org",
                 title = "Example",
             )
-            progressState.value = ActiveTabProgressState(hasPaintedFirstFrame = false)
+            mutableActiveProgressState.value = ActiveTabProgressState(hasPaintedFirstFrame = false)
         }
         val preRestoredVm = BrowserViewModel(
             controller = preRestoredController,
@@ -162,7 +149,7 @@ class BrowserViewModelTest {
 
     @Test
     fun `prepareColdLaunchSearchSheetIfNeeded opens search sheet once and respects shouldAutoOpen`() = runTest {
-        controller.state.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
 
         viewModel.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = true)
 
@@ -185,7 +172,7 @@ class BrowserViewModelTest {
         }
 
         val now = System.currentTimeMillis()
-        controller.tabs.value = BrowserTabsSnapshot(
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "active-1",
@@ -208,7 +195,7 @@ class BrowserViewModelTest {
             ),
             selectedTabId = "active-1",
         )
-        controller.state.value = ActiveTabNavigationState(url = "https://one.test")
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://one.test")
 
         val active = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(2, active.activeTabCount)
@@ -217,8 +204,8 @@ class BrowserViewModelTest {
         assertTrue(active.hasActivePage)
 
         // Closing the last unarchived tab returns cleanly to hasOpenTabs = false
-        controller.tabs.value = BrowserTabsSnapshot(tabs = emptyList(), selectedTabId = null)
-        controller.state.value = ActiveTabNavigationState()
+        controller.mutableTabsState.value = BrowserTabsSnapshot(tabs = emptyList(), selectedTabId = null)
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState()
         val zeroTabsState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertFalse(zeroTabsState.hasOpenTabs)
         assertFalse(zeroTabsState.hasActivePage)
@@ -232,7 +219,7 @@ class BrowserViewModelTest {
         }
 
         val now = System.currentTimeMillis()
-        controller.tabs.value = BrowserTabsSnapshot(
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "n1",
@@ -262,13 +249,13 @@ class BrowserViewModelTest {
             ),
             selectedTabId = "n1",
         )
-        controller.state.value = ActiveTabNavigationState(url = "https://one.test", isPrivate = false)
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://one.test", isPrivate = false)
 
         val normalState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("n3", "n1"), normalState.tabPreviews.map { it.id })
 
-        controller.tabs.value = controller.tabs.value.copy(selectedTabId = "p1")
-        controller.state.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
+        controller.mutableTabsState.value = controller.mutableTabsState.value.copy(selectedTabId = "p1")
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
 
         val privateState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("p1"), privateState.tabPreviews.map { it.id })
@@ -307,7 +294,7 @@ class BrowserViewModelTest {
                 HistoryEntry("h2", "https://example.org", "Example", 20_000L, 1_000L),
             ),
         )
-        controller.state.value = ActiveTabNavigationState(url = "https://duckduckgo.com", isPrivate = true)
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://duckduckgo.com", isPrivate = true)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -349,8 +336,8 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("developer.android.com")
         viewModel.onSubmitSearchInput()
         assertEquals(
-            listOf(FakeNewTabCall(url = "https://developer.android.com", isPrivate = false)),
-            controller.newTabCalls,
+            listOf("https://developer.android.com" to false),
+            controller.openedTabs.map { it.url to it.isPrivate },
         )
         assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
 
@@ -359,8 +346,8 @@ class BrowserViewModelTest {
         viewModel.onToggleSearchPrivateMode()
         viewModel.onOpenHistoryItemFromSheet(historyItem)
         assertEquals(
-            FakeNewTabCall(url = "https://example.org", isPrivate = true),
-            controller.newTabCalls.last(),
+            "https://example.org" to true,
+            controller.openedTabs.last().let { it.url to it.isPrivate },
         )
         assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
 
@@ -373,8 +360,8 @@ class BrowserViewModelTest {
         assertEquals("https://duckduckgo.com/favicon.ico", searchState.searchEngineFaviconUrl)
         viewModel.onSubmitSearchInput()
         assertEquals(
-            FakeNewTabCall(url = "https://duckduckgo.com/?q=privacy%20browser", isPrivate = false),
-            controller.newTabCalls.last(),
+            "https://duckduckgo.com/?q=privacy%20browser" to false,
+            controller.openedTabs.last().let { it.url to it.isPrivate },
         )
 
         // Tap matching bookmark from sheet with Private ON -> opens in new private tab
@@ -385,8 +372,8 @@ class BrowserViewModelTest {
         viewModel.onToggleSearchPrivateMode()
         viewModel.onOpenBookmarkFromSheet(bookmark)
         assertEquals(
-            FakeNewTabCall(url = "https://kotlinlang.org", isPrivate = true),
-            controller.newTabCalls.last(),
+            "https://kotlinlang.org" to true,
+            controller.openedTabs.last().let { it.url to it.isPrivate },
         )
     }
 
@@ -400,8 +387,8 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("   ")
         viewModel.onSubmitSearchInput()
 
-        assertTrue(controller.newTabCalls.isEmpty())
-        assertTrue(controller.openedInActiveOrNew.isEmpty())
+        assertTrue(controller.openedTabs.isEmpty())
+        assertTrue(controller.openedUrls.isEmpty())
         assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
     }
 
@@ -427,7 +414,19 @@ class BrowserViewModelTest {
 
     @Test
     fun `onOpenPageOptions and onEditCurrentUrl prefill url with enabled private toggle and navigate active tab`() = runTest {
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "t1",
+                    url = "https://example.org",
+                    createdAtEpochMs = 1L,
+                    lastAccessedAtEpochMs = 1L,
+                    isPrivate = true,
+                ),
+            ),
+            selectedTabId = "t1",
+        )
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             url = "https://example.org",
             isPrivate = true,
         )
@@ -455,15 +454,15 @@ class BrowserViewModelTest {
 
         viewModel.onSearchQueryChanged("lore.app")
         viewModel.onSubmitSearchInput()
-        assertEquals(listOf("https://lore.app"), controller.openedInActiveOrNew)
-        assertTrue(controller.newTabCalls.isEmpty())
+        assertEquals(listOf("https://lore.app"), controller.openedUrls)
+        assertTrue(controller.openedTabs.isEmpty())
         assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
     }
 
     @Test
     fun `search results url displays query and search engine metadata and seeds edit with query`() = runTest {
         val now = System.currentTimeMillis()
-        controller.tabs.value = BrowserTabsSnapshot(
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "tab-search",
@@ -476,7 +475,7 @@ class BrowserViewModelTest {
             ),
             selectedTabId = "tab-search",
         )
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             tabId = "tab-search",
             url = "https://www.google.com/search?q=hg+full+form",
         )
@@ -497,7 +496,7 @@ class BrowserViewModelTest {
 
     @Test
     fun `onStartPageOptionsUrlEdit keeps page options open for inline morph and clears on dismiss or submit`() = runTest {
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             url = "https://example.org",
             isPrivate = false,
         )
@@ -525,12 +524,12 @@ class BrowserViewModelTest {
         val submitted = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertFalse(submitted.isPageOptionsOpen)
         assertNull(submitted.searchSheet)
-        assertEquals(listOf("https://kotlinlang.org"), controller.openedInActiveOrNew)
+        assertEquals(listOf("https://kotlinlang.org"), controller.openedUrls)
     }
 
     @Test
     fun `onToggleDesktopMode toggles desktop site on controller and closes page options`() = runTest {
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             url = "https://example.org",
             isDesktopMode = false,
         )
@@ -557,16 +556,16 @@ class BrowserViewModelTest {
             viewModel.uiState.collect()
         }
 
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             url = "https://example.org",
             title = "Example",
         )
-        controller.progressState.value = ActiveTabProgressState(isLoading = true)
+        controller.mutableActiveProgressState.value = ActiveTabProgressState(isLoading = true)
         viewModel.onReloadOrStop()
         assertEquals(1, controller.stopCount)
 
-        controller.progressState.value = ActiveTabProgressState(isLoading = false)
-        controller.state.value = ActiveTabNavigationState(
+        controller.mutableActiveProgressState.value = ActiveTabProgressState(isLoading = false)
+        controller.mutableActiveNavigationState.value = ActiveTabNavigationState(
             url = "https://example.org",
             title = "Example",
             error = BrowserError("https://example.org", BrowserErrorType.OFFLINE),
@@ -593,7 +592,10 @@ class BrowserViewModelTest {
         assertEquals(1, controller.findClearCount)
 
         viewModel.onNewPrivateTab()
-        assertEquals(FakeNewTabCall(url = null, isPrivate = true), controller.newTabCalls.last())
+        assertEquals(
+            null to true,
+            controller.openedTabs.last().let { it.url to it.isPrivate },
+        )
     }
 
     @Test
@@ -622,11 +624,11 @@ class BrowserViewModelTest {
         }
 
         viewModel.onOpenNewTabSearch()
-        assertEquals(listOf(false), controller.speculativePrepareCalls)
+        assertEquals(listOf(false), controller.speculativePrepareCalls.map { it.first })
         assertEquals(0, controller.speculativeClearCount)
 
         viewModel.onToggleSearchPrivateMode()
-        assertEquals(listOf(false, true), controller.speculativePrepareCalls)
+        assertEquals(listOf(false, true), controller.speculativePrepareCalls.map { it.first })
 
         viewModel.onDismissSearchSheet()
         assertEquals(1, controller.speculativeClearCount)
@@ -636,7 +638,7 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("kotlin")
         viewModel.onSubmitSearchInput()
         assertEquals(1, controller.speculativeClearCount)
-        assertEquals(1, controller.newTabCalls.size)
+        assertEquals(1, controller.openedTabs.size)
 
         // Editing an existing tab clears unused speculative session and loads in active tab
         viewModel.onOpenNewTabSearch()
@@ -644,13 +646,13 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("example.org")
         viewModel.onSubmitSearchInput()
         assertEquals(2, controller.speculativeClearCount)
-        assertEquals(listOf("https://example.org"), controller.openedInActiveOrNew)
+        assertEquals(listOf("https://example.org"), controller.openedUrls)
     }
 
     @Test
     fun `progress ticks update activeProgressState without re-emitting uiState`() = runTest {
         val now = System.currentTimeMillis()
-        controller.tabs.value = BrowserTabsSnapshot(
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "tab-1",
@@ -676,7 +678,7 @@ class BrowserViewModelTest {
         progressValues.clear()
 
         for (tick in 1..100) {
-            controller.progressState.value = ActiveTabProgressState(
+            controller.mutableActiveProgressState.value = ActiveTabProgressState(
                 progress = tick,
                 isLoading = tick < 100,
                 pagePaintSequence = tick,
@@ -724,159 +726,7 @@ class BrowserViewModelTest {
         viewModel.onSubmitSearchInput("kotlin")
         testScheduler.advanceUntilIdle()
 
-        assertEquals("https://claude.ai/new?q=kotlin", controller.newTabCalls.last().url)
+        assertEquals("https://claude.ai/new?q=kotlin", controller.openedTabs.last().url)
         assertTrue(recentSearchRepository.observeRecentSearches().first().isEmpty())
-    }
-
-    private data class FakeNewTabCall(
-        val url: String?,
-        val isPrivate: Boolean,
-    )
-
-    private class FakeBrowserController : BrowserController {
-        val state = MutableStateFlow(ActiveTabNavigationState())
-        override val activeNavigationState: StateFlow<ActiveTabNavigationState> = state.asStateFlow()
-
-        override val surfaceHost = object : com.common.lore.core.browser.BrowserSurfaceHost {
-            override fun attachView(view: android.view.View, selectedTabId: String?) {}
-        }
-        val progressState = MutableStateFlow(ActiveTabProgressState())
-        override val activeProgressState: StateFlow<ActiveTabProgressState> = progressState.asStateFlow()
-
-        val tabs = MutableStateFlow(BrowserTabsSnapshot())
-        override val tabsState: StateFlow<BrowserTabsSnapshot> = tabs.asStateFlow()
-
-        private val _persistedSnapshot = MutableSharedFlow<List<PersistedTab>>()
-        override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()
-
-        private val _visitedPages = MutableSharedFlow<VisitedPageEvent>()
-        override val visitedPages: Flow<VisitedPageEvent> = _visitedPages.asSharedFlow()
-
-        private val _interactionRequest = MutableStateFlow<BrowserInteractionRequest?>(null)
-        override val interactionRequest: StateFlow<BrowserInteractionRequest?> = _interactionRequest.asStateFlow()
-
-        private val _externalUriEvents = MutableSharedFlow<BrowserExternalUriEvent>()
-        override val externalUriEvents: Flow<BrowserExternalUriEvent> = _externalUriEvents.asSharedFlow()
-
-        private val _userMessages = MutableSharedFlow<String>()
-        override val userMessages: Flow<String> = _userMessages.asSharedFlow()
-
-        val newTabCalls = mutableListOf<FakeNewTabCall>()
-        val openedInActiveOrNew = mutableListOf<String>()
-        val desktopModeCalls = mutableListOf<Boolean>()
-        val speculativePrepareCalls = mutableListOf<Boolean>()
-        var speculativeClearCount = 0
-        var reloadCount = 0
-        var stopCount = 0
-        var goBackCount = 0
-        var goForwardCount = 0
-        var findStartCount = 0
-        val findQueries = mutableListOf<String>()
-        val findNextDirections = mutableListOf<Boolean>()
-        var findClearCount = 0
-
-        override fun loadUrl(url: String) {
-            state.update { it.copy(url = url, error = null) }
-        }
-
-        override fun reload() {
-            reloadCount++
-        }
-
-        override fun stopLoading() {
-            stopCount++
-        }
-
-        override fun goBack() {
-            goBackCount++
-        }
-
-        override fun goForward() {
-            goForwardCount++
-        }
-
-        override fun exitFullscreen() = Unit
-
-        override fun setDesktopMode(enabled: Boolean) {
-            desktopModeCalls += enabled
-            state.update { it.copy(isDesktopMode = enabled) }
-        }
-
-        override fun setZoomPercent(zoomPercent: Int) {
-            state.update { it.copy(zoomLevel = zoomPercent) }
-        }
-
-        override suspend fun processBackPressed(): Boolean = false
-
-        override fun openNewTab(
-            url: String?,
-            parentTabId: String?,
-            select: Boolean,
-            isPrivate: Boolean,
-        ): String {
-            newTabCalls += FakeNewTabCall(url = url, isPrivate = isPrivate)
-            val id = "tab-${newTabCalls.size}"
-            if (select) {
-                state.value = ActiveTabNavigationState(
-                    url = url.orEmpty(),
-                    isPrivate = isPrivate,
-                    isDesktopMode = false,
-                )
-            }
-            return id
-        }
-
-        override fun openUrlInActiveOrNewTab(url: String) {
-            openedInActiveOrNew += url
-            state.update { it.copy(url = url, error = null) }
-        }
-
-        override fun selectTab(tabId: String) = Unit
-        override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
-        override fun closeTabs(tabIds: Set<String>): Int = 0
-        override fun undoCloseTabs(): Boolean = false
-        override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
-        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
-        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) = Unit
-        override fun setDohSettings(
-            level: com.common.lore.core.model.data.DohProtectionLevel,
-            providerUri: String,
-        ) = Unit
-        override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
-        override fun setSitePermissionSettings(
-            settings: com.common.lore.core.model.data.SitePermissionSettings,
-        ) = Unit
-        override fun allowHttpsOnlyBypassAndReload() = Unit
-        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
-        override fun startFindInPage() {
-            findStartCount++
-        }
-        override fun findInPage(query: String) {
-            findQueries += query
-        }
-        override fun findNextInPage(forward: Boolean) {
-            findNextDirections += forward
-        }
-        override fun clearFindInPage() {
-            findClearCount++
-        }
-        override fun trimMemory(level: Int) = Unit
-        override fun prepareSpeculativeSession(isPrivate: Boolean) {
-            speculativePrepareCalls += isPrivate
-        }
-        override fun clearSpeculativeSession() {
-            speculativeClearCount++
-        }
-        override fun flushActiveSessionState() = Unit
-        override fun captureActiveThumbnail() = Unit
-        override fun restorePersistedSnapshot(tabs: List<PersistedTab>) = Unit
-        override fun currentPersistedSnapshot(): List<PersistedTab> = emptyList()
-        override fun dismissScriptPrompt(requestId: String) = Unit
-        override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit
-        override fun submitScriptPrompt(requestId: String, value: String?) = Unit
-        override fun resolveFileUpload(requestId: String, uriStrings: List<String>) = Unit
-        override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = Unit
-        override fun resolveSitePermission(requestId: String, allow: Boolean) = Unit
-        override fun resolveDownload(requestId: String, confirmed: Boolean) = Unit
     }
 }

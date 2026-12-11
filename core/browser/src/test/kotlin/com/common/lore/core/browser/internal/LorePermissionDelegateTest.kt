@@ -15,7 +15,14 @@
  */
 package com.common.lore.core.browser.internal
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import com.common.lore.core.browser.internal.delegates.LorePermissionDelegate
+import com.common.lore.core.browser.internal.engine.NetworkMeteredChecker
+import com.common.lore.core.browser.internal.security.SessionPermissionStore
+import com.common.lore.core.browser.internal.state.TabScopedInteractionQueue
+import com.common.lore.core.model.browser.BrowserInteractionRequest
 import com.common.lore.core.model.browser.PermissionDecision
 import com.common.lore.core.model.browser.SitePermissionType
 import com.common.lore.core.model.data.AutoplayPolicy
@@ -53,7 +60,7 @@ class LorePermissionDelegateTest {
 
     @Test
     fun `drmContent ALLOWED returns VALUE_ALLOW, BLOCKED returns VALUE_DENY, ASK returns VALUE_PROMPT`() {
-        val delegate = LorePermissionDelegate(context, SessionPermissionStore(), InteractionQueue())
+        val delegate = LorePermissionDelegate(context, SessionPermissionStore(), TabScopedInteractionQueue())
 
         delegate.sitePermissionSettings = SitePermissionSettings(drmContent = GlobalPermissionPolicy.ALLOWED)
         assertThat(
@@ -83,7 +90,7 @@ class LorePermissionDelegateTest {
     @Test
     fun `local network, cross-site cookies, notifications, and persistent storage honor blocked and cached decisions`() {
         val store = SessionPermissionStore()
-        val queue = InteractionQueue()
+        val queue = TabScopedInteractionQueue()
         val delegate = LorePermissionDelegate(context, store, queue)
 
         delegate.sitePermissionSettings = SitePermissionSettings(
@@ -157,7 +164,7 @@ class LorePermissionDelegateTest {
 
     @Test
     fun `autoplay policy denies audible and allows inaudible for ALLOW_AUDIO_ONLY`() {
-        val delegate = LorePermissionDelegate(context, SessionPermissionStore(), InteractionQueue())
+        val delegate = LorePermissionDelegate(context, SessionPermissionStore(), TabScopedInteractionQueue())
         delegate.sitePermissionSettings = SitePermissionSettings(autoplay = AutoplayPolicy.ALLOW_AUDIO_ONLY)
 
         assertThat(
@@ -172,5 +179,61 @@ class LorePermissionDelegateTest {
                 permission(GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE),
             ).poll(100),
         ).isEqualTo(ContentPermission.VALUE_ALLOW)
+    }
+
+    @Test
+    fun `empty OS permission request rejects immediately and missing media OS permission requests runtime grant`() {
+        val queue = TabScopedInteractionQueue()
+        val meteredChecker = NetworkMeteredChecker { true }
+        val delegate = LorePermissionDelegate(
+            appContext = context,
+            permissionStore = SessionPermissionStore(),
+            interactionQueue = queue,
+            networkMeteredChecker = meteredChecker,
+            tabId = "tab-media",
+        )
+
+        var grantedCalled = false
+        var rejectedCalled = false
+        delegate.onAndroidPermissionsRequest(
+            session,
+            emptyArray(),
+            object : GeckoSession.PermissionDelegate.Callback {
+                override fun grant() {
+                    grantedCalled = true
+                }
+
+                override fun reject() {
+                    rejectedCalled = true
+                }
+            },
+        )
+        assertThat(grantedCalled).isFalse()
+        assertThat(rejectedCalled).isTrue()
+
+        delegate.sitePermissionSettings = SitePermissionSettings(autoplay = AutoplayPolicy.BLOCK_ON_CELLULAR)
+        assertThat(
+            delegate.onContentPermissionRequest(
+                session,
+                permission(GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE),
+            ).poll(100),
+        ).isEqualTo(ContentPermission.VALUE_DENY)
+
+        // When CAMERA OS permission is missing, onMediaPermissionRequest prompts for OS permission first.
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            val videoSource = object : GeckoSession.PermissionDelegate.MediaSource() {}
+            delegate.onMediaPermissionRequest(
+                session = session,
+                uri = "https://meet.example.com/room",
+                video = arrayOf(videoSource),
+                audio = null,
+                callback = object : GeckoSession.PermissionDelegate.MediaCallback {
+                    override fun grant(video: GeckoSession.PermissionDelegate.MediaSource?, audio: GeckoSession.PermissionDelegate.MediaSource?) = Unit
+                    override fun reject() = Unit
+                },
+            )
+            val request = queue.current.value as? BrowserInteractionRequest.OsPermission
+            assertThat(request?.androidPermissions).containsExactly(Manifest.permission.CAMERA)
+        }
     }
 }

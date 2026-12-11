@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.SessionPermissionStore
+import com.common.lore.core.browser.internal.security.SessionPermissionStore
 import com.common.lore.core.model.browser.PermissionDecision
 import com.common.lore.core.model.browser.SitePermissionType
 import org.junit.Test
@@ -93,5 +93,28 @@ class SessionPermissionStoreTest {
             "http://localhost:8080",
             SessionPermissionStore.extractOrigin("http://localhost:8080/cam"),
         )
+        // Fail closed for non-HTTP(S) or hostless URIs.
+        assertEquals("", SessionPermissionStore.extractOrigin("file:///etc/passwd"))
+        assertEquals("", SessionPermissionStore.extractOrigin("javascript:alert(1)"))
+        assertEquals("", SessionPermissionStore.extractOrigin("about:blank"))
+        assertEquals("", SessionPermissionStore.extractOrigin("https:///missing-host"))
+    }
+
+    @Test
+    fun `private and normal permission partitions and temporary grants stay isolated`() {
+        val store = SessionPermissionStore()
+        store.setDecisions("https://example.com", setOf(SitePermissionType.CAMERA), PermissionDecision.ALLOW, isPrivate = false)
+        store.setDecisions("https://example.com", setOf(SitePermissionType.CAMERA), PermissionDecision.DENY, isPrivate = true, isTemporary = true)
+
+        assertEquals(PermissionDecision.ALLOW, store.getDecision("https://example.com", SitePermissionType.CAMERA, isPrivate = false))
+        assertEquals(PermissionDecision.DENY, store.getDecision("https://example.com", SitePermissionType.CAMERA, isPrivate = true))
+
+        store.clearPrivateSessionPermissions()
+        assertEquals(PermissionDecision.ALLOW, store.getDecision("https://example.com", SitePermissionType.CAMERA, isPrivate = false))
+        assertNull(store.getDecision("https://example.com", SitePermissionType.CAMERA, isPrivate = true))
+
+        store.setDecisions("https://temp.example", setOf(SitePermissionType.LOCATION), PermissionDecision.ALLOW, isTemporary = true)
+        store.clearTemporaryPermissions()
+        assertNull(store.getDecision("https://temp.example", SitePermissionType.LOCATION))
     }
 }

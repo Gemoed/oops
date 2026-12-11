@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.MultiTabStateStore
+import com.common.lore.core.browser.internal.state.MultiTabStateStore
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

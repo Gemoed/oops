@@ -37,6 +37,7 @@ import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.util.NetworkMonitor
 import com.common.lore.core.designsystem.theme.LoreTheme
+import com.common.lore.core.ui.TabThumbnailCache
 import com.common.lore.ui.LoreApp
 import com.common.lore.ui.rememberLoreAppState
 import com.common.lore.util.ExternalIntentHandler
@@ -63,6 +64,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var visualCompletenessQueue: VisualCompletenessQueue
+
+    @Inject
+    lateinit var tabThumbnailCache: TabThumbnailCache
 
     private val viewModel: MainActivityViewModel by viewModels()
     private val externalLinkOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
@@ -138,6 +142,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 LoreApp(
                     appState = appState,
+                    tabThumbnailCache = tabThumbnailCache,
                     externalLinkOpenedEvents = externalLinkOpenedEvents,
                     privateScreenshotAttemptEvents = privateScreenshotAttemptEvents,
                     onPrivateSurfaceVisibilityChanged = viewModel::setPrivateSurfaceRouteVisible,
@@ -200,23 +205,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val url = ExternalIntentHandler.extractSanitizedWebUrl(intent) ?: return
+        val sanitizedUrl = ExternalIntentHandler.extractSanitizedWebUrl(intent) ?: return
+        intent?.data = null
         lifecycleScope.launch {
             val startupSuccess = viewModel.uiState.first { it is MainActivityUiState.Success } as MainActivityUiState.Success
             if (!startupSuccess.userData.hasCompletedOnboarding) {
-                viewModel.setPendingExternalUrl(url)
-                intent?.data = null
+                viewModel.setPendingExternalUrl(sanitizedUrl)
                 return@launch
             }
-            val handled = ExternalIntentHandler.handleViewIntent(
-                intent = intent,
-                tabSessionSynchronizer = tabSessionSynchronizer,
-                browserController = browserController,
-            )
-            if (handled) {
-                intent?.data = null
-                externalLinkOpenedEvents.tryEmit(Unit)
-            }
+            openExternalUrlInNewTab(sanitizedUrl)
         }
     }
 

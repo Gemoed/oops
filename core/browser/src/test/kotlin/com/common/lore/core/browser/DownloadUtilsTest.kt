@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.DownloadUtils
+import com.common.lore.core.browser.internal.downloads.DownloadUtils
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

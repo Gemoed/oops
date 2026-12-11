@@ -65,6 +65,7 @@ dependencies {
     implementation(projects.core.common)
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
+    implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.core.navigation)
     implementation(projects.core.ui)
@@ -101,6 +102,7 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    testImplementation(projects.core.browserTest)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.hilt.android.testing)

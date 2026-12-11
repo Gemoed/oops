@@ -15,7 +15,7 @@
  */
 package com.common.lore.feature.browser.impl
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.SiteSecurityController
 import com.common.lore.core.model.browser.SitePermissionEntry
 import com.common.lore.core.model.browser.SitePermissionScope
 import com.common.lore.core.model.browser.SitePermissionState
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * so [BrowserViewModel] stays concise and modular.
  */
 internal class SiteSecurityActionCoordinator(
-    private val controller: BrowserController,
+    private val controller: SiteSecurityController,
     private val scope: CoroutineScope,
     private val onDismissPageOptions: () -> Unit,
 ) {

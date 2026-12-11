@@ -364,6 +364,8 @@ internal fun TabsSheetScreen(
                             ?: pagerState.currentPage
                     }
 
+                    val currentLoadingTabId by activeLoadingTabId.collectAsStateWithLifecycle()
+
                     HorizontalPager(
                         state = pagerState,
                         userScrollEnabled = gatherState is TabGatherGestureState.Resting,
@@ -389,17 +391,21 @@ internal fun TabsSheetScreen(
                             isVisuallyGathered -> (5f - distance).coerceAtLeast(0f)
                             else -> 0f
                         }
-                        val headerAlphaProvider = remember {
-                            { if (isVisuallyGathered) 1f - gatherProgressState.value else 1f }
+                        val headerAlphaProvider = remember(gatherCoordinator, gatherProgressState) {
+                            {
+                                val isGatheredNow = gatherCoordinator.gatherState !is TabGatherGestureState.Resting ||
+                                    gatherProgressState.value > 0.002f
+                                if (isGatheredNow) 1f - gatherProgressState.value else 1f
+                            }
                         }
                         val isPagerScrollingProvider = remember(pagerState) {
                             { pagerState.isScrollInProgress }
                         }
-                        val onCardClick = remember(tab.id, displayTabs, chromeHaptics) {
+                        val onCardClick = remember(tab.id, chromeHaptics, gatherCoordinator) {
                             {
-                                if (gatherState is TabGatherGestureState.Resting) {
+                                if (gatherCoordinator.gatherState is TabGatherGestureState.Resting) {
                                     chromeHaptics.performTabExpandClick()
-                                    frozenTabsDuringExit = displayTabs
+                                    frozenTabsDuringExit = latestDisplayTabs
                                     frozenSelectedTabIdDuringExit = tab.id
                                     onTabClick(tab.id)
                                 }
@@ -506,7 +512,7 @@ internal fun TabsSheetScreen(
                                 tab = tab,
                                 isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
-                                activeLoadingTabId = activeLoadingTabId,
+                                isLoading = tab.id == currentLoadingTabId,
                                 headerAlpha = headerAlphaProvider,
                                 isPagerScrolling = isPagerScrollingProvider,
                                 onClick = onCardClick,

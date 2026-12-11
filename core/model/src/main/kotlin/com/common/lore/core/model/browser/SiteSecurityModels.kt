@@ -50,7 +50,11 @@ data class SiteSecurityInfo(
     val certificateSubject: String? = null,
     val isTrackingProtectionException: Boolean = false,
     val blockedTrackerCount: Int = 0,
+    val loadedTrackerCount: Int = 0,
+    val replacedTrackerCount: Int = 0,
     val cookieBannerStatus: CookieBannerPageStatus = CookieBannerPageStatus.NONE,
+    val isCookieBannerException: Boolean = false,
+    val isHttpsOnlyException: Boolean = false,
     val isPrivate: Boolean = false,
 )
 

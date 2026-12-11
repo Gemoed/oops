@@ -17,8 +17,8 @@ package com.common.lore.feature.history.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.BookmarkRepository
+import com.common.lore.core.domain.port.OpenUrlPort
 import com.common.lore.core.model.browser.BookmarkItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +45,7 @@ sealed interface BookmarksEvent {
 @HiltViewModel
 class BookmarksViewModel @Inject constructor(
     private val bookmarkRepository: BookmarkRepository,
-    private val browserController: BrowserController,
+    private val openUrlPort: OpenUrlPort,
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<BookmarksEvent>(extraBufferCapacity = 16)
@@ -60,7 +60,7 @@ class BookmarksViewModel @Inject constructor(
         )
 
     fun onOpenBookmark(bookmark: BookmarkItem) {
-        browserController.openUrlInActiveOrNewTab(bookmark.url)
+        openUrlPort.openUrlInActiveOrNewTab(bookmark.url)
         _events.tryEmit(BookmarksEvent.OpenUrl)
     }
 

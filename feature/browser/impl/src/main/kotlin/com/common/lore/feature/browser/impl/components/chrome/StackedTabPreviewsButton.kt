@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -44,11 +45,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,13 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserStandardEasing
-import com.common.lore.core.ui.rememberTabThumbnail
+import com.common.lore.core.ui.LocalTabThumbnailCache
 import com.common.lore.feature.browser.impl.R
 import java.io.File
 
@@ -361,13 +363,12 @@ private fun MiniTabPreviewCard(
                 ),
         ) {
             if (tab != null) {
-                val thumbnailFlow = remember(tab.id) { TabPreviewBitmapCache.observeThumbnail(tab.id) }
-                val cachedBitmap = rememberTabThumbnail(
-                    tabId = tab.id,
-                    thumbnailPath = tab.thumbnailPath,
-                    thumbnailFlow = thumbnailFlow,
-                    onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
-                )
+                val thumbnailCache = LocalTabThumbnailCache.current
+                val thumbnailFlow = remember(tab.id, thumbnailCache) {
+                    thumbnailCache.observeThumbnail(tab.id)
+                }
+                val inMemoryBitmap by thumbnailFlow.collectAsState()
+                val cachedBitmap = remember(inMemoryBitmap) { inMemoryBitmap?.asImageBitmap() }
                 if (cachedBitmap != null) {
                     Image(
                         bitmap = cachedBitmap,
@@ -380,9 +381,13 @@ private fun MiniTabPreviewCard(
                     val thumbPath = tab.thumbnailPath
                     if (!thumbPath.isNullOrBlank()) {
                         val context = LocalContext.current
-                        val request = remember(thumbPath) {
+                        val density = LocalDensity.current
+                        val targetWidthPx = with(density) { cardWidth.roundToPx().coerceAtLeast(1) }
+                        val targetHeightPx = with(density) { cardHeight.roundToPx().coerceAtLeast(1) }
+                        val request = remember(thumbPath, targetWidthPx, targetHeightPx) {
                             ImageRequest.Builder(context)
                                 .data(File(thumbPath))
+                                .size(targetWidthPx, targetHeightPx)
                                 .build()
                         }
                         AsyncImage(

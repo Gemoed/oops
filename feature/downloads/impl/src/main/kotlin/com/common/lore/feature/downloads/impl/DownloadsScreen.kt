@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.lore.core.designsystem.icon.LoreIcons
@@ -65,6 +66,7 @@ import com.common.lore.core.model.browser.DownloadRecord
 import com.common.lore.core.model.browser.DownloadStatus
 import com.common.lore.feature.downloads.impl.components.DownloadListItem
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 internal fun DownloadsRoute(
@@ -232,11 +234,24 @@ internal fun DownloadsScreen(
     }
 }
 
+private fun resolveShareableUri(context: Context, uriString: String): Uri? {
+    val parsed = Uri.parse(uriString)
+    return if ("file".equals(parsed.scheme, ignoreCase = true)) {
+        val path = parsed.path?.takeIf { it.isNotBlank() } ?: return null
+        runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+        }.getOrNull()
+    } else {
+        parsed
+    }
+}
+
 private fun openDownloadUri(context: Context, record: DownloadRecord): Boolean {
     val uriStr = record.destinationUri ?: return false
+    val uri = resolveShareableUri(context, uriStr) ?: return false
     return runCatching {
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(uriStr), record.mimeType ?: "*/*")
+            setDataAndType(uri, record.mimeType ?: "*/*")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
@@ -246,10 +261,11 @@ private fun openDownloadUri(context: Context, record: DownloadRecord): Boolean {
 
 private fun shareDownloadUri(context: Context, record: DownloadRecord) {
     val uriStr = record.destinationUri ?: return
+    val uri = resolveShareableUri(context, uriStr) ?: return
     runCatching {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = record.mimeType ?: "*/*"
-            putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr))
+            putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(shareIntent, record.fileName))

@@ -1,0 +1,149 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.core.browser.internal.security
+
+import com.common.lore.core.browser.internal.engine.EngineSessionAdapter
+import com.common.lore.core.browser.internal.engine.EngineStorageGateway
+import com.common.lore.core.model.browser.SitePermissionEntry
+import com.common.lore.core.model.browser.SitePermissionScope
+import com.common.lore.core.model.browser.SitePermissionState
+import com.common.lore.core.model.browser.SiteSecurityInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+
+/**
+ * Facade coordinating per-tab [SiteSecurityInfo] tracking and persistent site permissions /
+ * tracking / cookie banner exceptions via [SiteSecurityStateTracker] and [GeckoSitePermissionsStorage].
+ */
+internal class GeckoSiteSecurityController(
+    storageGateway: EngineStorageGateway,
+    sessionPermissionStore: SessionPermissionStore,
+    private val appScope: CoroutineScope,
+    getSelectedTabId: () -> String?,
+) {
+    private val stateTracker = SiteSecurityStateTracker(getSelectedTabId = getSelectedTabId)
+    private val permissionsStorage = GeckoSitePermissionsStorage(
+        storageGateway = storageGateway,
+        sessionPermissionStore = sessionPermissionStore,
+    )
+    private val blockingGateway = storageGateway
+
+    val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = stateTracker.activeSiteSecurityState
+
+    fun onActiveTabChanged(tabId: String?) = stateTracker.onActiveTabChanged(tabId)
+
+    fun onTabClosed(tabId: String) = stateTracker.onTabClosed(tabId)
+
+    fun recordHttpsOnlyException(tabId: String, host: String) = stateTracker.recordHttpsOnlyException(tabId, host)
+
+    fun isHttpsOnlyExempt(tabId: String, host: String): Boolean = stateTracker.isHttpsOnlyExempt(tabId, host)
+
+    fun onLocationChange(
+        tabId: String,
+        url: String,
+        perms: List<ContentPermission>,
+        isPrivate: Boolean,
+    ) {
+        val baseDomain = stateTracker.onLocationChange(tabId, url, perms, isPrivate)
+        if (baseDomain.isNotBlank()) {
+            appScope.launch {
+                val exempt = permissionsStorage.isCookieBannerSiteExempt(baseDomain, isPrivate)
+                if (exempt) {
+                    stateTracker.markCookieBannerSiteExempt(tabId, baseDomain, exempt = true)
+                }
+            }
+        }
+    }
+
+    fun onSecurityChange(
+        tabId: String,
+        url: String,
+        isPrivate: Boolean,
+        securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
+    ) = stateTracker.onSecurityChange(tabId, url, isPrivate, securityInfo)
+
+    fun onContentBlocked(
+        tabId: String,
+        event: ContentBlocking.BlockEvent,
+        session: EngineSessionAdapter? = null,
+    ) {
+        stateTracker.onContentBlocked(tabId, event)
+        if (session != null) {
+            refreshContentBlockingLog(tabId, session)
+        }
+    }
+
+    fun refreshContentBlockingLog(tabId: String, session: EngineSessionAdapter) {
+        appScope.launch {
+            val entries = runCatching { blockingGateway.getContentBlockingLog(session) }.getOrNull() ?: return@launch
+            if (entries.isNotEmpty()) {
+                stateTracker.applyContentBlockingLog(tabId, entries)
+            }
+        }
+    }
+
+    fun onCookieBannerDetected(tabId: String) = stateTracker.onCookieBannerDetected(tabId)
+
+    fun onCookieBannerHandled(tabId: String) = stateTracker.onCookieBannerHandled(tabId)
+
+    suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = permissionsStorage.getSitePermissions(origin, isPrivate)
+
+    suspend fun setSitePermission(
+        origin: String,
+        scope: SitePermissionScope,
+        decision: SitePermissionState,
+        isPrivate: Boolean,
+    ) = permissionsStorage.setSitePermission(origin, scope, decision, isPrivate)
+
+    suspend fun setTrackingProtectionException(
+        tabId: String?,
+        origin: String,
+        exempt: Boolean,
+        isPrivate: Boolean,
+    ) {
+        permissionsStorage.setTrackingProtectionException(
+            origin = origin,
+            exempt = exempt,
+            isPrivate = isPrivate,
+            cachedPermissions = stateTracker.getLocationPermissions(tabId),
+        )
+        if (tabId != null) {
+            stateTracker.updateTrackingProtectionException(tabId, exempt)
+        }
+    }
+
+    suspend fun setCookieBannerException(
+        tabId: String?,
+        domain: String,
+        exempt: Boolean,
+        isPrivate: Boolean,
+    ) {
+        val updated = permissionsStorage.setCookieBannerException(domain, exempt, isPrivate)
+        if (updated && tabId != null) {
+            stateTracker.markCookieBannerSiteExempt(
+                tabId = tabId,
+                baseDomain = SiteSecurityMapper.extractBaseDomain(domain),
+                exempt = exempt,
+            )
+        }
+    }
+
+    suspend fun clearSiteData(domain: String): Result<Unit> = permissionsStorage.clearSiteData(domain)
+}

@@ -15,13 +15,13 @@
  */
 package com.common.lore.feature.browser.impl
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserInteractionController
 import com.common.lore.core.model.browser.BrowserInteractionRequest
 
 /**
  * Dismisses whichever engine modal [BrowserInteractionRequest] is currently active.
  */
-internal fun BrowserController.dismissActiveInteractionRequest() {
+internal fun BrowserInteractionController.dismissActiveInteractionRequest() {
     val request = interactionRequest.value ?: return
     when (request) {
         is BrowserInteractionRequest.ScriptAlert ->
@@ -32,6 +32,18 @@ internal fun BrowserController.dismissActiveInteractionRequest() {
 
         is BrowserInteractionRequest.ScriptPrompt ->
             submitScriptPrompt(request.requestId, value = null)
+
+        is BrowserInteractionRequest.ChoicePrompt ->
+            resolveChoicePrompt(request.requestId, selectedIds = null)
+
+        is BrowserInteractionRequest.DateTimePrompt ->
+            resolveDateTimePrompt(request.requestId, value = null)
+
+        is BrowserInteractionRequest.ColorPrompt ->
+            resolveColorPrompt(request.requestId, color = null)
+
+        is BrowserInteractionRequest.AuthPrompt ->
+            resolveAuthPrompt(request.requestId, username = null, password = null)
 
         is BrowserInteractionRequest.FileUpload ->
             resolveFileUpload(request.requestId, uriStrings = emptyList())

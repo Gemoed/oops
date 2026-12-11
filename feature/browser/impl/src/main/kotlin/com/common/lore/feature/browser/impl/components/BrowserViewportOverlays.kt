@@ -30,9 +30,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,13 +42,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.BrowserSurface
+import com.common.lore.core.ui.BrowserSurfaceCallbacks
+import com.common.lore.core.ui.BrowserSurfaceStateHolder
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
@@ -58,77 +62,88 @@ internal const val COLD_START_COVER_FADE_MS = 220
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DynamicClipBrowserSurface(
-    controller: BrowserController,
+    tabsStateFlow: StateFlow<BrowserTabsSnapshot>,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
+    surfaceHost: BrowserSurfaceHost,
+    surfaceStateHolder: BrowserSurfaceStateHolder,
     isContentVisible: Boolean,
     coverColor: Color,
-    cornerRadiusPx: Float,
     useDynamicToolbarClipping: Boolean,
     baseBottomBarPx: Int,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
     modifier: Modifier = Modifier,
 ) {
-    val verticalClippingPx by remember(
+    LaunchedEffect(
         useDynamicToolbarClipping,
         bottomBarScrollBehavior,
         baseBottomBarPx,
+        surfaceStateHolder,
     ) {
-        derivedStateOf {
-            if (!useDynamicToolbarClipping) {
-                0
+        if (!useDynamicToolbarClipping) {
+            surfaceStateHolder.setVerticalClippingPx(0)
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            val offsetPx = (bottomBarScrollBehavior?.state?.heightOffset ?: 0f)
+                .roundToInt()
+                .coerceIn(-baseBottomBarPx, 0)
+            if (abs(baseBottomBarPx + offsetPx) in 0..2) {
+                -baseBottomBarPx
             } else {
-                val offsetPx = (bottomBarScrollBehavior?.state?.heightOffset ?: 0f)
-                    .roundToInt()
-                    .coerceIn(-baseBottomBarPx, 0)
-                if (abs(baseBottomBarPx + offsetPx) in 0..2) {
-                    -baseBottomBarPx
-                } else {
-                    offsetPx
-                }
+                offsetPx
             }
+        }.collect { clippingPx ->
+            surfaceStateHolder.setVerticalClippingPx(clippingPx)
         }
     }
 
     ControllerBrowserSurface(
-        controller = controller,
+        tabsStateFlow = tabsStateFlow,
+        progressStateFlow = progressStateFlow,
+        surfaceHost = surfaceHost,
+        surfaceStateHolder = surfaceStateHolder,
         modifier = modifier,
         isContentVisible = isContentVisible,
         coverColor = coverColor,
-        cornerRadiusPx = cornerRadiusPx,
         dynamicToolbarMaxHeightPx = if (useDynamicToolbarClipping) baseBottomBarPx else 0,
-        verticalClippingPx = verticalClippingPx,
     )
 }
 
 @Composable
 internal fun ControllerBrowserSurface(
-    controller: BrowserController,
+    tabsStateFlow: StateFlow<BrowserTabsSnapshot>,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
+    surfaceHost: BrowserSurfaceHost,
     modifier: Modifier = Modifier,
+    surfaceStateHolder: BrowserSurfaceStateHolder = remember { BrowserSurfaceStateHolder() },
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
-    cornerRadiusPx: Float = 0f,
     dynamicToolbarMaxHeightPx: Int = 0,
-    verticalClippingPx: Int = 0,
 ) {
-    val selectedTabId by controller.tabsState.collectSliceWithLifecycle { it.selectedTabId }
-    val hasPaintedFirstFrame by controller.activeProgressState.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
-    val surfaceHost = controller.surfaceHost
+    val selectedTabId by tabsStateFlow.collectSliceWithLifecycle { it.selectedTabId }
+    val hasPaintedFirstFrame by progressStateFlow.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
+    val callbacks = remember(surfaceHost) {
+        BrowserSurfaceCallbacks(
+            createSurfaceView = surfaceHost::createView,
+            applyFirstPaintCover = surfaceHost::applyFirstPaintCover,
+            attachView = surfaceHost::attachView,
+            releaseView = surfaceHost::releaseView,
+            onUpdateCornerRadiusPx = surfaceHost::setCornerRadiusPx,
+            onUpdateDynamicToolbarMaxHeight = surfaceHost::setDynamicToolbarMaxHeightPx,
+            onUpdateVerticalClipping = surfaceHost::setVerticalClippingPx,
+            onUpdateScrollOnlyMode = surfaceHost::setScrollOnlyMode,
+        )
+    }
 
     BrowserSurface(
         selectedTabId = selectedTabId,
         hasPaintedFirstFrame = hasPaintedFirstFrame,
-        createSurfaceView = surfaceHost::createView,
-        applyFirstPaintCover = surfaceHost::applyFirstPaintCover,
-        attachView = surfaceHost::attachView,
-        releaseView = surfaceHost::releaseView,
+        callbacks = callbacks,
         modifier = modifier,
+        stateHolder = surfaceStateHolder,
         isContentVisible = isContentVisible,
         coverColor = coverColor,
-        cornerRadiusPx = cornerRadiusPx,
-        onUpdateCornerRadiusPx = surfaceHost::setCornerRadiusPx,
         dynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx,
-        onUpdateDynamicToolbarMaxHeight = surfaceHost::setDynamicToolbarMaxHeightPx,
-        verticalClippingPx = verticalClippingPx,
-        onUpdateVerticalClipping = surfaceHost::setVerticalClippingPx,
     )
 }
 

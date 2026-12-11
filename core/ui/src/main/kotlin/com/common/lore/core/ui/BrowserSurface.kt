@@ -15,13 +15,9 @@
  */
 package com.common.lore.core.ui
 
-import android.content.Context
 import android.view.View
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -31,89 +27,67 @@ import com.common.lore.core.designsystem.theme.ThemePreviews
 
 /**
  * Renders the engine surface [View] inside Jetpack Compose without coupling `:core:ui` or Compose
- * types into `:core:browser`. Callers supply plain host callbacks from `BrowserSurfaceHost`.
+ * types into `:core:browser`. Callers supply [BrowserSurfaceCallbacks] and an optional
+ * [BrowserSurfaceStateHolder] for imperative scroll-clipping and corner-radius updates.
  */
 @Composable
 fun BrowserSurface(
     selectedTabId: String?,
     hasPaintedFirstFrame: Boolean,
-    createSurfaceView: (Context) -> View,
-    applyFirstPaintCover: (View, Int) -> Unit,
-    attachView: (View, String?) -> Unit,
-    releaseView: (View) -> Unit,
+    callbacks: BrowserSurfaceCallbacks,
     modifier: Modifier = Modifier,
+    stateHolder: BrowserSurfaceStateHolder = remember { BrowserSurfaceStateHolder() },
     isContentVisible: Boolean = true,
     coverColor: Color = Color.Black,
-    cornerRadiusPx: Float = 0f,
-    onUpdateCornerRadiusPx: (View, Float) -> Unit = { _, _ -> },
     dynamicToolbarMaxHeightPx: Int = 0,
-    onUpdateDynamicToolbarMaxHeight: (View, Int) -> Unit = { _, _ -> },
-    verticalClippingPx: Int = 0,
-    onUpdateVerticalClipping: (View, Int) -> Unit = { _, _ -> },
     scrollOnlyMode: Boolean = false,
-    onUpdateScrollOnlyMode: (View, Boolean) -> Unit = { _, _ -> },
 ) {
-    var lastAttachedTabId by remember { mutableStateOf<String?>(null) }
-    var lastPaintedFirstFrame by remember { mutableStateOf(hasPaintedFirstFrame) }
-    var lastContentVisible by remember { mutableStateOf(isContentVisible) }
-    var lastCornerRadiusPx by remember { mutableStateOf(cornerRadiusPx) }
-    var lastDynamicToolbarMaxHeightPx by remember { mutableStateOf(dynamicToolbarMaxHeightPx) }
-    var lastVerticalClippingPx by remember { mutableStateOf(verticalClippingPx) }
-    var lastScrollOnlyMode by remember { mutableStateOf(scrollOnlyMode) }
-
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            createSurfaceView(context).apply {
+            callbacks.createSurfaceView(context).apply {
+                stateHolder.bindView(this, callbacks)
                 visibility = if (isContentVisible) View.VISIBLE else View.INVISIBLE
                 if (!hasPaintedFirstFrame) {
-                    applyFirstPaintCover(this, coverColor.toArgb())
+                    callbacks.applyFirstPaintCover(this, coverColor.toArgb())
                 }
-                lastAttachedTabId = selectedTabId
-                lastPaintedFirstFrame = hasPaintedFirstFrame
-                lastContentVisible = isContentVisible
-                lastCornerRadiusPx = cornerRadiusPx
-                lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
-                lastVerticalClippingPx = verticalClippingPx
-                lastScrollOnlyMode = scrollOnlyMode
-                onUpdateCornerRadiusPx(this, cornerRadiusPx)
-                onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
-                onUpdateVerticalClipping(this, verticalClippingPx)
-                onUpdateScrollOnlyMode(this, scrollOnlyMode)
-                attachView(this, selectedTabId)
+                stateHolder.lastAttachedTabId = selectedTabId
+                stateHolder.lastContentVisible = isContentVisible
+                stateHolder.lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
+                stateHolder.lastScrollOnlyMode = scrollOnlyMode
+                callbacks.onUpdateCornerRadiusPx(this, stateHolder.lastCornerRadiusPx)
+                callbacks.onUpdateDynamicToolbarMaxHeight(this, dynamicToolbarMaxHeightPx)
+                callbacks.onUpdateVerticalClipping(this, stateHolder.lastVerticalClippingPx)
+                callbacks.onUpdateScrollOnlyMode(this, scrollOnlyMode)
+                callbacks.attachView(this, selectedTabId)
             }
         },
         update = { view ->
-            if (lastContentVisible != isContentVisible) {
+            stateHolder.bindView(view, callbacks)
+            if (stateHolder.lastContentVisible != isContentVisible) {
                 view.visibility = if (isContentVisible) View.VISIBLE else View.INVISIBLE
-                lastContentVisible = isContentVisible
+                stateHolder.lastContentVisible = isContentVisible
             }
-            if (lastCornerRadiusPx != cornerRadiusPx) {
-                lastCornerRadiusPx = cornerRadiusPx
-                onUpdateCornerRadiusPx(view, cornerRadiusPx)
+            if (stateHolder.lastDynamicToolbarMaxHeightPx != dynamicToolbarMaxHeightPx) {
+                stateHolder.lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
+                callbacks.onUpdateDynamicToolbarMaxHeight(view, dynamicToolbarMaxHeightPx)
             }
-            if (lastDynamicToolbarMaxHeightPx != dynamicToolbarMaxHeightPx) {
-                lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
-                onUpdateDynamicToolbarMaxHeight(view, dynamicToolbarMaxHeightPx)
+            if (stateHolder.lastScrollOnlyMode != scrollOnlyMode) {
+                stateHolder.lastScrollOnlyMode = scrollOnlyMode
+                callbacks.onUpdateScrollOnlyMode(view, scrollOnlyMode)
             }
-            if (lastVerticalClippingPx != verticalClippingPx) {
-                lastVerticalClippingPx = verticalClippingPx
-                onUpdateVerticalClipping(view, verticalClippingPx)
-            }
-            if (lastScrollOnlyMode != scrollOnlyMode) {
-                lastScrollOnlyMode = scrollOnlyMode
-                onUpdateScrollOnlyMode(view, scrollOnlyMode)
-            }
-            if (selectedTabId != lastAttachedTabId || lastPaintedFirstFrame != hasPaintedFirstFrame) {
-                if (selectedTabId != lastAttachedTabId && !hasPaintedFirstFrame) {
-                    applyFirstPaintCover(view, coverColor.toArgb())
+            if (selectedTabId != stateHolder.lastAttachedTabId) {
+                if (!hasPaintedFirstFrame) {
+                    callbacks.applyFirstPaintCover(view, coverColor.toArgb())
                 }
-                lastAttachedTabId = selectedTabId
-                lastPaintedFirstFrame = hasPaintedFirstFrame
-                attachView(view, selectedTabId)
+                stateHolder.lastAttachedTabId = selectedTabId
+                callbacks.attachView(view, selectedTabId)
             }
         },
-        onRelease = releaseView,
+        onRelease = { view ->
+            stateHolder.unbindView(view)
+            callbacks.releaseView(view)
+        },
     )
 }
 
@@ -124,10 +98,12 @@ private fun BrowserSurfacePreview() {
         BrowserSurface(
             selectedTabId = null,
             hasPaintedFirstFrame = false,
-            createSurfaceView = { View(it) },
-            applyFirstPaintCover = { _, _ -> },
-            attachView = { _, _ -> },
-            releaseView = {},
+            callbacks = BrowserSurfaceCallbacks(
+                createSurfaceView = { View(it) },
+                applyFirstPaintCover = { _, _ -> },
+                attachView = { _, _ -> },
+                releaseView = {},
+            ),
         )
     }
 }

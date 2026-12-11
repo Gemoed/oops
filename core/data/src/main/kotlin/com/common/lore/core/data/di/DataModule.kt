@@ -15,8 +15,6 @@
  */
 package com.common.lore.core.data.di
 
-import com.common.lore.core.data.browser.BrowserBrowsingDataCleanupPort
-import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.downloads.DownloadRepository
@@ -95,11 +93,6 @@ abstract class DataModule {
     internal abstract fun bindsSearchSuggestionsRepository(
         searchSuggestionsRepository: NetworkSearchSuggestionsRepository,
     ): SearchSuggestionsRepository
-
-    @Binds
-    internal abstract fun bindsBrowsingDataCleanupPort(
-        browsingDataCleanupPort: BrowserBrowsingDataCleanupPort,
-    ): BrowsingDataCleanupPort
 
     @Binds
     internal abstract fun bindsDownloadRepository(

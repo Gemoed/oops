@@ -15,8 +15,8 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.GeckoStorageCleaner
-import com.common.lore.core.browser.internal.TrackingProtectionMapper
+import com.common.lore.core.browser.internal.security.GeckoStorageCleaner
+import com.common.lore.core.browser.internal.security.TrackingProtectionMapper
 import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.TrackingProtectionLevel
 import org.junit.Test
@@ -29,10 +29,10 @@ import kotlin.test.assertTrue
 class TrackingProtectionMapperTest {
 
     @Test
-    fun `standard level configures default ETP with dFPI and no strict script blocking`() {
+    fun `standard level uses strict ETP level while scoping tracking protection to private tabs`() {
         val spec = TrackingProtectionMapper.specFor(TrackingProtectionLevel.STANDARD)
 
-        assertEquals(ContentBlocking.EtpLevel.DEFAULT, spec.etpLevel)
+        assertEquals(ContentBlocking.EtpLevel.STRICT, spec.etpLevel)
         assertEquals(ContentBlocking.EtpCategory.STANDARD, spec.etpCategory)
         assertEquals(
             ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS,
@@ -91,7 +91,7 @@ class TrackingProtectionMapperTest {
             GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.CACHE)),
         )
         assertEquals(
-            StorageController.ClearFlags.SITE_SETTINGS,
+            StorageController.ClearFlags.SITE_SETTINGS or StorageController.ClearFlags.PERMISSIONS,
             GeckoStorageCleaner.clearFlagsFor(setOf(BrowsingDataCategory.SITE_PERMISSIONS)),
         )
     }

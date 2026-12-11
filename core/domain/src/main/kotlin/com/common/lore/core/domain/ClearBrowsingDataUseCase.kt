@@ -15,8 +15,8 @@
  */
 package com.common.lore.core.domain
 
-import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.repository.HistoryRepository
+import com.common.lore.core.domain.port.BrowsingDataCleanupPort
 import com.common.lore.core.model.data.BrowsingDataCategory
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject

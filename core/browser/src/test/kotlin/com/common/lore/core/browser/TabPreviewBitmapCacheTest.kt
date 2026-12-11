@@ -17,7 +17,8 @@ package com.common.lore.core.browser
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.common.lore.core.browser.internal.isValidNonBlackCapture
+import com.common.lore.core.browser.internal.thumbnails.BitmapCaptureValidator
+import com.common.lore.core.browser.internal.thumbnails.LruTabThumbnailCache
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -105,16 +106,50 @@ class TabPreviewBitmapCacheTest {
     @Test
     fun `isValidNonBlackCapture rejects solid black and transparent bitmaps`() {
         val transparent = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        assertFalse(isValidNonBlackCapture(transparent))
+        assertFalse(BitmapCaptureValidator.isValidNonBlackCapture(transparent))
 
         val solidBlack = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLACK)
         }
-        assertFalse(isValidNonBlackCapture(solidBlack))
+        assertFalse(BitmapCaptureValidator.isValidNonBlackCapture(solidBlack))
 
         val validPage = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.rgb(18, 18, 18))
         }
-        assertTrue(isValidNonBlackCapture(validPage))
+        assertTrue(BitmapCaptureValidator.isValidNonBlackCapture(validPage))
+    }
+
+    @Test
+    fun `LruTabThumbnailCache entryRemoved clears evicted bitmapFlow and isolates unrelated tabs`() = runTest {
+        // 32x32 ARGB_8888 = 4096 bytes = 4 KB; capacity 6 KB fits 1 entry and evicts on 2nd insert.
+        val cache = LruTabThumbnailCache(maxMemoryKb = 6)
+        val emissionsA = mutableListOf<Bitmap?>()
+        val emissionsB = mutableListOf<Bitmap?>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+
+        val jobA = backgroundScope.launch(dispatcher) {
+            cache.observeThumbnail("tab-a").collect { emissionsA.add(it) }
+        }
+        val jobB = backgroundScope.launch(dispatcher) {
+            cache.observeThumbnail("tab-b").collect { emissionsB.add(it) }
+        }
+
+        val bitmapA = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        cache.putPreallocated("tab-a", bitmapA)
+        assertNotNull(cache.get("tab-a"))
+        assertNotNull(emissionsA.last())
+        assertEquals(1, emissionsB.size)
+
+        val bitmapB = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        cache.putPreallocated("tab-b", bitmapB)
+
+        // Evicting tab-a clears both LruCache and tab-a's StateFlow so bitmapA is not retained.
+        assertNull(cache.get("tab-a"))
+        assertNull(emissionsA.last())
+        assertNotNull(cache.get("tab-b"))
+        assertNotNull(emissionsB.last())
+
+        jobA.cancel()
+        jobB.cancel()
     }
 }

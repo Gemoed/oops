@@ -16,6 +16,7 @@
 package com.common.lore.feature.history.impl
 
 import app.cash.turbine.test
+import com.common.lore.core.browser.testing.FakeBrowserController
 import com.common.lore.core.data.test.repository.TestBookmarkRepository
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.testing.util.TestDispatcherRule
@@ -35,13 +36,13 @@ class BookmarksViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     private lateinit var bookmarkRepository: TestBookmarkRepository
-    private lateinit var controller: FakeHistoryBrowserController
+    private lateinit var controller: FakeBrowserController
     private lateinit var viewModel: BookmarksViewModel
 
     @Before
     fun setup() {
         bookmarkRepository = TestBookmarkRepository()
-        controller = FakeHistoryBrowserController()
+        controller = FakeBrowserController()
         viewModel = BookmarksViewModel(bookmarkRepository, controller)
     }
 

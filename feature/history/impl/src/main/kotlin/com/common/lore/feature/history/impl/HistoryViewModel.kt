@@ -17,8 +17,8 @@ package com.common.lore.feature.history.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.HistoryRepository
+import com.common.lore.core.domain.port.OpenUrlPort
 import com.common.lore.core.model.browser.HistoryEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,7 +52,7 @@ sealed interface HistoryEvent {
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val historyRepository: HistoryRepository,
-    private val browserController: BrowserController,
+    private val openUrlPort: OpenUrlPort,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -82,7 +82,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun onOpenEntry(entry: HistoryEntry) {
-        browserController.openUrlInActiveOrNewTab(entry.url)
+        openUrlPort.openUrlInActiveOrNewTab(entry.url)
         _events.tryEmit(HistoryEvent.OpenUrl)
     }
 

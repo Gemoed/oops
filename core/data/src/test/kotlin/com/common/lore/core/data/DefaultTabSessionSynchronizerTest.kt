@@ -15,23 +15,15 @@
  */
 package com.common.lore.core.data
 
-import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.browser.testing.FakeBrowserController
 import com.common.lore.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.core.model.browser.ActiveTabNavigationState
-import com.common.lore.core.model.browser.ActiveTabProgressState
-import com.common.lore.core.model.browser.BrowserExternalUriEvent
-import com.common.lore.core.model.browser.BrowserInteractionRequest
-import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.PersistedTab
 import com.common.lore.core.model.browser.TabPersistenceDiff
-import com.common.lore.core.model.browser.VisitedPageEvent
 import com.common.lore.core.model.data.AppIconVariant
 import com.common.lore.core.model.data.AutoArchiveDuration
 import com.common.lore.core.model.data.AutoplayPolicy
-import com.common.lore.core.model.data.BrowsingDataCategory
 import com.common.lore.core.model.data.ConfigurableSitePermission
 import com.common.lore.core.model.data.DarkThemeConfig
 import com.common.lore.core.model.data.DohProtectionLevel
@@ -47,12 +39,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -89,7 +77,7 @@ class DefaultTabSessionSynchronizerTest {
                 ),
             ),
         )
-        val controller = FakeSyncBrowserController()
+        val controller = FakeBrowserController()
         val synchronizer = DefaultTabSessionSynchronizer(
             browserController = controller,
             tabRepository = repository,
@@ -143,7 +131,7 @@ class DefaultTabSessionSynchronizerTest {
                 ),
             ),
         )
-        val controller = FakeSyncBrowserController()
+        val controller = FakeBrowserController()
         val prewarmed = mutableListOf<Pair<String, String?>>()
         val synchronizer = DefaultTabSessionSynchronizer(
             browserController = controller,
@@ -174,7 +162,7 @@ class DefaultTabSessionSynchronizerTest {
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         try {
             val repository = FakeTabRepository()
-            val controller = FakeSyncBrowserController()
+            val controller = FakeBrowserController()
             val synchronizer = DefaultTabSessionSynchronizer(
                 browserController = controller,
                 tabRepository = repository,
@@ -198,13 +186,13 @@ class DefaultTabSessionSynchronizerTest {
                 lastAccessedAtEpochMs = 1_000L,
                 isSelected = true,
             )
-            controller.emitSnapshot(listOf(tab1))
+            controller.tryEmitPersistedSnapshot(listOf(tab1))
             advanceUntilIdle()
             assertEquals(1, repository.saveCalls.size)
 
             // Non-structural metadata update waits for debounce window
             val updatedTab1 = tab1.copy(title = "Updated Title", serializedSessionState = "{\"k\":1}")
-            controller.emitSnapshot(listOf(updatedTab1))
+            controller.tryEmitPersistedSnapshot(listOf(updatedTab1))
             advanceTimeBy(200L)
             assertEquals(1, repository.saveCalls.size)
 
@@ -218,7 +206,7 @@ class DefaultTabSessionSynchronizerTest {
             assertEquals(1, controller.captureThumbnailCount)
 
             val flushedTab1 = updatedTab1.copy(serializedSessionState = "{\"k\":2}")
-            controller.currentSnapshot = listOf(flushedTab1)
+            controller.persistedTabsSnapshot = listOf(flushedTab1)
             synchronizer.onAppBackgrounded()
             advanceUntilIdle()
 
@@ -236,7 +224,7 @@ class DefaultTabSessionSynchronizerTest {
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         try {
             val repository = FakeTabRepository()
-            val controller = FakeSyncBrowserController()
+            val controller = FakeBrowserController()
             val userDataFlow = MutableStateFlow(UserData())
             val userDataRepo = object : UserDataRepository {
                 override val userData: Flow<UserData> = userDataFlow.asStateFlow()
@@ -306,16 +294,64 @@ class DefaultTabSessionSynchronizerTest {
             // Diff persistence only uploads the changed tab
             val tabA = PersistedTab("a", 0, "https://a.test", title = "A", createdAtEpochMs = 1L, lastAccessedAtEpochMs = 1L, isSelected = true)
             val tabB = PersistedTab("b", 1, "https://b.test", title = "B", createdAtEpochMs = 2L, lastAccessedAtEpochMs = 2L, isSelected = false)
-            controller.emitSnapshot(listOf(tabA, tabB))
+            controller.tryEmitPersistedSnapshot(listOf(tabA, tabB))
             advanceUntilIdle()
 
             val updatedTabB = tabB.copy(title = "B Updated")
-            controller.emitSnapshot(listOf(tabA, updatedTabB))
+            controller.tryEmitPersistedSnapshot(listOf(tabA, updatedTabB))
             advanceTimeBy(600L)
             advanceUntilIdle()
 
             assertEquals(listOf("b"), repository.diffCalls.last().changedOrAdded.map { it.id })
             assertTrue(repository.diffCalls.last().removedIds.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `onAppBackgrounded captures currentPersistedSnapshot synchronously before async flush race`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val initialTab = PersistedTab(
+                id = "tab-1",
+                orderIndex = 0,
+                url = "https://example.org",
+                serializedSessionState = "state-before",
+                createdAtEpochMs = 1L,
+                lastAccessedAtEpochMs = 1L,
+                isSelected = true,
+            )
+            val repository = FakeTabRepository(initial = listOf(initialTab))
+            val controller = FakeBrowserController()
+            val synchronizer = DefaultTabSessionSynchronizer(
+                browserController = controller,
+                tabRepository = repository,
+                userDataRepository = null,
+                historyRepository = null,
+                appScope = scope,
+                ioDispatcher = dispatcher,
+                autoSaveDebounceMs = 2_000L,
+                clock = { 10_000L },
+            )
+
+            synchronizer.ensureRestored()
+            controller.persistedTabsSnapshot = listOf(
+                initialTab.copy(serializedSessionState = "latest-known-state"),
+            )
+
+            synchronizer.onAppBackgrounded()
+            // Even if controller.persistedTabsSnapshot is mutated afterward (e.g. async race), the
+            // synchronous snapshot captured at onAppBackgrounded() is what gets persisted.
+            controller.persistedTabsSnapshot = emptyList()
+            advanceUntilIdle()
+
+            assertEquals(1, controller.flushCount)
+            assertEquals(
+                "latest-known-state",
+                repository.savedTabs.single().serializedSessionState,
+            )
         } finally {
             scope.cancel()
         }
@@ -357,112 +393,5 @@ class DefaultTabSessionSynchronizerTest {
             deletedBatches += tabIds
             savedTabs = savedTabs.filterNot { it.id in tabIds }
         }
-    }
-
-    private class FakeSyncBrowserController : BrowserController {
-        override val activeProgressState: StateFlow<ActiveTabProgressState> =
-            MutableStateFlow(ActiveTabProgressState())
-        override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
-            MutableStateFlow(ActiveTabNavigationState())
-        override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
-            override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
-        }
-
-        private val _tabsState = MutableStateFlow(BrowserTabsSnapshot())
-        override val tabsState: StateFlow<BrowserTabsSnapshot> = _tabsState.asStateFlow()
-
-        private val _persistedSnapshot = MutableSharedFlow<List<PersistedTab>>(
-            replay = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
-        override val persistedSnapshot: Flow<List<PersistedTab>> = _persistedSnapshot.asSharedFlow()
-
-        private val _visitedPages = MutableSharedFlow<VisitedPageEvent>()
-        override val visitedPages: Flow<VisitedPageEvent> = _visitedPages.asSharedFlow()
-
-        private val _interactionRequest = MutableStateFlow<BrowserInteractionRequest?>(null)
-        override val interactionRequest: StateFlow<BrowserInteractionRequest?> = _interactionRequest.asStateFlow()
-
-        private val _externalUriEvents = MutableSharedFlow<BrowserExternalUriEvent>()
-        override val externalUriEvents: Flow<BrowserExternalUriEvent> = _externalUriEvents.asSharedFlow()
-
-        private val _userMessages = MutableSharedFlow<String>()
-        override val userMessages: Flow<String> = _userMessages.asSharedFlow()
-
-        var restoredTabs: List<PersistedTab> = emptyList()
-        var currentSnapshot: List<PersistedTab> = emptyList()
-        var flushCount = 0
-        var captureThumbnailCount = 0
-        var trackingCalls = 0
-        var httpsOnlyCalls = 0
-
-        fun emitSnapshot(tabs: List<PersistedTab>) {
-            currentSnapshot = tabs
-            _persistedSnapshot.tryEmit(tabs)
-        }
-
-        override fun restorePersistedSnapshot(tabs: List<PersistedTab>) {
-            restoredTabs = tabs
-            currentSnapshot = tabs
-        }
-
-        override fun currentPersistedSnapshot(): List<PersistedTab> = currentSnapshot
-
-        override fun flushActiveSessionState() {
-            flushCount++
-        }
-
-        override fun captureActiveThumbnail() {
-            captureThumbnailCount++
-        }
-
-        override fun loadUrl(url: String) = Unit
-        override fun reload() = Unit
-        override fun stopLoading() = Unit
-        override fun goBack() = Unit
-        override fun goForward() = Unit
-        override fun exitFullscreen() = Unit
-        override fun setDesktopMode(enabled: Boolean) = Unit
-        override suspend fun processBackPressed(): Boolean = false
-        override fun openNewTab(
-            url: String?,
-            parentTabId: String?,
-            select: Boolean,
-            isPrivate: Boolean,
-        ): String = "tab"
-        override fun openUrlInActiveOrNewTab(url: String) = Unit
-        override fun selectTab(tabId: String) = Unit
-        override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
-        override fun closeTabs(tabIds: Set<String>): Int = 0
-        override fun undoCloseTabs(): Boolean = false
-        override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
-        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) {
-            trackingCalls++
-        }
-        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) {
-            httpsOnlyCalls++
-        }
-        override fun setDohSettings(
-            level: com.common.lore.core.model.data.DohProtectionLevel,
-            providerUri: String,
-        ) = Unit
-        override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
-        override fun setSitePermissionSettings(
-            settings: com.common.lore.core.model.data.SitePermissionSettings,
-        ) = Unit
-        override fun allowHttpsOnlyBypassAndReload() = Unit
-        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
-        override fun startFindInPage() = Unit
-        override fun findInPage(query: String) = Unit
-        override fun findNextInPage(forward: Boolean) = Unit
-        override fun clearFindInPage() = Unit
-        override fun trimMemory(level: Int) = Unit
-        override fun dismissScriptPrompt(requestId: String) = Unit
-        override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit
-        override fun submitScriptPrompt(requestId: String, value: String?) = Unit
-        override fun resolveFileUpload(requestId: String, uriStrings: List<String>) = Unit
-        override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = Unit
-        override fun resolveSitePermission(requestId: String, allow: Boolean) = Unit
-        override fun resolveDownload(requestId: String, confirmed: Boolean) = Unit
     }
 }

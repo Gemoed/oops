@@ -27,6 +27,7 @@ dependencies {
     api(projects.core.data)
     implementation(libs.hilt.android.testing)
     implementation(projects.core.common)
+    implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.core.testing)
 }

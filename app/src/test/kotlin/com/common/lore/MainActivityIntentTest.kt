@@ -18,8 +18,7 @@ package com.common.lore
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
-import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.browser.testing.FakeBrowserController
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ActiveTabProgressState
@@ -63,7 +62,7 @@ class MainActivityIntentTest {
             override fun onAppBackgrounded() = Unit
             override fun onTrimMemory(level: Int) = Unit
         }
-        val controller = FakeIntentBrowserController(events)
+        val controller = FakeBrowserController()
 
         val handled = ExternalIntentHandler.handleViewIntent(
             intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/article")),
@@ -72,6 +71,9 @@ class MainActivityIntentTest {
         )
 
         assertTrue(handled)
+        events += controller.openedTabs.map {
+            "openNewTab:${it.url}:select=${it.select}:private=${it.isPrivate}"
+        }
         assertEquals(
             listOf("restored", "openNewTab:https://example.com/article:select=true:private=false"),
             events,
@@ -90,7 +92,7 @@ class MainActivityIntentTest {
             override fun onAppBackgrounded() = Unit
             override fun onTrimMemory(level: Int) = Unit
         }
-        val controller = FakeIntentBrowserController(events)
+        val controller = FakeBrowserController()
 
         val handled = ExternalIntentHandler.handleViewIntent(
             intent = Intent(Intent.ACTION_VIEW, Uri.parse("content://invalid/path")),
@@ -100,6 +102,7 @@ class MainActivityIntentTest {
 
         assertFalse(handled)
         assertTrue(events.isEmpty())
+        assertTrue(controller.openedTabs.isEmpty())
     }
 
     @Test
@@ -136,76 +139,5 @@ class MainActivityIntentTest {
                 startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
             ),
         )
-    }
-
-    private class FakeIntentBrowserController(
-        private val events: MutableList<String>,
-    ) : BrowserController {
-        override val activeProgressState: StateFlow<ActiveTabProgressState> =
-            MutableStateFlow(ActiveTabProgressState())
-        override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
-            MutableStateFlow(ActiveTabNavigationState())
-        override val surfaceHost: BrowserSurfaceHost = object : BrowserSurfaceHost {
-            override fun attachView(view: android.view.View, selectedTabId: String?) = Unit
-        }
-        override val tabsState: StateFlow<BrowserTabsSnapshot> = MutableStateFlow(BrowserTabsSnapshot())
-        override val persistedSnapshot: Flow<List<PersistedTab>> = emptyFlow()
-        override val visitedPages: Flow<VisitedPageEvent> = emptyFlow()
-        override val interactionRequest: StateFlow<BrowserInteractionRequest?> = MutableStateFlow(null)
-        override val externalUriEvents: Flow<BrowserExternalUriEvent> = emptyFlow()
-        override val userMessages: Flow<String> = emptyFlow()
-
-        override fun openNewTab(
-            url: String?,
-            parentTabId: String?,
-            select: Boolean,
-            isPrivate: Boolean,
-        ): String {
-            events += "openNewTab:$url:select=$select:private=$isPrivate"
-            return "external-tab"
-        }
-
-        override fun loadUrl(url: String) = Unit
-        override fun reload() = Unit
-        override fun stopLoading() = Unit
-        override fun goBack() = Unit
-        override fun goForward() = Unit
-        override fun exitFullscreen() = Unit
-        override fun setDesktopMode(enabled: Boolean) = Unit
-        override suspend fun processBackPressed(): Boolean = false
-        override fun openUrlInActiveOrNewTab(url: String) = Unit
-        override fun selectTab(tabId: String) = Unit
-        override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean = false
-        override fun closeTabs(tabIds: Set<String>): Int = 0
-        override fun undoCloseTabs(): Boolean = false
-        override fun purgeExpiredTabs(tabIds: Set<String>) = Unit
-        override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
-        override fun setHttpsOnlyMode(mode: com.common.lore.core.model.data.HttpsOnlyMode) = Unit
-        override fun setDohSettings(
-            level: com.common.lore.core.model.data.DohProtectionLevel,
-            providerUri: String,
-        ) = Unit
-        override fun setGlobalPrivacyControlEnabled(enabled: Boolean) = Unit
-        override fun setSitePermissionSettings(
-            settings: com.common.lore.core.model.data.SitePermissionSettings,
-        ) = Unit
-        override fun allowHttpsOnlyBypassAndReload() = Unit
-        override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = Result.success(Unit)
-        override fun startFindInPage() = Unit
-        override fun findInPage(query: String) = Unit
-        override fun findNextInPage(forward: Boolean) = Unit
-        override fun clearFindInPage() = Unit
-        override fun trimMemory(level: Int) = Unit
-        override fun flushActiveSessionState() = Unit
-        override fun captureActiveThumbnail() = Unit
-        override fun restorePersistedSnapshot(tabs: List<PersistedTab>) = Unit
-        override fun currentPersistedSnapshot(): List<PersistedTab> = emptyList()
-        override fun dismissScriptPrompt(requestId: String) = Unit
-        override fun confirmScriptDialog(requestId: String, accepted: Boolean) = Unit
-        override fun submitScriptPrompt(requestId: String, value: String?) = Unit
-        override fun resolveFileUpload(requestId: String, uriStrings: List<String>) = Unit
-        override fun resolveOsPermission(requestId: String, grants: Map<String, Boolean>) = Unit
-        override fun resolveSitePermission(requestId: String, allow: Boolean) = Unit
-        override fun resolveDownload(requestId: String, confirmed: Boolean) = Unit
     }
 }

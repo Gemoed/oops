@@ -18,4 +18,5 @@ package com.common.lore.core.model.browser
 data class BrowserExternalUriEvent(
     val uri: String,
     val isPrivate: Boolean = false,
+    val hasUserGesture: Boolean = false,
 )

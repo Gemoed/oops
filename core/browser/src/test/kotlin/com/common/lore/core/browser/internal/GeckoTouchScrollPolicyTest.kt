@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.lore.core.browser.internal
+package com.common.lore.core.browser.internal.view
 
 import org.junit.Test
 import org.mozilla.geckoview.PanZoomController

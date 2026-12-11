@@ -15,9 +15,12 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -31,8 +34,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
@@ -261,8 +267,8 @@ internal fun SearchCommitTransitionEffect(
 
 /**
  * Clean theme-matched webpage transition surface displayed beneath [PersistentBrowserBottomChrome]
- * and the collapsing floating sheet, smoothly faded out once both the sheet exit and page paint
- * (or fallback timeout) settle.
+ * and the collapsing floating sheet, revealing the loaded page from top to bottom like a soft
+ * curtain once both the sheet exit and page paint (or fallback timeout) settle.
  */
 @Composable
 internal fun SearchCommitTransitionVeil(
@@ -279,19 +285,19 @@ internal fun SearchCommitTransitionVeil(
         SearchCommitTransitionState.Idle -> false
     }
 
-    val veilAlpha = remember { Animatable(1f) }
+    val revealProgress = remember { Animatable(0f) }
     LaunchedEffect(state, animationsEnabled) {
         when (state) {
             is SearchCommitTransitionState.Committing -> {
-                veilAlpha.snapTo(1f)
+                revealProgress.snapTo(0f)
             }
 
             is SearchCommitTransitionState.Revealing -> {
                 if (!animationsEnabled) {
-                    veilAlpha.snapTo(0f)
+                    revealProgress.snapTo(1f)
                 } else {
-                    veilAlpha.animateTo(
-                        targetValue = 0f,
+                    revealProgress.animateTo(
+                        targetValue = 1f,
                         animationSpec = tween(
                             durationMillis = REVEAL_FADE_DURATION_MS,
                             easing = BrowserStandardEasing,
@@ -307,7 +313,7 @@ internal fun SearchCommitTransitionVeil(
 
     SearchCommitTransitionVeilContent(
         isPrivate = isPrivate,
-        alpha = veilAlpha.value,
+        revealProgressProvider = { revealProgress.value },
         blockTouch = state is SearchCommitTransitionState.Committing,
         modifier = modifier,
     )
@@ -316,7 +322,7 @@ internal fun SearchCommitTransitionVeil(
 @Composable
 internal fun SearchCommitTransitionVeilContent(
     isPrivate: Boolean,
-    alpha: Float,
+    revealProgressProvider: () -> Float,
     blockTouch: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -328,8 +334,51 @@ internal fun SearchCommitTransitionVeilContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha }
-            .background(veilColor)
+            .drawWithCache {
+                val width = size.width
+                val height = size.height
+                val featherPx = (height * CURTAIN_FEATHER_FRACTION).coerceAtLeast(1f)
+                val veilArgb = veilColor.toArgb()
+                val transparentArgb = veilColor.copy(alpha = 0f).toArgb()
+                val colors = intArrayOf(
+                    transparentArgb,
+                    veilColor.copy(alpha = 0.16f).toArgb(),
+                    veilColor.copy(alpha = 0.50f).toArgb(),
+                    veilColor.copy(alpha = 0.84f).toArgb(),
+                    veilArgb,
+                )
+                val positions = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+                val gradient = LinearGradient(
+                    0f,
+                    0f,
+                    0f,
+                    featherPx,
+                    colors,
+                    positions,
+                    Shader.TileMode.CLAMP,
+                )
+                val shaderMatrix = Matrix()
+                val curtainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = gradient
+                }
+
+                onDrawBehind {
+                    val progress = revealProgressProvider().coerceIn(0f, 1f)
+                    if (progress >= 0.999f || width <= 0f || height <= 0f) return@onDrawBehind
+                    if (progress <= 0.001f) {
+                        drawRect(color = veilColor)
+                        return@onDrawBehind
+                    }
+                    // Translate the feather band from [-featherPx, 0] to [height, height + featherPx]
+                    // so the top of the webpage fades in first and the curtain sweeps downward.
+                    val topEdgePx = progress * (height + featherPx) - featherPx
+                    shaderMatrix.setTranslate(0f, topEdgePx)
+                    gradient.setLocalMatrix(shaderMatrix)
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawRect(0f, 0f, width, height, curtainPaint)
+                    }
+                }
+            }
             .then(
                 if (blockTouch) {
                     Modifier.pointerInput(Unit) {
@@ -347,9 +396,10 @@ internal fun SearchCommitTransitionVeilContent(
 }
 
 internal const val COMMIT_SHEET_EXIT_DURATION_MS = 175
-internal const val REVEAL_FADE_DURATION_MS = 160
+internal const val REVEAL_FADE_DURATION_MS = 260
 internal const val COMMIT_PAGE_READY_FALLBACK_TIMEOUT_MS = 420L
 private const val COMMIT_SHEET_EXIT_SAFETY_MARGIN_MS = 220L
+private const val CURTAIN_FEATHER_FRACTION = 0.38f
 
 @ThemePreviews
 @Composable
@@ -357,7 +407,7 @@ private fun SearchCommitTransitionVeilStandardPreview() {
     LoreTheme {
         SearchCommitTransitionVeilContent(
             isPrivate = false,
-            alpha = 1f,
+            revealProgressProvider = { 0.45f },
             blockTouch = false,
         )
     }
@@ -369,7 +419,7 @@ private fun SearchCommitTransitionVeilPrivatePreview() {
     LoreTheme {
         SearchCommitTransitionVeilContent(
             isPrivate = true,
-            alpha = 1f,
+            revealProgressProvider = { 0.45f },
             blockTouch = false,
         )
     }

@@ -15,7 +15,8 @@
  */
 package com.common.lore.feature.browser.impl
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserInteractionController
+import com.common.lore.core.browser.BrowserTabController
 import com.common.lore.core.data.repository.ClipboardRepository
 import com.common.lore.core.domain.CleanLinkUrlUseCase
 import com.common.lore.core.model.browser.ContextMenuTarget
@@ -28,19 +29,20 @@ import kotlinx.coroutines.launch
  * tab opening, clipboard writes (via [ClipboardRepository] on IO), and download dispatch.
  */
 internal class ContextMenuActionCoordinator(
-    private val controller: BrowserController,
+    private val tabController: BrowserTabController,
+    private val interactionController: BrowserInteractionController,
     private val clipboardRepository: ClipboardRepository?,
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     private val scope: CoroutineScope,
 ) {
-    val contextMenuRequest: StateFlow<ContextMenuTarget?> = controller.contextMenuRequest
+    val contextMenuRequest: StateFlow<ContextMenuTarget?> = interactionController.contextMenuRequest
 
-    fun dismiss() = controller.dismissContextMenu()
+    fun dismiss() = interactionController.dismissContextMenu()
 
     fun openInNewTab(url: String, isPrivate: Boolean) {
-        val parentTabId = controller.tabsState.value.selectedTabId
-        controller.dismissContextMenu()
-        controller.openNewTab(
+        val parentTabId = tabController.tabsState.value.selectedTabId
+        interactionController.dismissContextMenu()
+        tabController.openNewTab(
             url = url,
             parentTabId = parentTabId,
             select = false,
@@ -49,7 +51,7 @@ internal class ContextMenuActionCoordinator(
     }
 
     fun copyRawUrl(url: String, label: String = "URL") {
-        controller.dismissContextMenu()
+        interactionController.dismissContextMenu()
         scope.launch {
             clipboardRepository?.copyText(label, url)
         }
@@ -57,14 +59,14 @@ internal class ContextMenuActionCoordinator(
 
     fun copyCleanUrl(url: String) {
         val cleaned = cleanLinkUrlUseCase(url)
-        controller.dismissContextMenu()
+        interactionController.dismissContextMenu()
         scope.launch {
             clipboardRepository?.copyText("Clean URL", cleaned)
         }
     }
 
     fun downloadUrl(url: String, isPrivate: Boolean) {
-        controller.dismissContextMenu()
-        controller.startDownloadFromUrl(url = url, fileName = null, isPrivate = isPrivate)
+        interactionController.dismissContextMenu()
+        interactionController.startDownloadFromUrl(url = url, fileName = null, isPrivate = isPrivate)
     }
 }

@@ -15,7 +15,8 @@
  */
 package com.common.lore.feature.browser.impl
 
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserNavigationController
+import com.common.lore.core.browser.BrowserTabController
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.AddressBarSuggestionsResult
@@ -260,13 +261,14 @@ internal fun mapToBrowserUiState(
 }
 
 internal fun executeSearchDraftNavigation(
-    controller: BrowserController,
+    navigationController: BrowserNavigationController,
+    tabController: BrowserTabController,
     draft: SearchDraft,
     resolvedUrl: String,
 ) {
     when (draft.target) {
         SearchSheetTarget.NEW_TAB -> {
-            controller.openNewTab(
+            tabController.openNewTab(
                 url = resolvedUrl,
                 parentTabId = null,
                 select = true,
@@ -275,17 +277,17 @@ internal fun executeSearchDraftNavigation(
         }
 
         SearchSheetTarget.EDIT_CURRENT_TAB -> {
-            controller.clearSpeculativeSession()
-            val activeIsPrivate = controller.activeNavigationState.value.isPrivate
+            tabController.clearSpeculativeSession()
+            val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
             if (draft.isPrivate != activeIsPrivate) {
-                controller.openNewTab(
+                tabController.openNewTab(
                     url = resolvedUrl,
                     parentTabId = null,
                     select = true,
                     isPrivate = draft.isPrivate,
                 )
             } else {
-                controller.openUrlInActiveOrNewTab(resolvedUrl)
+                navigationController.openUrlInActiveOrNewTab(resolvedUrl)
             }
         }
     }

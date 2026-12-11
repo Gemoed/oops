@@ -17,9 +17,9 @@ package com.common.lore.feature.tabs.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
+import com.common.lore.core.domain.port.TabControlPort
 import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.model.data.AutoArchiveDuration
@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,7 +49,7 @@ sealed interface TabsEvent {
 
 @HiltViewModel
 class TabsViewModel @Inject constructor(
-    private val controller: BrowserController,
+    private val controller: TabControlPort,
     private val getPartitionedTabs: GetPartitionedTabsUseCase,
     userDataRepository: UserDataRepository,
 ) : ViewModel() {
@@ -59,14 +58,7 @@ class TabsViewModel @Inject constructor(
     private val _events = MutableSharedFlow<TabsEvent>(extraBufferCapacity = 16)
     val events: Flow<TabsEvent> = _events.asSharedFlow()
 
-    val activeLoadingTabId: StateFlow<String?> = controller.activeProgressState
-        .map { if (it.isLoading) it.tabId else null }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
-        )
+    val activeLoadingTabId: StateFlow<String?> = controller.activeLoadingTabId
 
     val uiState: StateFlow<TabsUiState> = combine(
         controller.tabsState,

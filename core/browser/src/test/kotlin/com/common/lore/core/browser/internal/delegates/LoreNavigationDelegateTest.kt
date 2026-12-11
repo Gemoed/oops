@@ -1,0 +1,152 @@
+/*
+ * Copyright 2026 Lore Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.lore.core.browser.internal.delegates
+
+import com.common.lore.core.browser.internal.delegates.LoreNavigationDelegate
+import com.common.lore.core.model.browser.BrowserErrorType
+import org.junit.Test
+import org.mozilla.geckoview.WebRequestError
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class LoreNavigationDelegateTest {
+
+    @Test
+    fun `blocked schemes file resource javascript are denied everywhere`() {
+        for (scheme in listOf("file:///etc/passwd", "RESOURCE://gre/res/icon.png", "javascript:alert(1)")) {
+            assertEquals(
+                LoreNavigationDelegate.RequestDecision.BLOCKED_SCHEME,
+                LoreNavigationDelegate.evaluateLoadRequest(
+                    uri = scheme,
+                    isSubframe = false,
+                    isPrivate = false,
+                    isRedirect = false,
+                    hasUserGesture = true,
+                ),
+            )
+            assertEquals(
+                LoreNavigationDelegate.RequestDecision.BLOCKED_SCHEME,
+                LoreNavigationDelegate.evaluateLoadRequest(
+                    uri = scheme,
+                    isSubframe = true,
+                    isPrivate = true,
+                    isRedirect = true,
+                    hasUserGesture = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `subframe non-browser schemes require user gesture`() {
+        assertEquals(
+            LoreNavigationDelegate.RequestDecision.BLOCKED_SCHEME,
+            LoreNavigationDelegate.evaluateLoadRequest(
+                uri = "intent://scan/#Intent;scheme=zxing;end",
+                isSubframe = true,
+                isPrivate = false,
+                isRedirect = false,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            LoreNavigationDelegate.RequestDecision.EXTERNAL_APP,
+            LoreNavigationDelegate.evaluateLoadRequest(
+                uri = "mailto:hello@example.com",
+                isSubframe = true,
+                isPrivate = false,
+                isRedirect = false,
+                hasUserGesture = true,
+            ),
+        )
+        assertEquals(
+            LoreNavigationDelegate.RequestDecision.EXTERNAL_APP,
+            LoreNavigationDelegate.evaluateLoadRequest(
+                uri = "tel:+15551234",
+                isSubframe = false,
+                isPrivate = false,
+                isRedirect = false,
+                hasUserGesture = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `supported browser schemes and extension URL detection`() {
+        for (url in listOf(
+            "https://example.org",
+            "http://localhost:8080",
+            "about:blank",
+            "data:text/html,hi",
+            "blob:https://example.org/123",
+            "view-source:https://example.org",
+            "moz-extension://uuid/popup.html",
+        )) {
+            assertEquals(
+                LoreNavigationDelegate.RequestDecision.ALLOW,
+                LoreNavigationDelegate.evaluateLoadRequest(
+                    uri = url,
+                    isSubframe = false,
+                    isPrivate = false,
+                    isRedirect = false,
+                    hasUserGesture = false,
+                ),
+            )
+        }
+        assertTrue(LoreNavigationDelegate.isExtensionUrl("moz-extension://1234/page.html"))
+        assertFalse(LoreNavigationDelegate.isExtensionUrl("https://example.org"))
+    }
+
+    @Test
+    fun `all 28 WebRequestError constants map to semantic BrowserErrorType and label`() {
+        val codes = listOf(
+            WebRequestError.ERROR_OFFLINE to BrowserErrorType.OFFLINE,
+            WebRequestError.ERROR_UNKNOWN_HOST to BrowserErrorType.UNKNOWN_HOST,
+            WebRequestError.ERROR_UNKNOWN_PROXY_HOST to BrowserErrorType.UNKNOWN_HOST,
+            WebRequestError.ERROR_NET_TIMEOUT to BrowserErrorType.TIMEOUT,
+            WebRequestError.ERROR_NET_INTERRUPT to BrowserErrorType.TIMEOUT,
+            WebRequestError.ERROR_NET_RESET to BrowserErrorType.TIMEOUT,
+            WebRequestError.ERROR_REDIRECT_LOOP to BrowserErrorType.TIMEOUT,
+            WebRequestError.ERROR_CONNECTION_REFUSED to BrowserErrorType.CONNECTION_REFUSED,
+            WebRequestError.ERROR_PROXY_CONNECTION_REFUSED to BrowserErrorType.CONNECTION_REFUSED,
+            WebRequestError.ERROR_PORT_BLOCKED to BrowserErrorType.CONNECTION_REFUSED,
+            WebRequestError.ERROR_UNKNOWN_SOCKET_TYPE to BrowserErrorType.CONNECTION_REFUSED,
+            WebRequestError.ERROR_HTTPS_ONLY to BrowserErrorType.HTTPS_ONLY,
+            WebRequestError.ERROR_SECURITY_SSL to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_SECURITY_BAD_CERT to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_BAD_HSTS_CERT to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_SAFEBROWSING_MALWARE_URI to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_SAFEBROWSING_UNWANTED_URI to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_SAFEBROWSING_HARMFUL_URI to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_SAFEBROWSING_PHISHING_URI to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_UNSAFE_CONTENT_TYPE to BrowserErrorType.SECURITY,
+            WebRequestError.ERROR_MALFORMED_URI to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_FILE_NOT_FOUND to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_FILE_ACCESS_DENIED to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_CORRUPTED_CONTENT to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_INVALID_CONTENT_ENCODING to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_CONTENT_CRASHED to BrowserErrorType.MALFORMED_URI,
+            WebRequestError.ERROR_UNKNOWN_PROTOCOL to BrowserErrorType.UNSUPPORTED_PROTOCOL,
+            WebRequestError.ERROR_UNKNOWN to BrowserErrorType.UNKNOWN,
+        )
+        assertEquals(28, codes.size)
+        for ((code, expected) in codes) {
+            assertEquals(expected, WebRequestErrorMapper.mapErrorType(code))
+            assertTrue(WebRequestErrorMapper.errorCodeLabel(code).startsWith("ERROR_"))
+        }
+    }
+}
