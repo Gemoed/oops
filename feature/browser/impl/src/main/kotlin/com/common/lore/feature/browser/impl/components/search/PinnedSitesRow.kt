@@ -46,6 +46,7 @@ import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
 import com.common.lore.core.model.browser.BookmarkItem
 import com.common.lore.core.ui.LorePreviewParameterData
+import com.common.lore.core.ui.search.browserSheetItemContainerColor
 import com.common.lore.feature.browser.impl.components.options.horizontalSegmentedShapes
 
 private const val MAX_VISIBLE_EQUAL_PINNED_SITES = 4
@@ -58,11 +59,7 @@ internal fun PinnedSitesRow(
     onPinnedSiteClick: (BookmarkItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val containerColor = browserSheetItemContainerColor()
     val itemColors = ListItemDefaults.segmentedColors(
         containerColor = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -164,7 +161,7 @@ private fun PinnedSiteSegmentedItem(
 @Composable
 private fun PinnedSitesRowPreview() {
     LoreTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             PinnedSitesRow(
                 pinnedSites = LorePreviewParameterData.sampleBookmarks + BookmarkItem(
                     id = "bm-4",

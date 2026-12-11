@@ -120,7 +120,7 @@ private class MorphConstraintsHolder {
 internal fun LoreBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = contentColorFor(containerColor),
     scrimColor: Color = LoreFloatingSheetScrimColor,
     startExpanded: Boolean = false,

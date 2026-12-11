@@ -60,8 +60,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Docked Material 3 [BottomSheet] host shared by [NewTabSearchBottomSheet] and
- * [PageOptionsBottomSheet], using [BottomSheetDefaults] tokens and an `extraLarge` top-rounded
- * docked shape.
+ * [PageOptionsBottomSheet], using `surfaceContainerHigh` as the default sheet container color and
+ * an `extraLarge` top-rounded docked shape.
  *
  * Uses Material 3's in-tree [BottomSheet] inside the edge-to-edge root overlay so
  * `fillMaxHeightFraction` remains fixed relative to the full screen regardless of IME state,
@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 internal fun DockedBrowserModalSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = BottomSheetDefaults.ContainerColor,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = contentColorFor(containerColor),
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
     shape: Shape = BottomSheetDefaults.ExpandedShape,

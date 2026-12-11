@@ -43,6 +43,7 @@ import com.common.lore.core.model.browser.ActiveTabNavigationState
 import com.common.lore.core.model.browser.ConnectionSecurityState
 import com.common.lore.core.model.browser.SiteSecurityInfo
 import com.common.lore.core.ui.rememberLoreChromeHaptics
+import com.common.lore.core.ui.search.browserSheetItemContainerColor
 import com.common.lore.feature.browser.impl.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -64,11 +65,7 @@ internal fun PageOptionsActionGrid(
     onOpenDownloads: () -> Unit = {},
 ) {
     val chromeHaptics = rememberLoreChromeHaptics()
-    val baseContainerColor = if (session.isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
+    val baseContainerColor = browserSheetItemContainerColor()
     val selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
     val tileColors = ListItemDefaults.segmentedColors(
         containerColor = baseContainerColor,
