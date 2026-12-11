@@ -58,6 +58,7 @@ import com.common.lore.core.model.browser.SitePermissionEntry
 import com.common.lore.core.model.browser.SitePermissionScope
 import com.common.lore.core.model.browser.SitePermissionState
 import com.common.lore.core.model.browser.SiteSecurityInfo
+import com.common.lore.core.ui.search.browserSheetItemContainerColor
 import com.common.lore.feature.browser.impl.R
 import com.common.lore.feature.browser.impl.components.LoreBottomSheet
 
@@ -76,7 +77,7 @@ internal fun SiteSecuritySheet(
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val itemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = browserSheetItemContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -88,11 +89,7 @@ internal fun SiteSecuritySheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         fillMaxHeightFraction = null,
-        containerColor = if (securityInfo.isPrivate) {
-            MaterialTheme.colorScheme.surfaceDim
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
         Column(

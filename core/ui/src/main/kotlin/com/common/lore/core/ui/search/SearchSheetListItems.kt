@@ -26,6 +26,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,21 @@ import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.icon.LoreIcons
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+
+/**
+ * Resolves the container color for cards, tiles, and segmented list items inside browser
+ * bottom sheets so they match the dark-mode tonal hierarchy while remaining clearly visible
+ * in light mode.
+ */
+@Composable
+fun browserSheetItemContainerColor(): Color {
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDarkTheme) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -74,11 +91,7 @@ fun SearchSheetListItem(
     isPrivate: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    val containerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val containerColor = browserSheetItemContainerColor()
     SegmentedListItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -117,8 +130,8 @@ fun BangTriggerBadge(
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = modifier,
     ) {
         Text(
