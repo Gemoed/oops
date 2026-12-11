@@ -202,8 +202,14 @@ internal fun PageOptionsBottomSheet(
 
     val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
 
+    val isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate
     DockedBrowserModalSheet(
         onDismiss = onDismiss,
+        containerColor = if (isPrivate) {
+            MaterialTheme.colorScheme.surfaceDim
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
         fillMaxHeightFraction = if (isEditing) 0.7f else null,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,

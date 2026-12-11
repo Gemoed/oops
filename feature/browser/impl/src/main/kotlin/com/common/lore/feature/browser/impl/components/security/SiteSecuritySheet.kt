@@ -89,7 +89,11 @@ internal fun SiteSecuritySheet(
     LoreBottomSheet(
         onDismiss = onDismiss,
         fillMaxHeightFraction = null,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = if (securityInfo.isPrivate) {
+            MaterialTheme.colorScheme.surfaceDim
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
         modifier = modifier,
     ) {
         Column(
