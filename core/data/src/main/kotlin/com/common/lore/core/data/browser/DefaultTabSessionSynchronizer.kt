@@ -261,15 +261,24 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     }
 
     override fun onAppBackgrounded() {
+        val syncSnapshot = if (_isRestored.value) {
+            browserController.currentPersistedSnapshot()
+        } else {
+            null
+        }
         browserController.flushActiveSessionState()
         synchronized(saveSchedulingLock) {
             pendingSaveJob?.cancel()
             pendingSaveJob = null
         }
         appScope.launch(ioDispatcher) {
-            ensureRestored()
-            val snapshot = browserController.currentPersistedSnapshot()
-            persistSnapshot(snapshot)
+            if (syncSnapshot != null) {
+                persistSnapshot(syncSnapshot)
+            } else {
+                ensureRestored()
+                val snapshot = browserController.currentPersistedSnapshot()
+                persistSnapshot(snapshot)
+            }
         }
     }
 

@@ -191,8 +191,9 @@ internal fun resolveWebContextMenuActions(
             add(WebContextMenuAction.ShareEmailAddress(email))
             add(WebContextMenuAction.CopyEmailAddress(email))
         }
-        if ((isHttpLink || isIntent || isVideoAudio) && canOpenInExternalApp) {
-            add(WebContextMenuAction.OpenInExternalApp(resolvedLink))
+        val externalUrl = if (isVideoAudio) srcUrl!! else linkUrl ?: srcUrl.orEmpty()
+        if ((isHttpLink || isIntent || isVideoAudio) && canOpenInExternalApp && externalUrl.isNotBlank()) {
+            add(WebContextMenuAction.OpenInExternalApp(externalUrl))
         }
     }
 }

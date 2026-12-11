@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.browser.internal
 
+import com.common.lore.core.browser.internal.engine.RuntimeSettingsMapper
 import com.common.lore.core.model.data.CookieBannerMode
 import com.common.lore.core.model.data.DohProtectionLevel
 import com.common.lore.core.model.data.UserData

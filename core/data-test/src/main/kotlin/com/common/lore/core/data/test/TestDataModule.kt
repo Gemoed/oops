@@ -15,7 +15,6 @@
  */
 package com.common.lore.core.data.test
 
-import com.common.lore.core.data.browser.BrowsingDataCleanupPort
 import com.common.lore.core.data.browser.TabSessionSynchronizer
 import com.common.lore.core.data.di.DataModule
 import com.common.lore.core.data.downloads.DownloadRepository
@@ -28,7 +27,6 @@ import com.common.lore.core.data.repository.RecentSearchRepository
 import com.common.lore.core.data.repository.SearchSuggestionsRepository
 import com.common.lore.core.data.repository.TabRepository
 import com.common.lore.core.data.repository.UserDataRepository
-import com.common.lore.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.lore.core.data.test.browser.TestTabSessionSynchronizer
 import com.common.lore.core.data.test.platform.FakeDefaultBrowserStatusChecker
 import com.common.lore.core.data.test.repository.FakeBangRepository
@@ -97,11 +95,6 @@ internal interface TestDataModule {
     fun bindsSearchSuggestionsRepository(
         searchSuggestionsRepository: TestSearchSuggestionsRepository,
     ): SearchSuggestionsRepository
-
-    @Binds
-    fun bindsBrowsingDataCleanupPort(
-        browsingDataCleanupPort: TestBrowsingDataCleanupPort,
-    ): BrowsingDataCleanupPort
 
     @Binds
     fun bindsDownloadRepository(

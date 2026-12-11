@@ -213,6 +213,7 @@ internal fun PersistentBrowserBottomChrome(
                 stackedCardsAlphaProvider = {
                     1f - smoothStep(0f, 0.6f, morphProgress.value)
                 },
+                progressStateFlow = progressStateFlow,
                 modifier = Modifier
                     .graphicsLayer {
                         translationY = effectiveBarHeightPx * morphProgress.value

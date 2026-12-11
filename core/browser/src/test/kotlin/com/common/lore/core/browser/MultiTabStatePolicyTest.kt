@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.MultiTabStateStore
+import com.common.lore.core.browser.internal.state.MultiTabStateStore
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -70,15 +70,20 @@ class MultiTabStatePolicyTest {
     }
 
     @Test
-    fun `closing last active tab sets selectedTabId to null even when archived tabs exist`() {
-        store.openNewTab(url = "https://old.test", tabId = "old")
-        currentTime += MultiTabStateStore.ACTIVE_INACTIVITY_MS + 10_000L
-        store.openNewTab(url = "https://fresh.test", tabId = "fresh")
+    fun `closing last tab in mode never crosses private boundary and selects older same-mode tab`() {
+        store.openNewTab(url = "https://old.test", tabId = "old", isPrivate = false)
+        currentTime += 100_000_000L
+        store.openNewTab(url = "https://private.test", tabId = "priv", isPrivate = true)
 
-        store.closeTab("fresh")
-
+        // Closing the only private tab must NOT fall back to the normal tab.
+        store.closeTab("priv")
         assertNull(store.selectedTabId)
         assertEquals(listOf("old"), store.tabs.map { it.id })
+
+        // Closing a fresh normal tab falls back to older remaining normal tab regardless of age.
+        store.openNewTab(url = "https://fresh.test", tabId = "fresh", isPrivate = false)
+        store.closeTab("fresh")
+        assertEquals("old", store.selectedTabId)
     }
 
     @Test

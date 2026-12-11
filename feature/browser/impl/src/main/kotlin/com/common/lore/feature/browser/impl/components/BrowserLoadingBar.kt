@@ -19,7 +19,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
+import kotlinx.coroutines.flow.StateFlow
 import com.common.lore.core.ui.search.BrowserLoadingBar as CoreBrowserLoadingBar
+
+/**
+ * Animated loading progress indicator displayed on top of [BrowserBottomBar] while a page loads.
+ */
+@Composable
+internal fun BrowserLoadingBar(
+    progressStateFlow: StateFlow<ActiveTabProgressState>?,
+    isPrivate: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    CoreBrowserLoadingBar(
+        progressStateFlow = progressStateFlow,
+        isPrivate = isPrivate,
+        enabled = enabled,
+        modifier = modifier,
+    )
+}
 
 /**
  * Animated loading progress indicator displayed on top of [BrowserBottomBar] while a page loads.

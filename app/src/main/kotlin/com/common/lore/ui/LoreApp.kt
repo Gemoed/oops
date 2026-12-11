@@ -74,6 +74,8 @@ import com.common.lore.core.ui.BrowserExitEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
 import com.common.lore.core.ui.LocalSuppressBrowserSharedTransition
+import com.common.lore.core.ui.LocalTabThumbnailCache
+import com.common.lore.core.ui.TabThumbnailCache
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.lore.feature.browser.api.BrowserNavKey
@@ -136,6 +138,7 @@ internal fun resolveColdLaunchEntryMode(
 fun LoreApp(
     appState: LoreAppState,
     modifier: Modifier = Modifier,
+    tabThumbnailCache: TabThumbnailCache = LocalTabThumbnailCache.current,
     externalLinkOpenedEvents: Flow<Unit> = emptyFlow(),
     privateScreenshotAttemptEvents: Flow<Unit> = emptyFlow(),
     onPrivateSurfaceVisibilityChanged: (Boolean) -> Unit = {},
@@ -311,6 +314,7 @@ fun LoreApp(
                     LocalBrowserSharedTransitionScope provides this,
                     LocalSuppressBrowserSharedTransition provides isSearchCommitActive,
                     LocalFluidBackdropController provides fluidBackdropController,
+                    LocalTabThumbnailCache provides tabThumbnailCache,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {

@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.FindInPageMapper
+import com.common.lore.core.browser.internal.finder.FindInPageMapper
 import com.common.lore.core.model.browser.FindInPageState
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -37,10 +37,10 @@ class FindInPageControllerTest {
     }
 
     @Test
-    fun `applyResult maps match counts, zero matches, and cleared resets state`() {
+    fun `applyResult maps 0-based activeMatchOrdinal, zero matches, and cleared resets state`() {
         val active = FindInPageMapper.startSearch("compose")
         val matched = FindInPageMapper.applyResult(active, "compose", currentOrdinal = 3, totalMatches = 8)
-        assertEquals(3, matched.currentMatch)
+        assertEquals(2, matched.currentMatch)
         assertEquals(8, matched.totalMatches)
 
         val noMatches = FindInPageMapper.applyResult(active, "missing", currentOrdinal = 0, totalMatches = 0)

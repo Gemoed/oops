@@ -208,4 +208,22 @@ class WebContextMenuActionTest {
             groups.map { group -> group.map { it.section } },
         )
     }
+
+    @Test
+    fun `video with title uses srcUrl for OpenInExternalApp instead of display title`() {
+        val target = ContextMenuTarget(
+            requestId = "10",
+            tabId = "tab-1",
+            isPrivate = false,
+            elementType = ContextElementType.VIDEO,
+            pageUrl = "https://example.org",
+            srcUrl = "https://cdn.example.org/movie.mp4",
+            titleOrAlt = "Watch Movie",
+        )
+
+        val external = resolveWebContextMenuActions(target, canOpenInExternalApp = true)
+            .filterIsInstance<WebContextMenuAction.OpenInExternalApp>()
+            .single()
+        assertEquals("https://cdn.example.org/movie.mp4", external.url)
+    }
 }

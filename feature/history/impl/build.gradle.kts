@@ -24,11 +24,12 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.browser)
     implementation(projects.core.data)
+    implementation(projects.core.domain)
     implementation(projects.core.model)
     implementation(projects.feature.history.api)
 
+    testImplementation(projects.core.browserTest)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)

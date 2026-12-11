@@ -43,12 +43,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,10 +62,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.TabPreviewBitmapCache
+import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
+import com.common.lore.core.ui.BrowserSurfaceStateHolder
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.lore.core.ui.LocalBrowserSharedTransitionScope
+import com.common.lore.core.ui.LocalTabThumbnailCache
 import com.common.lore.core.ui.collectSliceWithLifecycle
 import com.common.lore.core.ui.rememberAreAnimationsEnabled
 import com.common.lore.core.ui.rememberTabThumbnail
@@ -74,6 +76,8 @@ import com.common.lore.core.ui.sharedTabViewportBounds
 import com.common.lore.feature.browser.impl.BrowserUiState
 import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(
@@ -83,7 +87,9 @@ import kotlin.math.roundToInt
 )
 @Composable
 internal fun ActiveBrowserViewport(
-    controller: BrowserController,
+    tabsStateFlow: StateFlow<BrowserTabsSnapshot>,
+    progressFlow: StateFlow<ActiveTabProgressState>,
+    surfaceHost: BrowserSurfaceHost,
     activeState: BrowserUiState.Active,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
     useExternalBottomChrome: Boolean,
@@ -102,9 +108,7 @@ internal fun ActiveBrowserViewport(
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
-    val progressFlow = controller.activeProgressState
     val isLoading by progressFlow.collectSliceWithLifecycle { it.isLoading }
-    val progress by progressFlow.collectSliceWithLifecycle { it.progress }
     val hasPaintedFirstFrame by progressFlow.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
     val animationsEnabled = rememberAreAnimationsEnabled()
     val density = LocalDensity.current
@@ -137,29 +141,35 @@ internal fun ActiveBrowserViewport(
     }
 
     var isUserPullRefreshing by remember(activeState.selectedTabId) { mutableStateOf(false) }
-    var sawLoadingSincePullRefresh by remember(activeState.selectedTabId) { mutableStateOf(false) }
     LaunchedEffect(
         isUserPullRefreshing,
-        isLoading,
-        progress,
         session.error,
         activeState.selectedTabId,
+        progressFlow,
     ) {
-        if (!isUserPullRefreshing) {
-            sawLoadingSincePullRefresh = false
-            return@LaunchedEffect
-        }
+        if (!isUserPullRefreshing) return@LaunchedEffect
         if (session.error != null) {
             isUserPullRefreshing = false
             return@LaunchedEffect
         }
-        if (isLoading && progress < 100) {
-            sawLoadingSincePullRefresh = true
-        } else if (sawLoadingSincePullRefresh && (!isLoading || progress >= 100)) {
-            isUserPullRefreshing = false
-        } else if (!isLoading) {
+        var sawLoadingSincePullRefresh = false
+        val timeoutJob = launch {
             delay(3_000L)
-            isUserPullRefreshing = false
+            if (!sawLoadingSincePullRefresh) {
+                isUserPullRefreshing = false
+            }
+        }
+        try {
+            progressFlow.collect { progressState ->
+                if (progressState.isLoading && progressState.progress < 100) {
+                    sawLoadingSincePullRefresh = true
+                    timeoutJob.cancel()
+                } else if (sawLoadingSincePullRefresh && (!progressState.isLoading || progressState.progress >= 100)) {
+                    isUserPullRefreshing = false
+                }
+            }
+        } finally {
+            timeoutJob.cancel()
         }
     }
 
@@ -204,20 +214,7 @@ internal fun ActiveBrowserViewport(
             val selectedThumbnailPath = activeState.tabPreviews
                 .firstOrNull { it.id == selectedTabId }
                 ?.thumbnailPath
-            val thumbnailBitmap = if (session.error == null) {
-                val thumbnailFlow = remember(selectedTabId) {
-                    selectedTabId?.takeIf { it.isNotBlank() }?.let(TabPreviewBitmapCache::observeThumbnail)
-                }
-                rememberTabThumbnail(
-                    tabId = selectedTabId,
-                    thumbnailPath = selectedThumbnailPath,
-                    thumbnailFlow = thumbnailFlow,
-                    onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
-                )
-            } else {
-                null
-            }
-            val transitionBitmap = thumbnailBitmap
+            val showColdStartCover = session.error == null && !isFirstFrameReady
             var keepPostTransitionCover by remember(activeState.selectedTabId) {
                 mutableStateOf(false)
             }
@@ -229,16 +226,34 @@ internal fun ActiveBrowserViewport(
                     keepPostTransitionCover = false
                 }
             }
-            val showColdStartCover = session.error == null && !isFirstFrameReady
+            val needTransitionBitmap = session.error == null &&
+                !session.isPrivate &&
+                (showColdStartCover || isSharedTransitionActive || keepPostTransitionCover)
+            val thumbnailBitmap = if (needTransitionBitmap) {
+                val thumbnailCache = LocalTabThumbnailCache.current
+                val thumbnailFlow = remember(selectedTabId, thumbnailCache) {
+                    selectedTabId?.takeIf { it.isNotBlank() }?.let(thumbnailCache::observeThumbnail)
+                }
+                rememberTabThumbnail(
+                    tabId = selectedTabId,
+                    thumbnailPath = selectedThumbnailPath,
+                    thumbnailFlow = thumbnailFlow,
+                    onWarmFromDisk = thumbnailCache::prewarmFromDisk,
+                )
+            } else {
+                null
+            }
+            val transitionBitmap = thumbnailBitmap
             val isSharedCoverActive = (isSharedTransitionActive || keepPostTransitionCover) &&
                 (transitionBitmap != null || session.isPrivate)
             val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
             val mediumShape = MaterialTheme.shapes.medium
             val viewportShape = if (session.isFullscreen) RectangleShape else mediumShape
-            var cornerRadiusPx by remember(session.isFullscreen, mediumShape) {
-                mutableFloatStateOf(
-                    if (session.isFullscreen) 0f else with(density) { 12.dp.toPx() },
-                )
+            val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
+            LaunchedEffect(session.isFullscreen, surfaceStateHolder) {
+                if (session.isFullscreen) {
+                    surfaceStateHolder.setCornerRadiusPx(0f)
+                }
             }
             val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
             val transitionCornerRadius = if (navVisibilityScope != null) {
@@ -289,7 +304,7 @@ internal fun ActiveBrowserViewport(
                     )
                     .clip(viewportShape)
                     .onSizeChanged { size ->
-                        cornerRadiusPx = if (
+                        val nextCornerRadiusPx = if (
                             !session.isFullscreen &&
                             size.width > 0 &&
                             size.height > 0
@@ -303,6 +318,7 @@ internal fun ActiveBrowserViewport(
                         } else {
                             with(density) { 12.dp.toPx() }
                         }
+                        surfaceStateHolder.setCornerRadiusPx(nextCornerRadiusPx)
                     }
                     .then(
                         if (bottomBarScrollBehavior != null) {
@@ -312,47 +328,42 @@ internal fun ActiveBrowserViewport(
                         },
                     ),
             ) {
-                if (activeState.pullToRefreshEnabled && session.error == null && !session.isFullscreen) {
-                    PullToRefreshBox(
-                        isRefreshing = isUserPullRefreshing,
-                        onRefresh = {
-                            sawLoadingSincePullRefresh = false
-                            isUserPullRefreshing = true
-                            onRetryLoad()
-                        },
-                        state = pullToRefreshState,
-                        indicator = {
-                            LorePullToRefreshIndicator(
-                                state = pullToRefreshState,
-                                isRefreshing = isUserPullRefreshing,
-                                isPrivate = session.isPrivate,
-                                modifier = Modifier.align(Alignment.TopCenter),
-                            )
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        DynamicClipBrowserSurface(
-                            controller = controller,
-                            isContentVisible = isSurfaceVisible,
-                            coverColor = viewportCoverColor,
-                            cornerRadiusPx = cornerRadiusPx,
-                            useDynamicToolbarClipping = useDynamicToolbarClipping,
-                            baseBottomBarPx = baseBarHeightPx,
-                            bottomBarScrollBehavior = bottomBarScrollBehavior,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                } else {
+                val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
+                    session.error == null &&
+                    !session.isFullscreen
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pullToRefresh(
+                            isRefreshing = isUserPullRefreshing,
+                            state = pullToRefreshState,
+                            enabled = isPullToRefreshEnabled,
+                            onRefresh = {
+                                isUserPullRefreshing = true
+                                onRetryLoad()
+                            },
+                        ),
+                ) {
                     DynamicClipBrowserSurface(
-                        controller = controller,
+                        tabsStateFlow = tabsStateFlow,
+                        progressStateFlow = progressFlow,
+                        surfaceHost = surfaceHost,
+                        surfaceStateHolder = surfaceStateHolder,
                         isContentVisible = isSurfaceVisible,
                         coverColor = viewportCoverColor,
-                        cornerRadiusPx = cornerRadiusPx,
                         useDynamicToolbarClipping = useDynamicToolbarClipping,
                         baseBottomBarPx = baseBarHeightPx,
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    if (isPullToRefreshEnabled) {
+                        LorePullToRefreshIndicator(
+                            state = pullToRefreshState,
+                            isRefreshing = isUserPullRefreshing,
+                            isPrivate = session.isPrivate,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
                 }
 
                 if (session.error == null) {

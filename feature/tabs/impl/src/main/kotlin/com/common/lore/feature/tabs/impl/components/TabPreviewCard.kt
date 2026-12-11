@@ -88,7 +88,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.common.lore.core.browser.TabPreviewBitmapCache
 import com.common.lore.core.common.url.LoreUrlUtils
 import com.common.lore.core.designsystem.component.fluid.FluidBackdropController
 import com.common.lore.core.designsystem.component.fluid.LocalFluidBackdropController
@@ -97,6 +96,7 @@ import com.common.lore.core.model.browser.TabSummary
 import com.common.lore.core.ui.BrowserAccelerateEasing
 import com.common.lore.core.ui.BrowserStandardEasing
 import com.common.lore.core.ui.LocalBrowserNavAnimatedVisibilityScope
+import com.common.lore.core.ui.LocalTabThumbnailCache
 import com.common.lore.core.ui.OverviewTabCardMetrics
 import com.common.lore.core.ui.calculateOverviewTabCardMetrics
 import com.common.lore.core.ui.collectSliceWithLifecycle
@@ -329,12 +329,15 @@ internal fun TabPreviewCard(
                     if (tab.isPrivate) {
                         PrivateTabCardContent(cardWidth = metrics.cardWidth)
                     } else {
-                        val thumbnailFlow = remember(tab.id) { TabPreviewBitmapCache.observeThumbnail(tab.id) }
+                        val thumbnailCache = LocalTabThumbnailCache.current
+                        val thumbnailFlow = remember(tab.id, thumbnailCache) {
+                            thumbnailCache.observeThumbnail(tab.id)
+                        }
                         val cachedBitmap = rememberTabThumbnail(
                             tabId = tab.id,
                             thumbnailPath = tab.thumbnailPath,
                             thumbnailFlow = thumbnailFlow,
-                            onWarmFromDisk = TabPreviewBitmapCache::prewarmFromDisk,
+                            onWarmFromDisk = thumbnailCache::prewarmFromDisk,
                         )
                         if (cachedBitmap != null) {
                             Image(
@@ -386,10 +389,8 @@ internal fun TabPreviewCard(
                     }
 
                     TabCardLoadingIndicator(
-                        tabId = tab.id,
                         isPrivate = tab.isPrivate,
                         isLoading = isLoading,
-                        activeLoadingTabId = activeLoadingTabId,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
@@ -403,18 +404,11 @@ internal fun TabPreviewCard(
 
 @Composable
 private fun TabCardLoadingIndicator(
-    tabId: String,
     isPrivate: Boolean,
     isLoading: Boolean,
-    activeLoadingTabId: StateFlow<String?>?,
     modifier: Modifier = Modifier,
 ) {
-    val observedLoading by if (activeLoadingTabId != null) {
-        activeLoadingTabId.collectSliceWithLifecycle(key = tabId) { it == tabId }
-    } else {
-        remember { mutableStateOf(false) }
-    }
-    if (isLoading || observedLoading) {
+    if (isLoading) {
         val cs = MaterialTheme.colorScheme
         LinearProgressIndicator(
             modifier = modifier,

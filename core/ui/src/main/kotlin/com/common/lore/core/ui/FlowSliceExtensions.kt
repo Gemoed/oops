@@ -37,5 +37,6 @@ fun <T, R> StateFlow<T>.collectSliceWithLifecycle(
     val slicedFlow = remember(this, key) {
         map(selector).distinctUntilChanged()
     }
-    return slicedFlow.collectAsStateWithLifecycle(initialValue = selector(value))
+    val initialValue = remember(this, key) { selector(value) }
+    return slicedFlow.collectAsStateWithLifecycle(initialValue = initialValue)
 }

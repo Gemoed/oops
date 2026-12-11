@@ -38,8 +38,8 @@ fun rememberTabThumbnail(
 ): ImageBitmap? {
     if (tabId.isNullOrBlank() || thumbnailFlow == null) return null
     val currentBitmap by thumbnailFlow.collectAsState()
-    LaunchedEffect(tabId, thumbnailPath, currentBitmap == null) {
-        if (currentBitmap == null && !thumbnailPath.isNullOrBlank()) {
+    LaunchedEffect(tabId, thumbnailPath) {
+        if (thumbnailFlow.value == null && !thumbnailPath.isNullOrBlank()) {
             onWarmFromDisk(tabId, thumbnailPath)
         }
     }

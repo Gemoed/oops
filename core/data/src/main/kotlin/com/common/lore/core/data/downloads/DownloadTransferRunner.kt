@@ -30,7 +30,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -60,21 +63,53 @@ class DownloadTransferRunner @Inject constructor(
         val partFile = partialFileFor(downloadId, record.partialFilePath)
         val existingOffset = if (partFile.exists()) partFile.length() else 0L
 
-        val requestBuilder = Request.Builder().url(record.url)
-        headers.forEach { (name, value) ->
-            if (name.isNotBlank() && value.isNotBlank()) {
-                requestBuilder.header(name, value)
-            }
-        }
         val attemptingResume = existingOffset > 0L && record.supportsRanges
-        if (attemptingResume) {
-            requestBuilder.header("Range", "bytes=$existingOffset-")
-            record.eTag?.takeIf { it.isNotBlank() }?.let { requestBuilder.header("If-Range", it) }
-        }
 
         try {
-            val call = callFactory.newCall(requestBuilder.build())
-            call.execute().use { response ->
+            val effectiveFactory: Call.Factory = (callFactory as? OkHttpClient)
+                ?.newBuilder()
+                ?.followRedirects(false)
+                ?.followSslRedirects(false)
+                ?.build()
+                ?: callFactory
+
+            var currentUrl = record.url
+            var currentHeaders = headers.filterKeys { it.isNotBlank() }
+            var redirectCount = 0
+            var activeResponse: Response? = null
+
+            while (true) {
+                val requestBuilder = Request.Builder().url(currentUrl)
+                currentHeaders.forEach { (name, value) ->
+                    if (value.isNotBlank()) {
+                        requestBuilder.header(name, value)
+                    }
+                }
+                if (attemptingResume) {
+                    requestBuilder.header("Range", "bytes=$existingOffset-")
+                    record.eTag?.takeIf { it.isNotBlank() }?.let { requestBuilder.header("If-Range", it) }
+                }
+                val candidateResponse = effectiveFactory.newCall(requestBuilder.build()).execute()
+                if (candidateResponse.isRedirect) {
+                    val location = candidateResponse.header("Location")
+                    val resolvedNext = location?.let { loc ->
+                        currentUrl.toHttpUrlOrNull()?.resolve(loc)?.toString()
+                    }
+                    candidateResponse.close()
+                    if (resolvedNext.isNullOrBlank() || redirectCount >= MAX_REDIRECTS) {
+                        downloadRepository.markFailed(downloadId, DownloadFailureReason.SERVER_ERROR)
+                        return@withContext Result.failure(IOException("Too many or invalid redirects"))
+                    }
+                    currentHeaders = stripSensitiveHeadersOnRedirect(currentHeaders, currentUrl, resolvedNext)
+                    currentUrl = resolvedNext
+                    redirectCount++
+                    continue
+                }
+                activeResponse = candidateResponse
+                break
+            }
+
+            activeResponse.use { response ->
                 if (!response.isSuccessful && response.code != HttpURLConnection.HTTP_PARTIAL) {
                     downloadRepository.markFailed(downloadId, DownloadFailureReason.SERVER_ERROR)
                     return@withContext Result.failure(IOException("HTTP ${response.code}"))
@@ -218,6 +253,26 @@ class DownloadTransferRunner @Inject constructor(
         private const val BUFFER_SIZE = 8_192
         private const val PROGRESS_EMIT_INTERVAL_MS = 250L
         private const val STAGING_DIR_NAME = "lore_downloads"
+        private const val MAX_REDIRECTS = 10
+        private val SENSITIVE_REDIRECT_HEADERS = setOf("cookie", "referer", "authorization")
+
+        internal fun shouldStripSensitiveHeadersOnRedirect(fromUrl: String, toUrl: String): Boolean {
+            val from = fromUrl.toHttpUrlOrNull() ?: return true
+            val to = toUrl.toHttpUrlOrNull() ?: return true
+            val hostChanged = !from.host.equals(to.host, ignoreCase = true) || from.port != to.port
+            val protocolDowngrade = from.isHttps && !to.isHttps
+            return hostChanged || protocolDowngrade
+        }
+
+        internal fun stripSensitiveHeadersOnRedirect(
+            headers: Map<String, String>,
+            fromUrl: String,
+            toUrl: String,
+        ): Map<String, String> = if (shouldStripSensitiveHeadersOnRedirect(fromUrl, toUrl)) {
+            headers.filterKeys { it.lowercase() !in SENSITIVE_REDIRECT_HEADERS }
+        } else {
+            headers
+        }
 
         internal fun parseContentRangeStart(header: String?): Long? {
             if (header.isNullOrBlank()) return null

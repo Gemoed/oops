@@ -27,10 +27,43 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
+import com.common.lore.core.ui.collectSliceWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
+
+private val LoadingBarHeight = 3.dp
+
+/**
+ * Leaf composable observing only [ActiveTabProgressState.isLoading] and
+ * [ActiveTabProgressState.progress] so parent chrome never recomposes on progress ticks.
+ */
+@Composable
+fun BrowserLoadingBar(
+    progressStateFlow: StateFlow<ActiveTabProgressState>?,
+    isPrivate: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    if (progressStateFlow == null) return
+    val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
+    val progress by progressStateFlow.collectSliceWithLifecycle { it.progress }
+    BrowserLoadingBar(
+        isLoading = enabled && isLoading,
+        progress = progress,
+        isPrivate = isPrivate,
+        modifier = modifier,
+    )
+}
 
 @Composable
 fun BrowserLoadingBar(
@@ -45,11 +78,36 @@ fun BrowserLoadingBar(
         exit = fadeOut(),
         modifier = modifier,
     ) {
-        val indicatorColor = if (isPrivate) {
-            MaterialTheme.colorScheme.tertiary
+        val colorScheme = MaterialTheme.colorScheme
+        val gradientColors = if (isPrivate) {
+            listOf(
+                colorScheme.tertiary.copy(alpha = 0.85f),
+                colorScheme.tertiary,
+                colorScheme.secondary,
+            )
         } else {
-            MaterialTheme.colorScheme.primary
+            listOf(
+                colorScheme.primary.copy(alpha = 0.85f),
+                colorScheme.primary,
+                colorScheme.tertiary,
+            )
         }
+        val indicatorModifier = Modifier
+            .fillMaxWidth()
+            .height(LoadingBarHeight)
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithCache {
+                val brush = Brush.horizontalGradient(colors = gradientColors)
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = brush,
+                        blendMode = BlendMode.SrcIn,
+                    )
+                }
+            }
 
         if (progress in 1..99) {
             val animatedProgress by animateFloatAsState(
@@ -59,19 +117,20 @@ fun BrowserLoadingBar(
             )
             LinearProgressIndicator(
                 progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                color = indicatorColor,
+                modifier = indicatorModifier,
+                color = Color.White,
                 trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
             )
         } else {
             LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
-                color = indicatorColor,
+                modifier = indicatorModifier,
+                color = Color.White,
                 trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
             )
         }
     }

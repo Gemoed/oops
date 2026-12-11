@@ -16,12 +16,20 @@
 package com.common.lore.feature.browser.impl.components
 
 import android.text.format.Formatter
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,9 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import com.common.lore.core.designsystem.theme.LoreTheme
@@ -53,6 +63,10 @@ internal fun BrowserInteractionDialogs(
     onResolveSitePermission: (String, Boolean) -> Unit,
     onConfirmDownload: (String) -> Unit,
     onCancelDownload: (String) -> Unit,
+    onResolveChoicePrompt: (String, List<String>?) -> Unit = { _, _ -> },
+    onResolveDateTimePrompt: (String, String?) -> Unit = { _, _ -> },
+    onResolveColorPrompt: (String, String?) -> Unit = { _, _ -> },
+    onResolveAuthPrompt: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     when (request) {
         is BrowserInteractionRequest.ScriptAlert -> {
@@ -173,6 +187,164 @@ internal fun BrowserInteractionDialogs(
                 request = request,
                 onConfirm = { onConfirmDownload(request.requestId) },
                 onCancel = { onCancelDownload(request.requestId) },
+            )
+        }
+
+        is BrowserInteractionRequest.ChoicePrompt -> {
+            val flattened = remember(request.requestId) {
+                request.choices.flatMap { option ->
+                    if (option.children.isNotEmpty()) option.children else listOf(option)
+                }.filterNot { it.isSeparator }
+            }
+            var selectedIds by remember(request.requestId) {
+                mutableStateOf(flattened.filter { it.selected }.map { it.id }.toSet())
+            }
+            AlertDialog(
+                onDismissRequest = { onResolveChoicePrompt(request.requestId, null) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        flattened.forEach { option ->
+                            val isSelected = option.id in selectedIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !option.disabled) {
+                                        if (request.allowMultiple) {
+                                            selectedIds = if (isSelected) {
+                                                selectedIds - option.id
+                                            } else {
+                                                selectedIds + option.id
+                                            }
+                                        } else {
+                                            onResolveChoicePrompt(request.requestId, listOf(option.id))
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (request.allowMultiple) {
+                                    Checkbox(checked = isSelected, onCheckedChange = null, enabled = !option.disabled)
+                                } else {
+                                    RadioButton(selected = isSelected, onClick = null, enabled = !option.disabled)
+                                }
+                                Text(text = option.label, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (request.allowMultiple) {
+                        TextButton(onClick = { onResolveChoicePrompt(request.requestId, selectedIds.toList()) }) {
+                            Text(text = stringResource(R.string.feature_browser_impl_ok))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveChoicePrompt(request.requestId, null) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.DateTimePrompt -> {
+            var value by remember(request.requestId) { mutableStateOf(request.defaultValue) }
+            AlertDialog(
+                onDismissRequest = { onResolveDateTimePrompt(request.requestId, null) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { onResolveDateTimePrompt(request.requestId, value) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveDateTimePrompt(request.requestId, null) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.ColorPrompt -> {
+            var value by remember(request.requestId) { mutableStateOf(request.defaultValue) }
+            AlertDialog(
+                onDismissRequest = { onResolveColorPrompt(request.requestId, null) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { onResolveColorPrompt(request.requestId, value) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveColorPrompt(request.requestId, null) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
+            )
+        }
+
+        is BrowserInteractionRequest.AuthPrompt -> {
+            var username by remember(request.requestId) { mutableStateOf(request.defaultUsername) }
+            var password by remember(request.requestId) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { onResolveAuthPrompt(request.requestId, null, null) },
+                title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+                text = {
+                    Column {
+                        if (request.message.isNotBlank()) {
+                            Text(text = request.message)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        if (!request.onlyPassword) {
+                            OutlinedTextField(
+                                value = username,
+                                onValueChange = { username = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { onResolveAuthPrompt(request.requestId, username, password) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onResolveAuthPrompt(request.requestId, null, null) }) {
+                        Text(text = stringResource(R.string.feature_browser_impl_cancel))
+                    }
+                },
             )
         }
 

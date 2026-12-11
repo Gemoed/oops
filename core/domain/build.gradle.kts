@@ -24,7 +24,7 @@ android {
 }
 
 dependencies {
-    api(projects.core.data)
+    implementation(projects.core.data)
     api(projects.core.model)
 
     testImplementation(projects.core.dataTest)

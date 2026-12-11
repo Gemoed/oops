@@ -19,6 +19,8 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
@@ -82,7 +84,9 @@ class LoreApplication :
 
         setStrictModePolicy()
         tabSessionSynchronizer.startObserving()
-        browserController.warmUp()
+        Handler(Looper.getMainLooper()).post {
+            browserController.warmUp()
+        }
 
         visualCompletenessQueue.runIfReadyOrQueue {
             profileVerifierLogger()

@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.browser
 
-import com.common.lore.core.browser.internal.MultiTabStateStore
+import com.common.lore.core.browser.internal.state.MultiTabStateStore
 import com.common.lore.core.model.browser.BrowserError
 import com.common.lore.core.model.browser.BrowserErrorType
 import com.common.lore.core.model.browser.BrowserSessionState

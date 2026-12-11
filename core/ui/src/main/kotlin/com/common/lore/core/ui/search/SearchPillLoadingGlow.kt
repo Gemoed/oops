@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,9 +126,9 @@ fun SearchPillLoadingGlowEffect(
 
     if (!isLoading && glowAlpha.value <= 0.001f) return
 
-    val sweepPhase = if (animationsEnabled) {
+    val phaseState = if (animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "search_pill_loading_glow")
-        val phase by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -139,15 +140,14 @@ fun SearchPillLoadingGlowEffect(
             ),
             label = "search_pill_loading_glow_phase",
         )
-        phase
     } else {
-        0.15f
+        remember { mutableFloatStateOf(0.15f) }
     }
 
     SearchPillPerimeterGlowCanvas(
         isPrivate = isPrivate,
         alphaProvider = { glowAlpha.value },
-        phaseProvider = { sweepPhase },
+        phaseProvider = { phaseState.value },
         modifier = modifier,
     )
 }

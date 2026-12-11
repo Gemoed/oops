@@ -15,6 +15,7 @@
  */
 package com.common.lore.core.browser.internal
 
+import com.common.lore.core.browser.internal.delegates.LoreProgressDelegate
 import org.junit.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -67,5 +68,13 @@ class LoreProgressPolicyTest {
                 success = false,
             ),
         )
+    }
+
+    @Test
+    fun `initial progress floor is 25 and initial about-blank page stop is suppressed`() {
+        kotlin.test.assertEquals(25, LoreProgressDelegate.PROGRESS_START)
+        assertTrue(LoreProgressDelegate.shouldIgnorePageStop(isInitialLoad = true, pageLoadingUrl = "about:blank"))
+        assertFalse(LoreProgressDelegate.shouldIgnorePageStop(isInitialLoad = false, pageLoadingUrl = "about:blank"))
+        assertFalse(LoreProgressDelegate.shouldIgnorePageStop(isInitialLoad = true, pageLoadingUrl = "https://example.org"))
     }
 }

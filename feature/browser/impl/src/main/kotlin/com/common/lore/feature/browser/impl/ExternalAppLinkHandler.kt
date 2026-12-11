@@ -21,30 +21,46 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.IntentSanitizer
+import java.util.Locale
 
 /**
- * Resolves external app targets for non-browser or app-link URIs and launches them safely.
+ * Resolves external app targets for non-browser or app-link URIs and launches them with strict
+ * `IntentSanitizer` hardening.
  */
 internal object ExternalAppLinkHandler {
 
+    private val BLOCKED_EXTERNAL_SCHEMES = setOf("file", "content", "javascript", "data", "about", "blob")
+
+    private val sanitizer: IntentSanitizer by lazy {
+        IntentSanitizer.Builder()
+            .allowAction(Intent.ACTION_VIEW)
+            .allowCategory(Intent.CATEGORY_BROWSABLE)
+            .allowData { uri ->
+                val scheme = uri.scheme?.lowercase(Locale.ROOT)
+                !scheme.isNullOrBlank() && scheme !in BLOCKED_EXTERNAL_SCHEMES
+            }
+            .allowAnyComponent()
+            .build()
+    }
+
     fun resolveTargetAppLabel(context: Context, uriString: String): String? {
-        val intent = buildViewIntent(uriString) ?: return null
+        val intent = buildSanitizedIntent(context, uriString) ?: return null
         val pm = context.packageManager
-        val resolveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        } ?: return null
+        val resolveInfo = resolveActivityCompat(pm, intent) ?: return null
         val targetPackage = resolveInfo.activityInfo?.packageName
-        if (targetPackage == null || targetPackage == context.packageName || targetPackage == "android") {
+        if (isDisallowedTargetPackage(context, targetPackage)) {
             return null
         }
         return resolveInfo.loadLabel(pm).toString().takeIf { it.isNotBlank() }
     }
 
     fun launchExternalApp(context: Context, uriString: String): Boolean {
-        val intent = buildViewIntent(uriString) ?: return false
+        val intent = buildSanitizedIntent(context, uriString) ?: return false
+        val resolveInfo = resolveActivityCompat(context.packageManager, intent) ?: return false
+        if (isDisallowedTargetPackage(context, resolveInfo.activityInfo?.packageName)) {
+            return false
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
@@ -56,16 +72,55 @@ internal object ExternalAppLinkHandler {
         }
     }
 
-    private fun buildViewIntent(uriString: String): Intent? {
+    internal fun buildSanitizedIntent(context: Context?, uriString: String): Intent? {
         if (uriString.isBlank()) return null
-        return if (uriString.startsWith("intent:", ignoreCase = true)) {
-            runCatching { Intent.parseUri(uriString, Intent.URI_INTENT_SCHEME) }.getOrNull()?.apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                component = null
-                selector = null
-            }
+        val raw = if (uriString.startsWith("intent:", ignoreCase = true)) {
+            runCatching { Intent.parseUri(uriString, Intent.URI_INTENT_SCHEME) }.getOrNull()
         } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(uriString))
+            val parsed = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+            Intent(Intent.ACTION_VIEW, parsed)
+        } ?: return null
+
+        val targetPackage = raw.`package`
+        if (context != null && (targetPackage == context.packageName || targetPackage == "android")) {
+            return null
         }
+
+        val dataUri = raw.data ?: return null
+        val scheme = dataUri.scheme?.lowercase(Locale.ROOT)
+        if (scheme.isNullOrBlank() || scheme in BLOCKED_EXTERNAL_SCHEMES) {
+            return null
+        }
+
+        // Normalize into VIEW + BROWSABLE and strip clipData, extras, component, selector, and URI grants.
+        val normalized = Intent(Intent.ACTION_VIEW, dataUri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            `package` = targetPackage
+        }
+        val sanitized = runCatching { sanitizer.sanitizeByFiltering(normalized) }.getOrNull() ?: return null
+        if (sanitized.data == null) return null
+        sanitized.component = null
+        sanitized.selector = null
+        sanitized.clipData = null
+        sanitized.replaceExtras(null as android.os.Bundle?)
+        sanitized.flags = sanitized.flags and GRANT_FLAGS_MASK.inv()
+        return sanitized
     }
+
+    private fun resolveActivityCompat(pm: PackageManager, intent: Intent) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    }
+
+    private fun isDisallowedTargetPackage(context: Context, targetPackage: String?): Boolean = targetPackage.isNullOrBlank() ||
+        targetPackage == context.packageName ||
+        targetPackage == "android"
+
+    private const val GRANT_FLAGS_MASK =
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 }

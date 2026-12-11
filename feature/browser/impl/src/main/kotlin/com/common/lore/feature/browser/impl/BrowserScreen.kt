@@ -42,11 +42,13 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.lore.core.browser.BrowserController
+import com.common.lore.core.browser.BrowserSurfaceHost
 import com.common.lore.core.designsystem.theme.LoreBackground
 import com.common.lore.core.designsystem.theme.LoreTheme
 import com.common.lore.core.designsystem.theme.ThemePreviews
+import com.common.lore.core.model.browser.ActiveTabProgressState
 import com.common.lore.core.model.browser.BookmarkItem
+import com.common.lore.core.model.browser.BrowserTabsSnapshot
 import com.common.lore.core.model.browser.HistoryEntry
 import com.common.lore.core.model.data.BangShortcut
 import com.common.lore.core.model.data.OpenLinksInAppsMode
@@ -67,6 +69,8 @@ import com.common.lore.feature.browser.impl.components.chrome.FloatingSheetAncho
 import com.common.lore.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 import com.common.lore.feature.browser.impl.components.rememberSearchCommitTransitionCoordinator
 import com.common.lore.feature.browser.impl.components.sharePageLink
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,7 +109,9 @@ internal fun BrowserRoute(
     }
 
     BrowserScreen(
-        controller = viewModel.controller,
+        tabsStateFlow = viewModel.tabsState,
+        progressStateFlow = viewModel.activeProgressState,
+        surfaceHost = viewModel.surfaceHost,
         uiState = uiState,
         onOpenTabs = {
             scope.launch {
@@ -176,6 +182,10 @@ internal fun BrowserRoute(
         onDismissScriptAlert = viewModel::onDismissScriptAlert,
         onConfirmScriptDialog = viewModel::onConfirmScriptDialog,
         onSubmitScriptPrompt = viewModel::onSubmitScriptPrompt,
+        onResolveChoicePrompt = viewModel::onResolveChoicePrompt,
+        onResolveDateTimePrompt = viewModel::onResolveDateTimePrompt,
+        onResolveColorPrompt = viewModel::onResolveColorPrompt,
+        onResolveAuthPrompt = viewModel::onResolveAuthPrompt,
         onResolveFileUpload = viewModel::onResolveFileUpload,
         onResolveOsPermission = viewModel::onResolveOsPermission,
         onResolveSitePermission = viewModel::onResolveSitePermission,
@@ -191,7 +201,9 @@ internal fun BrowserRoute(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun BrowserScreen(
-    controller: BrowserController,
+    tabsStateFlow: StateFlow<BrowserTabsSnapshot>,
+    progressStateFlow: StateFlow<ActiveTabProgressState>,
+    surfaceHost: BrowserSurfaceHost,
     uiState: BrowserUiState,
     onOpenTabs: () -> Unit,
     onOpenNewTabSearch: () -> Unit,
@@ -238,6 +250,10 @@ internal fun BrowserScreen(
     onDismissScriptAlert: (String) -> Unit,
     onConfirmScriptDialog: (String, Boolean) -> Unit,
     onSubmitScriptPrompt: (String, String?) -> Unit,
+    onResolveChoicePrompt: (String, List<String>?) -> Unit = { _, _ -> },
+    onResolveDateTimePrompt: (String, String?) -> Unit = { _, _ -> },
+    onResolveColorPrompt: (String, String?) -> Unit = { _, _ -> },
+    onResolveAuthPrompt: (String, String?, String?) -> Unit = { _, _, _ -> },
     onResolveFileUpload: (String, List<String>) -> Unit,
     onResolveOsPermission: (String, Map<String, Boolean>) -> Unit,
     onResolveSitePermission: (String, Boolean) -> Unit,
@@ -303,7 +319,7 @@ internal fun BrowserScreen(
             coordinator = localCommitCoordinator,
             selectedTabId = activeState.selectedTabId,
             session = activeState.session,
-            progressStateFlow = controller.activeProgressState,
+            progressStateFlow = progressStateFlow,
         )
     }
 
@@ -340,7 +356,9 @@ internal fun BrowserScreen(
             }
         } else {
             ActiveBrowserViewport(
-                controller = controller,
+                tabsStateFlow = tabsStateFlow,
+                progressFlow = progressStateFlow,
+                surfaceHost = surfaceHost,
                 activeState = activeState,
                 bottomBarScrollBehavior = bottomBarScrollBehavior,
                 useExternalBottomChrome = useExternalBottomChrome,
@@ -363,7 +381,7 @@ internal fun BrowserScreen(
             SearchCommitTransitionVeil(coordinator = localCommitCoordinator)
             SearchCommitOverlayLayer(
                 activeState = activeState,
-                progressStateFlow = controller.activeProgressState,
+                progressStateFlow = progressStateFlow,
                 commitCoordinator = localCommitCoordinator,
                 isTwoButtonMode = !activeState.hasOpenTabs,
                 scrimColor = LoreFloatingSheetScrimColor,
@@ -420,6 +438,10 @@ internal fun BrowserScreen(
         onDismissAlert = onDismissScriptAlert,
         onConfirmDialog = onConfirmScriptDialog,
         onSubmitPrompt = onSubmitScriptPrompt,
+        onResolveChoicePrompt = onResolveChoicePrompt,
+        onResolveDateTimePrompt = onResolveDateTimePrompt,
+        onResolveColorPrompt = onResolveColorPrompt,
+        onResolveAuthPrompt = onResolveAuthPrompt,
         onResolveSitePermission = onResolveSitePermission,
         onConfirmDownload = { requestId ->
             if (!isInspectionMode &&
@@ -467,7 +489,9 @@ private fun BrowserScreenThemePreview() {
 @Composable
 private fun BrowserScreenPreviewContent(uiState: BrowserUiState) {
     BrowserScreen(
-        controller = PreviewBrowserController,
+        tabsStateFlow = remember { MutableStateFlow(BrowserTabsSnapshot()) },
+        progressStateFlow = remember { MutableStateFlow(ActiveTabProgressState()) },
+        surfaceHost = PreviewBrowserSurfaceHost,
         uiState = uiState,
         onOpenTabs = {},
         onOpenNewTabSearch = {},

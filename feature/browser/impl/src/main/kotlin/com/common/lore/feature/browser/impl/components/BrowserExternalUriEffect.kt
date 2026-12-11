@@ -51,7 +51,10 @@ internal fun BrowserExternalUriEffect(
     LaunchedEffect(externalUriEvents) {
         externalUriEvents.collect { event ->
             val configuredMode = openLinksInAppsMode()
-            val effectiveMode = if (event.isPrivate && configuredMode == OpenLinksInAppsMode.ALWAYS) {
+            val effectiveMode = if (
+                configuredMode == OpenLinksInAppsMode.ALWAYS &&
+                (event.isPrivate || !event.hasUserGesture)
+            ) {
                 OpenLinksInAppsMode.ASK_BEFORE_OPENING
             } else {
                 configuredMode

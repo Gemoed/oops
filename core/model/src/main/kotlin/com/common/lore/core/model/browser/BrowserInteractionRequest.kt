@@ -56,6 +56,49 @@ sealed interface BrowserInteractionRequest {
         override val requestId: String,
         val mimeTypes: List<String>,
         val allowMultiple: Boolean,
+        val capture: Int = 0,
+    ) : BrowserInteractionRequest
+
+    data class ChoiceOption(
+        val id: String,
+        val label: String,
+        val selected: Boolean = false,
+        val disabled: Boolean = false,
+        val isSeparator: Boolean = false,
+        val children: List<ChoiceOption> = emptyList(),
+    )
+
+    data class ChoicePrompt(
+        override val requestId: String,
+        val title: String,
+        val message: String,
+        val allowMultiple: Boolean,
+        val choices: List<ChoiceOption>,
+    ) : BrowserInteractionRequest
+
+    data class DateTimePrompt(
+        override val requestId: String,
+        val title: String,
+        val type: Int,
+        val defaultValue: String,
+        val minValue: String,
+        val maxValue: String,
+        val stepValue: String,
+    ) : BrowserInteractionRequest
+
+    data class ColorPrompt(
+        override val requestId: String,
+        val title: String,
+        val defaultValue: String,
+        val predefinedValues: List<String> = emptyList(),
+    ) : BrowserInteractionRequest
+
+    data class AuthPrompt(
+        override val requestId: String,
+        val title: String,
+        val message: String,
+        val onlyPassword: Boolean,
+        val defaultUsername: String,
     ) : BrowserInteractionRequest
 
     data class OsPermission(

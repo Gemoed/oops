@@ -17,11 +17,11 @@ package com.common.lore.feature.tabs.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.lore.core.browser.BrowserController
 import com.common.lore.core.common.network.Dispatcher
 import com.common.lore.core.common.network.LoreDispatchers
 import com.common.lore.core.data.repository.UserDataRepository
 import com.common.lore.core.domain.GetPartitionedTabsUseCase
+import com.common.lore.core.domain.port.TabControlPort
 import com.common.lore.core.model.browser.TabSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,7 +52,7 @@ sealed interface ArchivedTabsEvent {
 
 @HiltViewModel
 class ArchivedTabsViewModel @Inject constructor(
-    private val browserController: BrowserController,
+    private val browserController: TabControlPort,
     userDataRepository: UserDataRepository,
     private val getPartitionedTabs: GetPartitionedTabsUseCase,
     @Dispatcher(LoreDispatchers.Default) defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,

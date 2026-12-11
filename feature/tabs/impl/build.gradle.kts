@@ -24,7 +24,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.browser)
     implementation(projects.core.data)
     implementation(projects.core.domain)
     implementation(projects.core.model)
@@ -33,6 +32,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.coil.kt.compose)
 
+    testImplementation(projects.core.browserTest)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)

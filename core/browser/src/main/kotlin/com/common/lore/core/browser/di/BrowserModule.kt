@@ -16,8 +16,27 @@
 package com.common.lore.core.browser.di
 
 import com.common.lore.core.browser.BrowserController
-import com.common.lore.core.browser.internal.GeckoBrowserController
-import com.common.lore.core.browser.internal.GeckoRuntimeManager
+import com.common.lore.core.browser.BrowserInteractionController
+import com.common.lore.core.browser.BrowserNavigationController
+import com.common.lore.core.browser.BrowserPrivacyController
+import com.common.lore.core.browser.BrowserSessionPersistenceBridge
+import com.common.lore.core.browser.BrowserSurfaceHost
+import com.common.lore.core.browser.BrowserTabController
+import com.common.lore.core.browser.BrowserThumbnailCache
+import com.common.lore.core.browser.FindInPageController
+import com.common.lore.core.browser.SiteSecurityController
+import com.common.lore.core.browser.TabPreviewBitmapCache
+import com.common.lore.core.browser.internal.controller.GeckoBrowserController
+import com.common.lore.core.browser.internal.engine.AndroidLowMemoryStateProvider
+import com.common.lore.core.browser.internal.engine.AndroidMainThreadDispatcher
+import com.common.lore.core.browser.internal.engine.AndroidNetworkMeteredChecker
+import com.common.lore.core.browser.internal.engine.EngineStorageGateway
+import com.common.lore.core.browser.internal.engine.GeckoRuntimeManager
+import com.common.lore.core.browser.internal.engine.GeckoStorageGateway
+import com.common.lore.core.browser.internal.engine.LowMemoryStateProvider
+import com.common.lore.core.browser.internal.engine.MainThreadDispatcher
+import com.common.lore.core.browser.internal.engine.NetworkMeteredChecker
+import com.common.lore.core.browser.internal.thumbnails.LruTabThumbnailCache
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -28,18 +47,100 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal abstract class BrowserModule {
+abstract class BrowserModule {
 
     @Binds
     @Singleton
-    abstract fun bindBrowserController(
+    internal abstract fun bindBrowserController(
         impl: GeckoBrowserController,
     ): BrowserController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserNavigationController(
+        impl: GeckoBrowserController,
+    ): BrowserNavigationController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserTabController(
+        impl: GeckoBrowserController,
+    ): BrowserTabController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserPrivacyController(
+        impl: GeckoBrowserController,
+    ): BrowserPrivacyController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindSiteSecurityController(
+        impl: GeckoBrowserController,
+    ): SiteSecurityController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindFindInPageController(
+        impl: GeckoBrowserController,
+    ): FindInPageController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserInteractionController(
+        impl: GeckoBrowserController,
+    ): BrowserInteractionController
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserSessionPersistenceBridge(
+        impl: GeckoBrowserController,
+    ): BrowserSessionPersistenceBridge
+
+    @Binds
+    @Singleton
+    internal abstract fun bindMainThreadDispatcher(
+        impl: AndroidMainThreadDispatcher,
+    ): MainThreadDispatcher
+
+    @Binds
+    @Singleton
+    internal abstract fun bindEngineStorageGateway(
+        impl: GeckoStorageGateway,
+    ): EngineStorageGateway
+
+    @Binds
+    @Singleton
+    internal abstract fun bindNetworkMeteredChecker(
+        impl: AndroidNetworkMeteredChecker,
+    ): NetworkMeteredChecker
+
+    @Binds
+    @Singleton
+    internal abstract fun bindLowMemoryStateProvider(
+        impl: AndroidLowMemoryStateProvider,
+    ): LowMemoryStateProvider
+
+    @Binds
+    @Singleton
+    internal abstract fun bindBrowserThumbnailCache(
+        impl: LruTabThumbnailCache,
+    ): BrowserThumbnailCache
 
     companion object {
         @Provides
         @Singleton
-        fun provideGeckoRuntime(
+        internal fun provideLruTabThumbnailCache(): LruTabThumbnailCache = TabPreviewBitmapCache.defaultInstance
+
+        @Provides
+        @Singleton
+        internal fun provideBrowserSurfaceHost(
+            controller: GeckoBrowserController,
+        ): BrowserSurfaceHost = controller.surfaceHost
+
+        @Provides
+        @Singleton
+        internal fun provideGeckoRuntime(
             runtimeManager: GeckoRuntimeManager,
         ): GeckoRuntime = runtimeManager.getOrCreateRuntimeSync()
     }

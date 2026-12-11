@@ -15,7 +15,7 @@
  */
 package com.common.lore.core.data.test.browser
 
-import com.common.lore.core.data.browser.BrowsingDataCleanupPort
+import com.common.lore.core.domain.port.BrowsingDataCleanupPort
 import com.common.lore.core.model.data.BrowsingDataCategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

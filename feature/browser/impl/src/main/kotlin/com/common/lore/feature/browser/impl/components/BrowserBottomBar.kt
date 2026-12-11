@@ -15,6 +15,7 @@
  */
 package com.common.lore.feature.browser.impl.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -129,6 +131,7 @@ internal fun BrowserBottomBar(
         onOpenNewTabSearch = onOpenNewTabSearch,
         onOpenPageOptions = onOpenPageOptions,
         scrollBehavior = scrollBehavior,
+        progressStateFlow = progressStateFlow,
         modifier = modifier,
     )
 }
@@ -157,6 +160,7 @@ internal fun DockedBrowserBottomBar(
     showCenterPlusButton: Boolean = true,
     stackedCardsScaleProvider: () -> Float = { 1f },
     stackedCardsAlphaProvider: () -> Float = { 1f },
+    progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val chromeHaptics = rememberLoreChromeHaptics()
@@ -170,81 +174,94 @@ internal fun DockedBrowserBottomBar(
     }
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
 
-    FlexibleBottomAppBar(
-        modifier = modifier
-            .fillMaxWidth()
-            .drawWithCache {
-                val hairlinePx = TopOutlineHairlineWidth.toPx()
-                val innerHighlightPx = TopInnerHighlightHeight.toPx()
-                onDrawWithContent {
-                    drawContent()
-                    drawRect(
-                        color = topHairlineColor,
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, hairlinePx),
-                    )
-                    drawRect(
-                        color = topInnerHighlightColor,
-                        topLeft = Offset(0f, hairlinePx),
-                        size = Size(size.width, innerHighlightPx),
-                    )
-                }
-            },
-        containerColor = containerColor,
-        contentColor = cs.onSurface,
-        contentPadding = PaddingValues(horizontal = DockedBarHorizontalPadding),
-        horizontalArrangement = BottomAppBarDefaults.FlexibleHorizontalArrangement,
-        expandedHeight = BottomAppBarDefaults.FlexibleBottomAppBarHeight,
-        windowInsets = BottomAppBarDefaults.windowInsets,
-        scrollBehavior = scrollBehavior,
-    ) {
-        StackedTabPreviewsButton(
-            tabPreviews = tabPreviews,
-            totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
-            isPrivate = isPrivate,
-            enabled = controlsEnabled,
-            showContainerBackground = false,
-            cardsScaleProvider = stackedCardsScaleProvider,
-            cardsAlphaProvider = stackedCardsAlphaProvider,
-            onClick = {
-                chromeHaptics.performTabsSwitcherClick()
-                onOpenTabs()
-            },
-        )
-
-        if (showCenterPlusButton) {
-            DockedCenterPlusButton(
-                onClick = onOpenNewTabSearch,
-                enabled = controlsEnabled,
-            )
-        } else {
-            Spacer(
-                modifier = Modifier.size(
-                    width = DockedPlusButtonWidth,
-                    height = DockedPlusButtonHeight,
-                ),
-            )
-        }
-
-        IconButton(
-            onClick = {
-                chromeHaptics.performSecondaryActionClick()
-                onOpenPageOptions()
-            },
-            enabled = controlsEnabled,
+    Box(modifier = modifier.fillMaxWidth()) {
+        FlexibleBottomAppBar(
             modifier = Modifier
-                .size(
-                    IconButtonDefaults.mediumContainerSize(
-                        IconButtonDefaults.IconButtonWidthOption.Uniform,
+                .fillMaxWidth()
+                .drawWithCache {
+                    val hairlinePx = TopOutlineHairlineWidth.toPx()
+                    val innerHighlightPx = TopInnerHighlightHeight.toPx()
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(
+                            color = topHairlineColor,
+                            topLeft = Offset.Zero,
+                            size = Size(size.width, hairlinePx),
+                        )
+                        drawRect(
+                            color = topInnerHighlightColor,
+                            topLeft = Offset(0f, hairlinePx),
+                            size = Size(size.width, innerHighlightPx),
+                        )
+                    }
+                },
+            containerColor = containerColor,
+            contentColor = cs.onSurface,
+            contentPadding = PaddingValues(horizontal = DockedBarHorizontalPadding),
+            horizontalArrangement = BottomAppBarDefaults.FlexibleHorizontalArrangement,
+            expandedHeight = BottomAppBarDefaults.FlexibleBottomAppBarHeight,
+            windowInsets = BottomAppBarDefaults.windowInsets,
+            scrollBehavior = scrollBehavior,
+        ) {
+            StackedTabPreviewsButton(
+                tabPreviews = tabPreviews,
+                totalCount = activeTabCount.coerceAtLeast(tabPreviews.size),
+                isPrivate = isPrivate,
+                enabled = controlsEnabled,
+                showContainerBackground = false,
+                cardsScaleProvider = stackedCardsScaleProvider,
+                cardsAlphaProvider = stackedCardsAlphaProvider,
+                onClick = {
+                    chromeHaptics.performTabsSwitcherClick()
+                    onOpenTabs()
+                },
+            )
+
+            if (showCenterPlusButton) {
+                DockedCenterPlusButton(
+                    onClick = onOpenNewTabSearch,
+                    enabled = controlsEnabled,
+                )
+            } else {
+                Spacer(
+                    modifier = Modifier.size(
+                        width = DockedPlusButtonWidth,
+                        height = DockedPlusButtonHeight,
                     ),
                 )
-                .semantics { contentDescription = pageOptionsDescription },
-            shape = IconButtonDefaults.mediumRoundShape,
-        ) {
-            Icon(
-                painter = painterResource(LoreIcons.ChevronUp),
-                contentDescription = null,
-                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+            }
+
+            IconButton(
+                onClick = {
+                    chromeHaptics.performSecondaryActionClick()
+                    onOpenPageOptions()
+                },
+                enabled = controlsEnabled,
+                modifier = Modifier
+                    .size(
+                        IconButtonDefaults.mediumContainerSize(
+                            IconButtonDefaults.IconButtonWidthOption.Uniform,
+                        ),
+                    )
+                    .semantics { contentDescription = pageOptionsDescription },
+                shape = IconButtonDefaults.mediumRoundShape,
+            ) {
+                Icon(
+                    painter = painterResource(LoreIcons.ChevronUp),
+                    contentDescription = null,
+                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                )
+            }
+        }
+
+        if (progressStateFlow != null) {
+            BrowserLoadingBar(
+                progressStateFlow = progressStateFlow,
+                isPrivate = isPrivate,
+                enabled = controlsEnabled,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
             )
         }
     }
