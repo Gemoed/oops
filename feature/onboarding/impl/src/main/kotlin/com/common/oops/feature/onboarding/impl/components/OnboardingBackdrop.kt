@@ -156,6 +156,13 @@ private val StepPalettes = listOf(
                 peakAlpha = 0.62f,
             ),
             RadialGlowSpec(
+                centerXFraction = 0.50f,
+                centerYFraction = 0.17f,
+                radiusMinDimFraction = 0.44f,
+                color = OnboardingTokens.PastelSurfaceBase,
+                peakAlpha = 0.34f,
+            ),
+            RadialGlowSpec(
                 centerXFraction = 0.74f,
                 centerYFraction = 0.98f,
                 radiusMinDimFraction = 0.46f,
@@ -335,33 +342,6 @@ private fun tileHash(x: Int, y: Int): Float {
     return (h ushr 8).toFloat() / 16777216f
 }
 
-private data class WelcomeGrainSpeckSpec(
-    val xFraction: Float,
-    val yFraction: Float,
-    val radiusDp: Float,
-    val alphaFactor: Float,
-)
-
-private val WelcomeGrainSpeckColor = OnboardingTokens.InkOceanNavy
-private val WelcomeGrainSpecks: List<WelcomeGrainSpeckSpec> = buildList {
-    // 56 tiny dark grains scattered organically across Step 1
-    for (i in 0 until 56) {
-        val x = 0.03f + tileHash(i * 13 + 7, i * 29 + 11) * 0.94f
-        val y = 0.03f + tileHash(i * 31 + 19, i * 17 + 43) * 0.94f
-        val radius = 0.55f + tileHash(i * 41 + 3, i * 23 + 5) * 0.65f
-        val alpha = 0.28f + tileHash(i * 37 + 13, i * 19 + 29) * 0.34f
-        add(WelcomeGrainSpeckSpec(x, y, radius, alpha))
-    }
-    // 14 slightly larger dark grains for visual depth
-    for (i in 0 until 14) {
-        val seed = i + 100
-        val x = 0.04f + tileHash(seed * 17 + 5, seed * 43 + 23) * 0.92f
-        val y = 0.04f + tileHash(seed * 23 + 31, seed * 11 + 37) * 0.92f
-        val radius = 1.65f + tileHash(seed * 29 + 7, seed * 13 + 17) * 1.0f
-        val alpha = 0.45f + tileHash(seed * 19 + 41, seed * 7 + 53) * 0.30f
-        add(WelcomeGrainSpeckSpec(x, y, radius, alpha))
-    }
-}
 private val WelcomeSweepEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
@@ -408,7 +388,6 @@ internal fun OnboardingBackdrop(
                 val baseIndex = floor(clamped).toInt().coerceIn(0, StepPalettes.lastIndex)
                 val nextIndex = (baseIndex + 1).coerceAtMost(StepPalettes.lastIndex)
                 val fraction = clamped - baseIndex
-                val welcomeWeight = (1f - clamped).coerceIn(0f, 1f)
                 val intro = step1IntroProgress.value
 
                 val from = StepPalettes[baseIndex]
@@ -481,20 +460,6 @@ internal fun OnboardingBackdrop(
                 if (baseIndex != nextIndex && fraction > 0.005f) {
                     to.radialGlows.forEach { spec ->
                         drawRadialGlow(spec = spec, weight = fraction)
-                    }
-                }
-
-                if (welcomeWeight > 0.005f && intro > 0.005f) {
-                    val baseAlpha = welcomeWeight * intro
-                    WelcomeGrainSpecks.forEach { speck ->
-                        drawCircle(
-                            color = WelcomeGrainSpeckColor.copy(alpha = speck.alphaFactor * baseAlpha),
-                            radius = speck.radiusDp.dp.toPx(),
-                            center = Offset(
-                                x = size.width * speck.xFraction,
-                                y = size.height * speck.yFraction,
-                            ),
-                        )
                     }
                 }
 

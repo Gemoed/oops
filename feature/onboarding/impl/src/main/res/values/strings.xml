@@ -20,7 +20,7 @@
     <string name="feature_onboarding_impl_highlights_cta">Show me</string>
     <string name="feature_onboarding_impl_next">Keep going</string>
     <string name="feature_onboarding_impl_skip">Maybe later</string>
-    <string name="feature_onboarding_impl_set_default">Make default</string>
+    <string name="feature_onboarding_impl_set_default">Set default</string>
 
     <!-- Step 1: Welcome -->
     <string name="feature_onboarding_impl_welcome_line_one">The web got</string>
