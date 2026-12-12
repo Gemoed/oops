@@ -106,7 +106,7 @@ private val WelcomeHeadlineOpticalAlignment = BiasAlignment(0f, -0.04f)
  * 1. The full launcher icon styled as a tilted, slightly scuffed `extraExtraLarge` vinyl
  *    sticker glides from optical center up to top-center while the `Instrument Serif` hero
  *    headline sharpens out of blur into optical center.
- * 2. The surface-styled `"Get in"` button lifts smoothly into bottom-end, visually anchored
+ * 2. The surface-styled `"Get in"` button lifts smoothly into bottom-center, visually anchored
  *    by the same sky-blue and ocean-navy palette as the emblem and headline.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -246,7 +246,7 @@ internal fun WelcomeStepContent(
                     }
                 },
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomCenter)
                     .padding(bottom = OnboardingTokens.WelcomeButtonBottomPadding)
                     .heightIn(min = buttonHeight)
                     .graphicsLayer {
@@ -287,9 +287,7 @@ internal fun WelcomeStepContent(
 
                 WelcomePrimaryButton(
                     onClick = onPrimaryAction,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .heightIn(min = buttonHeight),
+                    modifier = Modifier.heightIn(min = buttonHeight),
                 )
             }
         }
