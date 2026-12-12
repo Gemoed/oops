@@ -201,5 +201,6 @@ class OfflineFirstBangRepositoryTest {
         override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) = Unit
         override suspend fun setCookieBannerModes(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
         override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
+        override suspend fun incrementDefaultBrowserPromptAttempts() = Unit
     }
 }

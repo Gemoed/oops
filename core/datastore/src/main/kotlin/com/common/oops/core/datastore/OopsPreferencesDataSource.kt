@@ -339,4 +339,10 @@ class OopsPreferencesDataSource @Inject constructor(
             it.copy { hasCompletedOnboarding = completed }
         }
     }
+
+    suspend fun incrementDefaultBrowserPromptAttempts() {
+        userPreferences.updateData {
+            it.copy { defaultBrowserPromptAttempts += 1 }
+        }
+    }
 }

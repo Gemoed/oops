@@ -19,11 +19,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -34,8 +36,30 @@ import androidx.core.graphics.withScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private data class AdaptiveIconCacheKey(
+    @param:DrawableRes val id: Int,
+    val applySystemMask: Boolean,
+    val unmaskedScale: Float,
+)
+
+private object AdaptiveIconBitmapCache {
+    private const val MAX_CACHED_ICONS = 16
+    private val cache = LruCache<AdaptiveIconCacheKey, ImageBitmap>(MAX_CACHED_ICONS)
+
+    fun get(key: AdaptiveIconCacheKey): ImageBitmap? = synchronized(cache) {
+        cache.get(key)
+    }
+
+    fun put(key: AdaptiveIconCacheKey, bitmap: ImageBitmap) {
+        synchronized(cache) {
+            cache.put(key, bitmap)
+        }
+    }
+}
+
 /**
- * Loads an [AdaptiveIconDrawable] off the main thread and wraps it in a [BitmapPainter],
+ * Loads an [AdaptiveIconDrawable] off the main thread and wraps it in a [BitmapPainter] backed
+ * by a bounded in-memory [ImageBitmap] cache keyed on `(id, applySystemMask, unmaskedScale)`,
  * falling back to synchronous loading in Compose inspection mode so previews render immediately.
  *
  * Set [applySystemMask] to `false` when clipping the icon manually to a Compose shape
@@ -48,46 +72,59 @@ fun adaptiveIconPainterResource(
     applySystemMask: Boolean = true,
     unmaskedScale: Float = 1.25f,
 ): Painter? {
+    val appContext = remember(context) { context.applicationContext ?: context }
+    val cacheKey = remember(id, applySystemMask, unmaskedScale) {
+        AdaptiveIconCacheKey(
+            id = id,
+            applySystemMask = applySystemMask,
+            unmaskedScale = unmaskedScale,
+        )
+    }
     if (LocalInspectionMode.current) {
-        return remember(id, context, applySystemMask, unmaskedScale) {
-            loadAdaptiveIconPainter(
+        return remember(cacheKey, context) {
+            loadAdaptiveIconBitmap(
                 context = context,
                 id = id,
                 applySystemMask = applySystemMask,
                 unmaskedScale = unmaskedScale,
-            )
+            )?.let(::BitmapPainter)
         }
+    }
+    val cachedBitmap = AdaptiveIconBitmapCache.get(cacheKey)
+    if (cachedBitmap != null) {
+        return remember(cachedBitmap) { BitmapPainter(cachedBitmap) }
     }
     val asyncPainter by produceState<Painter?>(
         initialValue = null,
-        id,
-        context,
-        applySystemMask,
-        unmaskedScale,
+        cacheKey,
+        appContext,
     ) {
-        value = withContext(Dispatchers.IO) {
-            loadAdaptiveIconPainter(
-                context = context,
+        val loaded = AdaptiveIconBitmapCache.get(cacheKey) ?: withContext(Dispatchers.IO) {
+            loadAdaptiveIconBitmap(
+                context = appContext,
                 id = id,
                 applySystemMask = applySystemMask,
                 unmaskedScale = unmaskedScale,
-            )
+            )?.also { bitmap ->
+                AdaptiveIconBitmapCache.put(cacheKey, bitmap)
+            }
         }
+        value = loaded?.let(::BitmapPainter)
     }
     return asyncPainter
 }
 
-private fun loadAdaptiveIconPainter(
+private fun loadAdaptiveIconBitmap(
     context: Context,
     @DrawableRes id: Int,
     applySystemMask: Boolean,
     unmaskedScale: Float,
-): Painter? {
+): ImageBitmap? {
     val drawable = ResourcesCompat.getDrawable(context.resources, id, context.theme)
         ?: return null
     if (drawable !is AdaptiveIconDrawable) return null
     if (applySystemMask) {
-        return BitmapPainter(drawable.toBitmap().asImageBitmap())
+        return drawable.toBitmap().asImageBitmap()
     }
     val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 108
     val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 108
@@ -108,5 +145,5 @@ private fun loadAdaptiveIconPainter(
             draw(this@withScale)
         }
     }
-    return BitmapPainter(bitmap.asImageBitmap())
+    return bitmap.asImageBitmap()
 }

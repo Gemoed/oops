@@ -15,6 +15,7 @@
  */
 package com.common.oops
 
+import androidx.lifecycle.SavedStateHandle
 import com.common.oops.MainActivityUiState.Loading
 import com.common.oops.MainActivityUiState.Success
 import com.common.oops.core.data.test.browser.TestTabSessionSynchronizer
@@ -117,5 +118,25 @@ class MainActivityViewModelTest {
         assertEquals("https://example.com/welcome", viewModel.consumePendingExternalUrl())
         assertNull(viewModel.pendingExternalUrl.value)
         assertNull(viewModel.consumePendingExternalUrl())
+    }
+
+    @Test
+    fun pendingExternalUrlSurvivesSavedStateHandleRecreation() {
+        val handle = SavedStateHandle()
+        val firstVm = MainActivityViewModel(
+            userDataRepository = userDataRepository,
+            tabSessionSynchronizer = tabSessionSynchronizer,
+            savedStateHandle = handle,
+        )
+        firstVm.setPendingExternalUrl("https://example.com/restored")
+
+        val recreatedVm = MainActivityViewModel(
+            userDataRepository = userDataRepository,
+            tabSessionSynchronizer = tabSessionSynchronizer,
+            savedStateHandle = handle,
+        )
+        assertEquals("https://example.com/restored", recreatedVm.pendingExternalUrl.value)
+        assertEquals("https://example.com/restored", recreatedVm.consumePendingExternalUrl())
+        assertNull(recreatedVm.pendingExternalUrl.value)
     }
 }

@@ -21,6 +21,7 @@ plugins {
 
 android {
     namespace = "com.common.oops.feature.onboarding.impl"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -31,12 +32,15 @@ dependencies {
     implementation(projects.feature.onboarding.api)
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.coil.kt.compose)
 
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
+    testImplementation(libs.bundles.androidx.compose.ui.test)
     testImplementation(libs.junit4)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
     testImplementation(libs.truth)
     testImplementation(libs.turbine)
 }

@@ -198,4 +198,8 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
     override suspend fun setHasCompletedOnboarding(completed: Boolean) {
         oopsPreferencesDataSource.setHasCompletedOnboarding(completed)
     }
+
+    override suspend fun incrementDefaultBrowserPromptAttempts() {
+        oopsPreferencesDataSource.incrementDefaultBrowserPromptAttempts()
+    }
 }

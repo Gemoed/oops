@@ -20,16 +20,21 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -48,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -60,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.feature.onboarding.impl.OnboardingStep
 import com.common.oops.feature.onboarding.impl.R
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
@@ -103,38 +112,41 @@ private val HighlightRows = listOf(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun highlightSegmentedShapes(
-    index: Int,
-    count: Int,
-): ListItemShapes {
-    val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
-    val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return baseShapes
-    val outerCorner = OnboardingTokens.HighlightCardOuterCorner
-    val innerCorner = OnboardingTokens.HighlightCardInnerCorner
-    val resolvedShape = when {
-        count <= 1 -> baseCornerShape.copy(all = outerCorner)
-
-        index == 0 -> baseCornerShape.copy(
-            topStart = outerCorner,
-            topEnd = outerCorner,
-            bottomStart = innerCorner,
-            bottomEnd = innerCorner,
-        )
-
-        index == count - 1 -> baseCornerShape.copy(
-            topStart = innerCorner,
-            topEnd = innerCorner,
-            bottomStart = outerCorner,
-            bottomEnd = outerCorner,
-        )
-
-        else -> baseCornerShape.copy(all = innerCorner)
+private fun rememberHighlightSegmentedShapes(count: Int): List<ListItemShapes> {
+    val baseShapesList = List(count) { index ->
+        ListItemDefaults.segmentedShapes(index = index, count = count)
     }
-    return baseShapes.copy(shape = resolvedShape)
+    return remember(baseShapesList) {
+        val outerCorner = OnboardingTokens.HighlightCardOuterCorner
+        val innerCorner = OnboardingTokens.HighlightCardInnerCorner
+        baseShapesList.mapIndexed { index, baseShapes ->
+            val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return@mapIndexed baseShapes
+            val resolvedShape = when {
+                count <= 1 -> baseCornerShape.copy(all = outerCorner)
+
+                index == 0 -> baseCornerShape.copy(
+                    topStart = outerCorner,
+                    topEnd = outerCorner,
+                    bottomStart = innerCorner,
+                    bottomEnd = innerCorner,
+                )
+
+                index == count - 1 -> baseCornerShape.copy(
+                    topStart = innerCorner,
+                    topEnd = innerCorner,
+                    bottomStart = outerCorner,
+                    bottomEnd = outerCorner,
+                )
+
+                else -> baseCornerShape.copy(all = innerCorner)
+            }
+            baseShapes.copy(shape = resolvedShape)
+        }
+    }
 }
 
 /**
- * Step 2 (`HIGHLIGHTS`): Centered `"Built to get out of your way"` headline with italic emphasis
+ * Step 2 (`HIGHLIGHTS`): Centered `"Oops minds its own business."` headline with italic emphasis
  * and pearl-lavender-tinted [SegmentedListItem] card stack matching Step 2's bottom bar container.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -164,16 +176,27 @@ internal fun HighlightsStepContent(
         }
     }
 
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    val containerHeightPx = LocalWindowInfo.current.containerSize.height
+    val windowHeightDp = if (containerHeightPx > 0) {
+        with(density) { containerHeightPx.toDp() }
+    } else {
+        LocalConfiguration.current.screenHeightDp.dp
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        if (maxHeight >= OnboardingTokens.CompactHeightBreakpoint) {
+        if (windowHeightDp >= OnboardingTokens.CompactHeightBreakpoint) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .widthIn(max = 560.dp)
                     .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
                     .padding(top = 16.dp, bottom = OnboardingTokens.ContentBottomClearance),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,6 +222,7 @@ internal fun HighlightsStepContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .widthIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
                     .padding(top = 24.dp, bottom = OnboardingTokens.ContentBottomClearance),
@@ -225,16 +249,14 @@ private fun HighlightCardsStack(
     itemColors: ListItemColors,
     modifier: Modifier = Modifier,
 ) {
+    val shapes = rememberHighlightSegmentedShapes(count = HighlightRows.size)
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         HighlightRows.forEachIndexed { index, row ->
             SegmentedListItem(
-                shapes = highlightSegmentedShapes(
-                    index = index,
-                    count = HighlightRows.size,
-                ),
+                shapes = shapes[index],
                 colors = itemColors,
                 contentPadding = OnboardingTokens.HighlightCardContentPadding,
                 leadingContent = {
@@ -269,6 +291,7 @@ private fun HighlightCardsStack(
     }
 }
 
+@DevicePreviews
 @ThemePreviews
 @Composable
 private fun HighlightsStepContentPreview() {

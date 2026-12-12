@@ -20,7 +20,7 @@ import com.common.oops.core.navigation.Navigator
 import kotlinx.serialization.Serializable
 
 /**
- * Navigation 3 destination key for the unified 5-screen first-launch onboarding flow.
+ * Navigation 3 destination key for the unified 4-screen first-launch onboarding flow.
  */
 @Serializable
 data object OnboardingNavKey : NavKey

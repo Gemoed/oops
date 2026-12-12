@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /**
- * Centralized design tokens for the 5-screen onboarding flow: shared 5-color pastel palette,
+ * Centralized design tokens for the 4-screen onboarding flow: shared 5-color pastel palette,
  * high-contrast semantic inks, 4dp/8dp spatial rhythm, and phone-frame geometry.
  */
 internal object OnboardingTokens {
@@ -48,17 +48,13 @@ internal object OnboardingTokens {
     val ScreenHorizontalPadding = 20.dp
     val CompactHeightBreakpoint = 560.dp
 
-    // Bottom bar geometry & colors (Steps 2–5)
+    // Bottom bar geometry & colors (Steps 2–4)
     val BottomBarHorizontalPadding = 20.dp
     val BottomBarVerticalPadding = 14.dp
-    val BottomBarHeight = 84.dp
     val BottomBarWaveHeight = 5.dp
     val BottomBarWaveCount = 11
     val BottomBarSlotClearance = 12.dp
     val ContentBottomClearance = 108.dp
-    val BottomBarOverlayClearance = 96.dp
-    val BottomBarShadowElevation = 8.dp
-    val BottomBarShadowTint = InkCardPrimary.copy(alpha = 0.34f)
 
     // Bottom-to-top backdrop depth scrim tints
     val BackdropDepthWelcome = lerp(PastelLavender, InkTwilightIndigo, 0.30f)
@@ -67,17 +63,15 @@ internal object OnboardingTokens {
     val BackdropDepthSetDefault = lerp(PastelRosePink, InkDeepPlum, 0.28f)
 
     val BottomBarContainerColors = listOf(
-        lerp(PastelSurfaceBase, PastelLavender, 0.34f), // Step 2: Soft pearl-lavender over #FFC8DD
-        lerp(PastelSurfaceBase, PastelSkyBlue, 0.34f), // Step 3: Soft airy sky over #CDB4DB & bezel
-        lerp(PastelSurfaceBase, PastelIceBlue, 0.38f), // Step 4: Soft misty ice-blue over #FFAFCC & bezel
-        lerp(PastelSurfaceBase, PastelRosePink, 0.34f), // Step 5: Soft blush-rose over crisp white fade
+        lerp(PastelSurfaceBase, PastelLavender, 0.34f), // Step 2 (HIGHLIGHTS): Soft pearl-lavender
+        lerp(PastelSurfaceBase, PastelSkyBlue, 0.34f), // Step 3 (BLOCK_ADS): Airy sky-blue
+        lerp(PastelSurfaceBase, PastelRosePink, 0.34f), // Step 4 (SET_DEFAULT): Soft blush-rose over crisp white fade
     )
 
     val StepIndicatorColors = listOf(
-        InkDeepPlum,
-        InkOceanNavy,
-        InkTwilightIndigo,
-        ActionCobalt,
+        InkDeepPlum, // Step 2 (HIGHLIGHTS)
+        InkOceanNavy, // Step 3 (BLOCK_ADS)
+        ActionCobalt, // Step 4 (SET_DEFAULT)
     )
 
     // Step 1: Welcome
@@ -92,7 +86,6 @@ internal object OnboardingTokens {
     val HighlightsHeadlineGap = 36.dp
     val HighlightsCompactSpacing = 28.dp
     val HighlightCardContainer = BottomBarContainerColors.first()
-    val HighlightCardBorder = lerp(PastelSurfaceBase, PastelLavender, 0.34f)
     val HighlightCardContentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)
     val HighlightCardOuterCorner = ShapeDefaults.ExtraLarge.topStart
     val HighlightCardInnerCorner = ShapeDefaults.Small.topStart
@@ -103,7 +96,7 @@ internal object OnboardingTokens {
     val BadgeBangsCobalt = ActionCobalt
     val BadgeNavigateCerulean = Color(0xFF0B69A3)
 
-    // Steps 3 & 4: Phone showcase framing
+    // Step 3: Phone showcase framing & Block Ads
     const val HEADER_WEIGHT = 0.22f
     const val PHONE_FRAME_WEIGHT = 0.78f
     val PhoneFrameHorizontalInset = 12.dp
@@ -114,24 +107,6 @@ internal object OnboardingTokens {
     val PhoneFrameHardwareButtonColor = Color.White.copy(alpha = 0.88f)
     val PhoneFrameDarkInk = Color(0xFF151824)
 
-    // Step 3: !Bangs Showcase
-    val Step3KeyboardHeight = 120.dp
-    val Step3CompactKeyboardHeight = 108.dp
-    val Step3KeyboardBackground = Color(0xFFFEF7FF)
-    val Step3SheetOuterMargin = 6.dp
-    val Step3SheetInnerPadding = 8.dp
-    val Step3SheetHeaderBodyGap = 6.dp
-    val Step3SheetCornerRadius = 30.dp
-    val Step3SheetListTopCorner = 16.dp
-    val Step3SheetListBottomCorner = 22.dp
-    val TryItArrowStartColor = Color(0xFF7A5AF8)
-    val TryItArrowMidColor = Color(0xFFC04EE3)
-    val TryItArrowEndColor = Color(0xFFFF3B8D)
-    val LoadingCurtainMidTop = Color(0xFF5A52D5)
-    val LoadingCurtainMidBottom = Color(0xFF3E35A8)
-    val LoadingCurtainEdge = Color(0xFF7D53C9)
-
-    // Step 4: Block Ads
     val BlockAdsCardHorizontalMargin = 16.dp
     val BlockAdsCardBottomClearance = 116.dp
     val BlockAdsCardCornerRadius = 20.dp
@@ -144,7 +119,7 @@ internal object OnboardingTokens {
     val ToggleCardScrimMid = lerp(PastelIceBlue, PastelSkyBlue, 0.35f).copy(alpha = 0.78f)
     val ToggleCardScrimBottom = lerp(PastelSkyBlue, InkOceanNavy, 0.14f).copy(alpha = 0.96f)
 
-    // Step 5: Set Default
+    // Step 4: Set Default
     val SetDefaultAppIconSize = 164.dp
     const val SET_DEFAULT_APP_ICON_TILT_DEGREES = 6f
     val SetDefaultIconToTitleGap = 52.dp

@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.onboarding.impl.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,18 +30,17 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
@@ -65,6 +63,10 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.lerp as lerpColor
 
 private const val DOT_COUNT = 3
+private val BottomBarWaveShape = SmoothWaveTopShape()
+private val BottomBarTopHairlineColor = Color.White.copy(alpha = 0.72f)
+private val BottomBarSoftLipTopColor = Color.Transparent
+private val BottomBarSoftLipBottomColor = OnboardingTokens.InkCardPrimary.copy(alpha = 0.08f)
 
 private fun resolveStepColor(
     colors: List<Color>,
@@ -114,7 +116,7 @@ internal class SmoothWaveTopShape(
 }
 
 /**
- * Shared onboarding bottom bar hosting bottom actions across Steps 2–5 with uniform default
+ * Shared onboarding bottom bar hosting bottom actions across Steps 2–4 with uniform default
  * paddings, medium button height, zero button icons, and an opaque smooth wavy container.
  * Smoothly reveals as the user advances past Step 1.
  */
@@ -140,8 +142,6 @@ internal fun OnboardingBottomBar(
         },
     )
 
-    val waveShape = remember { SmoothWaveTopShape() }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -149,28 +149,52 @@ internal fun OnboardingBottomBar(
                 val reveal = pageOffsetProvider().coerceIn(0f, 1f)
                 alpha = reveal
                 translationY = size.height * (1f - reveal)
+            }
+            .drawWithCache {
+                val ampPx = OnboardingTokens.BottomBarWaveHeight
+                    .toPx()
+                    .coerceAtMost(size.height * 0.22f)
+                val topWavePath = buildWaveTopPath(
+                    size = size,
+                    ampPx = ampPx,
+                    waveCount = OnboardingTokens.BottomBarWaveCount,
+                )
+                val fillPath = Path().apply {
+                    addPath(topWavePath)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                val hairlineStroke = Stroke(width = 1.dp.toPx())
+                val lipHeight = (ampPx * 2.2f).coerceAtLeast(10.dp.toPx())
+                val softLipBrush = Brush.verticalGradient(
+                    0f to BottomBarSoftLipTopColor,
+                    1f to BottomBarSoftLipBottomColor,
+                    startY = 0f,
+                    endY = lipHeight,
+                )
+                onDrawBehind {
+                    drawPath(
+                        path = fillPath,
+                        color = resolveStepColor(
+                            OnboardingTokens.BottomBarContainerColors,
+                            pageOffsetProvider(),
+                        ),
+                    )
+                    drawRect(
+                        brush = softLipBrush,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, lipHeight),
+                        alpha = 0.28f,
+                    )
+                    drawPath(
+                        path = topWavePath,
+                        color = BottomBarTopHairlineColor,
+                        style = hairlineStroke,
+                    )
+                }
             },
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    shadowElevation = OnboardingTokens.BottomBarShadowElevation.toPx()
-                    shape = waveShape
-                    ambientShadowColor = OnboardingTokens.BottomBarShadowTint
-                    spotShadowColor = OnboardingTokens.BottomBarShadowTint
-                }
-                .drawWithCache {
-                    val outline = waveShape.createOutline(size, layoutDirection, this)
-                    onDrawBehind {
-                        drawOutline(
-                            outline = outline,
-                            color = resolveStepColor(OnboardingTokens.BottomBarContainerColors, pageOffsetProvider()),
-                        )
-                    }
-                },
-        )
-
         OnboardingBottomBarRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -301,34 +325,38 @@ private fun OnboardingDotIndicator(
     val gap = 6.dp
     val totalWidth = activePillWidth + dotDiameter * (DOT_COUNT - 1) + gap * (DOT_COUNT - 1)
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .width(totalWidth)
-            .height(dotDiameter),
-    ) {
-        val dotPx = dotDiameter.toPx()
-        val activePx = activePillWidth.toPx()
-        val gapPx = gap.toPx()
-        val radiusPx = dotPx / 2f
-        val pageOffset = pageOffsetProvider()
-        val barProgress = (pageOffset - 1f).coerceIn(0f, (DOT_COUNT - 1).toFloat())
-        val activePageColor = resolveStepColor(OnboardingTokens.StepIndicatorColors, pageOffset)
-        val inactivePageColor = activePageColor.copy(alpha = 0.24f)
+            .height(dotDiameter)
+            .drawWithCache {
+                val dotPx = dotDiameter.toPx()
+                val activePx = activePillWidth.toPx()
+                val gapPx = gap.toPx()
+                val cornerRadius = CornerRadius(dotPx / 2f, dotPx / 2f)
 
-        var cursorX = 0f
-        for (dotIndex in 0 until DOT_COUNT) {
-            val activeWeight = (1f - abs(barProgress - dotIndex)).coerceIn(0f, 1f)
-            val widthPx = dotPx + (activePx - dotPx) * activeWeight
-            val color = lerpColor(inactivePageColor, activePageColor, activeWeight)
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(cursorX, 0f),
-                size = Size(widthPx, dotPx),
-                cornerRadius = CornerRadius(radiusPx, radiusPx),
-            )
-            cursorX += widthPx + gapPx
-        }
-    }
+                onDrawBehind {
+                    val pageOffset = pageOffsetProvider()
+                    val barProgress = (pageOffset - 1f).coerceIn(0f, (DOT_COUNT - 1).toFloat())
+                    val activePageColor = resolveStepColor(OnboardingTokens.StepIndicatorColors, pageOffset)
+                    val inactivePageColor = activePageColor.copy(alpha = 0.24f)
+
+                    var cursorX = 0f
+                    for (dotIndex in 0 until DOT_COUNT) {
+                        val activeWeight = (1f - abs(barProgress - dotIndex)).coerceIn(0f, 1f)
+                        val widthPx = dotPx + (activePx - dotPx) * activeWeight
+                        val color = lerpColor(inactivePageColor, activePageColor, activeWeight)
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(cursorX, 0f),
+                            size = Size(widthPx, dotPx),
+                            cornerRadius = cornerRadius,
+                        )
+                        cursorX += widthPx + gapPx
+                    }
+                }
+            },
+    )
 }
 
 @ThemePreviews

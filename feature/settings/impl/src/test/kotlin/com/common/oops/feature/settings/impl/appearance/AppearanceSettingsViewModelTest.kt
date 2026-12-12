@@ -39,7 +39,7 @@ class AppearanceSettingsViewModelTest {
         val checker = object : DefaultBrowserStatusChecker {
             override fun isDefaultBrowser(): Boolean = false
             override fun supportsDynamicColor(): Boolean = true
-            override fun createRequestDefaultBrowserIntent(): Intent = Intent()
+            override fun createRequestDefaultBrowserIntent(allowRolePrompt: Boolean): Intent = Intent()
         }
         val viewModel = AppearanceSettingsViewModel(
             userDataRepository = repository,

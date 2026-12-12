@@ -134,4 +134,6 @@ interface UserDataRepository {
     suspend fun setBangsEnabled(enabled: Boolean)
 
     suspend fun setHasCompletedOnboarding(completed: Boolean)
+
+    suspend fun incrementDefaultBrowserPromptAttempts()
 }

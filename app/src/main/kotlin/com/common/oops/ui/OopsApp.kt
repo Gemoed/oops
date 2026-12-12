@@ -17,6 +17,7 @@ package com.common.oops.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -60,15 +61,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.common.oops.R
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.component.fluid.rememberFluidBackdropController
 import com.common.oops.core.designsystem.theme.OopsBackground
-import com.common.oops.core.model.data.UserData
 import com.common.oops.core.navigation.toKeyedEntries
 import com.common.oops.core.ui.BrowserExitEasing
 import com.common.oops.core.ui.BrowserStandardEasing
@@ -92,7 +96,8 @@ import com.common.oops.feature.history.api.HistoryNavKey
 import com.common.oops.feature.history.api.navigateToBookmarks
 import com.common.oops.feature.history.api.navigateToHistory
 import com.common.oops.feature.history.impl.navigation.historyEntries
-import com.common.oops.feature.onboarding.impl.OnboardingRoute
+import com.common.oops.feature.onboarding.api.OnboardingNavKey
+import com.common.oops.feature.onboarding.impl.navigation.onboardingEntry
 import com.common.oops.feature.settings.api.SettingsDestinationNavKey
 import com.common.oops.feature.settings.api.navigateToSettings
 import com.common.oops.feature.settings.impl.components.prewarmSettingsBadgeColors
@@ -108,10 +113,13 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 
 /**
- * Returns `true` when [startupUserData] is loaded and the user has not completed or skipped
+ * Returns `true` when startup state is loaded and the user has not completed or skipped
  * first-run onboarding yet.
  */
-internal fun shouldShowOnboarding(startupUserData: UserData?): Boolean = startupUserData != null && !startupUserData.hasCompletedOnboarding
+internal fun shouldShowOnboarding(
+    isStartupLoaded: Boolean,
+    hasCompletedOnboarding: Boolean,
+): Boolean = isStartupLoaded && !hasCompletedOnboarding
 
 /**
  * Resolves the one-shot post-splash launch transition mode on cold start.
@@ -119,12 +127,13 @@ internal fun shouldShowOnboarding(startupUserData: UserData?): Boolean = startup
 internal fun resolveColdLaunchEntryMode(
     hasConsumedColdLaunch: Boolean,
     hasExternalViewIntentOnLaunch: Boolean,
-    startupUserData: UserData?,
+    isStartupLoaded: Boolean,
+    autoOpenKeyboardOnLaunch: Boolean,
 ): PostSplashEntryMode? {
-    if (hasConsumedColdLaunch || startupUserData == null) return null
+    if (hasConsumedColdLaunch || !isStartupLoaded) return null
     return when {
         hasExternalViewIntentOnLaunch -> PostSplashEntryMode.DIRECT_LANDING
-        startupUserData.autoOpenKeyboardOnLaunch -> PostSplashEntryMode.AUTO_OPEN_SEARCH
+        autoOpenKeyboardOnLaunch -> PostSplashEntryMode.AUTO_OPEN_SEARCH
         else -> PostSplashEntryMode.DIRECT_LANDING
     }
 }
@@ -142,7 +151,9 @@ fun OopsApp(
     externalLinkOpenedEvents: Flow<Unit> = emptyFlow(),
     privateScreenshotAttemptEvents: Flow<Unit> = emptyFlow(),
     onPrivateSurfaceVisibilityChanged: (Boolean) -> Unit = {},
-    startupUserData: UserData? = null,
+    isStartupLoaded: Boolean = false,
+    hasCompletedOnboarding: Boolean = false,
+    autoOpenKeyboardOnLaunch: Boolean = true,
     hasExternalViewIntentOnLaunch: Boolean = false,
     pendingExternalUrl: String? = null,
     onConsumePendingExternalUrl: () -> String? = { null },
@@ -155,7 +166,10 @@ fun OopsApp(
         val notConnectedMessage = stringResource(R.string.not_connected)
         val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
         val chromeBridge = rememberBrowserChromeBridge()
-        val isOnboardingVisible = shouldShowOnboarding(startupUserData)
+        val isOnboardingVisible = shouldShowOnboarding(
+            isStartupLoaded = isStartupLoaded,
+            hasCompletedOnboarding = hasCompletedOnboarding,
+        )
 
         LaunchedEffect(Unit) {
             withContext(Dispatchers.Default) {
@@ -166,13 +180,14 @@ fun OopsApp(
         var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
         var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
         LaunchedEffect(
-            startupUserData,
+            isStartupLoaded,
             isOnboardingVisible,
+            autoOpenKeyboardOnLaunch,
             pendingExternalUrl,
             hasExternalViewIntentOnLaunch,
             hasConsumedColdLaunch,
         ) {
-            if (startupUserData == null || isOnboardingVisible) return@LaunchedEffect
+            if (!isStartupLoaded || isOnboardingVisible) return@LaunchedEffect
             val consumedPendingUrl = onConsumePendingExternalUrl()
             if (consumedPendingUrl != null) {
                 hasConsumedColdLaunch = true
@@ -184,7 +199,8 @@ fun OopsApp(
             val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = hasConsumedColdLaunch,
                 hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
-                startupUserData = startupUserData,
+                isStartupLoaded = isStartupLoaded,
+                autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
             )
             if (resolvedColdLaunchMode != null) {
                 hasConsumedColdLaunch = true
@@ -328,256 +344,278 @@ fun OopsApp(
                                 ) == SnackbarResult.ActionPerformed
                             }
                         }
-                        val isDirectLanding = postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING
-                        val entryProvider = remember(
-                            appState,
-                            showSnackbar,
-                            bottomBarScrollBehavior,
-                            isDirectLanding,
-                            chromeBridge,
-                        ) {
-                            entryProvider<NavKey> {
-                                browserEntry(
-                                    onOpenTabs = { appState.navigator.navigateToTabs() },
-                                    onOpenHistory = { appState.navigator.navigateToHistory() },
-                                    onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
-                                    onOpenSettings = { appState.navigator.navigateToSettings() },
-                                    onShowSnackbar = showSnackbar,
-                                    useExternalBottomChrome = true,
-                                    bottomBarScrollBehavior = bottomBarScrollBehavior,
-                                    postSplashEntryMode = if (isDirectLanding) {
-                                        PostSplashEntryMode.DIRECT_LANDING
-                                    } else {
-                                        PostSplashEntryMode.NONE
-                                    },
-                                    onPostSplashEntryFinished = {
-                                        if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
-                                            postSplashEntryMode = PostSplashEntryMode.NONE
-                                        }
-                                    },
-                                    chromeBridge = chromeBridge,
-                                )
-                                tabsEntry(
-                                    onOpenArchivedTabs = { appState.navigator.navigateToArchivedTabs() },
-                                    onDismiss = {
-                                        val current = appState.navigationState.currentKey
-                                        if (current == TabsNavKey || current == ArchivedTabsNavKey) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onDismissToActiveTab = {
-                                        while (appState.navigationState.currentKey == ArchivedTabsNavKey ||
-                                            appState.navigationState.currentKey == TabsNavKey
-                                        ) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onShowUndoSnackbar = { message, actionLabel ->
-                                        showSnackbar(message, actionLabel)
-                                    },
-                                    shouldSkipPopTransition = {
-                                        !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
-                                    },
-                                )
-                                historyEntries(
-                                    onNavigateBack = {
-                                        if (appState.navigationState.currentKey == HistoryNavKey ||
-                                            appState.navigationState.currentKey == BookmarksNavKey
-                                        ) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onOpenUrl = {
-                                        if (appState.navigationState.currentKey != BrowserNavKey) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onShowSnackbar = showSnackbar,
-                                )
-                                downloadsEntry(
-                                    onNavigateBack = {
-                                        if (appState.navigationState.currentKey == DownloadsNavKey) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onShowSnackbar = showSnackbar,
-                                )
-                                settingsEntries(
-                                    onNavigateTo = appState.navigator::navigate,
-                                    onNavigateBack = {
-                                        if (appState.navigationState.currentKey != BrowserNavKey) {
-                                            appState.navigator.goBack()
-                                        }
-                                    },
-                                    onOpenUrlInNewTab = { url ->
-                                        chromeBridge.dismissSearchSheet()
-                                        onOpenUrlInNewTab(url)
-                                        appState.navigator.navigateToBrowser()
-                                    },
-                                    aboutLibrariesResId = com.common.oops.R.raw.aboutlibraries,
-                                    onShowSnackbar = showSnackbar,
-                                )
-                            }
-                        }
-
-                        val keyedEntries = appState.navigationState.toKeyedEntries(entryProvider)
-                        val baseEntries = remember(keyedEntries) {
-                            keyedEntries
-                                .filterNot { (key, _) ->
-                                    key is SettingsDestinationNavKey
-                                }
-                                .map { it.second }
-                                .toMutableStateList()
-                        }
-                        val settingsEntries = remember(keyedEntries) {
-                            keyedEntries
-                                .filter { (key, _) ->
-                                    key is SettingsDestinationNavKey
-                                }
-                                .map { it.second }
-                                .toMutableStateList()
-                        }
-                        val isSettingsOpen = settingsEntries.isNotEmpty()
-                        var exitSettingsEntries by remember {
-                            mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
-                        }
-                        SideEffect {
-                            if (isSettingsOpen) {
-                                exitSettingsEntries = settingsEntries.toList()
-                            }
-                        }
-                        val displayedSettingsEntries = if (isSettingsOpen) {
-                            settingsEntries
-                        } else {
-                            exitSettingsEntries
-                        }
-
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            NavDisplay(
-                                entries = baseEntries,
-                                onBack = {
-                                    if (!isSettingsOpen && appState.navigationState.currentKey != BrowserNavKey) {
-                                        appState.navigator.goBack()
-                                    }
-                                },
-                            )
-                        }
-
-                        BrowserChromeOverlay(
-                            chromeBridge = chromeBridge,
-                            postSplashEntryMode = postSplashEntryMode,
-                            isBrowserRoute = isBrowserRoute,
-                            isTabSwitcherOpen = isTabSwitcherRoute,
-                            scrollBehavior = bottomBarScrollBehavior,
-                            onOpenTabs = { appState.navigator.navigateToTabs() },
-                            onOpenSettings = { appState.navigator.navigateToSettings() },
-                            onDismissTabSwitcherIfOpen = {
-                                if (appState.navigationState.currentKey == TabsNavKey) {
-                                    appState.navigator.goBack()
-                                }
-                            },
-                            onOpenHistory = { appState.navigator.navigateToHistory() },
-                            onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
-                            onOpenDownloads = { appState.navigator.navigateToDownloads() },
-                            onOpenUrlInNewTab = { url ->
-                                chromeBridge.dismissSearchSheet()
-                                onOpenUrlInNewTab(url)
-                                appState.navigator.navigateToBrowser()
-                            },
-                            onShowSnackbar = { message -> showSnackbar(message, null) },
-                        )
-
-                        AnimatedVisibility(
-                            visible = isSettingsOpen && displayedSettingsEntries.isNotEmpty(),
-                            enter = fadeIn(
-                                animationSpec = tween(
-                                    durationMillis = 155,
-                                    easing = BrowserStandardEasing,
-                                ),
-                            ) + slideInVertically(
-                                animationSpec = tween(
-                                    durationMillis = 170,
-                                    easing = BrowserStandardEasing,
-                                ),
-                            ) { fullHeight -> fullHeight / 14 },
-                            exit = fadeOut(
-                                animationSpec = tween(
-                                    durationMillis = 140,
-                                    easing = BrowserExitEasing,
-                                ),
-                            ) + slideOutVertically(
-                                animationSpec = tween(
-                                    durationMillis = 150,
-                                    easing = BrowserExitEasing,
-                                ),
-                            ) { fullHeight -> fullHeight / 14 },
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (displayedSettingsEntries.isNotEmpty()) {
-                                BackHandler(enabled = isSettingsOpen && settingsEntries.size == 1) {
-                                    appState.navigator.goBack()
-                                }
-                                OopsBackground(modifier = Modifier.fillMaxSize()) {
-                                    NavDisplay(
-                                        entries = displayedSettingsEntries,
-                                        onBack = {
+                        if (!isOnboardingVisible) {
+                            val isDirectLanding = postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING
+                            val entryProvider = remember(
+                                appState,
+                                showSnackbar,
+                                bottomBarScrollBehavior,
+                                isDirectLanding,
+                                chromeBridge,
+                            ) {
+                                entryProvider<NavKey> {
+                                    browserEntry(
+                                        onOpenTabs = { appState.navigator.navigateToTabs() },
+                                        onOpenHistory = { appState.navigator.navigateToHistory() },
+                                        onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
+                                        onOpenSettings = { appState.navigator.navigateToSettings() },
+                                        onShowSnackbar = showSnackbar,
+                                        useExternalBottomChrome = true,
+                                        bottomBarScrollBehavior = bottomBarScrollBehavior,
+                                        postSplashEntryMode = if (isDirectLanding) {
+                                            PostSplashEntryMode.DIRECT_LANDING
+                                        } else {
+                                            PostSplashEntryMode.NONE
+                                        },
+                                        onPostSplashEntryFinished = {
+                                            if (postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING) {
+                                                postSplashEntryMode = PostSplashEntryMode.NONE
+                                            }
+                                        },
+                                        chromeBridge = chromeBridge,
+                                    )
+                                    tabsEntry(
+                                        onOpenArchivedTabs = { appState.navigator.navigateToArchivedTabs() },
+                                        onDismiss = {
+                                            val current = appState.navigationState.currentKey
+                                            if (current == TabsNavKey || current == ArchivedTabsNavKey) {
+                                                appState.navigator.goBack()
+                                            }
+                                        },
+                                        onDismissToActiveTab = {
+                                            while (appState.navigationState.currentKey == ArchivedTabsNavKey ||
+                                                appState.navigationState.currentKey == TabsNavKey
+                                            ) {
+                                                appState.navigator.goBack()
+                                            }
+                                        },
+                                        onShowUndoSnackbar = { message, actionLabel ->
+                                            showSnackbar(message, actionLabel)
+                                        },
+                                        shouldSkipPopTransition = {
+                                            !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
+                                        },
+                                    )
+                                    historyEntries(
+                                        onNavigateBack = {
+                                            if (appState.navigationState.currentKey == HistoryNavKey ||
+                                                appState.navigationState.currentKey == BookmarksNavKey
+                                            ) {
+                                                appState.navigator.goBack()
+                                            }
+                                        },
+                                        onOpenUrl = {
                                             if (appState.navigationState.currentKey != BrowserNavKey) {
                                                 appState.navigator.goBack()
                                             }
                                         },
-                                        transitionSpec = {
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { it / 4 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { -it / 6 } +
-                                                    fadeOut(tween(120, easing = BrowserExitEasing))
-                                                )
+                                        onShowSnackbar = showSnackbar,
+                                    )
+                                    downloadsEntry(
+                                        onNavigateBack = {
+                                            if (appState.navigationState.currentKey == DownloadsNavKey) {
+                                                appState.navigator.goBack()
+                                            }
                                         },
-                                        popTransitionSpec = {
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { -it / 6 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { it / 4 } +
-                                                    fadeOut(tween(140, easing = BrowserExitEasing))
-                                                )
+                                        onShowSnackbar = showSnackbar,
+                                    )
+                                    settingsEntries(
+                                        onNavigateTo = appState.navigator::navigate,
+                                        onNavigateBack = {
+                                            if (appState.navigationState.currentKey != BrowserNavKey) {
+                                                appState.navigator.goBack()
+                                            }
                                         },
-                                        predictivePopTransitionSpec = { _ ->
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { -it / 6 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { it / 4 } +
-                                                    fadeOut(tween(140, easing = BrowserExitEasing))
-                                                )
+                                        onOpenUrlInNewTab = { url ->
+                                            chromeBridge.dismissSearchSheet()
+                                            onOpenUrlInNewTab(url)
+                                            appState.navigator.navigateToBrowser()
+                                        },
+                                        aboutLibrariesResId = com.common.oops.R.raw.aboutlibraries,
+                                        onShowSnackbar = showSnackbar,
+                                    )
+                                    onboardingEntry(
+                                        onOnboardingCompleted = {
+                                            if (appState.navigationState.currentKey == OnboardingNavKey) {
+                                                appState.navigator.goBack()
+                                            }
                                         },
                                     )
+                                }
+                            }
+
+                            val keyedEntries = appState.navigationState.toKeyedEntries(entryProvider)
+                            val baseEntries = remember(keyedEntries) {
+                                keyedEntries
+                                    .filterNot { (key, _) ->
+                                        key is SettingsDestinationNavKey
+                                    }
+                                    .map { it.second }
+                                    .toMutableStateList()
+                            }
+                            val settingsEntries = remember(keyedEntries) {
+                                keyedEntries
+                                    .filter { (key, _) ->
+                                        key is SettingsDestinationNavKey
+                                    }
+                                    .map { it.second }
+                                    .toMutableStateList()
+                            }
+                            val isSettingsOpen = settingsEntries.isNotEmpty()
+                            var exitSettingsEntries by remember {
+                                mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
+                            }
+                            SideEffect {
+                                if (isSettingsOpen) {
+                                    exitSettingsEntries = settingsEntries.toList()
+                                }
+                            }
+                            val displayedSettingsEntries = if (isSettingsOpen) {
+                                settingsEntries
+                            } else {
+                                exitSettingsEntries
+                            }
+
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                NavDisplay(
+                                    entries = baseEntries,
+                                    onBack = {
+                                        if (!isSettingsOpen && appState.navigationState.currentKey != BrowserNavKey) {
+                                            appState.navigator.goBack()
+                                        }
+                                    },
+                                )
+                            }
+
+                            BrowserChromeOverlay(
+                                chromeBridge = chromeBridge,
+                                postSplashEntryMode = postSplashEntryMode,
+                                isBrowserRoute = isBrowserRoute,
+                                isTabSwitcherOpen = isTabSwitcherRoute,
+                                scrollBehavior = bottomBarScrollBehavior,
+                                onOpenTabs = { appState.navigator.navigateToTabs() },
+                                onOpenSettings = { appState.navigator.navigateToSettings() },
+                                onDismissTabSwitcherIfOpen = {
+                                    if (appState.navigationState.currentKey == TabsNavKey) {
+                                        appState.navigator.goBack()
+                                    }
+                                },
+                                onOpenHistory = { appState.navigator.navigateToHistory() },
+                                onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
+                                onOpenDownloads = { appState.navigator.navigateToDownloads() },
+                                onOpenUrlInNewTab = { url ->
+                                    chromeBridge.dismissSearchSheet()
+                                    onOpenUrlInNewTab(url)
+                                    appState.navigator.navigateToBrowser()
+                                },
+                                onShowSnackbar = { message -> showSnackbar(message, null) },
+                            )
+
+                            AnimatedVisibility(
+                                visible = isSettingsOpen && displayedSettingsEntries.isNotEmpty(),
+                                enter = fadeIn(
+                                    animationSpec = tween(
+                                        durationMillis = 155,
+                                        easing = BrowserStandardEasing,
+                                    ),
+                                ) + slideInVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 170,
+                                        easing = BrowserStandardEasing,
+                                    ),
+                                ) { fullHeight -> fullHeight / 14 },
+                                exit = fadeOut(
+                                    animationSpec = tween(
+                                        durationMillis = 140,
+                                        easing = BrowserExitEasing,
+                                    ),
+                                ) + slideOutVertically(
+                                    animationSpec = tween(
+                                        durationMillis = 150,
+                                        easing = BrowserExitEasing,
+                                    ),
+                                ) { fullHeight -> fullHeight / 14 },
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                if (displayedSettingsEntries.isNotEmpty()) {
+                                    BackHandler(enabled = isSettingsOpen && settingsEntries.size == 1) {
+                                        appState.navigator.goBack()
+                                    }
+                                    OopsBackground(modifier = Modifier.fillMaxSize()) {
+                                        NavDisplay(
+                                            entries = displayedSettingsEntries,
+                                            onBack = {
+                                                if (appState.navigationState.currentKey != BrowserNavKey) {
+                                                    appState.navigator.goBack()
+                                                }
+                                            },
+                                            transitionSpec = {
+                                                (
+                                                    slideInHorizontally(
+                                                        tween(180, easing = BrowserStandardEasing),
+                                                    ) { it / 4 } +
+                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                    ) togetherWith (
+                                                    slideOutHorizontally(
+                                                        tween(180, easing = BrowserExitEasing),
+                                                    ) { -it / 6 } +
+                                                        fadeOut(tween(120, easing = BrowserExitEasing))
+                                                    )
+                                            },
+                                            popTransitionSpec = {
+                                                (
+                                                    slideInHorizontally(
+                                                        tween(180, easing = BrowserStandardEasing),
+                                                    ) { -it / 6 } +
+                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                    ) togetherWith (
+                                                    slideOutHorizontally(
+                                                        tween(180, easing = BrowserExitEasing),
+                                                    ) { it / 4 } +
+                                                        fadeOut(tween(140, easing = BrowserExitEasing))
+                                                    )
+                                            },
+                                            predictivePopTransitionSpec = { _ ->
+                                                (
+                                                    slideInHorizontally(
+                                                        tween(180, easing = BrowserStandardEasing),
+                                                    ) { -it / 6 } +
+                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                    ) togetherWith (
+                                                    slideOutHorizontally(
+                                                        tween(180, easing = BrowserExitEasing),
+                                                    ) { it / 4 } +
+                                                        fadeOut(tween(140, easing = BrowserExitEasing))
+                                                    )
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         AnimatedVisibility(
                             visible = isOnboardingVisible,
-                            enter = fadeIn(animationSpec = tween(durationMillis = 150, easing = BrowserStandardEasing)),
-                            exit = fadeOut(animationSpec = tween(durationMillis = 240, easing = BrowserExitEasing)),
+                            enter = EnterTransition.None,
+                            exit = fadeOut(animationSpec = tween(durationMillis = 180, easing = BrowserExitEasing)),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            OnboardingRoute(
+                            val onboardingBackStack = rememberNavBackStack(OnboardingNavKey)
+                            val onboardingEntries = rememberDecoratedNavEntries(
+                                backStack = onboardingBackStack,
+                                entryDecorators = listOf(
+                                    rememberSaveableStateHolderNavEntryDecorator(),
+                                    rememberViewModelStoreNavEntryDecorator(),
+                                ),
+                                entryProvider = entryProvider<NavKey> {
+                                    onboardingEntry()
+                                },
+                            )
+                            NavDisplay(
+                                entries = onboardingEntries,
+                                onBack = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

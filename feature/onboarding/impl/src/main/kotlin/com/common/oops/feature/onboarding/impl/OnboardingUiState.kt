@@ -35,12 +35,34 @@ enum class OnboardingStep(val index: Int) {
 /**
  * Immutable UI state for the unified 4-screen onboarding flow.
  */
-data class OnboardingUiState(
-    val currentStep: OnboardingStep = OnboardingStep.WELCOME,
-    val blockAdsEnabled: Boolean = true,
-    val isDefaultBrowser: Boolean = false,
-    val isCompleting: Boolean = false,
-) {
-    val isPrimaryCtaEnabled: Boolean
-        get() = !isCompleting
+sealed interface OnboardingUiState {
+    data object Loading : OnboardingUiState
+
+    data class Ready(
+        val currentStep: OnboardingStep = OnboardingStep.WELCOME,
+        val blockAdsEnabled: Boolean = true,
+        val isDefaultBrowser: Boolean = false,
+        val defaultBrowserPromptAttempts: Int = 0,
+        val isCompleting: Boolean = false,
+    ) : OnboardingUiState {
+        val isPrimaryCtaEnabled: Boolean
+            get() = !isCompleting
+
+        val isBackNavigationEnabled: Boolean
+            get() = currentStep.index > 0 && !isCompleting
+
+        val canUseRoleManagerPrompt: Boolean
+            get() = defaultBrowserPromptAttempts < MAX_ROLE_PROMPT_ATTEMPTS
+    }
+
+    companion object {
+        const val MAX_ROLE_PROMPT_ATTEMPTS = 2
+    }
+}
+
+/**
+ * One-shot UI effects emitted by [OnboardingViewModel] for [OnboardingRoute].
+ */
+sealed interface OnboardingEffect {
+    data class LaunchDefaultBrowserPrompt(val useRolePrompt: Boolean) : OnboardingEffect
 }

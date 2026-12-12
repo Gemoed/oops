@@ -54,6 +54,7 @@ data class UserData(
     val translationOfferPopupEnabled: Boolean = true,
     val bangsEnabled: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
+    val defaultBrowserPromptAttempts: Int = 0,
 ) {
     val isCustomAmoCollectionActive: Boolean
         get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()
