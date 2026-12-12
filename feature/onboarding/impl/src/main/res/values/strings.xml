@@ -15,55 +15,55 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_onboarding_impl_emblem_cd">Oops browser logo</string>
-    <string name="feature_onboarding_impl_lets_go">Start browsing</string>
-    <string name="feature_onboarding_impl_highlights_cta">Let\'s go</string>
-    <string name="feature_onboarding_impl_next">Continue</string>
-    <string name="feature_onboarding_impl_skip">Not now</string>
-    <string name="feature_onboarding_impl_set_default">Set default</string>
+    <string name="feature_onboarding_impl_emblem_cd">Oops logo</string>
+    <string name="feature_onboarding_impl_lets_go">Get in</string>
+    <string name="feature_onboarding_impl_highlights_cta">Show me</string>
+    <string name="feature_onboarding_impl_next">Keep going</string>
+    <string name="feature_onboarding_impl_skip">Maybe later</string>
+    <string name="feature_onboarding_impl_set_default">Make default</string>
 
     <!-- Step 1: Welcome -->
-    <string name="feature_onboarding_impl_welcome_line_one">Get there</string>
-    <string name="feature_onboarding_impl_welcome_want">faster,</string>
-    <string name="feature_onboarding_impl_welcome_emphasis">minus the</string>
-    <string name="feature_onboarding_impl_welcome_line_three">detours.</string>
+    <string name="feature_onboarding_impl_welcome_line_one">The web got</string>
+    <string name="feature_onboarding_impl_welcome_want">loud.</string>
+    <string name="feature_onboarding_impl_welcome_emphasis">So we</string>
+    <string name="feature_onboarding_impl_welcome_line_three">muted it.</string>
 
     <!-- Step 2: Highlights -->
     <string name="feature_onboarding_impl_highlights_prefix">Oops</string>
-    <string name="feature_onboarding_impl_highlights_emphasis">steps aside</string>
-    <string name="feature_onboarding_impl_highlights_suffix">so you can browse</string>
-    <string name="feature_onboarding_impl_highlight_privacy_title">Stop trackers</string>
-    <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers get cut off as you browse</string>
-    <string name="feature_onboarding_impl_highlight_bangs_title">Skip ahead with !bangs</string>
-    <string name="feature_onboarding_impl_highlight_bangs_desc">Search any site or AI with a !bang</string>
-    <string name="feature_onboarding_impl_highlight_navigate_title">Swipe to go back</string>
-    <string name="feature_onboarding_impl_highlight_navigate_desc">No hunting for a back button</string>
-    <string name="feature_onboarding_impl_highlight_archive_title">Auto-archive old tabs</string>
-    <string name="feature_onboarding_impl_highlight_archive_desc">Stale tabs get tidied away automatically</string>
-    <string name="feature_onboarding_impl_highlight_extensions_title">Bring your own extensions</string>
-    <string name="feature_onboarding_impl_highlight_extensions_desc">Change how sites look and behave</string>
+    <string name="feature_onboarding_impl_highlights_emphasis">minds</string>
+    <string name="feature_onboarding_impl_highlights_suffix">its own business.</string>
+    <string name="feature_onboarding_impl_highlight_privacy_title">Shake the trackers</string>
+    <string name="feature_onboarding_impl_highlight_privacy_desc">Known trackers get blocked on sight</string>
+    <string name="feature_onboarding_impl_highlight_bangs_title">!bangs for the impatient</string>
+    <string name="feature_onboarding_impl_highlight_bangs_desc">Add a !bang to search a site or AI directly</string>
+    <string name="feature_onboarding_impl_highlight_navigate_title">Navigate at thumb speed</string>
+    <string name="feature_onboarding_impl_highlight_navigate_desc">Swipe anywhere. No corner to aim for</string>
+    <string name="feature_onboarding_impl_highlight_archive_title">Tab hoarding, handled</string>
+    <string name="feature_onboarding_impl_highlight_archive_desc">Forgotten tabs get archived. You were never coming back</string>
+    <string name="feature_onboarding_impl_highlight_extensions_title">Make sites behave</string>
+    <string name="feature_onboarding_impl_highlight_extensions_desc">Extensions change how sites look and work</string>
 
     <!-- Step 3: !Bangs Showcase -->
-    <string name="feature_onboarding_impl_bangs_prefix">Jump to</string>
-    <string name="feature_onboarding_impl_bangs_emphasis">any site</string>
-    <string name="feature_onboarding_impl_bangs_suffix">via !bangs</string>
-    <string name="feature_onboarding_impl_bangs_try_it">Try a bang</string>
-    <string name="feature_onboarding_impl_bangs_try_another">Another bang</string>
-    <string name="feature_onboarding_impl_bangs_search_placeholder">Search or type an address</string>
-    <string name="feature_onboarding_impl_bangs_checked_cd">Bang already tried</string>
-    <string name="feature_onboarding_impl_bangs_direct_jump">Goes straight to the site • !%1$s</string>
-    <string name="feature_onboarding_impl_bangs_action_search">Search in %1$s</string>
-    <string name="feature_onboarding_impl_bangs_action_ask">Ask in %1$s</string>
+    <string name="feature_onboarding_impl_bangs_prefix">Skip the</string>
+    <string name="feature_onboarding_impl_bangs_emphasis">homepage</string>
+    <string name="feature_onboarding_impl_bangs_suffix">with !bangs</string>
+    <string name="feature_onboarding_impl_bangs_try_it">Try one</string>
+    <string name="feature_onboarding_impl_bangs_try_another">Try a different one</string>
+    <string name="feature_onboarding_impl_bangs_search_placeholder">Type a search or a web address</string>
+    <string name="feature_onboarding_impl_bangs_checked_cd">You tried this bang</string>
+    <string name="feature_onboarding_impl_bangs_direct_jump">Opens the site directly • !%1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_search">Look it up on %1$s</string>
+    <string name="feature_onboarding_impl_bangs_action_ask">Run it by %1$s</string>
 
     <!-- Step 4: Block Ads -->
-    <string name="feature_onboarding_impl_block_ads_prefix">Turn down</string>
-    <string name="feature_onboarding_impl_block_ads_emphasis">the noise</string>
-    <string name="feature_onboarding_impl_block_ads_suffix">on the web</string>
-    <string name="feature_onboarding_impl_block_ads_switch_label">Ad blocking</string>
-    <string name="feature_onboarding_impl_article_preview_noisy_cd">Preview of an article crowded with ads and a cookie banner</string>
-    <string name="feature_onboarding_impl_article_preview_clean_cd">The same article without the ads or the cookie banner</string>
+    <string name="feature_onboarding_impl_block_ads_prefix">Ads and trackers,</string>
+    <string name="feature_onboarding_impl_block_ads_emphasis">shown</string>
+    <string name="feature_onboarding_impl_block_ads_suffix">the door.</string>
+    <string name="feature_onboarding_impl_block_ads_switch_label">Block ads and trackers</string>
+    <string name="feature_onboarding_impl_article_preview_noisy_cd">Sample article buried under ads and a cookie banner</string>
+    <string name="feature_onboarding_impl_article_preview_clean_cd">The same article, with the ads and cookie banner gone</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Let Strict mode\nstarve the grift.</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Links from texts, memes, and questionable group chats open in Oops—trackers blocked, cookie pop-ups crushed.</string>
+    <string name="feature_onboarding_impl_set_default_title">Group chat links,\nminus the ads.</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Every link from texts and other apps opens in Oops, ad blocking included, even the ones your uncle sends.</string>
 </resources>

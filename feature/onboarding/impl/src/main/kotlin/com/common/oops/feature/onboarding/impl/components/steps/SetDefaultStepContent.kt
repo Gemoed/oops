@@ -85,11 +85,6 @@ internal fun SetDefaultStepContent(
                 .size(OnboardingTokens.SetDefaultAppIconSize)
                 .graphicsLayer {
                     rotationZ = OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES
-                    shadowElevation = OnboardingTokens.SetDefaultAppIconShadowElevation.toPx()
-                    shape = OnboardingTokens.SetDefaultAppIconShape
-                    clip = true
-                    ambientShadowColor = OnboardingTokens.SetDefaultAppIconShadowTint
-                    spotShadowColor = OnboardingTokens.SetDefaultAppIconShadowTint
                 }
                 .semantics { contentDescription = emblemDesc },
             contentAlignment = Alignment.Center,
@@ -98,7 +93,7 @@ internal fun SetDefaultStepContent(
                 Image(
                     painter = appIconPainter,
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
