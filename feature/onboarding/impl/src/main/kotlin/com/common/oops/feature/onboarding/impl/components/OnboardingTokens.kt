@@ -16,7 +16,7 @@
 package com.common.oops.feature.onboarding.impl.components
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.ShapeDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -82,19 +82,20 @@ internal object OnboardingTokens {
 
     // Step 1: Welcome
     val WelcomeEmblemTopOffset = 48.dp
-    val WelcomeEmblemCanvasSize = 160.dp
-    val WelcomeEmblemLayoutWidth = 96.dp
-    val WelcomeEmblemLayoutHeight = 56.dp
-    val WelcomeButtonBottomPadding = 32.dp
+    val WelcomeEmblemSize = 88.dp
+    val WelcomeButtonBottomPadding = 36.dp
     val WelcomeCompactSpacing = 24.dp
+    val WelcomeButtonContainer = PastelSurfaceBase
+    val WelcomeButtonBorder = lerp(PastelSurfaceBase, PastelSkyBlue, 0.45f)
 
     // Step 2: Highlights
     val HighlightsHeadlineGap = 36.dp
     val HighlightsCompactSpacing = 28.dp
-    val HighlightCardContainer = lerp(PastelSurfaceBase, PastelBlushPink, 0.16f)
+    val HighlightCardContainer = BottomBarContainerColors.first()
     val HighlightCardBorder = lerp(PastelSurfaceBase, PastelLavender, 0.34f)
-    val HighlightCardContentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-    val HighlightCardOuterCorner = CornerSize(24.dp)
+    val HighlightCardContentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)
+    val HighlightCardOuterCorner = ShapeDefaults.ExtraLarge.topStart
+    val HighlightCardInnerCorner = ShapeDefaults.Small.topStart
     val HighlightBadgeSize = 40.dp
     val HighlightBadgeIconSize = 20.dp
     val BadgePrivacyRose = Color(0xFFC8376B)

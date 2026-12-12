@@ -76,13 +76,13 @@ private data class HighlightFeatureRow(
 
 private val HighlightRows = listOf(
     HighlightFeatureRow(
-        icon = OopsIcons.ShieldCheckFilled,
+        icon = OopsIcons.Hand4Finger,
         titleRes = R.string.feature_onboarding_impl_highlight_privacy_title,
         descRes = R.string.feature_onboarding_impl_highlight_privacy_desc,
         badgeContainerColor = OnboardingTokens.BadgePrivacyRose,
     ),
     HighlightFeatureRow(
-        icon = OopsIcons.BroomSparkleFilled,
+        icon = OopsIcons.BroomSparkle,
         titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
         descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
         badgeContainerColor = OnboardingTokens.BadgeExtensionsPlum,
@@ -94,7 +94,7 @@ private val HighlightRows = listOf(
         badgeContainerColor = OnboardingTokens.BadgeBangsCobalt,
     ),
     HighlightFeatureRow(
-        icon = OopsIcons.CompassRoundFilled,
+        icon = OopsIcons.Pinch,
         titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
         descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
         badgeContainerColor = OnboardingTokens.BadgeNavigateCerulean,
@@ -109,27 +109,33 @@ private fun highlightSegmentedShapes(
 ): ListItemShapes {
     val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return baseShapes
+    val outerCorner = OnboardingTokens.HighlightCardOuterCorner
+    val innerCorner = OnboardingTokens.HighlightCardInnerCorner
     val resolvedShape = when {
-        count <= 1 -> baseCornerShape.copy(all = OnboardingTokens.HighlightCardOuterCorner)
+        count <= 1 -> baseCornerShape.copy(all = outerCorner)
 
         index == 0 -> baseCornerShape.copy(
-            topStart = OnboardingTokens.HighlightCardOuterCorner,
-            topEnd = OnboardingTokens.HighlightCardOuterCorner,
+            topStart = outerCorner,
+            topEnd = outerCorner,
+            bottomStart = innerCorner,
+            bottomEnd = innerCorner,
         )
 
         index == count - 1 -> baseCornerShape.copy(
-            bottomStart = OnboardingTokens.HighlightCardOuterCorner,
-            bottomEnd = OnboardingTokens.HighlightCardOuterCorner,
+            topStart = innerCorner,
+            topEnd = innerCorner,
+            bottomStart = outerCorner,
+            bottomEnd = outerCorner,
         )
 
-        else -> baseCornerShape
+        else -> baseCornerShape.copy(all = innerCorner)
     }
     return baseShapes.copy(shape = resolvedShape)
 }
 
 /**
  * Step 2 (`HIGHLIGHTS`): Centered `"Built to get out of your way"` headline with italic emphasis
- * and blush-tinted [SegmentedListItem] card stack over the pastel backdrop.
+ * and pearl-lavender-tinted [SegmentedListItem] card stack matching Step 2's bottom bar container.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

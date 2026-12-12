@@ -162,6 +162,9 @@ object OopsIcons {
     val GlobeFilled = R.drawable.core_designsystem_ic_globe_filled
 
     @DrawableRes
+    val Hand4Finger = R.drawable.core_designsystem_ic_hand_4_finger
+
+    @DrawableRes
     val HandshakeFilled = R.drawable.core_designsystem_ic_handshake_filled
 
     @DrawableRes
@@ -250,6 +253,9 @@ object OopsIcons {
 
     @DrawableRes
     val Pin = R.drawable.core_designsystem_ic_pin
+
+    @DrawableRes
+    val Pinch = R.drawable.core_designsystem_ic_pinch
 
     @DrawableRes
     val PinFilled = R.drawable.core_designsystem_ic_pin_filled
