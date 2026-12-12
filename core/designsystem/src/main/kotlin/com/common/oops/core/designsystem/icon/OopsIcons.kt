@@ -183,6 +183,9 @@ object OopsIcons {
     val InputFormFilled = R.drawable.core_designsystem_ic_input_form_filled
 
     @DrawableRes
+    val LauncherBackground = R.drawable.ic_launcher_background
+
+    @DrawableRes
     val LauncherForeground = R.drawable.ic_launcher_foreground
 
     @DrawableRes

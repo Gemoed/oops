@@ -16,6 +16,7 @@
 package com.common.oops.feature.onboarding.impl
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.oops.feature.onboarding.impl.components.OnboardingBottomBar
@@ -66,7 +68,10 @@ internal fun OnboardingScreen(
         val targetPage = uiState.currentStep.index
         if (pagerState.currentPage != targetPage) {
             if (animationsEnabled) {
-                pagerState.animateScrollToPage(targetPage)
+                pagerState.animateScrollToPage(
+                    page = targetPage,
+                    animationSpec = tween(durationMillis = 320, easing = BrowserStandardEasing),
+                )
             } else {
                 pagerState.scrollToPage(targetPage)
             }

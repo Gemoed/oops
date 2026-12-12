@@ -134,8 +134,7 @@ internal fun OnboardingBottomBar(
 
     val ctaText = stringResource(
         when (currentStep) {
-            OnboardingStep.WELCOME -> R.string.feature_onboarding_impl_lets_go
-            OnboardingStep.HIGHLIGHTS -> R.string.feature_onboarding_impl_highlights_cta
+            OnboardingStep.WELCOME, OnboardingStep.HIGHLIGHTS -> R.string.feature_onboarding_impl_highlights_cta
             OnboardingStep.BLOCK_ADS -> R.string.feature_onboarding_impl_next
             OnboardingStep.SET_DEFAULT -> R.string.feature_onboarding_impl_set_default
         },
