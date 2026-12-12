@@ -22,6 +22,11 @@ import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,8 +49,12 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
+import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.sin
 import android.graphics.Color as AndroidColor
 
 private const val ONBOARDING_GRAIN_AGSL = """
@@ -342,7 +351,9 @@ private fun tileHash(x: Int, y: Int): Float {
     return (h ushr 8).toFloat() / 16777216f
 }
 
-private val WelcomeSweepEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val WelcomeSweepEasing = CubicBezierEasing(0.20f, 0.82f, 0.26f, 1.0f)
+private val SplashHarmonizedSky = Color(0xFF87C4FF)
+private val SplashHarmonizedBottom = lerp(OnboardingTokens.PastelSkyBlue, OnboardingTokens.PastelBlushPink, 0.22f)
 
 /**
  * Full-bleed onboarding backdrop interpolating Figma pastel gradients with radial color blooms
@@ -365,18 +376,35 @@ internal fun OnboardingBackdrop(
     }
 
     val shouldAnimateIntro = animationsEnabled && !isInspectionMode
-    val step1IntroProgress = remember(shouldAnimateIntro) {
+    val step1IntroProgress = remember {
         Animatable(if (shouldAnimateIntro) 0f else 1f)
     }
     LaunchedEffect(shouldAnimateIntro) {
         if (shouldAnimateIntro) {
+            delay(50L)
             step1IntroProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 950, easing = WelcomeSweepEasing),
+                animationSpec = tween(durationMillis = 1320, easing = WelcomeSweepEasing),
             )
         } else {
             step1IntroProgress.snapTo(1f)
         }
+    }
+
+    val ambientDriftPhase: () -> Float = if (shouldAnimateIntro) {
+        val infiniteTransition = rememberInfiniteTransition(label = "welcome_backdrop_drift")
+        val phaseState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "welcome_backdrop_phase",
+        )
+        remember(phaseState) { { phaseState.value } }
+    } else {
+        { 0f }
     }
 
     Box(
@@ -389,14 +417,22 @@ internal fun OnboardingBackdrop(
                 val nextIndex = (baseIndex + 1).coerceAtMost(StepPalettes.lastIndex)
                 val fraction = clamped - baseIndex
                 val intro = step1IntroProgress.value
+                val step1Weight = (1f - clamped).coerceIn(0f, 1f)
+                val driftPhase = if (step1Weight > 0.005f) ambientDriftPhase() else 0f
 
                 val from = StepPalettes[baseIndex]
                 val to = StepPalettes[nextIndex]
-                val stop0Color = lerp(from.stop0, to.stop0, fraction)
-                val stop1Color = lerp(from.stop1, to.stop1, fraction)
-                val stop2Color = lerp(from.stop2, to.stop2, fraction)
-                val stop3Color = lerp(from.stop3, to.stop3, fraction)
-                val stop4Color = lerp(from.stop4, to.stop4, fraction)
+                val rawStop0 = lerp(from.stop0, to.stop0, fraction)
+                val rawStop1 = lerp(from.stop1, to.stop1, fraction)
+                val rawStop2 = lerp(from.stop2, to.stop2, fraction)
+                val rawStop3 = lerp(from.stop3, to.stop3, fraction)
+                val rawStop4 = lerp(from.stop4, to.stop4, fraction)
+                val splashBlend = (1f - intro) * step1Weight
+                val stop0Color = lerp(rawStop0, SplashHarmonizedSky, splashBlend)
+                val stop1Color = lerp(rawStop1, SplashHarmonizedSky, splashBlend * 0.92f)
+                val stop2Color = lerp(rawStop2, OnboardingTokens.PastelSkyBlue, splashBlend * 0.85f)
+                val stop3Color = lerp(rawStop3, OnboardingTokens.PastelIceBlue, splashBlend * 0.72f)
+                val stop4Color = lerp(rawStop4, SplashHarmonizedBottom, splashBlend * 0.80f)
                 val stop2Pos = from.stop2Pos + (to.stop2Pos - from.stop2Pos) * fraction
                 val transformA =
                     from.gradientTransformA + (to.gradientTransformA - from.gradientTransformA) * fraction
@@ -407,11 +443,13 @@ internal fun OnboardingBackdrop(
                 val bottomScrimColor = lerp(from.bottomScrimColor, to.bottomScrimColor, fraction)
                 val bottomScrimAlpha =
                     (from.bottomScrimAlpha + (to.bottomScrimAlpha - from.bottomScrimAlpha) * fraction) *
-                        (if (baseIndex == 0) 0.55f + 0.45f * intro else 1f)
+                        (if (baseIndex == 0) 0.25f + 0.75f * intro else 1f)
                 val bottomScrimTop =
                     from.bottomScrimTopFraction + (to.bottomScrimTopFraction - from.bottomScrimTopFraction) * fraction
                 val frostAlpha = from.frostAlpha + (to.frostAlpha - from.frostAlpha) * fraction
-                val grainStrength = from.grainStrength + (to.grainStrength - from.grainStrength) * fraction
+                val grainStrength =
+                    (from.grainStrength + (to.grainStrength - from.grainStrength) * fraction) *
+                        (1f - 0.55f * splashBlend)
 
                 if (stop0Color == stop2Color && stop2Color == stop4Color) {
                     drawRect(color = stop0Color)
@@ -451,10 +489,24 @@ internal fun OnboardingBackdrop(
                 }
 
                 val fromGlowWeight = if (baseIndex == nextIndex) 1f else 1f - fraction
-                val fromIntroScale = if (baseIndex == 0) 0.55f + 0.45f * intro else 1f
                 if (fromGlowWeight > 0.005f) {
-                    from.radialGlows.forEach { spec ->
-                        drawRadialGlow(spec = spec, weight = fromGlowWeight * fromIntroScale)
+                    from.radialGlows.forEachIndexed { index, spec ->
+                        if (baseIndex == 0) {
+                            val driftX = 0.024f * cos(driftPhase + index * 1.3f) * intro * step1Weight
+                            val driftY = 0.024f * sin(driftPhase + index * 1.1f) * intro * step1Weight
+                            val isRightPinkSweep = index == 1 || index == 4
+                            val sweepOffsetX = if (isRightPinkSweep) 0.10f * (1f - intro) else 0f
+                            val sweepOffsetY = if (isRightPinkSweep) 0.24f * (1f - intro) else 0.06f * (1f - intro)
+                            val introAlphaScale = if (isRightPinkSweep) 0.24f + 0.76f * intro else 0.16f + 0.84f * intro
+                            drawRadialGlow(
+                                spec = spec,
+                                weight = fromGlowWeight * introAlphaScale,
+                                offsetX = driftX + sweepOffsetX,
+                                offsetY = driftY + sweepOffsetY,
+                            )
+                        } else {
+                            drawRadialGlow(spec = spec, weight = fromGlowWeight)
+                        }
                     }
                 }
                 if (baseIndex != nextIndex && fraction > 0.005f) {
@@ -501,12 +553,14 @@ internal fun OnboardingBackdrop(
 private fun DrawScope.drawRadialGlow(
     spec: RadialGlowSpec,
     weight: Float,
+    offsetX: Float = 0f,
+    offsetY: Float = 0f,
 ) {
     val peakAlpha = spec.peakAlpha * weight
     if (peakAlpha <= 0.005f) return
     val center = Offset(
-        x = size.width * spec.centerXFraction,
-        y = size.height * spec.centerYFraction,
+        x = size.width * (spec.centerXFraction + offsetX),
+        y = size.height * (spec.centerYFraction + offsetY),
     )
     val radius = size.minDimension * spec.radiusMinDimFraction
     if (radius <= 0f) return
