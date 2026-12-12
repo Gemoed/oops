@@ -22,30 +22,44 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val PhoneFrameOuterShape = RoundedCornerShape(
+    topStart = OnboardingTokens.PhoneFrameOuterCorner,
+    topEnd = OnboardingTokens.PhoneFrameOuterCorner,
+)
+private val PhoneFrameInnerShape = RoundedCornerShape(
+    topStart = OnboardingTokens.PhoneFrameInnerCorner,
+    topEnd = OnboardingTokens.PhoneFrameInnerCorner,
+)
+private val PhoneFrameSoftShadowColor = OnboardingTokens.InkCardPrimary.copy(alpha = 0.08f)
+private val SignalHeightsDp = listOf(4.dp, 6.dp, 8.dp, 10.dp)
+
 /**
- * Reusable miniature phone bezel matching Figma Pages 4 & 5 so Steps 3 and 4 showcase live,
- * interactive previews of Oops inside a sleek device frame extending behind the bottom bar.
- * Includes side hardware buttons (volume on the left, power on the right).
+ * Reusable miniature phone bezel showcasing live interactive previews of Oops inside a sleek
+ * device frame extending behind the bottom bar, with side hardware buttons and status bar glyphs
+ * rendered in [Modifier.drawWithCache].
  */
 @Composable
 internal fun OnboardingPhoneFrame(
@@ -54,54 +68,71 @@ internal fun OnboardingPhoneFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val outerShape = RoundedCornerShape(
-        topStart = OnboardingTokens.PhoneFrameOuterCorner,
-        topEnd = OnboardingTokens.PhoneFrameOuterCorner,
-    )
-    val innerShape = RoundedCornerShape(
-        topStart = OnboardingTokens.PhoneFrameInnerCorner,
-        topEnd = OnboardingTokens.PhoneFrameInnerCorner,
-    )
     val hardwareButtonColor = OnboardingTokens.PhoneFrameHardwareButtonColor
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        // Left-side volume buttons (~35% height)
-        Column(
-            modifier = Modifier
-                .align(BiasAlignment(horizontalBias = -1f, verticalBias = -0.32f)),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
-                    .background(hardwareButtonColor),
-            )
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 36.dp)
-                    .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
-                    .background(hardwareButtonColor),
-            )
-        }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .drawWithCache {
+                val btnWidthPx = 3.dp.toPx()
+                val btnRadius = CornerRadius(btnWidthPx, btnWidthPx)
+                val volHeightPx = 36.dp.toPx()
+                val volGapPx = 12.dp.toPx()
+                val powerHeightPx = 46.dp.toPx()
+                val volStartY = (size.height - (volHeightPx * 2 + volGapPx)) * 0.34f
+                val powerStartY = (size.height - powerHeightPx) * 0.36f
+                val rightX = (size.width - btnWidthPx).coerceAtLeast(0f)
 
-        // Right-side power button (~35% height)
-        Box(
-            modifier = Modifier
-                .align(BiasAlignment(horizontalBias = 1f, verticalBias = -0.28f))
-                .size(width = 3.dp, height = 46.dp)
-                .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                .background(hardwareButtonColor),
-        )
+                val haloRadiusPx = OnboardingTokens.PhoneFrameOuterCorner.toPx() + 1.5.dp.toPx()
+                val haloCorner = CornerRadius(haloRadiusPx, haloRadiusPx)
+                val haloStroke = Stroke(width = 3.dp.toPx())
+                val haloLeft = btnWidthPx - 0.5.dp.toPx()
+                val haloWidth = (size.width - haloLeft * 2f).coerceAtLeast(0f)
 
+                onDrawBehind {
+                    // Left-side volume buttons
+                    drawRoundRect(
+                        color = hardwareButtonColor,
+                        topLeft = Offset(0f, volStartY),
+                        size = Size(btnWidthPx, volHeightPx),
+                        cornerRadius = btnRadius,
+                    )
+                    drawRoundRect(
+                        color = hardwareButtonColor,
+                        topLeft = Offset(0f, volStartY + volHeightPx + volGapPx),
+                        size = Size(btnWidthPx, volHeightPx),
+                        cornerRadius = btnRadius,
+                    )
+                    // Right-side power button
+                    drawRoundRect(
+                        color = hardwareButtonColor,
+                        topLeft = Offset(rightX, powerStartY),
+                        size = Size(btnWidthPx, powerHeightPx),
+                        cornerRadius = btnRadius,
+                    )
+                    // Soft halo replacing expensive 16dp non-flat hardware shadows during slides
+                    drawRoundRect(
+                        color = PhoneFrameSoftShadowColor,
+                        topLeft = Offset(haloLeft, 1.dp.value),
+                        size = Size(haloWidth, size.height),
+                        cornerRadius = haloCorner,
+                        style = haloStroke,
+                    )
+                }
+            },
+    ) {
         Surface(
-            shape = outerShape,
+            shape = PhoneFrameOuterShape,
             color = Color.White,
-            shadowElevation = 16.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 3.dp)
-                .border(width = 1.dp, color = OnboardingTokens.PhoneFrameBezelBorderColor, shape = outerShape),
+                .border(
+                    width = 1.dp,
+                    color = OnboardingTokens.PhoneFrameBezelBorderColor,
+                    shape = PhoneFrameOuterShape,
+                ),
         ) {
             if (statusBarBackgroundColor == Color.Transparent) {
                 Box(
@@ -111,7 +142,7 @@ internal fun OnboardingPhoneFrame(
                             end = OnboardingTokens.PhoneFrameBezelPadding,
                             top = OnboardingTokens.PhoneFrameBezelPadding,
                         )
-                        .clip(innerShape),
+                        .clip(PhoneFrameInnerShape),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -131,7 +162,7 @@ internal fun OnboardingPhoneFrame(
                             end = OnboardingTokens.PhoneFrameBezelPadding,
                             top = OnboardingTokens.PhoneFrameBezelPadding,
                         )
-                        .clip(innerShape)
+                        .clip(PhoneFrameInnerShape)
                         .background(statusBarBackgroundColor),
                 ) {
                     MiniDeviceStatusBar(
@@ -173,37 +204,57 @@ private fun MiniDeviceStatusBar(
             ),
             color = fg,
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                listOf(4.dp, 6.dp, 8.dp, 10.dp).forEach { barHeight ->
-                    Box(
-                        modifier = Modifier
-                            .width(2.dp)
-                            .height(barHeight)
-                            .clip(RoundedCornerShape(1.dp))
-                            .background(fg),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .size(width = 16.dp, height = 9.dp)
-                    .border(1.dp, fg.copy(alpha = 0.8f), RoundedCornerShape(2.5.dp))
-                    .padding(1.5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(fg),
-                )
-            }
-        }
+        // Signal bars (4) + gap (4dp) + battery (16x9dp) drawn in a single cached draw pass
+        Spacer(
+            modifier = Modifier
+                .size(width = 32.5.dp, height = 10.dp)
+                .drawWithCache {
+                    val barW = 2.dp.toPx()
+                    val barGap = 1.5.dp.toPx()
+                    val barRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+                    val barHeights = FloatArray(SignalHeightsDp.size) { index ->
+                        SignalHeightsDp[index].toPx()
+                    }
+                    val signalEndX = SignalHeightsDp.size * barW + (SignalHeightsDp.size - 1) * barGap
+                    val batteryLeft = signalEndX + 4.dp.toPx()
+                    val batteryW = 16.dp.toPx()
+                    val batteryH = 9.dp.toPx()
+                    val batteryTop = (size.height - batteryH) * 0.5f
+                    val batteryStroke = Stroke(width = 1.dp.toPx())
+                    val batteryOuterRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                    val batteryInset = 1.5.dp.toPx()
+                    val batteryOutlineColor = fg.copy(alpha = 0.8f)
+
+                    onDrawBehind {
+                        var x = 0f
+                        for (i in barHeights.indices) {
+                            val h = barHeights[i]
+                            drawRoundRect(
+                                color = fg,
+                                topLeft = Offset(x, size.height - h),
+                                size = Size(barW, h),
+                                cornerRadius = barRadius,
+                            )
+                            x += barW + barGap
+                        }
+                        drawRoundRect(
+                            color = batteryOutlineColor,
+                            topLeft = Offset(batteryLeft, batteryTop),
+                            size = Size(batteryW, batteryH),
+                            cornerRadius = batteryOuterRadius,
+                            style = batteryStroke,
+                        )
+                        drawRoundRect(
+                            color = fg,
+                            topLeft = Offset(batteryLeft + batteryInset, batteryTop + batteryInset),
+                            size = Size(
+                                (batteryW - batteryInset * 2f).coerceAtLeast(0f),
+                                (batteryH - batteryInset * 2f).coerceAtLeast(0f),
+                            ),
+                            cornerRadius = barRadius,
+                        )
+                    }
+                },
+        )
     }
 }

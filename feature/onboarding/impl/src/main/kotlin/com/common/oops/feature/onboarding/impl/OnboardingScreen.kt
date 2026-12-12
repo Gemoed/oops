@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.BrowserStandardEasing
@@ -43,12 +42,12 @@ import com.common.oops.feature.onboarding.impl.components.steps.WelcomeStepConte
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Single unified 5-screen onboarding host coordinating the frosted/grainy gradient backdrop,
+ * Single unified 4-screen onboarding host coordinating the frosted/grainy gradient backdrop,
  * directional [HorizontalPager], [BackHandler] backward stepping, and shared [OnboardingBottomBar].
  */
 @Composable
 internal fun OnboardingScreen(
-    uiState: OnboardingUiState,
+    uiState: OnboardingUiState.Ready,
     onStepSelected: (OnboardingStep) -> Unit,
     onAdvanceStep: () -> Unit,
     onNavigateBackStep: () -> Boolean,
@@ -57,7 +56,6 @@ internal fun OnboardingScreen(
     onSkipOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isInspectionMode = LocalInspectionMode.current
     val animationsEnabled = rememberAreAnimationsEnabled()
     val pagerState = rememberPagerState(
         initialPage = uiState.currentStep.index,
@@ -86,7 +84,7 @@ internal fun OnboardingScreen(
             }
     }
 
-    BackHandler(enabled = uiState.currentStep.index > 0) {
+    BackHandler(enabled = uiState.isBackNavigationEnabled) {
         onNavigateBackStep()
     }
 
@@ -98,27 +96,37 @@ internal fun OnboardingScreen(
             pagerState.currentPage > 0 || pagerState.currentPageOffsetFraction > 0.001f
         }
     }
+    val isSettledOnBlockAds by remember(pagerState) {
+        derivedStateOf {
+            pagerState.settledPage == OnboardingStep.BLOCK_ADS.index
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        OnboardingBackdrop(pageOffsetProvider = pageOffsetProvider)
+        OnboardingBackdrop(
+            pageOffsetProvider = pageOffsetProvider,
+            animationsEnabled = animationsEnabled,
+        )
 
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = false,
-            beyondViewportPageCount = if (isInspectionMode) 0 else 1,
+            beyondViewportPageCount = 0,
             modifier = Modifier.fillMaxSize(),
         ) { pageIndex ->
             when (OnboardingStep.fromIndex(pageIndex)) {
                 OnboardingStep.WELCOME -> WelcomeStepContent(
                     onPrimaryAction = onAdvanceStep,
+                    animationsEnabled = animationsEnabled,
                 )
 
                 OnboardingStep.HIGHLIGHTS -> HighlightsStepContent()
 
                 OnboardingStep.BLOCK_ADS -> BlockAdsStepContent(
-                    isActiveStep = uiState.currentStep == OnboardingStep.BLOCK_ADS,
+                    isSettledOnBlockAds = isSettledOnBlockAds,
                     blockAdsEnabled = uiState.blockAdsEnabled,
                     onToggleBlockAds = onToggleBlockAds,
+                    animationsEnabled = animationsEnabled,
                 )
 
                 OnboardingStep.SET_DEFAULT -> SetDefaultStepContent()
@@ -145,7 +153,7 @@ internal fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingScreenPreviewContent(state: OnboardingUiState) {
+private fun OnboardingScreenPreviewContent(state: OnboardingUiState.Ready) {
     OopsTheme {
         OnboardingScreen(
             uiState = state,
@@ -163,7 +171,7 @@ private fun OnboardingScreenPreviewContent(state: OnboardingUiState) {
 @Composable
 private fun OnboardingStep1WelcomePreview() {
     OnboardingScreenPreviewContent(
-        state = OnboardingUiState(currentStep = OnboardingStep.WELCOME),
+        state = OnboardingUiState.Ready(currentStep = OnboardingStep.WELCOME),
     )
 }
 
@@ -171,7 +179,7 @@ private fun OnboardingStep1WelcomePreview() {
 @Composable
 private fun OnboardingStep2HighlightsPreview() {
     OnboardingScreenPreviewContent(
-        state = OnboardingUiState(currentStep = OnboardingStep.HIGHLIGHTS),
+        state = OnboardingUiState.Ready(currentStep = OnboardingStep.HIGHLIGHTS),
     )
 }
 
@@ -179,7 +187,7 @@ private fun OnboardingStep2HighlightsPreview() {
 @Composable
 private fun OnboardingStep3BlockAdsPreview() {
     OnboardingScreenPreviewContent(
-        state = OnboardingUiState(
+        state = OnboardingUiState.Ready(
             currentStep = OnboardingStep.BLOCK_ADS,
             blockAdsEnabled = true,
         ),
@@ -188,8 +196,8 @@ private fun OnboardingStep3BlockAdsPreview() {
 
 @ThemePreviews
 @Composable
-private fun OnboardingStep5SetDefaultPreview() {
+private fun OnboardingStep4SetDefaultPreview() {
     OnboardingScreenPreviewContent(
-        state = OnboardingUiState(currentStep = OnboardingStep.SET_DEFAULT),
+        state = OnboardingUiState.Ready(currentStep = OnboardingStep.SET_DEFAULT),
     )
 }

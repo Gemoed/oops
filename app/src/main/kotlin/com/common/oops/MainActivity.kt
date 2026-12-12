@@ -118,12 +118,18 @@ class MainActivity : ComponentActivity() {
             val isSystemDark = isSystemInDarkTheme()
             val darkTheme = uiState.shouldUseDarkTheme(isSystemDark)
 
-            DisposableEffect(darkTheme) {
+            val startupUserData = (uiState as? MainActivityUiState.Success)?.userData
+            val isStartupLoaded = startupUserData != null
+            val hasCompletedOnboarding = startupUserData?.hasCompletedOnboarding ?: false
+            val autoOpenKeyboardOnLaunch = startupUserData?.autoOpenKeyboardOnLaunch ?: true
+            val isOnboardingVisible = isStartupLoaded && !hasCompletedOnboarding
+
+            DisposableEffect(darkTheme, isOnboardingVisible) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(
                         Color.TRANSPARENT,
                         Color.TRANSPARENT,
-                    ) { darkTheme },
+                    ) { darkTheme && !isOnboardingVisible },
                     navigationBarStyle = SystemBarStyle.auto(
                         lightScrim,
                         darkScrim,
@@ -132,7 +138,6 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            val startupUserData = (uiState as? MainActivityUiState.Success)?.userData
             val pendingExternalUrl by viewModel.pendingExternalUrl.collectAsStateWithLifecycle()
 
             OopsTheme(
@@ -146,7 +151,9 @@ class MainActivity : ComponentActivity() {
                     externalLinkOpenedEvents = externalLinkOpenedEvents,
                     privateScreenshotAttemptEvents = privateScreenshotAttemptEvents,
                     onPrivateSurfaceVisibilityChanged = viewModel::setPrivateSurfaceRouteVisible,
-                    startupUserData = startupUserData,
+                    isStartupLoaded = isStartupLoaded,
+                    hasCompletedOnboarding = hasCompletedOnboarding,
+                    autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
                     hasExternalViewIntentOnLaunch = hasColdStartExternalViewIntent,
                     pendingExternalUrl = pendingExternalUrl,
                     onConsumePendingExternalUrl = viewModel::consumePendingExternalUrl,

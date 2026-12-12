@@ -24,11 +24,23 @@ import javax.inject.Singleton
 class FakeDefaultBrowserStatusChecker @Inject constructor() : DefaultBrowserStatusChecker {
     var isDefault: Boolean = false
     var dynamicColorSupported: Boolean = true
-    var requestIntent: Intent = Intent()
+    var rolePromptAvailable: Boolean = true
+    var requestIntent: Intent = Intent("oops.test.ROLE_BROWSER")
+    var fallbackSettingsIntent: Intent = Intent("oops.test.DEFAULT_APPS_SETTINGS")
+    var lastAllowRolePromptArg: Boolean? = null
 
     override fun isDefaultBrowser(): Boolean = isDefault
 
     override fun supportsDynamicColor(): Boolean = dynamicColorSupported
 
-    override fun createRequestDefaultBrowserIntent(): Intent = requestIntent
+    override fun canRequestDefaultBrowserRole(): Boolean = rolePromptAvailable && !isDefault
+
+    override fun createRequestDefaultBrowserIntent(allowRolePrompt: Boolean): Intent {
+        lastAllowRolePromptArg = allowRolePrompt
+        return if (allowRolePrompt && canRequestDefaultBrowserRole()) {
+            requestIntent
+        } else {
+            fallbackSettingsIntent
+        }
+    }
 }

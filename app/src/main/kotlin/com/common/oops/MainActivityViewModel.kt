@@ -15,6 +15,7 @@
  */
 package com.common.oops
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.MainActivityUiState.Loading
@@ -29,7 +30,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -37,15 +37,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+private const val KEY_PENDING_EXTERNAL_URL = "pending_external_url"
+
 @HiltViewModel
 class MainActivityViewModel @Inject constructor(
     userDataRepository: UserDataRepository,
     tabSessionSynchronizer: TabSessionSynchronizer,
     browserController: BrowserController? = null,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val isPrivateSurfaceRouteVisible = MutableStateFlow(false)
-    private val _pendingExternalUrl = MutableStateFlow<String?>(null)
-    val pendingExternalUrl: StateFlow<String?> = _pendingExternalUrl.asStateFlow()
+    val pendingExternalUrl: StateFlow<String?> =
+        savedStateHandle.getStateFlow(KEY_PENDING_EXTERNAL_URL, null)
 
     val uiState: StateFlow<MainActivityUiState> = combine(
         userDataRepository.userData,
@@ -80,12 +83,12 @@ class MainActivityViewModel @Inject constructor(
     }
 
     fun setPendingExternalUrl(url: String) {
-        _pendingExternalUrl.value = url
+        savedStateHandle[KEY_PENDING_EXTERNAL_URL] = url
     }
 
     fun consumePendingExternalUrl(): String? {
-        val url = _pendingExternalUrl.value ?: return null
-        _pendingExternalUrl.value = null
+        val url = savedStateHandle.get<String>(KEY_PENDING_EXTERNAL_URL) ?: return null
+        savedStateHandle[KEY_PENDING_EXTERNAL_URL] = null
         return url
     }
 

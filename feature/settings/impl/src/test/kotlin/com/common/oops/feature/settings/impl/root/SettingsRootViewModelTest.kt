@@ -43,7 +43,7 @@ class SettingsRootViewModelTest {
             }
 
             override fun supportsDynamicColor(): Boolean = true
-            override fun createRequestDefaultBrowserIntent(): Intent = Intent()
+            override fun createRequestDefaultBrowserIntent(allowRolePrompt: Boolean): Intent = Intent()
         }
 
         val viewModel = SettingsRootViewModel(
@@ -67,7 +67,7 @@ class SettingsRootViewModelTest {
         val checker = object : DefaultBrowserStatusChecker {
             override fun isDefaultBrowser(): Boolean = isDefault
             override fun supportsDynamicColor(): Boolean = false
-            override fun createRequestDefaultBrowserIntent(): Intent = Intent()
+            override fun createRequestDefaultBrowserIntent(allowRolePrompt: Boolean): Intent = Intent()
         }
         val viewModel = SettingsRootViewModel(
             defaultBrowserChecker = checker,

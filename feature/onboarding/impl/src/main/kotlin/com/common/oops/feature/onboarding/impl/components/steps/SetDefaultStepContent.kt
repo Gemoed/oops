@@ -20,13 +20,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.adaptiveIconPainterResource
 import com.common.oops.feature.onboarding.impl.OnboardingStep
 import com.common.oops.feature.onboarding.impl.R
@@ -69,68 +76,77 @@ internal fun SetDefaultStepContent(
         id = OopsIcons.LauncherPreview,
     )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
-            .padding(top = 24.dp, bottom = OnboardingTokens.ContentBottomClearance),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(OnboardingTokens.SetDefaultAppIconSize)
-                .graphicsLayer {
-                    rotationZ = OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES
-                }
-                .semantics { contentDescription = emblemDesc },
-            contentAlignment = Alignment.Center,
+                .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
+                .padding(top = 24.dp, bottom = OnboardingTokens.ContentBottomClearance),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            if (appIconPainter != null) {
-                Image(
-                    painter = appIconPainter,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            Box(
+                modifier = Modifier
+                    .size(OnboardingTokens.SetDefaultAppIconSize)
+                    .graphicsLayer {
+                        rotationZ = OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES
+                    }
+                    .semantics { contentDescription = emblemDesc },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (appIconPainter != null) {
+                    Image(
+                        painter = appIconPainter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(OnboardingTokens.SetDefaultIconToTitleGap))
+
+            Text(
+                text = stringResource(R.string.feature_onboarding_impl_set_default_title),
+                style = MaterialTheme.typography.displayMediumEmphasized,
+                color = OnboardingTokens.InkOceanNavy,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(OnboardingTokens.SetDefaultTitleToSubtitleGap))
+
+            Text(
+                text = stringResource(R.string.feature_onboarding_impl_set_default_subtitle),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = OnboardingTokens.InkSlateBlue,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = OnboardingTokens.SetDefaultSubtitleMaxWidth),
+            )
         }
-
-        Spacer(modifier = Modifier.height(OnboardingTokens.SetDefaultIconToTitleGap))
-
-        Text(
-            text = stringResource(R.string.feature_onboarding_impl_set_default_title),
-            style = MaterialTheme.typography.displayMediumEmphasized,
-            color = OnboardingTokens.InkOceanNavy,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(OnboardingTokens.SetDefaultTitleToSubtitleGap))
-
-        Text(
-            text = stringResource(R.string.feature_onboarding_impl_set_default_subtitle),
-            style = MaterialTheme.typography.titleMediumEmphasized,
-            color = OnboardingTokens.InkSlateBlue,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = OnboardingTokens.SetDefaultSubtitleMaxWidth),
-        )
     }
 }
 
+@DevicePreviews
 @ThemePreviews
 @Composable
 private fun SetDefaultStepContentPreview() {
     OopsTheme {
         Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 4f })
+            OnboardingBackdrop(pageOffsetProvider = { 3f })
             SetDefaultStepContent()
             OnboardingBottomBar(
                 currentStep = OnboardingStep.SET_DEFAULT,
                 isPrimaryCtaEnabled = true,
-                pageOffsetProvider = { 4f },
+                pageOffsetProvider = { 3f },
                 onPrimaryAction = {},
                 onSkip = {},
                 modifier = Modifier.align(Alignment.BottomCenter),

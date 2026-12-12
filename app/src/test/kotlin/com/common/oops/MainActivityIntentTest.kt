@@ -29,7 +29,6 @@ import com.common.oops.core.model.browser.PersistedTab
 import com.common.oops.core.model.browser.VisitedPageEvent
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.TrackingProtectionLevel
-import com.common.oops.core.model.data.UserData
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import com.common.oops.ui.resolveColdLaunchEntryMode
 import com.common.oops.util.ExternalIntentHandler
@@ -112,7 +111,8 @@ class MainActivityIntentTest {
             resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = false,
                 hasExternalViewIntentOnLaunch = false,
-                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = true,
             ),
         )
         assertEquals(
@@ -120,7 +120,8 @@ class MainActivityIntentTest {
             resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = false,
                 hasExternalViewIntentOnLaunch = true,
-                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = true,
             ),
         )
         assertEquals(
@@ -128,7 +129,8 @@ class MainActivityIntentTest {
             resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = false,
                 hasExternalViewIntentOnLaunch = false,
-                startupUserData = UserData(autoOpenKeyboardOnLaunch = false),
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = false,
             ),
         )
         assertEquals(
@@ -136,7 +138,8 @@ class MainActivityIntentTest {
             resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = true,
                 hasExternalViewIntentOnLaunch = false,
-                startupUserData = UserData(autoOpenKeyboardOnLaunch = true),
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = true,
             ),
         )
     }

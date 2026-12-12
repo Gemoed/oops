@@ -15,26 +15,29 @@
  */
 package com.common.oops.feature.onboarding.impl.components.steps
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -53,19 +56,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,6 +84,7 @@ import androidx.compose.ui.util.lerp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.R
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
@@ -89,37 +93,43 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val WelcomeIntroEasing = CubicBezierEasing(0.20f, 0.82f, 0.26f, 1.0f)
-private val WelcomeButtonEasing = CubicBezierEasing(0.30f, 0.0f, 0.20f, 1.0f)
+private val WelcomeIntroEasing = CubicBezierEasing(0.18f, 0.88f, 0.24f, 1.0f)
+private val WelcomeButtonEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+private const val WELCOME_INTRO_DURATION_MS = 500
+private const val WELCOME_BUTTON_DELAY_MS = 80L
+private const val WELCOME_BUTTON_DURATION_MS = 360
 private const val WELCOME_EMBLEM_START_SCALE = 2.65f
 private const val WELCOME_EMBLEM_UNMASKED_SCALE = 1.38f
 private const val WELCOME_EMBLEM_START_TILT_DEGREES = 0f
 private const val WELCOME_EMBLEM_STICKER_TILT_DEGREES = -6.5f
 private const val WELCOME_HEADLINE_START_SCALE = 1.34f
 private val WelcomeEmblemStickerBorder = 3.5.dp
-private val WelcomeHeadlineStartBlur = 26.dp
 private val WelcomeHeadlineStartOffset = 26.dp
 private val WelcomeButtonStartOffset = 14.dp
 private val WelcomeHeadlineOpticalAlignment = BiasAlignment(0f, -0.04f)
+private val WelcomeEmblemScuffWhiteHigh = Color.White.copy(alpha = 0.24f)
+private val WelcomeEmblemScuffWhiteLow = Color.White.copy(alpha = 0.20f)
+private val WelcomeEmblemScuffNavy = OnboardingTokens.InkOceanNavy.copy(alpha = 0.10f)
+private val WelcomeEmblemShadowColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.34f)
 
 /**
  * Step 1 (`WELCOME`): Standalone welcome screen without the shared bottom bar.
  *
- * Choreographs a cohesive two-stage entrance across the pastel canvas:
+ * Choreographs a snappy ~500ms two-stage entrance across the pastel canvas with zero tap lockout:
  * 1. The full launcher icon styled as a tilted, slightly scuffed `extraExtraLarge` vinyl
  *    sticker glides from optical center up to top-center while the `Instrument Serif` hero
- *    headline sharpens out of blur into optical center.
- * 2. The surface-styled `"Get in"` button lifts smoothly into bottom-center, visually anchored
- *    by the same sky-blue and ocean-navy palette as the emblem and headline.
+ *    headline scales and fades crisply into optical center.
+ * 2. The surface-styled `"Get in"` button lifts smoothly into bottom-center and accepts taps
+ *    immediately from first frame appearance.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WelcomeStepContent(
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
+    animationsEnabled: Boolean = rememberAreAnimationsEnabled(),
 ) {
     val isInspectionMode = LocalInspectionMode.current
-    val animationsEnabled = rememberAreAnimationsEnabled()
     val shouldAnimate = animationsEnabled && !isInspectionMode
 
     var hasPlayedIntro by rememberSaveable { mutableStateOf(false) }
@@ -138,19 +148,24 @@ internal fun WelcomeStepContent(
             buttonProgress.snapTo(1f)
             return@LaunchedEffect
         }
-        delay(50L)
         coroutineScope {
             launch {
                 introProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1320, easing = WelcomeIntroEasing),
+                    animationSpec = tween(
+                        durationMillis = WELCOME_INTRO_DURATION_MS,
+                        easing = WelcomeIntroEasing,
+                    ),
                 )
             }
             launch {
-                delay(900L)
+                delay(WELCOME_BUTTON_DELAY_MS)
                 buttonProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = WelcomeButtonEasing),
+                    animationSpec = tween(
+                        durationMillis = WELCOME_BUTTON_DURATION_MS,
+                        easing = WelcomeButtonEasing,
+                    ),
                 )
             }
         }
@@ -183,92 +198,97 @@ internal fun WelcomeStepContent(
         letterSpacing = (-0.5).sp,
     )
     val density = LocalDensity.current
+    val containerHeightPx = LocalWindowInfo.current.containerSize.height
+    val windowHeightDp = if (containerHeightPx > 0) {
+        with(density) { containerHeightPx.toDp() }
+    } else {
+        LocalConfiguration.current.screenHeightDp.dp
+    }
     val buttonHeight = ButtonDefaults.MediumContainerHeight
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding),
+        contentAlignment = Alignment.Center,
     ) {
-        val containerHeightPx = with(density) { maxHeight.toPx() }
-        if (maxHeight >= OnboardingTokens.CompactHeightBreakpoint) {
-            Text(
-                text = headline,
-                style = headlineStyle,
-                color = OnboardingTokens.InkOceanNavy,
-                textAlign = TextAlign.Center,
+        if (windowHeightDp >= OnboardingTokens.CompactHeightBreakpoint) {
+            Box(
                 modifier = Modifier
-                    .align(WelcomeHeadlineOpticalAlignment)
-                    .graphicsLayer {
-                        val progress = introProgress.value
-                        val blurPx = WelcomeHeadlineStartBlur.toPx() * (1f - progress)
-                        val scale = lerp(WELCOME_HEADLINE_START_SCALE, 1f, progress)
-                        alpha = lerp(0.18f, 1f, progress)
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = WelcomeHeadlineStartOffset.toPx() * (1f - progress)
-                        renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.5f) {
-                            BlurEffect(blurPx, blurPx, TileMode.Decal)
-                        } else {
-                            null
-                        }
-                    },
-            )
+                    .fillMaxSize()
+                    .widthIn(max = 560.dp),
+            ) {
+                Text(
+                    text = headline,
+                    style = headlineStyle,
+                    color = OnboardingTokens.InkOceanNavy,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(WelcomeHeadlineOpticalAlignment)
+                        .graphicsLayer {
+                            val progress = introProgress.value
+                            val scale = lerp(WELCOME_HEADLINE_START_SCALE, 1f, progress)
+                            alpha = lerp(0.18f, 1f, progress)
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = WelcomeHeadlineStartOffset.toPx() * (1f - progress)
+                        },
+                )
 
-            WelcomeEmblemBadge(
-                contentDescription = emblemDesc,
-                rotationZProvider = {
-                    lerp(
-                        WELCOME_EMBLEM_START_TILT_DEGREES,
-                        WELCOME_EMBLEM_STICKER_TILT_DEGREES,
-                        introProgress.value,
-                    )
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = OnboardingTokens.WelcomeEmblemTopOffset)
-                    .graphicsLayer {
-                        val progress = introProgress.value
-                        val scale = lerp(WELCOME_EMBLEM_START_SCALE, 1f, progress)
-                        val restingCenterY =
-                            OnboardingTokens.WelcomeEmblemTopOffset.toPx() +
-                                OnboardingTokens.WelcomeEmblemSize.toPx() * 0.5f
-                        val startTranslationY = (containerHeightPx * 0.49f) - restingCenterY
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = startTranslationY * (1f - progress)
+                WelcomeEmblemBadge(
+                    contentDescription = emblemDesc,
+                    rotationZProvider = {
+                        lerp(
+                            WELCOME_EMBLEM_START_TILT_DEGREES,
+                            WELCOME_EMBLEM_STICKER_TILT_DEGREES,
+                            introProgress.value,
+                        )
                     },
-            )
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = OnboardingTokens.WelcomeEmblemTopOffset)
+                        .graphicsLayer {
+                            val progress = introProgress.value
+                            val scale = lerp(WELCOME_EMBLEM_START_SCALE, 1f, progress)
+                            val targetHeightPx = if (containerHeightPx > 0) {
+                                containerHeightPx.toFloat()
+                            } else {
+                                windowHeightDp.toPx()
+                            }
+                            val restingCenterY =
+                                OnboardingTokens.WelcomeEmblemTopOffset.toPx() +
+                                    OnboardingTokens.WelcomeEmblemSize.toPx() * 0.5f
+                            val startTranslationY = (targetHeightPx * 0.45f) - restingCenterY
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = startTranslationY * (1f - progress)
+                        },
+                )
 
-            WelcomePrimaryButton(
-                onClick = {
-                    if (buttonProgress.value > 0.25f) {
-                        onPrimaryAction()
-                    }
-                },
-                shadowProgressProvider = {
-                    ((buttonProgress.value - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = OnboardingTokens.WelcomeButtonBottomPadding)
-                    .heightIn(min = buttonHeight)
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
-                        val progress = buttonProgress.value
-                        val scale = lerp(0.95f, 1f, progress)
-                        alpha = progress
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = WelcomeButtonStartOffset.toPx() * (1f - progress)
-                    },
-            )
+                WelcomePrimaryButton(
+                    onClick = onPrimaryAction,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = OnboardingTokens.WelcomeButtonBottomPadding)
+                        .heightIn(min = buttonHeight)
+                        .graphicsLayer {
+                            val progress = buttonProgress.value
+                            val scale = lerp(0.95f, 1f, progress)
+                            alpha = progress
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = WelcomeButtonStartOffset.toPx() * (1f - progress)
+                        },
+                )
+            }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .widthIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = OnboardingTokens.WelcomeCompactSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,6 +329,7 @@ private fun WelcomeEmblemBadge(
     modifier: Modifier = Modifier,
 ) {
     val stickerShape = MaterialTheme.shapes.extraLarge
+    val density = LocalDensity.current
     Box(
         modifier = modifier
             .size(OnboardingTokens.WelcomeEmblemSize)
@@ -318,10 +339,66 @@ private fun WelcomeEmblemBadge(
             .shadow(
                 elevation = 8.dp,
                 shape = stickerShape,
-                ambientColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.34f),
-                spotColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.34f),
+                ambientColor = WelcomeEmblemShadowColor,
+                spotColor = WelcomeEmblemShadowColor,
             )
             .clip(stickerShape)
+            .drawWithCache {
+                val borderWidthPx = WelcomeEmblemStickerBorder.toPx()
+                val halfBorderPx = borderWidthPx * 0.5f
+                val cornerRadiusPx = stickerShape.topStart.toPx(size, density) - halfBorderPx
+                val borderCorner = CornerRadius(cornerRadiusPx.coerceAtLeast(0f))
+                val borderStroke = Stroke(width = borderWidthPx)
+                val borderTopLeft = Offset(halfBorderPx, halfBorderPx)
+                val borderSize = size.copy(
+                    width = (size.width - borderWidthPx).coerceAtLeast(0f),
+                    height = (size.height - borderWidthPx).coerceAtLeast(0f),
+                )
+                val w = size.width
+                val h = size.height
+                val scuff1Start = Offset(w * 0.16f, h * 0.20f)
+                val scuff1End = Offset(w * 0.26f, h * 0.13f)
+                val scuff1Width = 1.2.dp.toPx()
+                val scuff2Start = Offset(w * 0.19f, h * 0.84f)
+                val scuff2End = Offset(w * 0.30f, h * 0.78f)
+                val scuff2Width = 1.1.dp.toPx()
+                val scuff3Start = Offset(w * 0.74f, h * 0.82f)
+                val scuff3End = Offset(w * 0.83f, h * 0.73f)
+                val scuff3Width = 1.0.dp.toPx()
+
+                onDrawWithContent {
+                    drawContent()
+                    drawRoundRect(
+                        color = OnboardingTokens.PastelSurfaceBase,
+                        topLeft = borderTopLeft,
+                        size = borderSize,
+                        cornerRadius = borderCorner,
+                        style = borderStroke,
+                    )
+                    // Subtle edge-zone vinyl scuff marks (kept outside the central icon artwork)
+                    drawLine(
+                        color = WelcomeEmblemScuffWhiteHigh,
+                        start = scuff1Start,
+                        end = scuff1End,
+                        strokeWidth = scuff1Width,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = WelcomeEmblemScuffWhiteLow,
+                        start = scuff2Start,
+                        end = scuff2End,
+                        strokeWidth = scuff2Width,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = WelcomeEmblemScuffNavy,
+                        start = scuff3Start,
+                        end = scuff3End,
+                        strokeWidth = scuff3Width,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -347,47 +424,7 @@ private fun WelcomeEmblemBadge(
                     scaleY = WELCOME_EMBLEM_UNMASKED_SCALE
                 },
         )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .border(
-                    width = WelcomeEmblemStickerBorder,
-                    color = OnboardingTokens.PastelSurfaceBase,
-                    shape = stickerShape,
-                )
-                .drawBehind {
-                    drawStickerScuffs()
-                },
-        )
     }
-}
-
-private fun DrawScope.drawStickerScuffs() {
-    val w = size.width
-    val h = size.height
-
-    // Subtle edge-zone vinyl scuff marks (kept outside the central icon artwork)
-    drawLine(
-        color = Color.White.copy(alpha = 0.24f),
-        start = Offset(w * 0.16f, h * 0.20f),
-        end = Offset(w * 0.26f, h * 0.13f),
-        strokeWidth = 1.2.dp.toPx(),
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = Color.White.copy(alpha = 0.20f),
-        start = Offset(w * 0.19f, h * 0.84f),
-        end = Offset(w * 0.30f, h * 0.78f),
-        strokeWidth = 1.1.dp.toPx(),
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = OnboardingTokens.InkOceanNavy.copy(alpha = 0.10f),
-        start = Offset(w * 0.74f, h * 0.82f),
-        end = Offset(w * 0.83f, h * 0.73f),
-        strokeWidth = 1.0.dp.toPx(),
-        cap = StrokeCap.Round,
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -395,7 +432,6 @@ private fun DrawScope.drawStickerScuffs() {
 private fun WelcomePrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shadowProgressProvider: () -> Float = { 1f },
 ) {
     val buttonHeight = ButtonDefaults.MediumContainerHeight
     val buttonShapes = ButtonDefaults.shapesFor(buttonHeight)
@@ -410,16 +446,10 @@ private fun WelcomePrimaryButton(
         ),
         border = BorderStroke(1.dp, OnboardingTokens.WelcomeButtonBorder),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 0.dp,
+            defaultElevation = 2.dp,
             pressedElevation = 0.dp,
         ),
-        modifier = modifier.graphicsLayer {
-            val shadowProgress = shadowProgressProvider().coerceIn(0f, 1f)
-            shadowElevation = 2.dp.toPx() * shadowProgress
-            shape = buttonShapes.shape
-            ambientShadowColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.24f * shadowProgress)
-            spotShadowColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.24f * shadowProgress)
-        },
+        modifier = modifier,
         contentPadding = ButtonDefaults.contentPaddingFor(
             buttonHeight = buttonHeight,
             hasEndIcon = false,
@@ -432,6 +462,7 @@ private fun WelcomePrimaryButton(
     }
 }
 
+@DevicePreviews
 @ThemePreviews
 @Composable
 private fun WelcomeStepContentPreview() {

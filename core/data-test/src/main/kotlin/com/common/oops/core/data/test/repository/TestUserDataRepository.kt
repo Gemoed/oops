@@ -246,6 +246,14 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(hasCompletedOnboarding = completed))
     }
 
+    override suspend fun incrementDefaultBrowserPromptAttempts() {
+        _userData.tryEmit(
+            currentUserData.copy(
+                defaultBrowserPromptAttempts = currentUserData.defaultBrowserPromptAttempts + 1,
+            ),
+        )
+    }
+
     /**
      * A test-only API to emit specific [UserData] states.
      */

@@ -15,7 +15,6 @@
  */
 package com.common.oops.ui
 
-import com.common.oops.core.model.data.UserData
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -26,24 +25,21 @@ class OopsAppColdLaunchTest {
 
     @Test
     fun `shouldShowOnboarding gates first-run launch and bypasses returning launch`() {
-        assertFalse(shouldShowOnboarding(null))
-        assertTrue(shouldShowOnboarding(UserData(hasCompletedOnboarding = false)))
-        assertFalse(shouldShowOnboarding(UserData(hasCompletedOnboarding = true)))
+        assertFalse(shouldShowOnboarding(isStartupLoaded = false, hasCompletedOnboarding = false))
+        assertTrue(shouldShowOnboarding(isStartupLoaded = true, hasCompletedOnboarding = false))
+        assertFalse(shouldShowOnboarding(isStartupLoaded = true, hasCompletedOnboarding = true))
     }
 
     @Test
     fun `returning launch resolves PostSplashEntryMode without onboarding`() {
-        val returningUser = UserData(
-            hasCompletedOnboarding = true,
-            autoOpenKeyboardOnLaunch = true,
-        )
-        assertFalse(shouldShowOnboarding(returningUser))
+        assertFalse(shouldShowOnboarding(isStartupLoaded = true, hasCompletedOnboarding = true))
         assertEquals(
             PostSplashEntryMode.AUTO_OPEN_SEARCH,
             resolveColdLaunchEntryMode(
                 hasConsumedColdLaunch = false,
                 hasExternalViewIntentOnLaunch = false,
-                startupUserData = returningUser,
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = true,
             ),
         )
     }

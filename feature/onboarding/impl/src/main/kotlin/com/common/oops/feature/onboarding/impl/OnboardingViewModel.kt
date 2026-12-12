@@ -16,108 +16,158 @@
 package com.common.oops.feature.onboarding.impl
 
 import android.content.Intent
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.platform.DefaultBrowserStatusChecker
 import com.common.oops.core.data.repository.UserDataRepository
-import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.domain.ApplyOnboardingProtectionPreferenceUseCase
 import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
- * Single state-machine ViewModel governing the 5-step onboarding walkthrough, interactive
- * `!bangs` / ad-block demos, OS default-browser prompting, and one-time completion persistence.
+ * State-machine ViewModel governing the 4-step onboarding walkthrough, [SavedStateHandle]-backed
+ * step/toggle continuity, deferred ad-block finalization, and Firefox/DuckDuckGo-parity
+ * default-browser prompting.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val userDataRepository: UserDataRepository,
+    private val applyOnboardingProtectionPreference: ApplyOnboardingProtectionPreferenceUseCase,
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
     @Dispatcher(OopsDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(OnboardingUiState())
-    val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
+    private val currentStepIndexFlow = savedStateHandle.getStateFlow(
+        key = KEY_CURRENT_STEP_INDEX,
+        initialValue = OnboardingStep.WELCOME.index,
+    )
+    private val blockAdsOverrideFlow = savedStateHandle.getStateFlow<Boolean?>(
+        key = KEY_BLOCK_ADS_ENABLED,
+        initialValue = null,
+    )
+    private val isDefaultBrowserFlow = MutableStateFlow(false)
+    private val isCompletingFlow = MutableStateFlow(false)
+    private val completionStarted = AtomicBoolean(false)
+    private val awaitingDefaultBrowserPromptResult = AtomicBoolean(false)
 
-    init {
-        refreshDefaultBrowserStatus(completeIfDefault = false)
-    }
+    private val _effects = Channel<OnboardingEffect>(capacity = Channel.BUFFERED)
+    val effects: Flow<OnboardingEffect> = _effects.receiveAsFlow()
+
+    private val initialUiState: OnboardingUiState = userDataRepository.cachedUserData?.let { cached ->
+        buildReadyState(
+            stepIndex = currentStepIndexFlow.value,
+            blockAdsOverride = blockAdsOverrideFlow.value,
+            userData = cached,
+            isDefaultBrowser = isDefaultBrowserFlow.value,
+            isCompleting = isCompletingFlow.value,
+        )
+    } ?: OnboardingUiState.Loading
+
+    val uiState: StateFlow<OnboardingUiState> = combine(
+        currentStepIndexFlow,
+        blockAdsOverrideFlow,
+        userDataRepository.userData,
+        isDefaultBrowserFlow,
+        isCompletingFlow,
+    ) { stepIndex, blockAdsOverride, userData, isDefaultBrowser, isCompleting ->
+        buildReadyState(
+            stepIndex = stepIndex,
+            blockAdsOverride = blockAdsOverride,
+            userData = userData,
+            isDefaultBrowser = isDefaultBrowser,
+            isCompleting = isCompleting,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = initialUiState,
+    )
 
     fun onStepSelected(step: OnboardingStep) {
-        _uiState.update { state ->
-            if (state.currentStep == step) state else state.copy(currentStep = step)
+        if (currentStepIndexFlow.value != step.index) {
+            savedStateHandle[KEY_CURRENT_STEP_INDEX] = step.index
         }
     }
 
     fun onAdvanceStep() {
-        _uiState.update { state ->
-            if (!state.isPrimaryCtaEnabled) return@update state
-            val nextIndex = (state.currentStep.index + 1).coerceAtMost(OnboardingStep.SET_DEFAULT.index)
-            state.copy(currentStep = OnboardingStep.fromIndex(nextIndex))
-        }
+        if (isCompletingFlow.value) return
+        val nextIndex = (currentStepIndexFlow.value + 1)
+            .coerceAtMost(OnboardingStep.SET_DEFAULT.index)
+        savedStateHandle[KEY_CURRENT_STEP_INDEX] = nextIndex
     }
 
     fun onNavigateBackStep(): Boolean {
-        val current = _uiState.value.currentStep
-        if (current.index <= 0) return false
-        _uiState.update { state ->
-            state.copy(currentStep = OnboardingStep.fromIndex(state.currentStep.index - 1))
-        }
+        val currentIndex = currentStepIndexFlow.value
+        if (isCompletingFlow.value || currentIndex <= 0) return false
+        savedStateHandle[KEY_CURRENT_STEP_INDEX] = OnboardingStep.fromIndex(currentIndex - 1).index
         return true
     }
 
     fun onToggleBlockAds(enabled: Boolean) {
-        _uiState.update { it.copy(blockAdsEnabled = enabled) }
-        viewModelScope.launch {
-            val protectionLevel = if (enabled) {
-                TrackingProtectionLevel.STRICT
-            } else {
-                TrackingProtectionLevel.OFF
-            }
-            val cookieBannerMode = if (enabled) {
-                CookieBannerMode.REJECT_ALL
-            } else {
-                CookieBannerMode.DISABLED
-            }
-            userDataRepository.setTrackingProtectionLevel(protectionLevel)
-            userDataRepository.setCookieBannerModes(
-                normalMode = cookieBannerMode,
-                privateMode = cookieBannerMode,
-            )
-        }
+        savedStateHandle[KEY_BLOCK_ADS_ENABLED] = enabled
     }
 
-    fun onSetDefaultClicked(launchSystemPrompt: (Intent) -> Unit) {
-        if (_uiState.value.isCompleting) return
+    fun onSetDefaultClicked() {
+        if (isCompletingFlow.value) return
         viewModelScope.launch {
-            val alreadyDefault = withContext(ioDispatcher) {
-                defaultBrowserChecker.isDefaultBrowser()
+            val (alreadyDefault, canRequestRole) = withContext(ioDispatcher) {
+                defaultBrowserChecker.isDefaultBrowser() to defaultBrowserChecker.canRequestDefaultBrowserRole()
             }
-            _uiState.update { it.copy(isDefaultBrowser = alreadyDefault) }
+            isDefaultBrowserFlow.value = alreadyDefault
             if (alreadyDefault) {
                 completeOnboardingInternal()
-            } else {
-                launchSystemPrompt(defaultBrowserChecker.createRequestDefaultBrowserIntent())
+                return@launch
             }
+            val currentUserData = userDataRepository.cachedUserData ?: userDataRepository.userData.first()
+            val useRolePrompt =
+                currentUserData.defaultBrowserPromptAttempts < OnboardingUiState.MAX_ROLE_PROMPT_ATTEMPTS &&
+                    canRequestRole
+            if (useRolePrompt) {
+                userDataRepository.incrementDefaultBrowserPromptAttempts()
+            }
+            awaitingDefaultBrowserPromptResult.set(true)
+            _effects.send(OnboardingEffect.LaunchDefaultBrowserPrompt(useRolePrompt = useRolePrompt))
         }
     }
 
+    fun createDefaultBrowserPromptIntent(useRolePrompt: Boolean): Intent = defaultBrowserChecker.createRequestDefaultBrowserIntent(allowRolePrompt = useRolePrompt)
+
     fun onDefaultBrowserPromptReturned() {
+        awaitingDefaultBrowserPromptResult.set(false)
         refreshDefaultBrowserStatus(completeIfDefault = true)
     }
 
+    fun onDefaultBrowserPromptLaunchFailed() {
+        awaitingDefaultBrowserPromptResult.set(false)
+    }
+
+    fun onRefreshDefaultBrowserStatus() {
+        val completeIfDefault = awaitingDefaultBrowserPromptResult.getAndSet(false)
+        refreshDefaultBrowserStatus(completeIfDefault = completeIfDefault)
+    }
+
     fun onSkipOnboarding() {
-        if (_uiState.value.isCompleting) return
+        if (isCompletingFlow.value) return
         viewModelScope.launch {
             completeOnboardingInternal()
         }
@@ -128,15 +178,40 @@ class OnboardingViewModel @Inject constructor(
             val isDefault = withContext(ioDispatcher) {
                 defaultBrowserChecker.isDefaultBrowser()
             }
-            _uiState.update { it.copy(isDefaultBrowser = isDefault) }
-            if (completeIfDefault && isDefault && !_uiState.value.isCompleting) {
+            isDefaultBrowserFlow.value = isDefault
+            if (completeIfDefault && isDefault && !isCompletingFlow.value) {
                 completeOnboardingInternal()
             }
         }
     }
 
     private suspend fun completeOnboardingInternal() {
-        _uiState.update { it.copy(isCompleting = true) }
+        if (!completionStarted.compareAndSet(false, true)) return
+        isCompletingFlow.value = true
+        val currentUserData = userDataRepository.cachedUserData ?: userDataRepository.userData.first()
+        val blockAdsEnabled = blockAdsOverrideFlow.value
+            ?: (currentUserData.trackingProtectionLevel != TrackingProtectionLevel.OFF)
+        applyOnboardingProtectionPreference(blockAdsEnabled)
         userDataRepository.setHasCompletedOnboarding(true)
+    }
+
+    private fun buildReadyState(
+        stepIndex: Int,
+        blockAdsOverride: Boolean?,
+        userData: UserData,
+        isDefaultBrowser: Boolean,
+        isCompleting: Boolean,
+    ): OnboardingUiState.Ready = OnboardingUiState.Ready(
+        currentStep = OnboardingStep.fromIndex(stepIndex),
+        blockAdsEnabled = blockAdsOverride
+            ?: (userData.trackingProtectionLevel != TrackingProtectionLevel.OFF),
+        isDefaultBrowser = isDefaultBrowser,
+        defaultBrowserPromptAttempts = userData.defaultBrowserPromptAttempts,
+        isCompleting = isCompleting,
+    )
+
+    companion object {
+        const val KEY_CURRENT_STEP_INDEX = "onboarding_current_step_index"
+        const val KEY_BLOCK_ADS_ENABLED = "onboarding_block_ads_enabled"
     }
 }

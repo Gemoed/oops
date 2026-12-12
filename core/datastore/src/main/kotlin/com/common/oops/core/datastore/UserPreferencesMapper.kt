@@ -217,6 +217,7 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
     } else {
         false
     },
+    defaultBrowserPromptAttempts = this.defaultBrowserPromptAttempts,
 )
 
 internal fun CookieBannerModeProto?.toDomain(): CookieBannerMode = when (this) {
