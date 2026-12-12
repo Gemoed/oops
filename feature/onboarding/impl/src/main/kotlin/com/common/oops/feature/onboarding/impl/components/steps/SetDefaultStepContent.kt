@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -86,8 +85,12 @@ internal fun SetDefaultStepContent(
                 .size(OnboardingTokens.SetDefaultAppIconSize)
                 .graphicsLayer {
                     rotationZ = OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES
+                    shadowElevation = OnboardingTokens.SetDefaultAppIconShadowElevation.toPx()
+                    shape = OnboardingTokens.SetDefaultAppIconShape
+                    clip = true
+                    ambientShadowColor = OnboardingTokens.SetDefaultAppIconShadowTint
+                    spotShadowColor = OnboardingTokens.SetDefaultAppIconShadowTint
                 }
-                .clip(OnboardingTokens.SetDefaultAppIconShape)
                 .semantics { contentDescription = emblemDesc },
             contentAlignment = Alignment.Center,
         ) {

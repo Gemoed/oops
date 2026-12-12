@@ -172,7 +172,7 @@ internal fun HighlightsStepContent(
                     .padding(top = 16.dp, bottom = OnboardingTokens.ContentBottomClearance),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(modifier = Modifier.weight(0.85f))
+                Spacer(modifier = Modifier.weight(0.80f))
 
                 Text(
                     text = headline,
@@ -183,6 +183,7 @@ internal fun HighlightsStepContent(
                 )
 
                 Spacer(modifier = Modifier.height(OnboardingTokens.HighlightsHeadlineGap))
+                Spacer(modifier = Modifier.weight(0.40f))
 
                 HighlightCardsStack(itemColors = itemColors)
 

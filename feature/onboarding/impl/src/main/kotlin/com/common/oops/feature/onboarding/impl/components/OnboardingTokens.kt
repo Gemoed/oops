@@ -58,7 +58,14 @@ internal object OnboardingTokens {
     val BottomBarSlotClearance = 12.dp
     val ContentBottomClearance = 108.dp
     val BottomBarOverlayClearance = 96.dp
-    val BottomBarShadowTint = InkCardPrimary.copy(alpha = 0.22f)
+    val BottomBarShadowElevation = 8.dp
+    val BottomBarShadowTint = InkCardPrimary.copy(alpha = 0.34f)
+
+    // Bottom-to-top backdrop depth scrim tints
+    val BackdropDepthWelcome = lerp(PastelLavender, InkTwilightIndigo, 0.30f)
+    val BackdropDepthHighlights = lerp(PastelRosePink, InkDeepPlum, 0.36f)
+    val BackdropDepthBlockAds = lerp(PastelSkyBlue, InkOceanNavy, 0.42f)
+    val BackdropDepthSetDefault = lerp(PastelRosePink, InkDeepPlum, 0.28f)
 
     val BottomBarContainerColors = listOf(
         lerp(PastelSurfaceBase, PastelLavender, 0.34f), // Step 2: Soft pearl-lavender over #FFC8DD
@@ -83,8 +90,8 @@ internal object OnboardingTokens {
     val WelcomeCompactSpacing = 24.dp
 
     // Step 2: Highlights
-    val HighlightsHeadlineGap = 28.dp
-    val HighlightsCompactSpacing = 24.dp
+    val HighlightsHeadlineGap = 36.dp
+    val HighlightsCompactSpacing = 28.dp
     val HighlightCardContainer = lerp(PastelSurfaceBase, PastelBlushPink, 0.16f)
     val HighlightCardBorder = lerp(PastelSurfaceBase, PastelLavender, 0.34f)
     val HighlightCardContentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
@@ -128,19 +135,22 @@ internal object OnboardingTokens {
     val BlockAdsCardHorizontalMargin = 16.dp
     val BlockAdsCardBottomClearance = 116.dp
     val BlockAdsCardCornerRadius = 20.dp
-    val BlockAdsScrimHeight = 200.dp
+    val BlockAdsScrimHeight = 256.dp
     val ToggleCardContainer = lerp(PastelSurfaceBase, PastelIceBlue, 0.22f)
     val ToggleCardBorder = lerp(PastelSurfaceBase, PastelIceBlue, 0.56f)
     val ToggleCardUncheckedThumb = Color(0xFF546482)
     val ToggleCardUncheckedTrack = Color(0xFFDCE6F2)
-    val ToggleCardScrimMid = Color(0xFFF3F6FA).copy(alpha = 0.55f)
-    val ToggleCardScrimBottom = Color(0xFFEAF0F7).copy(alpha = 0.94f)
+    val ToggleCardScrimTopMid = lerp(PastelSurfaceBase, PastelIceBlue, 0.45f).copy(alpha = 0.38f)
+    val ToggleCardScrimMid = lerp(PastelIceBlue, PastelSkyBlue, 0.35f).copy(alpha = 0.78f)
+    val ToggleCardScrimBottom = lerp(PastelSkyBlue, InkOceanNavy, 0.14f).copy(alpha = 0.96f)
 
     // Step 5: Set Default
-    val SetDefaultAppIconSize = 144.dp
+    val SetDefaultAppIconSize = 164.dp
     val SetDefaultAppIconShape = RoundedCornerShape(34.dp)
+    val SetDefaultAppIconShadowElevation = 12.dp
+    val SetDefaultAppIconShadowTint = InkOceanNavy.copy(alpha = 0.28f)
     const val SET_DEFAULT_APP_ICON_TILT_DEGREES = 6f
-    val SetDefaultIconToTitleGap = 40.dp
-    val SetDefaultTitleToSubtitleGap = 16.dp
-    val SetDefaultSubtitleMaxWidth = 340.dp
+    val SetDefaultIconToTitleGap = 52.dp
+    val SetDefaultTitleToSubtitleGap = 22.dp
+    val SetDefaultSubtitleMaxWidth = 316.dp
 }

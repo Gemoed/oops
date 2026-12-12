@@ -64,6 +64,6 @@
     <string name="feature_onboarding_impl_article_preview_clean_cd">The same article without the ads or the cookie banner</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Make Oops your\ndefault browser</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Links you tap in messages and other apps will open in Oops.</string>
+    <string name="feature_onboarding_impl_set_default_title">Let Strict mode\nstarve the grift.</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Links from texts, memes, and questionable group chats open in Oops—trackers blocked, cookie pop-ups crushed.</string>
 </resources>
