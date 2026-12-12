@@ -156,7 +156,7 @@ internal fun OnboardingBottomBar(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    shadowElevation = 2.dp.toPx()
+                    shadowElevation = OnboardingTokens.BottomBarShadowElevation.toPx()
                     shape = waveShape
                     ambientShadowColor = OnboardingTokens.BottomBarShadowTint
                     spotShadowColor = OnboardingTokens.BottomBarShadowTint

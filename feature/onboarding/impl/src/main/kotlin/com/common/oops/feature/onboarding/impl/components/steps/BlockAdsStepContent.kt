@@ -272,11 +272,10 @@ internal fun BlockAdsStepContent(
                             .height(OnboardingTokens.BlockAdsScrimHeight)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        OnboardingTokens.ToggleCardScrimMid,
-                                        OnboardingTokens.ToggleCardScrimBottom,
-                                    ),
+                                    0f to Color.Transparent,
+                                    0.38f to OnboardingTokens.ToggleCardScrimTopMid,
+                                    0.72f to OnboardingTokens.ToggleCardScrimMid,
+                                    1f to OnboardingTokens.ToggleCardScrimBottom,
                                 ),
                             ),
                     )
@@ -315,7 +314,7 @@ private fun BlockAdsToggleCard(
         shape = RoundedCornerShape(OnboardingTokens.BlockAdsCardCornerRadius),
         color = OnboardingTokens.ToggleCardContainer,
         border = BorderStroke(width = 1.dp, color = OnboardingTokens.ToggleCardBorder),
-        shadowElevation = 10.dp,
+        shadowElevation = 14.dp,
         onClick = { onToggle(!checked) },
         modifier = modifier.fillMaxWidth(),
     ) {

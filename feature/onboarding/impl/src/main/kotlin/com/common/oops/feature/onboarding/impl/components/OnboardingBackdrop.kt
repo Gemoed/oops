@@ -84,6 +84,9 @@ private data class StepBackdropPalette(
     val gradientTransformB: Float,
     val gradientTransformTx: Float,
     val radialGlows: List<RadialGlowSpec> = emptyList(),
+    val bottomScrimColor: Color,
+    val bottomScrimAlpha: Float,
+    val bottomScrimTopFraction: Float,
     val frostAlpha: Float,
     val grainStrength: Float,
 )
@@ -97,6 +100,9 @@ private fun threeStopPalette(
     gradientTransformB: Float,
     gradientTransformTx: Float,
     radialGlows: List<RadialGlowSpec> = emptyList(),
+    bottomScrimColor: Color,
+    bottomScrimAlpha: Float,
+    bottomScrimTopFraction: Float,
     frostAlpha: Float,
     grainStrength: Float,
 ): StepBackdropPalette = StepBackdropPalette(
@@ -110,6 +116,9 @@ private fun threeStopPalette(
     gradientTransformB = gradientTransformB,
     gradientTransformTx = gradientTransformTx,
     radialGlows = radialGlows,
+    bottomScrimColor = bottomScrimColor,
+    bottomScrimAlpha = bottomScrimAlpha,
+    bottomScrimTopFraction = bottomScrimTopFraction,
     frostAlpha = frostAlpha,
     grainStrength = grainStrength,
 )
@@ -155,6 +164,9 @@ private val StepPalettes = listOf(
             ),
         ),
         frostAlpha = 0f,
+        bottomScrimColor = OnboardingTokens.BackdropDepthWelcome,
+        bottomScrimAlpha = 0.18f,
+        bottomScrimTopFraction = 0.48f,
         grainStrength = 0.78f,
     ),
     // Step 2: Built to get out of your way (pastel lavender -> rose -> blush + sky blooms)
@@ -182,10 +194,13 @@ private val StepPalettes = listOf(
                 peakAlpha = 0.46f,
             ),
         ),
+        bottomScrimColor = OnboardingTokens.BackdropDepthHighlights,
+        bottomScrimAlpha = 0.44f,
+        bottomScrimTopFraction = 0.32f,
         frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
-    // Step 3: Search anywhere with !bangs (pastel sky -> ice -> lavender + lavender/blush blooms)
+    // Step 3: Browse without the noise / Block Ads (pastel sky -> ice -> lavender + lavender/blush blooms)
     threeStopPalette(
         top = OnboardingTokens.PastelSkyBlue,
         middle = OnboardingTokens.PastelIceBlue,
@@ -210,6 +225,9 @@ private val StepPalettes = listOf(
                 peakAlpha = 0.44f,
             ),
         ),
+        bottomScrimColor = OnboardingTokens.BackdropDepthBlockAds,
+        bottomScrimAlpha = 0.48f,
+        bottomScrimTopFraction = 0.30f,
         frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
@@ -238,6 +256,9 @@ private val StepPalettes = listOf(
                 peakAlpha = 0.46f,
             ),
         ),
+        bottomScrimColor = OnboardingTokens.BackdropDepthSetDefault,
+        bottomScrimAlpha = 0.32f,
+        bottomScrimTopFraction = 0.38f,
         frostAlpha = 0f,
         grainStrength = 0.78f,
     ),
@@ -268,6 +289,9 @@ private val StepPalettes = listOf(
                 peakAlpha = 0.60f,
             ),
         ),
+        bottomScrimColor = OnboardingTokens.PastelSkyBlue,
+        bottomScrimAlpha = 0f,
+        bottomScrimTopFraction = 0.50f,
         frostAlpha = 0.04f,
         grainStrength = 0.45f,
     ),
@@ -401,6 +425,12 @@ internal fun OnboardingBackdrop(
                     from.gradientTransformB + (to.gradientTransformB - from.gradientTransformB) * fraction
                 val transformTx =
                     from.gradientTransformTx + (to.gradientTransformTx - from.gradientTransformTx) * fraction
+                val bottomScrimColor = lerp(from.bottomScrimColor, to.bottomScrimColor, fraction)
+                val bottomScrimAlpha =
+                    (from.bottomScrimAlpha + (to.bottomScrimAlpha - from.bottomScrimAlpha) * fraction) *
+                        (if (baseIndex == 0) 0.55f + 0.45f * intro else 1f)
+                val bottomScrimTop =
+                    from.bottomScrimTopFraction + (to.bottomScrimTopFraction - from.bottomScrimTopFraction) * fraction
                 val frostAlpha = from.frostAlpha + (to.frostAlpha - from.frostAlpha) * fraction
                 val grainStrength = from.grainStrength + (to.grainStrength - from.grainStrength) * fraction
 
@@ -478,6 +508,20 @@ internal fun OnboardingBackdrop(
                             ),
                             center = Offset(size.width * 0.45f, size.height * 0.50f),
                             radius = size.maxDimension * 0.75f,
+                        ),
+                    )
+                }
+
+                if (bottomScrimAlpha > 0.005f) {
+                    val topStop = bottomScrimTop.coerceIn(0f, 0.95f)
+                    val midLowStop = topStop + (1f - topStop) * 0.42f
+                    val midHighStop = topStop + (1f - topStop) * 0.74f
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            topStop to Color.Transparent,
+                            midLowStop to bottomScrimColor.copy(alpha = bottomScrimAlpha * 0.28f),
+                            midHighStop to bottomScrimColor.copy(alpha = bottomScrimAlpha * 0.72f),
+                            1f to bottomScrimColor.copy(alpha = bottomScrimAlpha),
                         ),
                     )
                 }
