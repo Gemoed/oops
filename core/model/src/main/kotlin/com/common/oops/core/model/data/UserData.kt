@@ -1,0 +1,60 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.core.model.data
+
+/**
+ * Class summarizing user preference data exposed reactively across the app.
+ */
+data class UserData(
+    val themeBrand: ThemeBrand = ThemeBrand.DEFAULT,
+    val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
+    val useDynamicColor: Boolean = false,
+    val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
+    val searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
+    val customSearchEngineUrl: String = "",
+    val customSearchEngineName: String = "",
+    val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
+    val showSearchSuggestions: Boolean = true,
+    val showRecentSearches: Boolean = true,
+    val searchBrowsingHistory: Boolean = false,
+    val searchBookmarks: Boolean = true,
+    val showClipboardSuggestions: Boolean = true,
+    val autocompleteUrls: Boolean = true,
+    val autoOpenKeyboardOnLaunch: Boolean = true,
+    val appIcon: AppIconVariant = AppIconVariant.DEFAULT,
+    val pullToRefreshEnabled: Boolean = true,
+    val scrollToHideToolbarEnabled: Boolean = true,
+    val swipeAddressBarToSwitchTabsEnabled: Boolean = true,
+    val httpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS,
+    val dohProtectionLevel: DohProtectionLevel = DohProtectionLevel.DEFAULT,
+    val dohProviderId: DohProviderId = DohProviderId.CLOUDFLARE,
+    val dohCustomProviderUrl: String = "",
+    val globalPrivacyControlEnabled: Boolean = true,
+    val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
+    val sitePermissions: SitePermissionSettings = SitePermissionSettings(),
+    val developerOptionsEnabled: Boolean = false,
+    val customAmoUser: String = "",
+    val customAmoCollection: String = "",
+    val blockPrivateScreenshotsEnabled: Boolean = true,
+    val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+    val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+    val translationOfferPopupEnabled: Boolean = true,
+    val bangsEnabled: Boolean = true,
+    val hasCompletedOnboarding: Boolean = false,
+) {
+    val isCustomAmoCollectionActive: Boolean
+        get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()
+}

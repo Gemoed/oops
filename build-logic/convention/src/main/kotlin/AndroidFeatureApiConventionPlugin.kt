@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import com.common.lore.libs
+import com.common.oops.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.dependencies
@@ -23,7 +23,7 @@ class AndroidFeatureApiConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply {
-                apply("lore.android.library")
+                apply("oops.android.library")
                 apply("org.jetbrains.kotlin.plugin.serialization")
             }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
  */
 
 import com.android.build.api.dsl.LibraryExtension
-import com.common.lore.configureAndroidCompose
+import com.common.oops.configureAndroidCompose
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.getByType

@@ -1,0 +1,397 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.feature.onboarding.impl.components.steps
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.rememberAreAnimationsEnabled
+import com.common.oops.feature.onboarding.impl.OnboardingStep
+import com.common.oops.feature.onboarding.impl.R
+import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
+import com.common.oops.feature.onboarding.impl.components.OnboardingBottomBar
+import com.common.oops.feature.onboarding.impl.components.OnboardingPhoneFrame
+import com.common.oops.feature.onboarding.impl.components.OnboardingTokens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Step 4 (`BLOCK_ADS`): Shares the unified phone-frame header geometry with Step 3,
+ * hosts stationary pre-rendered webpage screenshots (noisy vs. ad-free) with a horizontal
+ * wipe-reveal crop transition, a lower gradient scrim, and a tilted bottom slide-in entry for
+ * the elevated `"Block ads"` switch card.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun BlockAdsStepContent(
+    isActiveStep: Boolean,
+    blockAdsEnabled: Boolean,
+    onToggleBlockAds: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isInspectionMode = LocalInspectionMode.current
+    val animationsEnabled = rememberAreAnimationsEnabled()
+    val settleImmediately = isInspectionMode || !animationsEnabled
+    var hasRunEntryDemo by rememberSaveable { mutableStateOf(false) }
+    var displayedSwitchOn by remember {
+        mutableStateOf(settleImmediately && blockAdsEnabled)
+    }
+
+    val cardEntryProgress = remember { Animatable(if (settleImmediately) 1f else 0f) }
+    val cardTiltDegrees = remember { Animatable(if (settleImmediately) 0f else -4.5f) }
+    val cleanRevealFraction = remember {
+        Animatable(if (settleImmediately && blockAdsEnabled) 1f else 0f)
+    }
+
+    LaunchedEffect(isActiveStep, animationsEnabled) {
+        if (isActiveStep) {
+            if (!hasRunEntryDemo) {
+                hasRunEntryDemo = true
+                if (animationsEnabled) {
+                    displayedSwitchOn = false
+                    cleanRevealFraction.snapTo(0f)
+                    cardEntryProgress.snapTo(0f)
+                    cardTiltDegrees.snapTo(-4.5f)
+                    delay(100L)
+                    // Rise up from the bottom while tilted, then stabilize flat to 0 degrees
+                    val riseJob = launch {
+                        cardEntryProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 420, easing = BrowserStandardEasing),
+                        )
+                    }
+                    val tiltJob = launch {
+                        delay(110L)
+                        cardTiltDegrees.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = 0.68f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )
+                    }
+                    riseJob.join()
+                    tiltJob.join()
+                    if (blockAdsEnabled) {
+                        delay(200L)
+                        displayedSwitchOn = true
+                    }
+                } else {
+                    cardEntryProgress.snapTo(1f)
+                    cardTiltDegrees.snapTo(0f)
+                    displayedSwitchOn = blockAdsEnabled
+                    cleanRevealFraction.snapTo(if (blockAdsEnabled) 1f else 0f)
+                }
+            } else {
+                cardEntryProgress.snapTo(1f)
+                cardTiltDegrees.snapTo(0f)
+            }
+        }
+    }
+
+    LaunchedEffect(blockAdsEnabled, hasRunEntryDemo) {
+        if (hasRunEntryDemo && cardEntryProgress.value >= 1f) {
+            displayedSwitchOn = blockAdsEnabled
+        }
+    }
+
+    LaunchedEffect(displayedSwitchOn, settleImmediately) {
+        val target = if (displayedSwitchOn) 1f else 0f
+        if (settleImmediately) {
+            cleanRevealFraction.snapTo(target)
+        } else {
+            cleanRevealFraction.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 420, easing = BrowserStandardEasing),
+            )
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(OnboardingTokens.HEADER_WEIGHT),
+                contentAlignment = Alignment.Center,
+            ) {
+                val prefix = stringResource(R.string.feature_onboarding_impl_block_ads_prefix)
+                val emphasis = stringResource(R.string.feature_onboarding_impl_block_ads_emphasis)
+                val suffix = stringResource(R.string.feature_onboarding_impl_block_ads_suffix)
+                val headline = remember(prefix, emphasis, suffix) {
+                    buildAnnotatedString {
+                        append(prefix)
+                        append(' ')
+                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                            append(emphasis)
+                        }
+                        append('\n')
+                        append(suffix)
+                    }
+                }
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkTwilightIndigo,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            OnboardingPhoneFrame(
+                darkStatusBar = false,
+                statusBarBackgroundColor = Color.White,
+                modifier = Modifier
+                    .weight(OnboardingTokens.PHONE_FRAME_WEIGHT)
+                    .fillMaxWidth()
+                    .padding(horizontal = OnboardingTokens.PhoneFrameHorizontalInset),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White),
+                ) {
+                    // Stationary noisy screenshot underneath
+                    Image(
+                        painter = painterResource(R.drawable.feature_onboarding_impl_article_noisy),
+                        contentDescription = if (displayedSwitchOn) {
+                            null
+                        } else {
+                            stringResource(R.string.feature_onboarding_impl_article_preview_noisy_cd)
+                        },
+                        contentScale = ContentScale.FillWidth,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    // Stationary clean screenshot revealed via horizontal clip/crop wipe
+                    Image(
+                        painter = painterResource(R.drawable.feature_onboarding_impl_article_clean),
+                        contentDescription = if (displayedSwitchOn) {
+                            stringResource(R.string.feature_onboarding_impl_article_preview_clean_cd)
+                        } else {
+                            null
+                        },
+                        contentScale = ContentScale.FillWidth,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                val revealRight = size.width * cleanRevealFraction.value
+                                if (revealRight > 0f) {
+                                    clipRect(
+                                        left = 0f,
+                                        top = 0f,
+                                        right = revealRight,
+                                        bottom = size.height,
+                                    ) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                }
+                            },
+                    )
+
+                    // Soft lower scrim over the bottom of the webpage screenshot behind the floating toggle
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(OnboardingTokens.BlockAdsScrimHeight)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        OnboardingTokens.ToggleCardScrimMid,
+                                        OnboardingTokens.ToggleCardScrimBottom,
+                                    ),
+                                ),
+                            ),
+                    )
+                }
+            }
+        }
+
+        BlockAdsToggleCard(
+            checked = displayedSwitchOn,
+            onToggle = { next ->
+                displayedSwitchOn = next
+                onToggleBlockAds(next)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = OnboardingTokens.BlockAdsCardHorizontalMargin)
+                .padding(bottom = OnboardingTokens.BlockAdsCardBottomClearance)
+                .graphicsLayer {
+                    val progress = cardEntryProgress.value
+                    alpha = (progress * 1.4f).coerceIn(0f, 1f)
+                    translationY = (1f - progress) * 240.dp.toPx()
+                    rotationZ = cardTiltDegrees.value
+                },
+        )
+    }
+}
+
+@Composable
+private fun BlockAdsToggleCard(
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(OnboardingTokens.BlockAdsCardCornerRadius),
+        color = OnboardingTokens.ToggleCardContainer,
+        border = BorderStroke(width = 1.dp, color = OnboardingTokens.ToggleCardBorder),
+        shadowElevation = 10.dp,
+        onClick = { onToggle(!checked) },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                painter = painterResource(OopsIcons.CircleBanSign),
+                contentDescription = null,
+                tint = OnboardingTokens.InkToggleCard,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.feature_onboarding_impl_block_ads_switch_label),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = OnboardingTokens.InkToggleCard,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = OnboardingTokens.ActionCobalt,
+                    uncheckedThumbColor = OnboardingTokens.ToggleCardUncheckedThumb,
+                    uncheckedTrackColor = OnboardingTokens.ToggleCardUncheckedTrack,
+                ),
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BlockAdsStepContentCleanPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            OnboardingBackdrop(pageOffsetProvider = { 3f })
+            BlockAdsStepContent(
+                isActiveStep = true,
+                blockAdsEnabled = true,
+                onToggleBlockAds = {},
+            )
+            OnboardingBottomBar(
+                currentStep = OnboardingStep.BLOCK_ADS,
+                isPrimaryCtaEnabled = true,
+                pageOffsetProvider = { 3f },
+                onPrimaryAction = {},
+                onSkip = {},
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BlockAdsStepContentNoisyPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            OnboardingBackdrop(pageOffsetProvider = { 3f })
+            BlockAdsStepContent(
+                isActiveStep = true,
+                blockAdsEnabled = false,
+                onToggleBlockAds = {},
+            )
+            OnboardingBottomBar(
+                currentStep = OnboardingStep.BLOCK_ADS,
+                isPrimaryCtaEnabled = true,
+                pageOffsetProvider = { 3f },
+                onPrimaryAction = {},
+                onSkip = {},
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}

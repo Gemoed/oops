@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
  */
 
 import com.android.build.api.dsl.ApplicationExtension
-import com.common.lore.configureKotlinAndroid
-import com.common.lore.configureSpotlessForAndroid
+import com.common.oops.configureKotlinAndroid
+import com.common.oops.configureSpotlessForAndroid
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -26,7 +26,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         with(target) {
             with(pluginManager) {
                 apply("com.android.application")
-                apply("lore.android.lint")
+                apply("oops.android.lint")
             }
 
             extensions.configure<ApplicationExtension> {

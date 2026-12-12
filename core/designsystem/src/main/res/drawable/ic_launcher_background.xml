@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <!-- Lore v1.18 Option A — Baby Sky Gradient Background (#A2D2FF -> #6BB2FA) -->
+    <!-- Oops v1.18 Option A — Baby Sky Gradient Background (#A2D2FF -> #6BB2FA) -->
     <path android:pathData="M0,0h512v512h-512z">
         <aapt:attr name="android:fillColor">
             <gradient

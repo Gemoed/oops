@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@
     <string name="core_ui_ext_perm_geolocation">Access your location</string>
     <string name="core_ui_ext_perm_history">Access browsing history</string>
     <string name="core_ui_ext_perm_management">Monitor extension usage and manage themes</string>
-    <string name="core_ui_ext_perm_native_messaging">Exchange messages with programs other than Lore</string>
+    <string name="core_ui_ext_perm_native_messaging">Exchange messages with programs other than Oops</string>
     <string name="core_ui_ext_perm_notifications">Show notifications</string>
     <string name="core_ui_ext_perm_pkcs11">Use cryptographic authentication services</string>
     <string name="core_ui_ext_perm_privacy">Read and modify privacy settings</string>

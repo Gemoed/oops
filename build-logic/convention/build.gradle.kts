@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "com.common.lore.buildlogic"
+group = "com.common.oops.buildlogic"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -52,47 +52,47 @@ tasks {
 gradlePlugin {
     plugins {
         register("androidApplicationCompose") {
-            id = libs.plugins.lore.android.application.compose.get().pluginId
+            id = libs.plugins.oops.android.application.compose.get().pluginId
             implementationClass = "AndroidApplicationComposeConventionPlugin"
         }
         register("androidApplication") {
-            id = libs.plugins.lore.android.application.asProvider().get().pluginId
+            id = libs.plugins.oops.android.application.asProvider().get().pluginId
             implementationClass = "AndroidApplicationConventionPlugin"
         }
         register("androidLibraryCompose") {
-            id = libs.plugins.lore.android.library.compose.get().pluginId
+            id = libs.plugins.oops.android.library.compose.get().pluginId
             implementationClass = "AndroidLibraryComposeConventionPlugin"
         }
         register("androidLibrary") {
-            id = libs.plugins.lore.android.library.asProvider().get().pluginId
+            id = libs.plugins.oops.android.library.asProvider().get().pluginId
             implementationClass = "AndroidLibraryConventionPlugin"
         }
         register("androidFeatureApi") {
-            id = libs.plugins.lore.android.feature.api.get().pluginId
+            id = libs.plugins.oops.android.feature.api.get().pluginId
             implementationClass = "AndroidFeatureApiConventionPlugin"
         }
         register("androidFeatureImpl") {
-            id = libs.plugins.lore.android.feature.impl.get().pluginId
+            id = libs.plugins.oops.android.feature.impl.get().pluginId
             implementationClass = "AndroidFeatureImplConventionPlugin"
         }
         register("androidRoom") {
-            id = libs.plugins.lore.android.room.get().pluginId
+            id = libs.plugins.oops.android.room.get().pluginId
             implementationClass = "AndroidRoomConventionPlugin"
         }
         register("androidLint") {
-            id = libs.plugins.lore.android.lint.get().pluginId
+            id = libs.plugins.oops.android.lint.get().pluginId
             implementationClass = "AndroidLintConventionPlugin"
         }
         register("hilt") {
-            id = libs.plugins.lore.hilt.get().pluginId
+            id = libs.plugins.oops.hilt.get().pluginId
             implementationClass = "HiltConventionPlugin"
         }
         register("jvmLibrary") {
-            id = libs.plugins.lore.jvm.library.get().pluginId
+            id = libs.plugins.oops.jvm.library.get().pluginId
             implementationClass = "JvmLibraryConventionPlugin"
         }
         register("root") {
-            id = libs.plugins.lore.root.get().pluginId
+            id = libs.plugins.oops.root.get().pluginId
             implementationClass = "RootPlugin"
         }
     }

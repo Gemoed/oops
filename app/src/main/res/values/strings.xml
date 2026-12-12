@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
      limitations under the License.
 -->
 <resources>
-    <string name="app_name">Lore</string>
+    <string name="app_name">Oops</string>
     <string name="not_connected">No internet connection</string>
     <string name="private_browsing_screenshot_blocked_snackbar">Screenshots are blocked because screenshot protection is enabled in Private Browsing.</string>
     <string name="download_channel_name">Downloads</string>
@@ -60,14 +60,14 @@
     <string name="app_ext_install_failed_corrupt">The downloaded extension file is corrupted.</string>
     <string name="app_ext_install_failed_network">Couldn\'t download the extension. Check your connection and try again.</string>
     <string name="app_ext_install_failed_not_signed">This extension couldn\'t be installed because it isn\'t signed.</string>
-    <string name="app_ext_install_failed_incompatible">%1$s is not compatible with this version of Lore.</string>
+    <string name="app_ext_install_failed_incompatible">%1$s is not compatible with this version of Oops.</string>
     <string name="app_ext_install_failed_admin_only">%1$s can only be installed by an administrator.</string>
     <string name="app_ext_install_failed_unsupported_type">%1$s is an unsupported extension type.</string>
     <string name="app_ext_install_failed_unknown">Couldn\'t install %1$s because of an unexpected error.</string>
     <string name="app_ext_install_failed_generic_name">this extension</string>
 
     <string name="app_ext_crash_title">Extensions are temporarily disabled</string>
-    <string name="app_ext_crash_body">Lore paused one or more extensions after repeated crashes to keep the browser stable.</string>
+    <string name="app_ext_crash_body">Oops paused one or more extensions after repeated crashes to keep the browser stable.</string>
     <string name="app_ext_crash_retry">Restart extensions</string>
     <string name="app_ext_crash_continue_disabled">Continue with extensions disabled</string>
 </resources>

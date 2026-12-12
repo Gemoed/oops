@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import com.common.lore.configureSpotlessForRootProject
+import com.common.oops.configureSpotlessForRootProject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 

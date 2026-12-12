@@ -1,0 +1,282 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.feature.onboarding.impl.components.steps
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.feature.onboarding.impl.OnboardingStep
+import com.common.oops.feature.onboarding.impl.R
+import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
+import com.common.oops.feature.onboarding.impl.components.OnboardingBottomBar
+import com.common.oops.feature.onboarding.impl.components.OnboardingTokens
+
+private data class HighlightFeatureRow(
+    @param:DrawableRes val icon: Int,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val descRes: Int,
+    val badgeContainerColor: Color,
+    val badgeContentColor: Color = Color.White,
+)
+
+private val HighlightRows = listOf(
+    HighlightFeatureRow(
+        icon = OopsIcons.ShieldCheckFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_privacy_title,
+        descRes = R.string.feature_onboarding_impl_highlight_privacy_desc,
+        badgeContainerColor = OnboardingTokens.BadgePrivacyRose,
+    ),
+    HighlightFeatureRow(
+        icon = OopsIcons.BroomSparkleFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
+        descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
+        badgeContainerColor = OnboardingTokens.BadgeExtensionsPlum,
+    ),
+    HighlightFeatureRow(
+        icon = OopsIcons.SearchIntelligence,
+        titleRes = R.string.feature_onboarding_impl_highlight_bangs_title,
+        descRes = R.string.feature_onboarding_impl_highlight_bangs_desc,
+        badgeContainerColor = OnboardingTokens.BadgeBangsCobalt,
+    ),
+    HighlightFeatureRow(
+        icon = OopsIcons.CompassRoundFilled,
+        titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
+        descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
+        badgeContainerColor = OnboardingTokens.BadgeNavigateCerulean,
+    ),
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun highlightSegmentedShapes(
+    index: Int,
+    count: Int,
+): ListItemShapes {
+    val baseShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val baseCornerShape = baseShapes.shape as? CornerBasedShape ?: return baseShapes
+    val resolvedShape = when {
+        count <= 1 -> baseCornerShape.copy(all = OnboardingTokens.HighlightCardOuterCorner)
+
+        index == 0 -> baseCornerShape.copy(
+            topStart = OnboardingTokens.HighlightCardOuterCorner,
+            topEnd = OnboardingTokens.HighlightCardOuterCorner,
+        )
+
+        index == count - 1 -> baseCornerShape.copy(
+            bottomStart = OnboardingTokens.HighlightCardOuterCorner,
+            bottomEnd = OnboardingTokens.HighlightCardOuterCorner,
+        )
+
+        else -> baseCornerShape
+    }
+    return baseShapes.copy(shape = resolvedShape)
+}
+
+/**
+ * Step 2 (`HIGHLIGHTS`): Centered `"Built to get out of your way"` headline with italic emphasis
+ * and blush-tinted [SegmentedListItem] card stack over the pastel backdrop.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun HighlightsStepContent(
+    modifier: Modifier = Modifier,
+) {
+    val itemColors = ListItemDefaults.segmentedColors(
+        containerColor = OnboardingTokens.HighlightCardContainer,
+        contentColor = OnboardingTokens.InkCardPrimary,
+        supportingContentColor = OnboardingTokens.InkCardSecondary,
+        leadingContentColor = OnboardingTokens.InkCardPrimary,
+        trailingContentColor = OnboardingTokens.InkCardSecondary,
+    )
+    val prefix = stringResource(R.string.feature_onboarding_impl_highlights_prefix)
+    val emphasis = stringResource(R.string.feature_onboarding_impl_highlights_emphasis)
+    val suffix = stringResource(R.string.feature_onboarding_impl_highlights_suffix)
+    val headline = remember(prefix, emphasis, suffix) {
+        buildAnnotatedString {
+            append(prefix)
+            append(' ')
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                append(emphasis)
+            }
+            append('\n')
+            append(suffix)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        if (maxHeight >= OnboardingTokens.CompactHeightBreakpoint) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
+                    .padding(top = 16.dp, bottom = OnboardingTokens.ContentBottomClearance),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.weight(0.85f))
+
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkDeepPlum,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(OnboardingTokens.HighlightsHeadlineGap))
+
+                HighlightCardsStack(itemColors = itemColors)
+
+                Spacer(modifier = Modifier.weight(1.0f))
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = OnboardingTokens.ScreenHorizontalPadding)
+                    .padding(top = 24.dp, bottom = OnboardingTokens.ContentBottomClearance),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(OnboardingTokens.HighlightsCompactSpacing),
+            ) {
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.displaySmallEmphasized,
+                    color = OnboardingTokens.InkDeepPlum,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                HighlightCardsStack(itemColors = itemColors)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HighlightCardsStack(
+    itemColors: ListItemColors,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
+        HighlightRows.forEachIndexed { index, row ->
+            SegmentedListItem(
+                shapes = highlightSegmentedShapes(
+                    index = index,
+                    count = HighlightRows.size,
+                ),
+                colors = itemColors,
+                contentPadding = OnboardingTokens.HighlightCardContentPadding,
+                leadingContent = {
+                    Box(
+                        modifier = Modifier
+                            .size(OnboardingTokens.HighlightBadgeSize)
+                            .clip(CircleShape)
+                            .background(row.badgeContainerColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(row.icon),
+                            contentDescription = null,
+                            tint = row.badgeContentColor,
+                            modifier = Modifier.size(OnboardingTokens.HighlightBadgeIconSize),
+                        )
+                    }
+                },
+                supportingContent = {
+                    Text(
+                        text = stringResource(row.descRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+            ) {
+                Text(
+                    text = stringResource(row.titleRes),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun HighlightsStepContentPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            OnboardingBackdrop(pageOffsetProvider = { 1f })
+            HighlightsStepContent()
+            OnboardingBottomBar(
+                currentStep = OnboardingStep.HIGHLIGHTS,
+                isPrimaryCtaEnabled = true,
+                pageOffsetProvider = { 1f },
+                onPrimaryAction = {},
+                onSkip = {},
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}

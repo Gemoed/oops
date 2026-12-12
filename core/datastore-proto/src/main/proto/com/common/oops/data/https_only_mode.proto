@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+option java_package = "com.common.oops.core.datastore";
+option java_multiple_files = true;
+
+enum HttpsOnlyModeProto {
+  HTTPS_ONLY_UNSPECIFIED = 0;
+  HTTPS_ONLY_OFF = 1;
+  HTTPS_ONLY_ALL_TABS = 2;
+  HTTPS_ONLY_PRIVATE_TABS = 3;
+}

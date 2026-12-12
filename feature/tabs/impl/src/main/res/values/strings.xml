@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
     <string name="feature_tabs_impl_close_tab">Close tab</string>
     <string name="feature_tabs_impl_undo">Undo</string>
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>
-    <string name="feature_tabs_impl_lore_emblem_description">Lore logo</string>
+    <string name="feature_tabs_impl_oops_emblem_description">Oops logo</string>
     <string name="feature_tabs_impl_swipe_up_clear_all">Swipe up to clear all tabs</string>
     <string name="feature_tabs_impl_archived_tabs">Archived tabs</string>
     <string name="feature_tabs_impl_archived_tabs_subtitle">Your archived tabs</string>
