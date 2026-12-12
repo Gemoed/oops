@@ -72,9 +72,6 @@ object OopsIcons {
     val BugFilled = R.drawable.core_designsystem_ic_bug_filled
 
     @DrawableRes
-    val ChainLink = R.drawable.core_designsystem_ic_chain_link
-
-    @DrawableRes
     val CheckCircleFilled = R.drawable.core_designsystem_ic_check_circle_filled
 
     @DrawableRes
@@ -190,6 +187,9 @@ object OopsIcons {
 
     @DrawableRes
     val LauncherPreview = R.drawable.ic_launcher_preview
+
+    @DrawableRes
+    val LinkFilled = R.drawable.core_designsystem_ic_link_filled
 
     @DrawableRes
     val LocationFilled = R.drawable.core_designsystem_ic_location_filled

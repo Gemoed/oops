@@ -314,7 +314,7 @@ fun OopsSearchInputPill(
                             ),
                         ) {
                             CorePillActionIconButton(
-                                icon = OopsIcons.ChainLink,
+                                icon = OopsIcons.LinkFilled,
                                 contentDescription = stringResource(R.string.core_ui_copy_link),
                                 enabled = pageActions!!.canCopyAndReload,
                                 onClick = pageActions.onCopyLink,

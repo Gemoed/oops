@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.BrowserStandardEasing
@@ -102,52 +103,54 @@ internal fun OnboardingScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        OnboardingBackdrop(
-            pageOffsetProvider = pageOffsetProvider,
-            animationsEnabled = animationsEnabled,
-        )
-
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = false,
-            beyondViewportPageCount = 0,
-            modifier = Modifier.fillMaxSize(),
-        ) { pageIndex ->
-            when (OnboardingStep.fromIndex(pageIndex)) {
-                OnboardingStep.WELCOME -> WelcomeStepContent(
-                    onPrimaryAction = onAdvanceStep,
-                    animationsEnabled = animationsEnabled,
-                )
-
-                OnboardingStep.HIGHLIGHTS -> HighlightsStepContent()
-
-                OnboardingStep.BLOCK_ADS -> BlockAdsStepContent(
-                    isSettledOnBlockAds = isSettledOnBlockAds,
-                    blockAdsEnabled = uiState.blockAdsEnabled,
-                    onToggleBlockAds = onToggleBlockAds,
-                    animationsEnabled = animationsEnabled,
-                )
-
-                OnboardingStep.SET_DEFAULT -> SetDefaultStepContent()
-            }
-        }
-
-        if (showBottomBar) {
-            OnboardingBottomBar(
-                currentStep = uiState.currentStep,
-                isPrimaryCtaEnabled = uiState.isPrimaryCtaEnabled,
+    OopsOnboardingTheme {
+        Box(modifier = modifier.fillMaxSize()) {
+            OnboardingBackdrop(
                 pageOffsetProvider = pageOffsetProvider,
-                onPrimaryAction = {
-                    if (uiState.currentStep == OnboardingStep.SET_DEFAULT) {
-                        onSetDefaultClicked()
-                    } else {
-                        onAdvanceStep()
-                    }
-                },
-                onSkip = onSkipOnboarding,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                animationsEnabled = animationsEnabled,
             )
+
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = false,
+                beyondViewportPageCount = 0,
+                modifier = Modifier.fillMaxSize(),
+            ) { pageIndex ->
+                when (OnboardingStep.fromIndex(pageIndex)) {
+                    OnboardingStep.WELCOME -> WelcomeStepContent(
+                        onPrimaryAction = onAdvanceStep,
+                        animationsEnabled = animationsEnabled,
+                    )
+
+                    OnboardingStep.HIGHLIGHTS -> HighlightsStepContent()
+
+                    OnboardingStep.BLOCK_ADS -> BlockAdsStepContent(
+                        isSettledOnBlockAds = isSettledOnBlockAds,
+                        blockAdsEnabled = uiState.blockAdsEnabled,
+                        onToggleBlockAds = onToggleBlockAds,
+                        animationsEnabled = animationsEnabled,
+                    )
+
+                    OnboardingStep.SET_DEFAULT -> SetDefaultStepContent()
+                }
+            }
+
+            if (showBottomBar) {
+                OnboardingBottomBar(
+                    currentStep = uiState.currentStep,
+                    isPrimaryCtaEnabled = uiState.isPrimaryCtaEnabled,
+                    pageOffsetProvider = pageOffsetProvider,
+                    onPrimaryAction = {
+                        if (uiState.currentStep == OnboardingStep.SET_DEFAULT) {
+                            onSetDefaultClicked()
+                        } else {
+                            onAdvanceStep()
+                        }
+                    },
+                    onSkip = onSkipOnboarding,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

@@ -80,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.BrowserStandardEasing
@@ -467,21 +468,23 @@ private fun BlockAdsToggleCard(
 @Composable
 private fun BlockAdsStepContentCleanPreview() {
     OopsTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 2f })
-            BlockAdsStepContent(
-                isSettledOnBlockAds = true,
-                blockAdsEnabled = true,
-                onToggleBlockAds = {},
-            )
-            OnboardingBottomBar(
-                currentStep = OnboardingStep.BLOCK_ADS,
-                isPrimaryCtaEnabled = true,
-                pageOffsetProvider = { 2f },
-                onPrimaryAction = {},
-                onSkip = {},
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        OopsOnboardingTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OnboardingBackdrop(pageOffsetProvider = { 2f })
+                BlockAdsStepContent(
+                    isSettledOnBlockAds = true,
+                    blockAdsEnabled = true,
+                    onToggleBlockAds = {},
+                )
+                OnboardingBottomBar(
+                    currentStep = OnboardingStep.BLOCK_ADS,
+                    isPrimaryCtaEnabled = true,
+                    pageOffsetProvider = { 2f },
+                    onPrimaryAction = {},
+                    onSkip = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }
@@ -490,21 +493,23 @@ private fun BlockAdsStepContentCleanPreview() {
 @Composable
 private fun BlockAdsStepContentNoisyPreview() {
     OopsTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 2f })
-            BlockAdsStepContent(
-                isSettledOnBlockAds = true,
-                blockAdsEnabled = false,
-                onToggleBlockAds = {},
-            )
-            OnboardingBottomBar(
-                currentStep = OnboardingStep.BLOCK_ADS,
-                isPrimaryCtaEnabled = true,
-                pageOffsetProvider = { 2f },
-                onPrimaryAction = {},
-                onSkip = {},
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        OopsOnboardingTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OnboardingBackdrop(pageOffsetProvider = { 2f })
+                BlockAdsStepContent(
+                    isSettledOnBlockAds = true,
+                    blockAdsEnabled = false,
+                    onToggleBlockAds = {},
+                )
+                OnboardingBottomBar(
+                    currentStep = OnboardingStep.BLOCK_ADS,
+                    isPrimaryCtaEnabled = true,
+                    pageOffsetProvider = { 2f },
+                    onPrimaryAction = {},
+                    onSkip = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }
