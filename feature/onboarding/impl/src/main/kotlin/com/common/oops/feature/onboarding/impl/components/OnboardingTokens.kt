@@ -17,7 +17,6 @@ package com.common.oops.feature.onboarding.impl.components
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -146,9 +145,6 @@ internal object OnboardingTokens {
 
     // Step 5: Set Default
     val SetDefaultAppIconSize = 164.dp
-    val SetDefaultAppIconShape = RoundedCornerShape(34.dp)
-    val SetDefaultAppIconShadowElevation = 12.dp
-    val SetDefaultAppIconShadowTint = InkOceanNavy.copy(alpha = 0.28f)
     const val SET_DEFAULT_APP_ICON_TILT_DEGREES = 6f
     val SetDefaultIconToTitleGap = 52.dp
     val SetDefaultTitleToSubtitleGap = 22.dp
