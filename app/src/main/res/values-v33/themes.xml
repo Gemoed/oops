@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -15,11 +15,11 @@
      limitations under the License.
 -->
 <resources>
-    <style name="Theme.Lore.Splash" parent="Theme.SplashScreen">
+    <style name="Theme.Oops.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_lore</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_oops</item>
         <item name="windowSplashScreenAnimationDuration">650</item>
         <item name="android:windowSplashScreenBehavior">icon_preferred</item>
-        <item name="postSplashScreenTheme">@style/Theme.Lore</item>
+        <item name="postSplashScreenTheme">@style/Theme.Oops</item>
     </style>
 </resources>

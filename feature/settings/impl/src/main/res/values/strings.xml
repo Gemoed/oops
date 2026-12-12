@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -119,10 +119,10 @@
     <string name="feature_settings_impl_clear_error">Couldn\'t clear some browsing data</string>
     <string name="feature_settings_impl_section_system">System</string>
     <string name="feature_settings_impl_default_browser">Default browser</string>
-    <string name="feature_settings_impl_default_browser_is_default">Lore is your default browser</string>
+    <string name="feature_settings_impl_default_browser_is_default">Oops is your default browser</string>
     <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
-    <string name="feature_settings_impl_default_browser_not_default_subtitle">Make Lore your default browser for links and searches</string>
-    <string name="feature_settings_impl_default_browser_is_default_subtitle">Lore opens your web links automatically</string>
+    <string name="feature_settings_impl_default_browser_not_default_subtitle">Make Oops your default browser for links and searches</string>
+    <string name="feature_settings_impl_default_browser_is_default_subtitle">Oops opens your web links automatically</string>
 
     <!-- Root Settings Search -->
     <string name="feature_settings_impl_search_bar_placeholder">Search settings</string>
@@ -153,7 +153,7 @@
     <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
     <string name="feature_settings_impl_autocomplete_urls_subtitle">Complete matching website addresses as you type</string>
     <string name="feature_settings_impl_auto_open_keyboard">Auto-open keyboard</string>
-    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Lore starts</string>
+    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Oops starts</string>
 
     <!-- Customize -->
     <string name="feature_settings_impl_section_customize">Customize</string>
@@ -191,7 +191,7 @@
     <string name="feature_settings_impl_doh_protection_section">Protection level</string>
     <string name="feature_settings_impl_doh_provider_section">Choose provider</string>
     <string name="feature_settings_impl_doh_default">Default Protection</string>
-    <string name="feature_settings_impl_doh_default_desc">Let Lore decide when to use secure DNS</string>
+    <string name="feature_settings_impl_doh_default_desc">Let Oops decide when to use secure DNS</string>
     <string name="feature_settings_impl_doh_increased">Increased Protection</string>
     <string name="feature_settings_impl_doh_increased_desc">Use secure DNS when available, with system DNS as a fallback</string>
     <string name="feature_settings_impl_doh_max">Max Protection</string>
@@ -226,7 +226,7 @@
     <string name="feature_settings_impl_site_camera_allow">Sites can ask to use your camera</string>
     <string name="feature_settings_impl_site_camera_blocked">Do not allow sites to use your camera</string>
     <string name="feature_settings_impl_site_camera_blocked_desc">Features that need a camera won\'t work</string>
-    <string name="feature_settings_impl_site_camera_android_settings">To let Lore use your camera, allow Camera access in Android settings</string>
+    <string name="feature_settings_impl_site_camera_android_settings">To let Oops use your camera, allow Camera access in Android settings</string>
     <string name="feature_settings_impl_site_cookies_usage">Used for sign-in and preferences across websites</string>
     <string name="feature_settings_impl_site_cookies_allow">Sites can ask to use cross-site cookies</string>
     <string name="feature_settings_impl_site_cookies_blocked">Block sites from using cross-site cookies</string>
@@ -235,22 +235,22 @@
     <string name="feature_settings_impl_site_local_network_allow">Sites can ask to connect to devices on your local network</string>
     <string name="feature_settings_impl_site_local_network_blocked">Block sites from connecting to devices on your local network</string>
     <string name="feature_settings_impl_site_local_network_blocked_desc">Features that need local network access won\'t work</string>
-    <string name="feature_settings_impl_site_local_network_android_settings">To let Lore access local network devices, also turn on Nearby devices in Android settings</string>
+    <string name="feature_settings_impl_site_local_network_android_settings">To let Oops access local network devices, also turn on Nearby devices in Android settings</string>
     <string name="feature_settings_impl_site_location_usage">Used for local information and nearby places</string>
     <string name="feature_settings_impl_site_location_allow">Sites can ask for your location</string>
     <string name="feature_settings_impl_site_location_blocked">Block sites from accessing your location</string>
     <string name="feature_settings_impl_site_location_blocked_desc">Features that need your location won\'t work</string>
-    <string name="feature_settings_impl_site_location_android_settings">To let Lore access your location, also turn on Location in Android settings</string>
+    <string name="feature_settings_impl_site_location_android_settings">To let Oops access your location, also turn on Location in Android settings</string>
     <string name="feature_settings_impl_site_microphone_usage">Used for voice calls and audio</string>
     <string name="feature_settings_impl_site_microphone_allow">Sites can ask to use your microphone</string>
     <string name="feature_settings_impl_site_microphone_blocked">Do not allow sites to use your microphone</string>
     <string name="feature_settings_impl_site_microphone_blocked_desc">Features that need a microphone won\'t work</string>
-    <string name="feature_settings_impl_site_microphone_android_settings">To let Lore use your microphone, allow Microphone access in Android settings</string>
+    <string name="feature_settings_impl_site_microphone_android_settings">To let Oops use your microphone, allow Microphone access in Android settings</string>
     <string name="feature_settings_impl_site_notifications_usage">Used for site alerts and updates</string>
     <string name="feature_settings_impl_site_notifications_allow">Sites can ask to send notifications</string>
     <string name="feature_settings_impl_site_notifications_blocked">Do not allow sites to send notifications</string>
     <string name="feature_settings_impl_site_notifications_blocked_desc">Sites won\'t be able to send you notifications</string>
-    <string name="feature_settings_impl_site_notifications_android_settings">To receive site notifications, allow Notifications for Lore in Android settings</string>
+    <string name="feature_settings_impl_site_notifications_android_settings">To receive site notifications, allow Notifications for Oops in Android settings</string>
     <string name="feature_settings_impl_site_storage_usage">Used to keep site data between visits</string>
     <string name="feature_settings_impl_site_storage_allow">Sites can ask to store data persistently</string>
     <string name="feature_settings_impl_site_storage_blocked">Block sites from storing data persistently</string>
@@ -283,7 +283,7 @@
     <string name="feature_settings_impl_open_links_always">Always</string>
     <string name="feature_settings_impl_open_links_always_desc">Open supported links in other apps automatically</string>
     <string name="feature_settings_impl_open_links_never">Never</string>
-    <string name="feature_settings_impl_open_links_never_desc">Keep links in Lore instead of opening other apps</string>
+    <string name="feature_settings_impl_open_links_never_desc">Keep links in Oops instead of opening other apps</string>
 
     <!-- Extensions & Developer Options -->
     <string name="feature_settings_impl_extensions">Extensions</string>
@@ -397,7 +397,7 @@
     <string name="feature_settings_impl_autoplay_block_audio_only">Block audio only</string>
     <string name="feature_settings_impl_help_contact_team">Send feedback</string>
     <string name="feature_settings_impl_help_contact_team_subtitle">Send feedback or report an issue by email</string>
-    <string name="feature_settings_impl_help_contact_email_subject">Lore Browser Feedback (%1$s)</string>
+    <string name="feature_settings_impl_help_contact_email_subject">Oops Browser Feedback (%1$s)</string>
     <string name="feature_settings_impl_help_contact_email_body">Tell us what happened or what we can improve:\n\n\n---\nApp version: %1$s\nDevice: %2$s\nAndroid: %3$s</string>
     <string name="feature_settings_impl_help_contact_no_email_app">No email app found on this device</string>
     <string name="feature_settings_impl_help_terms_privacy">Terms and privacy policy</string>

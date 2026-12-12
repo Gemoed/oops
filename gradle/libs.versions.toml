@@ -1,4 +1,4 @@
-# Lore Centralized Version Catalog
+# Oops Centralized Version Catalog
 # Architectural Guard:
 # - Zero org.mozilla.fenix, mozilla.components, lib-state, or Koin dependencies permitted.
 # - Future GeckoView dependency (org.mozilla.geckoview:geckoview) MUST remain confined
@@ -152,14 +152,14 @@ room = { id = "androidx.room", version.ref = "room" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 
 # Plugins defined by this project
-lore-android-application = { id = "lore.android.application" }
-lore-android-application-compose = { id = "lore.android.application.compose" }
-lore-android-feature-api = { id = "lore.android.feature.api" }
-lore-android-feature-impl = { id = "lore.android.feature.impl" }
-lore-android-library = { id = "lore.android.library" }
-lore-android-library-compose = { id = "lore.android.library.compose" }
-lore-android-lint = { id = "lore.android.lint" }
-lore-android-room = { id = "lore.android.room" }
-lore-hilt = { id = "lore.hilt" }
-lore-jvm-library = { id = "lore.jvm.library" }
-lore-root = { id = "lore.root" }
+oops-android-application = { id = "oops.android.application" }
+oops-android-application-compose = { id = "oops.android.application.compose" }
+oops-android-feature-api = { id = "oops.android.feature.api" }
+oops-android-feature-impl = { id = "oops.android.feature.impl" }
+oops-android-library = { id = "oops.android.library" }
+oops-android-library-compose = { id = "oops.android.library.compose" }
+oops-android-lint = { id = "oops.android.lint" }
+oops-android-room = { id = "oops.android.room" }
+oops-hilt = { id = "oops.hilt" }
+oops-jvm-library = { id = "oops.jvm.library" }
+oops-root = { id = "oops.root" }

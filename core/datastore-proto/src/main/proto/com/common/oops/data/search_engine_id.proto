@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+option java_package = "com.common.oops.core.datastore";
+option java_multiple_files = true;
+
+enum SearchEngineIdProto {
+  SEARCH_ENGINE_ID_UNSPECIFIED = 0;
+  SEARCH_ENGINE_ID_GOOGLE = 1;
+  SEARCH_ENGINE_ID_DUCKDUCKGO = 2;
+  SEARCH_ENGINE_ID_KAGI = 3;
+  SEARCH_ENGINE_ID_BRAVE = 4;
+  SEARCH_ENGINE_ID_CUSTOM = 5;
+  SEARCH_ENGINE_ID_PERPLEXITY = 6;
+}

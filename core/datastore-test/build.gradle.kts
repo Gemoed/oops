@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,12 @@
  */
 
 plugins {
-    alias(libs.plugins.lore.android.library)
-    alias(libs.plugins.lore.hilt)
+    alias(libs.plugins.oops.android.library)
+    alias(libs.plugins.oops.hilt)
 }
 
 android {
-    namespace = "com.common.lore.core.datastore.test"
+    namespace = "com.common.oops.core.datastore.test"
 }
 
 dependencies {

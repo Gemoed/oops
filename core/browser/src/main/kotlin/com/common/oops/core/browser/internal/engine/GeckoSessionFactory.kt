@@ -1,0 +1,311 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.core.browser.internal.engine
+
+import com.common.oops.core.browser.internal.controller.GeckoBrowserController
+import com.common.oops.core.browser.internal.controller.GeckoPrivacyPolicyCoordinator
+import com.common.oops.core.browser.internal.controller.GeckoTabStateHolder
+import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
+import com.common.oops.core.browser.internal.state.GeckoSessionHolder
+import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
+import dagger.Lazy
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import java.net.URI
+import java.util.UUID
+
+/**
+ * Acquires, lazily restores, configures delegates/extensions, and shuts down [GeckoSession]
+ * instances without performing heavy Gecko calls inside [GeckoTabStateHolder.stateLock].
+ */
+internal class GeckoSessionFactory(
+    private val runtime: Lazy<GeckoRuntime>,
+    private val mainThreadDispatcher: MainThreadDispatcher,
+    private val stateHolder: GeckoTabStateHolder,
+    private val sessionBridge: GeckoSessionBridge,
+    private val sessionCoordinator: GeckoTabSessionCoordinator,
+    private val zoomExtensionBridge: GeckoZoomExtensionBridge,
+    private val privacyCoordinator: GeckoPrivacyPolicyCoordinator,
+    private val thumbnailHelper: GeckoTabThumbnailHelper,
+    private val controllerProvider: () -> GeckoBrowserController,
+) {
+    private data class SessionPreparationPlan(
+        val existingSession: GeckoSession?,
+        val awaitingExternalOpen: Boolean,
+        val isPrivate: Boolean,
+        val isDesktopMode: Boolean,
+        val serializedState: String?,
+        val fallbackUrl: String,
+    )
+
+    fun warmUp() {
+        mainThreadDispatcher.post {
+            runtime.get()
+        }
+    }
+
+    fun prepareSpeculativeSession(isPrivate: Boolean, speculativeUrl: String?) {
+        sessionCoordinator.prepareSpeculativeSession(isPrivate = isPrivate, speculativeUrl = speculativeUrl)
+    }
+
+    fun clearSpeculativeSession() {
+        sessionCoordinator.clearSpeculativeSession()
+    }
+
+    fun closeAndDetachSessions(sessions: List<GeckoSession>) {
+        for (session in sessions) {
+            sessionCoordinator.detachViewIfShowing(session)
+            sessionCoordinator.closeSessionSafely(session)
+        }
+    }
+
+    fun acquireOrCreateSession(
+        tabId: String,
+        skipFallbackLoad: Boolean = false,
+    ): GeckoSession? {
+        val plan = synchronized(stateHolder.stateLock) {
+            val record = stateHolder.stateStore.getTab(tabId) ?: return null
+            if (record.isCrashed) return null
+            val holder = stateHolder.sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }
+            val existing = holder.session
+            if (existing != null) {
+                stateHolder.stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = true) }
+                SessionPreparationPlan(
+                    existingSession = existing,
+                    awaitingExternalOpen = holder.awaitingExternalOpen,
+                    isPrivate = record.isPrivate,
+                    isDesktopMode = record.sessionState.isDesktopMode,
+                    serializedState = null,
+                    fallbackUrl = "",
+                )
+            } else {
+                val progressSnap = stateHolder.progressPublisher.snapshotFor(tabId)
+                val shouldAwaitFirstPaint = record.sessionState.currentUrl.isNotBlank() &&
+                    record.sessionState.error == null
+                if (shouldAwaitFirstPaint && progressSnap.hasPaintedFirstFrame) {
+                    stateHolder.progressPublisher.setHasPaintedFirstFrame(tabId, false) {
+                        stateHolder.stateStore.selectedTabId == tabId
+                    }
+                }
+                SessionPreparationPlan(
+                    existingSession = null,
+                    awaitingExternalOpen = holder.awaitingExternalOpen,
+                    isPrivate = record.isPrivate,
+                    isDesktopMode = record.sessionState.isDesktopMode,
+                    serializedState = holder.lastKnownSessionState ?: record.serializedSessionState,
+                    fallbackUrl = if (skipFallbackLoad) "" else record.sessionState.currentUrl,
+                )
+            }
+        }
+
+        val existing = plan.existingSession
+        if (existing != null) {
+            if (!existing.isOpen && !plan.awaitingExternalOpen) {
+                mainThreadDispatcher.run {
+                    if (!existing.isOpen) existing.open(runtime.get())
+                }
+            }
+            return existing
+        }
+
+        val speculative = if (plan.serializedState.isNullOrBlank()) {
+            sessionCoordinator.consumeSpeculativeSession(
+                isPrivate = plan.isPrivate,
+                isDesktopMode = plan.isDesktopMode,
+            )
+        } else {
+            null
+        }
+        val created = if (speculative != null) {
+            configureSessionDelegates(tabId = tabId, existingSession = speculative)
+        } else {
+            configureSessionDelegates(
+                tabId = tabId,
+                isPrivate = plan.isPrivate,
+                isDesktopMode = plan.isDesktopMode,
+            )
+        }
+        val parsedState = plan.serializedState
+            ?.takeIf { it.isNotBlank() }
+            ?.let { raw -> runCatching { GeckoSession.SessionState.fromString(raw) }.getOrNull() }
+            ?.takeIf { !it.isEmpty() }
+
+        var sessionToCloseOnRace: GeckoSession? = null
+        val installed = synchronized(stateHolder.stateLock) {
+            val record = stateHolder.stateStore.getTab(tabId)
+            val holder = stateHolder.sessionHolders[tabId]
+            if (record == null || holder == null) {
+                sessionToCloseOnRace = created
+                null
+            } else if (holder.session != null) {
+                sessionToCloseOnRace = created
+                holder.session
+            } else {
+                holder.session = created
+                holder.awaitingExternalOpen = false
+                if (parsedState != null || plan.fallbackUrl.isNotBlank()) {
+                    holder.isInitialLoad = false
+                }
+                stateHolder.lifecycleCoordinator.registerSession(
+                    tabId = tabId,
+                    isPrivate = record.isPrivate,
+                    session = GeckoSessionAdapter(created, runtime),
+                    lastKnownState = holder.lastKnownSessionState ?: record.serializedSessionState,
+                )
+                stateHolder.stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = true) }
+                stateHolder.emitSnapshotsLocked()
+                created
+            }
+        }
+        sessionToCloseOnRace?.let { sessionCoordinator.closeSessionSafely(it) }
+        if (installed !== created) return installed
+
+        attachBuiltInExtensions(tabId, created)
+        mainThreadDispatcher.run {
+            if (!created.isOpen) {
+                created.open(runtime.get())
+            }
+            if (parsedState != null) {
+                created.restoreState(parsedState)
+            } else if (plan.fallbackUrl.isNotBlank()) {
+                created.loadUri(plan.fallbackUrl)
+            }
+        }
+        return created
+    }
+
+    fun openChildTabFromNewSession(parentTabId: String, initialUrl: String): GeckoSession {
+        thumbnailHelper.capture(parentTabId)
+        val (newTabId, parentIsPrivate) = synchronized(stateHolder.stateLock) {
+            UUID.randomUUID().toString() to (stateHolder.stateStore.getTab(parentTabId)?.isPrivate == true)
+        }
+        val createdSession = configureSessionDelegates(newTabId, isPrivate = parentIsPrivate)
+        val selectedId = synchronized(stateHolder.stateLock) {
+            val record = stateHolder.stateStore.openNewTab(
+                url = initialUrl,
+                parentTabId = parentTabId,
+                select = true,
+                isPrivate = parentIsPrivate,
+                tabId = newTabId,
+            )
+            val holder = GeckoSessionHolder(
+                isInitialLoad = initialUrl.isBlank(),
+                awaitingExternalOpen = true,
+                session = createdSession,
+            )
+            stateHolder.sessionHolders[record.id] = holder
+            stateHolder.lifecycleCoordinator.registerSession(
+                tabId = record.id,
+                isPrivate = parentIsPrivate,
+                session = GeckoSessionAdapter(createdSession, runtime),
+            )
+            stateHolder.stateStore.updateTab(record.id) { it.copy(isEngineSessionLive = true) }
+            stateHolder.progressPublisher.onTabSelected(
+                tabId = record.id,
+                defaultHasPaintedFirstFrame = initialUrl.isBlank(),
+            )
+            stateHolder.emitSnapshotsLocked()
+            stateHolder.stateStore.selectedTabId
+        }
+        attachBuiltInExtensions(newTabId, createdSession)
+        stateHolder.lifecycleCoordinator.onTabActivated(newTabId, parentTabId)
+        sessionCoordinator.syncAttachedView(selectedId)
+        return createdSession
+    }
+
+    private fun attachBuiltInExtensions(tabId: String, session: GeckoSession) {
+        zoomExtensionBridge.attachZoomExtension(
+            tabId = tabId,
+            session = session,
+            getCurrentZoom = {
+                synchronized(stateHolder.stateLock) {
+                    stateHolder.stateStore.getTab(tabId)?.sessionState?.zoomPercent ?: 100
+                }
+            },
+        )
+        sessionBridge.attachFaviconExtension(session) { iconUrl, pageOrigin ->
+            val isValidScheme = iconUrl.startsWith("https://", ignoreCase = true) ||
+                iconUrl.startsWith("http://", ignoreCase = true) ||
+                iconUrl.startsWith("data:image/", ignoreCase = true)
+            if (!isValidScheme) return@attachFaviconExtension
+            val currentUrl = stateHolder.currentUrlForTab(tabId)
+            val currentOrigin = runCatching {
+                val uri = URI(currentUrl)
+                if (!uri.scheme.isNullOrBlank() && !uri.authority.isNullOrBlank()) {
+                    "${uri.scheme}://${uri.authority}"
+                } else {
+                    ""
+                }
+            }.getOrDefault("")
+            if (pageOrigin.isNotBlank() &&
+                (currentOrigin.isBlank() || pageOrigin.equals(currentOrigin, ignoreCase = true))
+            ) {
+                stateHolder.updateTabRecord(tabId) { it.copy(faviconUrl = iconUrl) }
+            }
+        }
+    }
+
+    private fun handleSessionCrashed(crashedTabId: String) {
+        val deadSession = synchronized(stateHolder.stateLock) {
+            val holder = stateHolder.sessionHolders[crashedTabId]
+            val existing = holder?.session
+            holder?.session = null
+            holder?.awaitingExternalOpen = false
+            stateHolder.stateStore.updateTab(crashedTabId) {
+                it.copy(
+                    isEngineSessionLive = false,
+                    isCrashed = true,
+                )
+            }
+            stateHolder.emitSnapshotsLocked()
+            existing
+        }
+        deadSession?.let { sessionCoordinator.detachViewIfShowing(it) }
+        stateHolder.lifecycleCoordinator.onSessionCrashedOrKilled(crashedTabId)
+        sessionCoordinator.syncAttachedView(stateHolder.selectedTabId())
+    }
+
+    private fun configureSessionDelegates(
+        tabId: String,
+        existingSession: GeckoSession? = null,
+        isPrivate: Boolean = false,
+        isDesktopMode: Boolean = false,
+    ): GeckoSession {
+        val controller = controllerProvider()
+        return if (existingSession != null) {
+            sessionBridge.attachDelegates(
+                session = existingSession,
+                tabId = tabId,
+                controller = controller,
+                historyEmitter = stateHolder.historyEmitter,
+                trackingProtectionLevel = privacyCoordinator.currentTrackingProtectionLevel,
+                sitePermissionSettings = privacyCoordinator.currentSitePermissionSettings,
+                onSessionCrashed = ::handleSessionCrashed,
+            )
+        } else {
+            sessionBridge.createSessionWithDelegates(
+                tabId = tabId,
+                controller = controller,
+                historyEmitter = stateHolder.historyEmitter,
+                isPrivate = isPrivate,
+                isDesktopMode = isDesktopMode,
+                trackingProtectionLevel = privacyCoordinator.currentTrackingProtectionLevel,
+                sitePermissionSettings = privacyCoordinator.currentSitePermissionSettings,
+                onSessionCrashed = ::handleSessionCrashed,
+            )
+        }
+    }
+}

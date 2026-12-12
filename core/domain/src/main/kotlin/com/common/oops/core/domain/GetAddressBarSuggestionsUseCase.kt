@@ -1,0 +1,297 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.core.domain
+
+import com.common.oops.core.data.repository.BangRepository
+import com.common.oops.core.data.repository.BookmarkRepository
+import com.common.oops.core.data.repository.ClipboardRepository
+import com.common.oops.core.data.repository.DomainAutocompleteRepository
+import com.common.oops.core.data.repository.HistoryRepository
+import com.common.oops.core.data.repository.RecentSearchRepository
+import com.common.oops.core.data.repository.SearchSuggestionsRepository
+import com.common.oops.core.model.browser.AddressBarSuggestion
+import com.common.oops.core.model.browser.BookmarkItem
+import com.common.oops.core.model.browser.HistoryEntry
+import com.common.oops.core.model.browser.UrlAutocompleteResult
+import com.common.oops.core.model.data.ActiveBangSelection
+import com.common.oops.core.model.data.BangCatalogSnapshot
+import com.common.oops.core.model.data.SearchEngineId
+import com.common.oops.core.model.data.UserData
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.supervisorScope
+import javax.inject.Inject
+
+/**
+ * Aggregated address-bar suggestion state combining recent searches, history, bookmarks,
+ * clipboard link, inline URL autocompletion, `!bang` shortcuts, and remote search suggestions.
+ */
+data class AddressBarSuggestionsResult(
+    val typedInput: AddressBarSuggestion.TypedInput? = null,
+    val pinnedSites: List<BookmarkItem> = emptyList(),
+    val recentSearches: List<AddressBarSuggestion.RecentSearch> = emptyList(),
+    val historyMatches: List<AddressBarSuggestion.HistoryMatch> = emptyList(),
+    val bookmarkMatches: List<BookmarkItem> = emptyList(),
+    val clipboardLink: AddressBarSuggestion.ClipboardLink? = null,
+    val searchSuggestions: List<AddressBarSuggestion.SearchSuggestion> = emptyList(),
+    val urlAutocomplete: UrlAutocompleteResult? = null,
+    val bangSuggestions: List<AddressBarSuggestion.BangSuggestion> = emptyList(),
+)
+
+/**
+ * Combines local recent searches, browsing history, bookmarks, clipboard URL, domain autocomplete,
+ * local `!bang` suggestions, and debounced remote search suggestions according to the user's
+ * Search settings. Remote OpenSearch requests are suppressed whenever a `!bang` query or active
+ * bang chip is present.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GetAddressBarSuggestionsUseCase private constructor(
+    private val recentSearchRepository: RecentSearchRepository,
+    private val historyRepository: HistoryRepository,
+    private val bookmarkRepository: BookmarkRepository?,
+    private val clipboardRepository: ClipboardRepository?,
+    private val domainAutocompleteRepository: DomainAutocompleteRepository,
+    private val bangRepository: BangRepository?,
+    private val remoteFetcher: RemoteSuggestionFetcher,
+) {
+    private fun interface RemoteSuggestionFetcher {
+        suspend fun fetch(query: String, engineId: SearchEngineId): List<String>
+    }
+
+    @Inject
+    constructor(
+        recentSearchRepository: RecentSearchRepository,
+        historyRepository: HistoryRepository,
+        bookmarkRepository: BookmarkRepository,
+        clipboardRepository: ClipboardRepository,
+        domainAutocompleteRepository: DomainAutocompleteRepository,
+        searchSuggestionsRepository: SearchSuggestionsRepository,
+        bangRepository: BangRepository,
+    ) : this(
+        recentSearchRepository = recentSearchRepository,
+        historyRepository = historyRepository,
+        bookmarkRepository = bookmarkRepository,
+        clipboardRepository = clipboardRepository,
+        domainAutocompleteRepository = domainAutocompleteRepository,
+        bangRepository = bangRepository,
+        remoteFetcher = RemoteSuggestionFetcher { query, engineId ->
+            searchSuggestionsRepository.fetchSuggestions(
+                query = query,
+                searchEngineId = engineId,
+            )
+        },
+    )
+
+    constructor(
+        recentSearchRepository: RecentSearchRepository,
+        historyRepository: HistoryRepository,
+        domainAutocompleteRepository: DomainAutocompleteRepository,
+        bookmarkRepository: BookmarkRepository? = null,
+        clipboardRepository: ClipboardRepository? = null,
+        bangRepository: BangRepository? = null,
+        fetchRemoteSuggestions: suspend (String, SearchEngineId) -> List<String> = { _, _ -> emptyList() },
+    ) : this(
+        recentSearchRepository = recentSearchRepository,
+        historyRepository = historyRepository,
+        bookmarkRepository = bookmarkRepository,
+        clipboardRepository = clipboardRepository,
+        domainAutocompleteRepository = domainAutocompleteRepository,
+        bangRepository = bangRepository,
+        remoteFetcher = RemoteSuggestionFetcher { query, engineId ->
+            fetchRemoteSuggestions(query, engineId)
+        },
+    )
+
+    operator fun invoke(
+        query: String,
+        isPrivate: Boolean,
+        userData: UserData,
+        previousQuery: String = "",
+        initialSearchSuggestions: List<AddressBarSuggestion.SearchSuggestion> = emptyList(),
+        activeBang: ActiveBangSelection? = null,
+    ): Flow<AddressBarSuggestionsResult> {
+        val trimmed = query.trim()
+
+        val recentFlow = if (userData.showRecentSearches && !isPrivate) {
+            recentSearchRepository.observeRecentSearches()
+        } else {
+            flowOf(emptyList())
+        }
+
+        val historyFlow = if (userData.searchBrowsingHistory && !isPrivate) {
+            historyRepository.observeHistory(trimmed, limit = SUGGESTION_HISTORY_LIMIT)
+        } else {
+            flowOf(emptyList())
+        }
+
+        val bookmarksFlow = if (userData.searchBookmarks && trimmed.isNotEmpty() && bookmarkRepository != null) {
+            bookmarkRepository.searchBookmarks(trimmed, limit = SUGGESTION_BOOKMARK_LIMIT)
+        } else {
+            flowOf(emptyList())
+        }
+
+        val clipboardFlow: Flow<AddressBarSuggestion.ClipboardLink?> =
+            if (userData.showClipboardSuggestions && trimmed.isEmpty() && activeBang == null && clipboardRepository != null) {
+                flow {
+                    emit(null)
+                    emit(clipboardRepository.getCopiedUrl()?.let { AddressBarSuggestion.ClipboardLink(it) })
+                }
+            } else {
+                flowOf(null)
+            }
+
+        val bangCatalogFlow: Flow<BangCatalogSnapshot> = if (userData.bangsEnabled && bangRepository != null) {
+            bangRepository.catalog
+        } else {
+            flowOf(BangCatalogSnapshot.EmptyDisabled)
+        }
+
+        val remoteFlow: Flow<List<AddressBarSuggestion.SearchSuggestion>> =
+            if (!isPrivate && userData.showSearchSuggestions && trimmed.isNotEmpty() && activeBang == null) {
+                bangCatalogFlow
+                    .map { catalog ->
+                        userData.bangsEnabled && BangQueryResolver.shouldSuppressOpenSearch(
+                            rawQuery = query,
+                            activeBang = null,
+                            catalog = catalog,
+                        )
+                    }
+                    .distinctUntilChanged()
+                    .flatMapLatest { suppressOpenSearch ->
+                        if (suppressOpenSearch) {
+                            flowOf(emptyList())
+                        } else {
+                            flow {
+                                emit(initialSearchSuggestions)
+                                delay(SUGGESTION_DEBOUNCE_MS)
+                                val remote = supervisorScope {
+                                    async {
+                                        runCatching {
+                                            remoteFetcher.fetch(trimmed, userData.searchEngineId)
+                                        }.getOrDefault(emptyList())
+                                    }.await()
+                                }
+                                emit(remote.map { AddressBarSuggestion.SearchSuggestion(it) })
+                            }
+                        }
+                    }
+            } else {
+                flowOf(emptyList())
+            }
+
+        val localAndRemoteFlow = combine(
+            recentFlow,
+            historyFlow,
+            bookmarksFlow,
+            clipboardFlow,
+            remoteFlow,
+        ) { recent, history, bookmarks, clipboardLink, remote ->
+            LocalAndRemoteSuggestions(
+                recent = recent,
+                history = history,
+                bookmarks = bookmarks,
+                clipboardLink = clipboardLink,
+                remote = remote,
+            )
+        }
+
+        val pinnedSitesFlow: Flow<List<BookmarkItem>> =
+            if (trimmed.isEmpty() && activeBang == null && bookmarkRepository != null) {
+                bookmarkRepository.observeBookmarks()
+            } else {
+                flowOf(emptyList())
+            }
+
+        return combine(
+            localAndRemoteFlow,
+            pinnedSitesFlow,
+            bangCatalogFlow,
+        ) { combined, pinnedSites, bangCatalog ->
+            val filteredRecent = if (isPrivate) {
+                emptyList()
+            } else if (trimmed.isEmpty()) {
+                combined.recent
+            } else {
+                val lowered = trimmed.lowercase()
+                combined.recent.filter { it.query.lowercase().contains(lowered) }
+            }
+            val dedupedHistory = deduplicateHistory(combined.history)
+            val bangMatches = if (userData.bangsEnabled && activeBang == null) {
+                BangQueryResolver.suggestBangs(query, bangCatalog).map { shortcut ->
+                    AddressBarSuggestion.BangSuggestion(shortcut)
+                }
+            } else {
+                emptyList()
+            }
+            val suppressAutocomplete = activeBang != null ||
+                (userData.bangsEnabled && BangQueryResolver.shouldSuppressOpenSearch(query, activeBang, bangCatalog))
+            val autocomplete = if (suppressAutocomplete) {
+                null
+            } else {
+                DomainAutocompleteMatcher.match(
+                    query = query,
+                    previousQuery = previousQuery,
+                    userData = userData,
+                    dedupedHistory = dedupedHistory,
+                    domainAutocompleteRepository = domainAutocompleteRepository,
+                    isPrivate = isPrivate,
+                )
+            }
+            AddressBarSuggestionsResult(
+                typedInput = if (trimmed.isNotEmpty()) AddressBarSuggestion.TypedInput(trimmed) else null,
+                pinnedSites = pinnedSites,
+                recentSearches = filteredRecent,
+                historyMatches = dedupedHistory.map { AddressBarSuggestion.HistoryMatch(it) },
+                bookmarkMatches = combined.bookmarks,
+                clipboardLink = combined.clipboardLink,
+                searchSuggestions = combined.remote,
+                urlAutocomplete = autocomplete,
+                bangSuggestions = bangMatches,
+            )
+        }
+    }
+
+    private data class LocalAndRemoteSuggestions(
+        val recent: List<AddressBarSuggestion.RecentSearch>,
+        val history: List<HistoryEntry>,
+        val bookmarks: List<BookmarkItem>,
+        val clipboardLink: AddressBarSuggestion.ClipboardLink?,
+        val remote: List<AddressBarSuggestion.SearchSuggestion>,
+    )
+
+    private fun deduplicateHistory(entries: List<HistoryEntry>): List<HistoryEntry> {
+        val seenUrls = HashSet<String>()
+        return entries
+            .asSequence()
+            .sortedByDescending { it.lastVisitedEpochMs }
+            .filter { seenUrls.add(it.url) }
+            .toList()
+    }
+
+    private companion object {
+        const val SUGGESTION_DEBOUNCE_MS = 150L
+        const val SUGGESTION_HISTORY_LIMIT = 50
+        const val SUGGESTION_BOOKMARK_LIMIT = 20
+    }
+}

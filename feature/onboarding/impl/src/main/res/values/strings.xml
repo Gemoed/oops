@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright 2026 Lore Project
+     Copyright 2026 Oops Project
 
      Licensed under the Apache License, Version 2.0 (the "License");
      you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_onboarding_impl_emblem_cd">Lore browser logo</string>
+    <string name="feature_onboarding_impl_emblem_cd">Oops browser logo</string>
     <string name="feature_onboarding_impl_lets_go">Start browsing</string>
     <string name="feature_onboarding_impl_highlights_cta">Let\'s go</string>
     <string name="feature_onboarding_impl_next">Continue</string>
@@ -29,7 +29,7 @@
     <string name="feature_onboarding_impl_welcome_line_three">detours.</string>
 
     <!-- Step 2: Highlights -->
-    <string name="feature_onboarding_impl_highlights_prefix">Lore</string>
+    <string name="feature_onboarding_impl_highlights_prefix">Oops</string>
     <string name="feature_onboarding_impl_highlights_emphasis">steps aside</string>
     <string name="feature_onboarding_impl_highlights_suffix">so you can browse</string>
     <string name="feature_onboarding_impl_highlight_privacy_title">Stop trackers</string>
@@ -64,6 +64,6 @@
     <string name="feature_onboarding_impl_article_preview_clean_cd">The same article without the ads or the cookie banner</string>
 
     <!-- Step 5: Set Default -->
-    <string name="feature_onboarding_impl_set_default_title">Make Lore your\ndefault browser</string>
-    <string name="feature_onboarding_impl_set_default_subtitle">Links you tap in messages and other apps will open in Lore.</string>
+    <string name="feature_onboarding_impl_set_default_title">Make Oops your\ndefault browser</string>
+    <string name="feature_onboarding_impl_set_default_subtitle">Links you tap in messages and other apps will open in Oops.</string>
 </resources>

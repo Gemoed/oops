@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,34 +14,34 @@
  * limitations under the License.
  */
 
-import com.common.lore.LoreBuildType
+import com.common.oops.OopsBuildType
 
 plugins {
-    alias(libs.plugins.lore.android.application)
-    alias(libs.plugins.lore.android.application.compose)
-    alias(libs.plugins.lore.hilt)
+    alias(libs.plugins.oops.android.application)
+    alias(libs.plugins.oops.android.application.compose)
+    alias(libs.plugins.oops.hilt)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries.android)
 }
 
 android {
-    namespace = "com.common.lore"
+    namespace = "com.common.oops"
 
     defaultConfig {
-        applicationId = "com.common.lore"
+        applicationId = "com.common.oops"
         versionCode = 1
         versionName = "0.1.0"
 
-        testInstrumentationRunner = "com.common.lore.core.testing.LoreTestRunner"
+        testInstrumentationRunner = "com.common.oops.core.testing.OopsTestRunner"
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix = LoreBuildType.DEBUG.applicationIdSuffix
+            applicationIdSuffix = OopsBuildType.DEBUG.applicationIdSuffix
         }
         release {
             isMinifyEnabled = true
-            applicationIdSuffix = LoreBuildType.RELEASE.applicationIdSuffix
+            applicationIdSuffix = OopsBuildType.RELEASE.applicationIdSuffix
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
         create("benchmark") {

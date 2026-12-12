@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lore Project
+ * Copyright 2026 Oops Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import com.common.lore.configureKotlinJvm
-import com.common.lore.configureSpotlessForJvm
-import com.common.lore.libs
+import com.common.oops.configureKotlinJvm
+import com.common.oops.configureSpotlessForJvm
+import com.common.oops.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.dependencies
@@ -26,7 +26,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         with(target) {
             with(pluginManager) {
                 apply("org.jetbrains.kotlin.jvm")
-                apply("lore.android.lint")
+                apply("oops.android.lint")
             }
             configureKotlinJvm()
             configureSpotlessForJvm()

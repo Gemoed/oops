@@ -1,0 +1,176 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.feature.settings.impl.privacy
+
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsBackground
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.feature.settings.impl.R
+import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
+import com.common.oops.feature.settings.impl.components.SettingsSectionGroup
+import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
+import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.oops.feature.settings.impl.components.SettingsSwitch
+import com.common.oops.feature.settings.impl.components.settingsPrimarySegmentedColors
+import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
+import com.common.oops.feature.settings.impl.descRes
+import com.common.oops.feature.settings.impl.labelRes
+
+private val ENABLED_TRACKING_PROTECTION_LEVELS =
+    TrackingProtectionLevel.entries.filter { it != TrackingProtectionLevel.OFF }
+
+@Composable
+internal fun TrackingProtectionSettingsRoute(
+    onNavigateBack: () -> Unit,
+    onOpenLevelInfo: (TrackingProtectionLevel) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PrivacySettingsViewModel = hiltViewModel(),
+) {
+    val slice by viewModel.uiState.collectAsStateWithLifecycle()
+
+    TrackingProtectionSettingsScreen(
+        selectedLevel = slice.trackingProtectionLevel,
+        onNavigateBack = onNavigateBack,
+        onSelectTrackingProtectionLevel = viewModel::onSelectTrackingProtectionLevel,
+        onOpenLevelInfo = onOpenLevelInfo,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun TrackingProtectionSettingsScreen(
+    selectedLevel: TrackingProtectionLevel,
+    onNavigateBack: () -> Unit,
+    onSelectTrackingProtectionLevel: (TrackingProtectionLevel) -> Unit,
+    onOpenLevelInfo: (TrackingProtectionLevel) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    SettingsSubPageScaffold(
+        title = stringResource(R.string.feature_settings_impl_tracking_protection),
+        subtitle = stringResource(R.string.feature_settings_impl_tracking_protection_subtitle),
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+    ) { padding ->
+        val itemColors = settingsSegmentedColors()
+        val isEnabled = selectedLevel != TrackingProtectionLevel.OFF
+        SettingsScrollableColumn(padding = padding) {
+            SegmentedListItem(
+                onClick = {
+                    onSelectTrackingProtectionLevel(
+                        if (isEnabled) TrackingProtectionLevel.OFF else TrackingProtectionLevel.STANDARD,
+                    )
+                },
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = settingsPrimarySegmentedColors(),
+                contentPadding = SettingsSegmentedContentPadding,
+                supportingContent = {
+                    Text(text = stringResource(R.string.feature_settings_impl_tracking_protection_toggle_subtitle))
+                },
+                trailingContent = {
+                    SettingsSwitch(
+                        checked = isEnabled,
+                        onCheckedChange = { checked ->
+                            onSelectTrackingProtectionLevel(
+                                if (checked) {
+                                    TrackingProtectionLevel.STANDARD
+                                } else {
+                                    TrackingProtectionLevel.OFF
+                                },
+                            )
+                        },
+                    )
+                },
+            ) {
+                Text(text = stringResource(R.string.feature_settings_impl_tracking_protection))
+            }
+
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_etp_protection_section),
+            ) {
+                ENABLED_TRACKING_PROTECTION_LEVELS.forEachIndexed { index, level ->
+                    val selected = selectedLevel == level
+                    SegmentedListItem(
+                        selected = selected,
+                        onClick = { onSelectTrackingProtectionLevel(level) },
+                        enabled = isEnabled,
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = ENABLED_TRACKING_PROTECTION_LEVELS.size,
+                        ),
+                        colors = itemColors,
+                        contentPadding = SettingsSegmentedContentPadding,
+                        leadingContent = {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                                enabled = isEnabled,
+                            )
+                        },
+                        supportingContent = {
+                            Text(text = stringResource(level.descRes()))
+                        },
+                        trailingContent = {
+                            IconButton(
+                                onClick = { onOpenLevelInfo(level) },
+                                enabled = isEnabled,
+                            ) {
+                                Icon(
+                                    painter = painterResource(OopsIcons.CircleInfo),
+                                    contentDescription = stringResource(
+                                        R.string.feature_settings_impl_etp_details_action,
+                                    ),
+                                )
+                            }
+                        },
+                    ) {
+                        Text(text = stringResource(level.labelRes()))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun TrackingProtectionSettingsScreenPreview() {
+    OopsTheme {
+        OopsBackground {
+            TrackingProtectionSettingsScreen(
+                selectedLevel = TrackingProtectionLevel.STRICT,
+                onNavigateBack = {},
+                onSelectTrackingProtectionLevel = {},
+            )
+        }
+    }
+}

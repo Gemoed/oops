@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+import "com/common/oops/data/app_icon.proto";
+import "com/common/oops/data/auto_archive_duration.proto";
+import "com/common/oops/data/autoplay_policy.proto";
+import "com/common/oops/data/cookie_banner_mode.proto";
+import "com/common/oops/data/dark_theme_config.proto";
+import "com/common/oops/data/doh_protection_level.proto";
+import "com/common/oops/data/doh_provider_id.proto";
+import "com/common/oops/data/global_permission_policy.proto";
+import "com/common/oops/data/https_only_mode.proto";
+import "com/common/oops/data/open_links_in_apps_mode.proto";
+import "com/common/oops/data/search_engine_id.proto";
+import "com/common/oops/data/theme_brand.proto";
+import "com/common/oops/data/tracking_protection_level.proto";
+
+option java_package = "com.common.oops.core.datastore";
+option java_multiple_files = true;
+
+message UserPreferences {
+  ThemeBrandProto theme_brand = 1;
+  DarkThemeConfigProto dark_theme_config = 2;
+  bool use_dynamic_color = 3;
+  TrackingProtectionLevelProto tracking_protection_level = 4;
+  SearchEngineIdProto search_engine_id = 5;
+  string custom_search_engine_url = 6;
+  AutoArchiveDurationProto auto_archive_duration = 7;
+  string custom_search_engine_name = 8;
+  optional bool show_search_suggestions = 9;
+  optional bool show_recent_searches = 10;
+  optional bool search_browsing_history = 11;
+  optional bool autocomplete_urls = 12;
+  AppIconProto app_icon = 13;
+  optional bool pull_to_refresh_enabled = 14;
+  optional bool scroll_to_hide_toolbar_enabled = 15;
+  optional bool swipe_address_bar_to_switch_tabs_enabled = 16;
+  HttpsOnlyModeProto https_only_mode = 17;
+  DohProtectionLevelProto doh_protection_level = 18;
+  DohProviderIdProto doh_provider_id = 19;
+  string doh_custom_provider_url = 20;
+  optional bool global_privacy_control_enabled = 21;
+  OpenLinksInAppsModeProto open_links_in_apps_mode = 22;
+  AutoplayPolicyProto site_autoplay_policy = 23;
+  GlobalPermissionPolicyProto site_camera_policy = 24;
+  GlobalPermissionPolicyProto site_location_policy = 25;
+  GlobalPermissionPolicyProto site_microphone_policy = 26;
+  GlobalPermissionPolicyProto site_notifications_policy = 27;
+  GlobalPermissionPolicyProto site_persistent_storage_policy = 28;
+  GlobalPermissionPolicyProto site_drm_policy = 29;
+  optional bool show_clipboard_suggestions = 30;
+  optional bool search_bookmarks = 31;
+  GlobalPermissionPolicyProto site_cross_site_cookies_policy = 32;
+  GlobalPermissionPolicyProto site_local_network_devices_policy = 33;
+  optional bool auto_open_keyboard_on_launch = 34;
+  optional bool developer_options_enabled = 35;
+  string custom_amo_user = 36;
+  string custom_amo_collection = 37;
+  optional bool block_private_screenshots_enabled = 38;
+  CookieBannerModeProto cookie_banner_mode_normal = 39;
+  CookieBannerModeProto cookie_banner_mode_private = 40;
+  optional bool translation_offer_popup_enabled = 41;
+  optional bool bangs_enabled = 42;
+  optional bool has_completed_onboarding = 43;
+
+  // NEXT AVAILABLE ID: 44
+}
