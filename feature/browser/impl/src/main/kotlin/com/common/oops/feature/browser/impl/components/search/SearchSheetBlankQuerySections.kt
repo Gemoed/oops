@@ -51,7 +51,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                 count = 1,
                 leadingContent = {
                     LeadingDrawableIcon(
-                        icon = OopsIcons.ChainLink,
+                        icon = OopsIcons.LinkFilled,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 },

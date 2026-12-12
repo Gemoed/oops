@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.DevicePreviews
@@ -140,17 +141,19 @@ internal fun SetDefaultStepContent(
 @Composable
 private fun SetDefaultStepContentPreview() {
     OopsTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 3f })
-            SetDefaultStepContent()
-            OnboardingBottomBar(
-                currentStep = OnboardingStep.SET_DEFAULT,
-                isPrimaryCtaEnabled = true,
-                pageOffsetProvider = { 3f },
-                onPrimaryAction = {},
-                onSkip = {},
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        OopsOnboardingTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OnboardingBackdrop(pageOffsetProvider = { 3f })
+                SetDefaultStepContent()
+                OnboardingBottomBar(
+                    currentStep = OnboardingStep.SET_DEFAULT,
+                    isPrimaryCtaEnabled = true,
+                    pageOffsetProvider = { 3f },
+                    onPrimaryAction = {},
+                    onSkip = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

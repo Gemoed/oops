@@ -58,7 +58,7 @@ internal sealed interface WebContextMenuAction {
 
     data class CopyLink(val url: String) : WebContextMenuAction {
         override val id: String = "copy_link"
-        override val icon: Int = OopsIcons.ChainLink
+        override val icon: Int = OopsIcons.LinkFilled
         override val labelRes: Int = R.string.feature_browser_impl_context_copy_link
         override val section: ContextMenuSection = ContextMenuSection.LINK
     }

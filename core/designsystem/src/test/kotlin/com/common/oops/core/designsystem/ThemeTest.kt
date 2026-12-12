@@ -23,9 +23,11 @@ import com.common.oops.core.designsystem.theme.DarkAndroidColorScheme
 import com.common.oops.core.designsystem.theme.DarkDefaultColorScheme
 import com.common.oops.core.designsystem.theme.LightAndroidColorScheme
 import com.common.oops.core.designsystem.theme.LightDefaultColorScheme
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.bodyFontFamily
 import com.common.oops.core.designsystem.theme.displayFontFamily
+import com.common.oops.core.designsystem.theme.onboardingDisplayFontFamily
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,6 +106,33 @@ class ThemeTest {
                 assertEquals(bodyFontFamily, typography.labelLarge.fontFamily)
                 assertEquals(bodyFontFamily, typography.labelMedium.fontFamily)
                 assertEquals(bodyFontFamily, typography.labelSmall.fontFamily)
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun oopsOnboardingTheme_usesInstrumentSerifDisplayAndBodyFontFamilies() {
+        composeTestRule.setContent {
+            OopsTheme {
+                OopsOnboardingTheme {
+                    val typography = MaterialTheme.typography
+                    assertEquals(onboardingDisplayFontFamily, typography.displayLarge.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.displayMedium.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.displaySmall.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.displayLargeEmphasized.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.displayMediumEmphasized.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.displaySmallEmphasized.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineLarge.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineMedium.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineSmall.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineLargeEmphasized.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineMediumEmphasized.fontFamily)
+                    assertEquals(onboardingDisplayFontFamily, typography.headlineSmallEmphasized.fontFamily)
+                    assertEquals(bodyFontFamily, typography.titleLarge.fontFamily)
+                    assertEquals(bodyFontFamily, typography.bodyLarge.fontFamily)
+                    assertEquals(bodyFontFamily, typography.labelSmall.fontFamily)
+                }
             }
         }
     }

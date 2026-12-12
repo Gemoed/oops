@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.DevicePreviews
@@ -296,17 +297,19 @@ private fun HighlightCardsStack(
 @Composable
 private fun HighlightsStepContentPreview() {
     OopsTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 1f })
-            HighlightsStepContent()
-            OnboardingBottomBar(
-                currentStep = OnboardingStep.HIGHLIGHTS,
-                isPrimaryCtaEnabled = true,
-                pageOffsetProvider = { 1f },
-                onPrimaryAction = {},
-                onSkip = {},
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        OopsOnboardingTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OnboardingBackdrop(pageOffsetProvider = { 1f })
+                HighlightsStepContent()
+                OnboardingBottomBar(
+                    currentStep = OnboardingStep.HIGHLIGHTS,
+                    isPrimaryCtaEnabled = true,
+                    pageOffsetProvider = { 1f },
+                    onPrimaryAction = {},
+                    onSkip = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

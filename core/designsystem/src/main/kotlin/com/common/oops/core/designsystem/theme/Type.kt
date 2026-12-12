@@ -43,6 +43,29 @@ internal val bodyFontFamily = FontFamily(
 
 internal val displayFontFamily = FontFamily(
     Font(
+        googleFont = GoogleFont("Google Sans Flex"),
+        fontProvider = provider,
+        weight = FontWeight.Normal,
+    ),
+    Font(
+        googleFont = GoogleFont("Google Sans Flex"),
+        fontProvider = provider,
+        weight = FontWeight.Medium,
+    ),
+    Font(
+        googleFont = GoogleFont("Google Sans Flex"),
+        fontProvider = provider,
+        weight = FontWeight.SemiBold,
+    ),
+    Font(
+        googleFont = GoogleFont("Google Sans Flex"),
+        fontProvider = provider,
+        weight = FontWeight.Bold,
+    ),
+)
+
+internal val onboardingDisplayFontFamily = FontFamily(
+    Font(
         googleFont = GoogleFont("Instrument Serif"),
         fontProvider = provider,
         weight = FontWeight.Normal,
@@ -61,8 +84,11 @@ private val DisplayLineHeightStyle = LineHeightStyle(
     trim = LineHeightStyle.Trim.Both,
 )
 
-private fun TextStyle.withDisplayMetrics(lineHeight: TextUnit): TextStyle = copy(
-    fontFamily = displayFontFamily,
+private fun TextStyle.withDisplayMetrics(
+    displayFont: FontFamily,
+    lineHeight: TextUnit,
+): TextStyle = copy(
+    fontFamily = displayFont,
     lineHeight = lineHeight,
     lineHeightStyle = DisplayLineHeightStyle,
 )
@@ -72,13 +98,13 @@ private fun TextStyle.withDisplayMetrics(lineHeight: TextUnit): TextStyle = copy
 private val baseline = Typography()
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-internal val OopsTypography = Typography(
-    displayLarge = baseline.displayLarge.withDisplayMetrics(lineHeight = 58.sp),
-    displayMedium = baseline.displayMedium.withDisplayMetrics(lineHeight = 46.sp),
-    displaySmall = baseline.displaySmall.withDisplayMetrics(lineHeight = 38.sp),
-    headlineLarge = baseline.headlineLarge.withDisplayMetrics(lineHeight = 35.sp),
-    headlineMedium = baseline.headlineMedium.withDisplayMetrics(lineHeight = 31.sp),
-    headlineSmall = baseline.headlineSmall.withDisplayMetrics(lineHeight = 27.sp),
+private fun createOopsTypography(displayFont: FontFamily): Typography = Typography(
+    displayLarge = baseline.displayLarge.withDisplayMetrics(displayFont, lineHeight = 58.sp),
+    displayMedium = baseline.displayMedium.withDisplayMetrics(displayFont, lineHeight = 46.sp),
+    displaySmall = baseline.displaySmall.withDisplayMetrics(displayFont, lineHeight = 38.sp),
+    headlineLarge = baseline.headlineLarge.withDisplayMetrics(displayFont, lineHeight = 35.sp),
+    headlineMedium = baseline.headlineMedium.withDisplayMetrics(displayFont, lineHeight = 31.sp),
+    headlineSmall = baseline.headlineSmall.withDisplayMetrics(displayFont, lineHeight = 27.sp),
     titleLarge = baseline.titleLarge.copy(fontFamily = bodyFontFamily),
     titleMedium = baseline.titleMedium.copy(fontFamily = bodyFontFamily),
     titleSmall = baseline.titleSmall.copy(fontFamily = bodyFontFamily),
@@ -88,12 +114,12 @@ internal val OopsTypography = Typography(
     labelLarge = baseline.labelLarge.copy(fontFamily = bodyFontFamily),
     labelMedium = baseline.labelMedium.copy(fontFamily = bodyFontFamily),
     labelSmall = baseline.labelSmall.copy(fontFamily = bodyFontFamily),
-    displayLargeEmphasized = baseline.displayLargeEmphasized.withDisplayMetrics(lineHeight = 58.sp),
-    displayMediumEmphasized = baseline.displayMediumEmphasized.withDisplayMetrics(lineHeight = 46.sp),
-    displaySmallEmphasized = baseline.displaySmallEmphasized.withDisplayMetrics(lineHeight = 38.sp),
-    headlineLargeEmphasized = baseline.headlineLargeEmphasized.withDisplayMetrics(lineHeight = 35.sp),
-    headlineMediumEmphasized = baseline.headlineMediumEmphasized.withDisplayMetrics(lineHeight = 31.sp),
-    headlineSmallEmphasized = baseline.headlineSmallEmphasized.withDisplayMetrics(lineHeight = 27.sp),
+    displayLargeEmphasized = baseline.displayLargeEmphasized.withDisplayMetrics(displayFont, lineHeight = 58.sp),
+    displayMediumEmphasized = baseline.displayMediumEmphasized.withDisplayMetrics(displayFont, lineHeight = 46.sp),
+    displaySmallEmphasized = baseline.displaySmallEmphasized.withDisplayMetrics(displayFont, lineHeight = 38.sp),
+    headlineLargeEmphasized = baseline.headlineLargeEmphasized.withDisplayMetrics(displayFont, lineHeight = 35.sp),
+    headlineMediumEmphasized = baseline.headlineMediumEmphasized.withDisplayMetrics(displayFont, lineHeight = 31.sp),
+    headlineSmallEmphasized = baseline.headlineSmallEmphasized.withDisplayMetrics(displayFont, lineHeight = 27.sp),
     titleLargeEmphasized = baseline.titleLargeEmphasized.copy(fontFamily = bodyFontFamily),
     titleMediumEmphasized = baseline.titleMediumEmphasized.copy(fontFamily = bodyFontFamily),
     titleSmallEmphasized = baseline.titleSmallEmphasized.copy(fontFamily = bodyFontFamily),
@@ -104,3 +130,7 @@ internal val OopsTypography = Typography(
     labelMediumEmphasized = baseline.labelMediumEmphasized.copy(fontFamily = bodyFontFamily),
     labelSmallEmphasized = baseline.labelSmallEmphasized.copy(fontFamily = bodyFontFamily),
 )
+
+internal val OopsTypography = createOopsTypography(displayFontFamily)
+
+internal val OopsOnboardingTypography = createOopsTypography(onboardingDisplayFontFamily)

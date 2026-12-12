@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.DevicePreviews
@@ -467,9 +468,11 @@ private fun WelcomePrimaryButton(
 @Composable
 private fun WelcomeStepContentPreview() {
     OopsTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            OnboardingBackdrop(pageOffsetProvider = { 0f })
-            WelcomeStepContent(onPrimaryAction = {})
+        OopsOnboardingTheme {
+            Box(modifier = Modifier.fillMaxSize()) {
+                OnboardingBackdrop(pageOffsetProvider = { 0f })
+                WelcomeStepContent(onPrimaryAction = {})
+            }
         }
     }
 }

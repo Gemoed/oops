@@ -119,5 +119,21 @@ fun OopsTheme(
     }
 }
 
+/**
+ * Overrides [MaterialTheme.typography] for onboarding screens so display and headline styles
+ * use Instrument Serif while preserving the surrounding color scheme and shapes.
+ */
+@Composable
+fun OopsOnboardingTheme(
+    content: @Composable () -> Unit,
+) {
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        shapes = MaterialTheme.shapes,
+        typography = OopsOnboardingTypography,
+        content = content,
+    )
+}
+
 @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
 fun supportsDynamicTheming(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
