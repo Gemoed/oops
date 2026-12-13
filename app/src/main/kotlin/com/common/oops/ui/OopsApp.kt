@@ -18,6 +18,7 @@ package com.common.oops.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -475,6 +476,81 @@ fun OopsApp(
                                     onBack = {
                                         if (!isSettingsOpen && appState.navigationState.currentKey != BrowserNavKey) {
                                             appState.navigator.goBack()
+                                        }
+                                    },
+                                    transitionSpec = {
+                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
+                                            scene.entries.any { entry ->
+                                                entry.contentKey == ArchiveNavKey ||
+                                                    entry.contentKey == DownloadsNavKey ||
+                                                    entry.contentKey == ArchiveNavKey.toString() ||
+                                                    entry.contentKey == DownloadsNavKey.toString()
+                                            }
+                                        }
+                                        if (involvesArchiveOrDownloads) {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { it / 4 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { -it / 6 } +
+                                                    fadeOut(tween(120, easing = BrowserExitEasing))
+                                                )
+                                        } else {
+                                            EnterTransition.None togetherWith ExitTransition.None
+                                        }
+                                    },
+                                    popTransitionSpec = {
+                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
+                                            scene.entries.any { entry ->
+                                                entry.contentKey == ArchiveNavKey ||
+                                                    entry.contentKey == DownloadsNavKey ||
+                                                    entry.contentKey == ArchiveNavKey.toString() ||
+                                                    entry.contentKey == DownloadsNavKey.toString()
+                                            }
+                                        }
+                                        if (involvesArchiveOrDownloads) {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { -it / 6 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { it / 4 } +
+                                                    fadeOut(tween(140, easing = BrowserExitEasing))
+                                                )
+                                        } else {
+                                            EnterTransition.None togetherWith ExitTransition.None
+                                        }
+                                    },
+                                    predictivePopTransitionSpec = { _ ->
+                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
+                                            scene.entries.any { entry ->
+                                                entry.contentKey == ArchiveNavKey ||
+                                                    entry.contentKey == DownloadsNavKey ||
+                                                    entry.contentKey == ArchiveNavKey.toString() ||
+                                                    entry.contentKey == DownloadsNavKey.toString()
+                                            }
+                                        }
+                                        if (involvesArchiveOrDownloads) {
+                                            (
+                                                slideInHorizontally(
+                                                    tween(180, easing = BrowserStandardEasing),
+                                                ) { -it / 6 } +
+                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
+                                                ) togetherWith (
+                                                slideOutHorizontally(
+                                                    tween(180, easing = BrowserExitEasing),
+                                                ) { it / 4 } +
+                                                    fadeOut(tween(140, easing = BrowserExitEasing))
+                                                )
+                                        } else {
+                                            EnterTransition.None togetherWith ExitTransition.None
                                         }
                                     },
                                 )

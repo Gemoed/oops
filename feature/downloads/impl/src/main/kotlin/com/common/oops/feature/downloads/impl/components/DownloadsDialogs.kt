@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -195,54 +194,6 @@ internal fun RenameDownloadDialog(
     )
 }
 
-@Composable
-internal fun DownloadLocationDialog(
-    fileName: String,
-    locationDescription: String?,
-    canOpenFolder: Boolean,
-    onOpenFolder: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.feature_downloads_impl_location_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = fileName,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = locationDescription
-                        ?: stringResource(R.string.feature_downloads_impl_location_unavailable),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            if (canOpenFolder) {
-                Button(onClick = onOpenFolder) {
-                    Text(text = stringResource(R.string.feature_downloads_impl_location_open_folder))
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.feature_downloads_impl_location_close))
-                }
-            }
-        },
-        dismissButton = if (canOpenFolder) {
-            {
-                OutlinedButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.feature_downloads_impl_location_close))
-                }
-            }
-        } else {
-            null
-        },
-    )
-}
-
 @ThemePreviews
 @Composable
 private fun DeleteDownloadsDialogPreview() {
@@ -276,20 +227,6 @@ private fun RenameDownloadDialogPreview() {
         RenameDownloadDialog(
             initialFileName = "Q4-Product-Roadmap.pdf",
             onConfirmRename = {},
-            onDismiss = {},
-        )
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun DownloadLocationDialogPreview() {
-    OopsTheme {
-        DownloadLocationDialog(
-            fileName = "Q4-Product-Roadmap.pdf",
-            locationDescription = "Downloads/Q4-Product-Roadmap.pdf",
-            canOpenFolder = true,
-            onOpenFolder = {},
             onDismiss = {},
         )
     }

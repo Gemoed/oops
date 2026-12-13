@@ -18,10 +18,14 @@ package com.common.oops.feature.downloads.impl
 import app.cash.turbine.test
 import com.common.oops.core.data.test.repository.FakeDownloadRepository
 import com.common.oops.core.data.test.repository.TestClipboardRepository
+import com.common.oops.core.domain.downloads.DownloadCategory
+import com.common.oops.core.domain.downloads.DownloadDateBucket
+import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.testing.util.TestDispatcherRule
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +38,7 @@ class DownloadsViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `deleteAll hides downloads immediately and undo restores them`() = runTest {
+    fun `swipeDelete hides download immediately and undo restores it`() = runTest {
         val repo = FakeDownloadRepository()
         val first = DownloadRecord(
             id = "1",
@@ -55,24 +59,25 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
             val initial = awaitItem() as DownloadsUiState.Content
             assertThat(initial.downloads).containsExactly(first, second).inOrder()
 
-            viewModel.onDeleteAll()
+            viewModel.onSwipeDelete(first)
             val afterDelete = awaitItem() as DownloadsUiState.Content
-            assertThat(afterDelete.downloads).isEmpty()
+            assertThat(afterDelete.downloads).containsExactly(second)
 
-            viewModel.onUndoDeleteAll(setOf("1", "2"))
+            viewModel.onUndoDelete(setOf("1"))
             val restored = awaitItem() as DownloadsUiState.Content
             assertThat(restored.downloads).containsExactly(first, second).inOrder()
         }
     }
 
     @Test
-    fun `commitDeleteAll permanently removes pending downloads`() = runTest {
+    fun `commitDelete permanently removes pending downloads`() = runTest {
         val repo = FakeDownloadRepository()
         val item = DownloadRecord(
             id = "1",
@@ -86,17 +91,18 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
             val initial = awaitItem() as DownloadsUiState.Content
             assertThat(initial.downloads).containsExactly(item)
 
-            viewModel.onDeleteAll()
+            viewModel.onSwipeDelete(item)
             val afterDelete = awaitItem() as DownloadsUiState.Content
             assertThat(afterDelete.downloads).isEmpty()
 
-            viewModel.onCommitDeleteAll(setOf("1"))
+            viewModel.onCommitDelete(setOf("1"))
             expectNoEvents()
         }
         assertThat(repo.getDownload("1")).isNull()
@@ -104,22 +110,29 @@ class DownloadsViewModelTest {
 
     @Test
     fun `filterDownloadsByQuery matches filename or host case-insensitively`() {
+        val useCase = GetOrganizedDownloadsUseCase()
         val pdf = DownloadRecord(
             id = "1",
             fileName = "Release-Notes.pdf",
             url = "https://example.org/Release-Notes.pdf",
+            createdAtEpochMs = 200L,
         )
         val apk = DownloadRecord(
             id = "2",
             fileName = "app-debug.apk",
             url = "https://builds.mozilla.org/app-debug.apk",
+            createdAtEpochMs = 100L,
         )
         val downloads = listOf(pdf, apk)
 
-        assertThat(filterDownloadsByQuery(downloads, "  ")).containsExactly(pdf, apk).inOrder()
-        assertThat(filterDownloadsByQuery(downloads, "notes")).containsExactly(pdf)
-        assertThat(filterDownloadsByQuery(downloads, "MOZILLA")).containsExactly(apk)
-        assertThat(filterDownloadsByQuery(downloads, "nonexistent")).isEmpty()
+        assertThat(useCase(downloads, DownloadCategory.ALL, "  ", emptySet()).sections.flatMap { it.records })
+            .containsExactly(pdf, apk).inOrder()
+        assertThat(useCase(downloads, DownloadCategory.ALL, "notes", emptySet()).sections.flatMap { it.records })
+            .containsExactly(pdf)
+        assertThat(useCase(downloads, DownloadCategory.ALL, "MOZILLA", emptySet()).sections.flatMap { it.records })
+            .containsExactly(apk)
+        assertThat(useCase(downloads, DownloadCategory.ALL, "nonexistent", emptySet()).sections)
+            .isEmpty()
     }
 
     @Test
@@ -152,6 +165,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
@@ -182,6 +196,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
@@ -222,6 +237,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
@@ -247,6 +263,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
@@ -293,6 +310,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.uiState.test {
@@ -356,11 +374,14 @@ class DownloadsViewModelTest {
             updatedAtEpochMs = dec10Completion,
         )
 
-        val sections = groupDownloadsByCompletionDate(
-            downloads = listOf(finishedOlder, finishedYesterday, finishedTodayStartedEarlier),
+        val sections = GetOrganizedDownloadsUseCase()(
+            records = listOf(finishedOlder, finishedYesterday, finishedTodayStartedEarlier),
+            selectedFilter = DownloadCategory.ALL,
+            searchQuery = "",
+            pendingDeletionIds = emptySet(),
+            nowMs = baseCalendar().timeInMillis,
             calendarProvider = baseCalendar,
-            locale = Locale.US,
-        )
+        ).sections
 
         assertThat(sections).hasSize(3)
         assertThat(sections[0].bucket).isEqualTo(DownloadDateBucket.Today)
@@ -368,7 +389,12 @@ class DownloadsViewModelTest {
         assertThat(sections[1].bucket).isEqualTo(DownloadDateBucket.Yesterday)
         assertThat(sections[1].records).containsExactly(finishedYesterday)
         assertThat(sections[2].bucket).isInstanceOf(DownloadDateBucket.Date::class.java)
-        assertThat((sections[2].bucket as DownloadDateBucket.Date).formattedLabel).isEqualTo("Dec 10")
+        assertThat(
+            com.common.oops.core.ui.formatDownloadDateLabel(
+                (sections[2].bucket as DownloadDateBucket.Date).dayStartEpochMs,
+                locale = Locale.US,
+            ),
+        ).isEqualTo("Dec 10")
         assertThat(sections[2].records).containsExactly(finishedOlder)
     }
 
@@ -397,6 +423,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = clipboard,
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
         viewModel.onRenameDownload("1", "new.pdf")
@@ -408,5 +435,39 @@ class DownloadsViewModelTest {
         viewModel.onDeleteDownloads(setOf("1", "2"), deleteFile = false)
         assertThat(repo.getDownload("1")).isNull()
         assertThat(repo.getDownload("2")).isNull()
+    }
+
+    @Test
+    fun `progress ticks update progressMap without re-emitting uiState`() = runTest {
+        val repo = FakeDownloadRepository()
+        val active = DownloadRecord(
+            id = "1",
+            fileName = "archive.zip",
+            url = "https://example.org/archive.zip",
+            status = DownloadStatus.DOWNLOADING,
+            bytesDownloaded = 0L,
+            totalBytes = 1_000L,
+            createdAtEpochMs = 200L,
+        )
+        repo.emitDownloads(listOf(active))
+
+        val viewModel = DownloadsViewModel(
+            downloadRepository = repo,
+            clipboardRepository = TestClipboardRepository(),
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+
+        viewModel.uiState.test {
+            val initial = awaitItem() as DownloadsUiState.Content
+            assertThat(initial.downloads).containsExactly(active)
+
+            repo.updateProgress("1", bytesDownloaded = 250L, totalBytes = 1_000L)
+            repo.updateProgress("1", bytesDownloaded = 750L, totalBytes = 1_000L)
+            expectNoEvents()
+        }
+
+        val progress = viewModel.progressMap.value["1"]
+        assertThat(progress?.bytesDownloaded).isEqualTo(750L)
+        assertThat(progress?.fraction).isWithin(0.001f).of(0.75f)
     }
 }

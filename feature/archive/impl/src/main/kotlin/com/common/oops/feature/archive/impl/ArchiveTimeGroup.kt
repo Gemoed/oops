@@ -16,11 +16,11 @@
 package com.common.oops.feature.archive.impl
 
 import androidx.annotation.StringRes
+import com.common.oops.core.domain.archive.ArchiveTimeBucket
 import com.common.oops.core.model.browser.TabSummary
-import java.util.Calendar
 
 /**
- * Chronological bucket for grouping archived tabs, matching Firefox Android's `HistoryItemTimeGroup`.
+ * UI string-resource mapping for [ArchiveTimeBucket].
  */
 enum class ArchiveTimeGroup(
     @param:StringRes val labelRes: Int,
@@ -30,42 +30,14 @@ enum class ArchiveTimeGroup(
     THIS_WEEK(R.string.feature_archive_impl_group_last_7_days),
     THIS_MONTH(R.string.feature_archive_impl_group_last_30_days),
     OLDER(R.string.feature_archive_impl_group_older),
-    ;
+}
 
-    internal class Classifier(
-        calendarProvider: () -> Calendar,
-    ) {
-        private val todayStartMs = startOfDaysAgo(calendarProvider, 0)
-        private val yesterdayStartMs = startOfDaysAgo(calendarProvider, 1)
-        private val sevenDaysAgoStartMs = startOfDaysAgo(calendarProvider, 7)
-        private val thirtyDaysAgoStartMs = startOfDaysAgo(calendarProvider, 30)
-
-        fun groupFor(timestampMs: Long): ArchiveTimeGroup = when {
-            timestampMs >= todayStartMs -> TODAY
-            timestampMs >= yesterdayStartMs -> YESTERDAY
-            timestampMs >= sevenDaysAgoStartMs -> THIS_WEEK
-            timestampMs >= thirtyDaysAgoStartMs -> THIS_MONTH
-            else -> OLDER
-        }
-    }
-
-    companion object {
-        internal fun timeGroupForTimestamp(
-            timestampMs: Long,
-            calendarProvider: () -> Calendar = { Calendar.getInstance() },
-        ): ArchiveTimeGroup = Classifier(calendarProvider).groupFor(timestampMs)
-
-        private fun startOfDaysAgo(
-            calendarProvider: () -> Calendar,
-            daysAgo: Int,
-        ): Long = calendarProvider().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            add(Calendar.DAY_OF_YEAR, -daysAgo)
-        }.timeInMillis
-    }
+internal fun ArchiveTimeBucket.toUiGroup(): ArchiveTimeGroup = when (this) {
+    ArchiveTimeBucket.TODAY -> ArchiveTimeGroup.TODAY
+    ArchiveTimeBucket.YESTERDAY -> ArchiveTimeGroup.YESTERDAY
+    ArchiveTimeBucket.THIS_WEEK -> ArchiveTimeGroup.THIS_WEEK
+    ArchiveTimeBucket.THIS_MONTH -> ArchiveTimeGroup.THIS_MONTH
+    ArchiveTimeBucket.OLDER -> ArchiveTimeGroup.OLDER
 }
 
 /**

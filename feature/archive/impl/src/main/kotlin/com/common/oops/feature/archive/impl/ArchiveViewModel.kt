@@ -22,7 +22,7 @@ import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
-import com.common.oops.core.domain.TabLifecyclePolicy
+import com.common.oops.core.domain.archive.GetArchivedTabsUseCase
 import com.common.oops.core.domain.port.TabControlPort
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.TabSummary
@@ -30,6 +30,7 @@ import com.common.oops.core.model.data.AutoArchiveDuration
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -48,11 +50,13 @@ import javax.inject.Inject
  * ViewModel for the archived tabs manager, supporting chronological grouping, search filtering,
  * single-tab restoration, undoable deletion, and bulk archive clearance.
  */
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class ArchiveViewModel internal constructor(
     private val browserController: TabControlPort,
     userDataRepository: UserDataRepository,
     private val getPartitionedTabs: GetPartitionedTabsUseCase,
+    private val getArchivedTabs: GetArchivedTabsUseCase = GetArchivedTabsUseCase(getPartitionedTabs),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val calendarProvider: () -> Calendar = { Calendar.getInstance() },
 ) : ViewModel() {
@@ -62,11 +66,13 @@ class ArchiveViewModel internal constructor(
         browserController: TabControlPort,
         userDataRepository: UserDataRepository,
         getPartitionedTabs: GetPartitionedTabsUseCase,
+        getArchivedTabs: GetArchivedTabsUseCase,
         @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : this(
         browserController = browserController,
         userDataRepository = userDataRepository,
         getPartitionedTabs = getPartitionedTabs,
+        getArchivedTabs = getArchivedTabs,
         defaultDispatcher = defaultDispatcher,
         calendarProvider = { Calendar.getInstance() },
     )
@@ -89,7 +95,7 @@ class ArchiveViewModel internal constructor(
     val uiState: StateFlow<ArchiveUiState> = combine(
         browserController.tabsState,
         userDataRepository.userData.map { it.autoArchiveDuration }.distinctUntilChanged(),
-        searchQuery,
+        searchQuery.debounce { query -> if (query.isBlank()) 0L else 150L }.distinctUntilChanged(),
     ) { snapshot, autoArchiveDuration, query ->
         latestAutoArchiveDuration = autoArchiveDuration
         buildReadyState(
@@ -148,40 +154,25 @@ class ArchiveViewModel internal constructor(
         autoArchiveDuration: AutoArchiveDuration,
         query: String,
     ): ArchiveUiState.Ready {
-        val archived = getPartitionedTabs(
+        val organized = getArchivedTabs(
             snapshot = snapshot,
             autoArchiveDuration = autoArchiveDuration,
-            nowEpochMs = calendarProvider().timeInMillis,
-        ).archivedTabs
-            .sortedByDescending { tab ->
-                TabLifecyclePolicy.lastActiveTime(tab.createdAtEpochMs, tab.lastAccessedAtEpochMs)
-            }
-
-        val trimmedQuery = query.trim()
-        val filtered = if (trimmedQuery.isEmpty()) {
-            archived
-        } else {
-            archived.filter { tab ->
-                tab.title.contains(trimmedQuery, ignoreCase = true) ||
-                    tab.url.contains(trimmedQuery, ignoreCase = true)
-            }
-        }
-
-        val classifier = ArchiveTimeGroup.Classifier(calendarProvider)
-        val grouped = filtered.groupBy { tab ->
-            classifier.groupFor(
-                TabLifecyclePolicy.lastActiveTime(tab.createdAtEpochMs, tab.lastAccessedAtEpochMs),
+            searchQuery = query,
+            nowMs = calendarProvider().timeInMillis,
+            calendarProvider = calendarProvider,
+        )
+        val sections = organized.sections.map { section ->
+            ArchiveTimeGroupSection(
+                group = section.bucket.toUiGroup(),
+                tabs = section.tabs,
             )
-        }
-        val sections = ArchiveTimeGroup.entries.mapNotNull { group ->
-            val items = grouped[group]
-            if (items.isNullOrEmpty()) null else ArchiveTimeGroupSection(group = group, tabs = items)
         }
 
         return ArchiveUiState.Ready(
             query = query,
-            hasAnyArchivedTabs = archived.isNotEmpty(),
+            hasAnyArchivedTabs = organized.totalArchivedCount > 0,
             sections = sections,
+            allArchivedTabIds = organized.allArchivedTabIds,
         )
     }
 }

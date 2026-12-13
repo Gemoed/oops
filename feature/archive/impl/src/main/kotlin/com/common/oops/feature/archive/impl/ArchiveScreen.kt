@@ -76,6 +76,7 @@ import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
+import com.common.oops.feature.archive.impl.components.ArchiveClearConfirmDialog
 import com.common.oops.feature.archive.impl.components.ArchiveListItem
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -301,6 +302,8 @@ internal fun ArchiveScreen(
                         val itemColors = ListItemDefaults.segmentedColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         )
+                        val itemEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                        val itemSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
@@ -321,11 +324,17 @@ internal fun ArchiveScreen(
                                         text = stringResource(section.group.labelRes),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(
-                                            start = 4.dp,
-                                            top = if (sectionIndex == 0) 4.dp else 16.dp,
-                                            bottom = 6.dp,
-                                        ),
+                                        modifier = Modifier
+                                            .animateItem(
+                                                fadeInSpec = itemEffectsSpec,
+                                                placementSpec = itemSpatialSpec,
+                                                fadeOutSpec = itemEffectsSpec,
+                                            )
+                                            .padding(
+                                                start = 4.dp,
+                                                top = if (sectionIndex == 0) 4.dp else 16.dp,
+                                                bottom = 6.dp,
+                                            ),
                                     )
                                 }
                                 itemsIndexed(
@@ -340,6 +349,11 @@ internal fun ArchiveScreen(
                                         colors = itemColors,
                                         onClick = { onRestoreArchivedTab(tab.id) },
                                         onDelete = { onDeleteArchivedTab(tab) },
+                                        modifier = Modifier.animateItem(
+                                            fadeInSpec = itemEffectsSpec,
+                                            placementSpec = itemSpatialSpec,
+                                            fadeOutSpec = itemEffectsSpec,
+                                        ),
                                     )
                                 }
                             }
@@ -351,113 +365,12 @@ internal fun ArchiveScreen(
     }
 
     if (showClearConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirmDialog = false },
-            title = {
-                Text(text = stringResource(R.string.feature_archive_impl_clear_dialog_title))
+        ArchiveClearConfirmDialog(
+            onConfirm = {
+                showClearConfirmDialog = false
+                onClearArchive()
             },
-            text = {
-                Text(text = stringResource(R.string.feature_archive_impl_clear_dialog_body))
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showClearConfirmDialog = false
-                        onClearArchive()
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_archive_impl_clear_action))
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showClearConfirmDialog = false }) {
-                    Text(text = stringResource(R.string.feature_archive_impl_cancel_action))
-                }
-            },
+            onDismiss = { showClearConfirmDialog = false },
         )
-    }
-}
-
-internal class ArchiveUiStatePreviewParameterProvider : PreviewParameterProvider<ArchiveUiState> {
-    override val values: Sequence<ArchiveUiState> = sequenceOf(
-        ArchiveUiState.Ready(
-            query = "",
-            hasAnyArchivedTabs = true,
-            sections = listOf(
-                ArchiveTimeGroupSection(
-                    group = ArchiveTimeGroup.YESTERDAY,
-                    tabs = listOf(
-                        TabSummary(
-                            id = "1",
-                            url = "https://www.theverge.com/2026/11/28/android-material-3",
-                            title = "Material 3 Expressive arrives on Android",
-                            createdAtEpochMs = 1L,
-                            lastAccessedAtEpochMs = 1L,
-                        ),
-                    ),
-                ),
-                ArchiveTimeGroupSection(
-                    group = ArchiveTimeGroup.THIS_WEEK,
-                    tabs = listOf(
-                        TabSummary(
-                            id = "2",
-                            url = "https://developer.android.com/jetpack/compose",
-                            title = "Jetpack Compose Documentation",
-                            createdAtEpochMs = 2L,
-                            lastAccessedAtEpochMs = 2L,
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        ArchiveUiState.Ready(
-            query = "nonexistent",
-            hasAnyArchivedTabs = true,
-            sections = emptyList(),
-        ),
-        ArchiveUiState.Ready(
-            query = "",
-            hasAnyArchivedTabs = false,
-            sections = emptyList(),
-        ),
-    )
-}
-
-@ThemePreviews
-@Composable
-private fun ArchiveScreenPreview(
-    @PreviewParameter(ArchiveUiStatePreviewParameterProvider::class)
-    uiState: ArchiveUiState,
-) {
-    OopsTheme {
-        OopsBackground {
-            ArchiveScreen(
-                uiState = uiState,
-                onNavigateBack = {},
-                onSearchQueryChanged = {},
-                onClearSearch = {},
-                onRestoreArchivedTab = {},
-                onDeleteArchivedTab = {},
-                onClearArchive = {},
-            )
-        }
-    }
-}
-
-@DevicePreviews
-@Composable
-private fun ArchiveScreenDevicePreview() {
-    OopsTheme {
-        OopsBackground {
-            ArchiveScreen(
-                uiState = ArchiveUiStatePreviewParameterProvider().values.first(),
-                onNavigateBack = {},
-                onSearchQueryChanged = {},
-                onClearSearch = {},
-                onRestoreArchivedTab = {},
-                onDeleteArchivedTab = {},
-                onClearArchive = {},
-            )
-        }
     }
 }

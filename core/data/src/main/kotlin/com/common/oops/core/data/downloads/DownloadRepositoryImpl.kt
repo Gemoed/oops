@@ -21,19 +21,30 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
+import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.database.dao.DownloadDao
 import com.common.oops.core.database.model.DownloadEntity
 import com.common.oops.core.model.browser.DownloadFailureReason
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.model.browser.EnqueueDownloadRequest
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Optional
@@ -53,6 +64,7 @@ internal class DownloadRepositoryImpl internal constructor(
     private val deleteDestinationUri: (String?) -> Unit,
     private val renameDestinationUri: (String?, String) -> String? = { uri, _ -> uri },
     private val clock: () -> Long,
+    private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) : DownloadRepository {
 
     @Inject
@@ -61,6 +73,7 @@ internal class DownloadRepositoryImpl internal constructor(
         downloadDao: DownloadDao,
         transferPort: Lazy<Optional<DownloadTransferPort>>,
         @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
+        @ApplicationScope applicationScope: CoroutineScope,
     ) : this(
         downloadDao = downloadDao,
         transferPort = transferPort,
@@ -72,9 +85,12 @@ internal class DownloadRepositoryImpl internal constructor(
             renameLocalDownloadUri(appContext, uriStr, newName)
         },
         clock = System::currentTimeMillis,
+        applicationScope = applicationScope,
     )
 
     private val privateDownloads = MutableStateFlow<Map<String, DownloadRecord>>(emptyMap())
+    private val _downloadProgress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    override val downloadProgress: StateFlow<Map<String, DownloadProgress>> = _downloadProgress.asStateFlow()
 
     override val downloads: Flow<List<DownloadRecord>> = combine(
         downloadDao.observeDownloads(),
@@ -82,6 +98,8 @@ internal class DownloadRepositoryImpl internal constructor(
     ) { entities, privates ->
         (entities.map { it.toDomain() } + privates.values)
             .sortedByDescending { it.createdAtEpochMs }
+    }.distinctUntilChanged { old, new ->
+        old.size == new.size && old.indices.all { i -> old[i].isStructurallyEqualTo(new[i]) }
     }
 
     override suspend fun getDownload(downloadId: String): DownloadRecord? = privateDownloads.value[downloadId] ?: withContext(ioDispatcher) {
@@ -220,6 +238,10 @@ internal class DownloadRepositoryImpl internal constructor(
         bytesDownloaded: Long,
         totalBytes: Long?,
     ) {
+        _downloadProgress.update { map ->
+            val resolvedTotal = totalBytes ?: map[downloadId]?.totalBytes
+            map + (downloadId to DownloadProgress(bytesDownloaded = bytesDownloaded, totalBytes = resolvedTotal))
+        }
         val now = clock()
         if (privateDownloads.value.containsKey(downloadId)) {
             privateDownloads.update { map ->
@@ -245,6 +267,7 @@ internal class DownloadRepositoryImpl internal constructor(
         bytesDownloaded: Long,
         totalBytes: Long?,
     ) {
+        _downloadProgress.update { it - downloadId }
         val now = clock()
         if (privateDownloads.value.containsKey(downloadId)) {
             privateDownloads.update { map ->
@@ -316,6 +339,7 @@ internal class DownloadRepositoryImpl internal constructor(
     }
 
     override suspend fun removeDownload(downloadId: String, deleteFile: Boolean) {
+        _downloadProgress.update { it - downloadId }
         portOrNull()?.cancelTransfer(downloadId)
         val current = getDownload(downloadId)
         deletePartialFile(current?.partialFilePath)
@@ -330,6 +354,40 @@ internal class DownloadRepositoryImpl internal constructor(
             withContext(ioDispatcher) {
                 downloadDao.deleteById(downloadId)
             }
+        }
+    }
+
+    override suspend fun deleteDownloads(ids: Set<String>, deleteFile: Boolean) {
+        if (ids.isEmpty()) return
+        coroutineScope {
+            ids.map { id ->
+                async { removeDownload(id, deleteFile) }
+            }.awaitAll()
+        }
+    }
+
+    override fun commitPendingDeletions(ids: Set<String>, deleteFile: Boolean) {
+        if (ids.isEmpty()) return
+        applicationScope.launch {
+            deleteDownloads(ids, deleteFile)
+        }
+    }
+
+    override suspend fun pauseDownloads(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        coroutineScope {
+            ids.map { id ->
+                async { pauseDownload(id) }
+            }.awaitAll()
+        }
+    }
+
+    override suspend fun resumeDownloads(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        coroutineScope {
+            ids.map { id ->
+                async { resumeDownload(id) }
+            }.awaitAll()
         }
     }
 
@@ -495,3 +553,21 @@ private fun DownloadRecord.toEntity(): DownloadEntity = DownloadEntity(
     createdAtEpochMs = createdAtEpochMs,
     updatedAtEpochMs = updatedAtEpochMs,
 )
+
+private fun DownloadRecord.isStructurallyEqualTo(other: DownloadRecord): Boolean {
+    if (this === other) return true
+    if (status == DownloadStatus.DOWNLOADING && other.status == DownloadStatus.DOWNLOADING) {
+        return id == other.id &&
+            fileName == other.fileName &&
+            url == other.url &&
+            mimeType == other.mimeType &&
+            destinationUri == other.destinationUri &&
+            partialFilePath == other.partialFilePath &&
+            eTag == other.eTag &&
+            supportsRanges == other.supportsRanges &&
+            failureReason == other.failureReason &&
+            isPrivate == other.isPrivate &&
+            createdAtEpochMs == other.createdAtEpochMs
+    }
+    return this == other
+}

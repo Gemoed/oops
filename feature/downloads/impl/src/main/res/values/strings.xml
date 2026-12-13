@@ -21,10 +21,6 @@
     <string name="feature_downloads_impl_delete_all">Delete all downloads</string>
     <string name="feature_downloads_impl_pause_all_active">Pause all</string>
     <string name="feature_downloads_impl_resume_all_paused">Resume all</string>
-    <string name="feature_downloads_impl_sort_by">Sort</string>
-    <string name="feature_downloads_impl_sort_newest_first">Latest first</string>
-    <string name="feature_downloads_impl_sort_file_size">Size</string>
-    <string name="feature_downloads_impl_sort_name_az">Name, A to Z</string>
     <string name="feature_downloads_impl_more_options">More actions</string>
     <string name="feature_downloads_impl_search">Find a download</string>
     <string name="feature_downloads_impl_search_placeholder">Search by name or site</string>
@@ -35,7 +31,7 @@
     <string name="feature_downloads_impl_empty_subtitle">Saved images and files land here, ready offline or to share</string>
     <string name="feature_downloads_impl_filter_empty_title">Nothing filed here</string>
     <string name="feature_downloads_impl_filter_empty_subtitle">Try another filter above</string>
-    <string name="feature_downloads_impl_all_deleted">Deleted all downloads</string>
+    <string name="feature_downloads_impl_deleted_item">Deleted %1$s</string>
     <string name="feature_downloads_impl_undo">Undo</string>
     <string name="feature_downloads_impl_status_queued">Waiting</string>
     <string name="feature_downloads_impl_status_downloading">In progress</string>
@@ -59,6 +55,7 @@
     <string name="feature_downloads_impl_copied_link">Link copied</string>
     <string name="feature_downloads_impl_copied_links">Links copied</string>
     <string name="feature_downloads_impl_open_failed">No app on this device opens this kind of file</string>
+    <string name="feature_downloads_impl_open_failed_extension">Can’t open %1$s files</string>
     <string name="feature_downloads_impl_group_today">Today</string>
     <string name="feature_downloads_impl_group_yesterday">Yesterday</string>
     <string name="feature_downloads_impl_filter_all">All</string>
