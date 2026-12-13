@@ -236,6 +236,7 @@ internal class GeckoBrowserController @Inject constructor(
     override fun exitFullscreen() = navigationCoordinator.exitFullscreen()
     override fun setDesktopMode(enabled: Boolean) = navigationCoordinator.setDesktopMode(enabled)
     override fun setZoomPercent(zoomPercent: Int) = navigationCoordinator.setZoomPercent(zoomPercent)
+    override fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) = navigationCoordinator.updateViewportSafeInsets(topCssPx, bottomCssPx)
     override suspend fun processBackPressed(): Boolean = navigationCoordinator.processBackPressed()
 
     override fun openNewTab(url: String?, parentTabId: String?, select: Boolean, isPrivate: Boolean): String = tabOperationsCoordinator.openNewTab(url, parentTabId, select, isPrivate)

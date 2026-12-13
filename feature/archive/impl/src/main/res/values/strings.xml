@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Oops Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="feature_archive_impl_title">Archived tabs</string>
+    <string name="feature_archive_impl_subtitle">Your archived tabs</string>
+    <string name="feature_archive_impl_back">Back</string>
+    <string name="feature_archive_impl_search_placeholder">Search archive</string>
+    <string name="feature_archive_impl_clear_search">Clear search</string>
+    <string name="feature_archive_impl_empty_title">No archived tabs yet</string>
+    <string name="feature_archive_impl_empty_subtitle">Inactive tabs moved to your archive will appear here.</string>
+    <string name="feature_archive_impl_empty_search_title">No matching archived tabs</string>
+    <string name="feature_archive_impl_empty_search_subtitle">Try a different keyword or clear your search.</string>
+    <string name="feature_archive_impl_untitled">Untitled tab</string>
+    <string name="feature_archive_impl_delete">Delete archived tab</string>
+    <string name="feature_archive_impl_undo">Undo</string>
+    <string name="feature_archive_impl_item_deleted">Removed %1$s</string>
+    <string name="feature_archive_impl_item_deleted_fallback">Removed from archive</string>
+    <string name="feature_archive_impl_cleared">Archive cleared</string>
+    <string name="feature_archive_impl_clear_all">Clear archive</string>
+    <string name="feature_archive_impl_clear_dialog_title">Clear archive?</string>
+    <string name="feature_archive_impl_clear_dialog_body">This permanently deletes all archived tabs.</string>
+    <string name="feature_archive_impl_clear_action">Clear</string>
+    <string name="feature_archive_impl_cancel_action">Cancel</string>
+    <string name="feature_archive_impl_group_today">Today</string>
+    <string name="feature_archive_impl_group_yesterday">Yesterday</string>
+    <string name="feature_archive_impl_group_last_7_days">Last 7 days</string>
+    <string name="feature_archive_impl_group_last_30_days">Last 30 days</string>
+    <string name="feature_archive_impl_group_older">Older</string>
+</resources>

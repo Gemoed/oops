@@ -81,6 +81,9 @@ import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.oops.core.ui.LocalTabThumbnailCache
 import com.common.oops.core.ui.TabThumbnailCache
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
+import com.common.oops.feature.archive.api.ArchiveNavKey
+import com.common.oops.feature.archive.api.navigateToArchive
+import com.common.oops.feature.archive.impl.navigation.archiveEntry
 import com.common.oops.feature.browser.api.BROWSER_BOTTOM_BAR_HEIGHT_DP
 import com.common.oops.feature.browser.api.BrowserNavKey
 import com.common.oops.feature.browser.api.PostSplashEntryMode
@@ -91,20 +94,13 @@ import com.common.oops.feature.browser.impl.navigation.rememberBrowserChromeBrid
 import com.common.oops.feature.downloads.api.DownloadsNavKey
 import com.common.oops.feature.downloads.api.navigateToDownloads
 import com.common.oops.feature.downloads.impl.navigation.downloadsEntry
-import com.common.oops.feature.history.api.BookmarksNavKey
-import com.common.oops.feature.history.api.HistoryNavKey
-import com.common.oops.feature.history.api.navigateToBookmarks
-import com.common.oops.feature.history.api.navigateToHistory
-import com.common.oops.feature.history.impl.navigation.historyEntries
 import com.common.oops.feature.onboarding.api.OnboardingNavKey
 import com.common.oops.feature.onboarding.impl.navigation.onboardingEntry
 import com.common.oops.feature.settings.api.SettingsDestinationNavKey
 import com.common.oops.feature.settings.api.navigateToSettings
 import com.common.oops.feature.settings.impl.components.prewarmSettingsBadgeColors
 import com.common.oops.feature.settings.impl.navigation.settingsEntries
-import com.common.oops.feature.tabs.api.ArchivedTabsNavKey
 import com.common.oops.feature.tabs.api.TabsNavKey
-import com.common.oops.feature.tabs.api.navigateToArchivedTabs
 import com.common.oops.feature.tabs.api.navigateToTabs
 import com.common.oops.feature.tabs.impl.navigation.tabsEntry
 import kotlinx.coroutines.Dispatchers
@@ -356,8 +352,6 @@ fun OopsApp(
                                 entryProvider<NavKey> {
                                     browserEntry(
                                         onOpenTabs = { appState.navigator.navigateToTabs() },
-                                        onOpenHistory = { appState.navigator.navigateToHistory() },
-                                        onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
                                         onOpenSettings = { appState.navigator.navigateToSettings() },
                                         onShowSnackbar = showSnackbar,
                                         useExternalBottomChrome = true,
@@ -375,17 +369,9 @@ fun OopsApp(
                                         chromeBridge = chromeBridge,
                                     )
                                     tabsEntry(
-                                        onOpenArchivedTabs = { appState.navigator.navigateToArchivedTabs() },
+                                        onOpenArchivedTabs = { appState.navigator.navigateToArchive() },
                                         onDismiss = {
-                                            val current = appState.navigationState.currentKey
-                                            if (current == TabsNavKey || current == ArchivedTabsNavKey) {
-                                                appState.navigator.goBack()
-                                            }
-                                        },
-                                        onDismissToActiveTab = {
-                                            while (appState.navigationState.currentKey == ArchivedTabsNavKey ||
-                                                appState.navigationState.currentKey == TabsNavKey
-                                            ) {
+                                            if (appState.navigationState.currentKey == TabsNavKey) {
                                                 appState.navigator.goBack()
                                             }
                                         },
@@ -396,16 +382,16 @@ fun OopsApp(
                                             !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
                                         },
                                     )
-                                    historyEntries(
+                                    archiveEntry(
                                         onNavigateBack = {
-                                            if (appState.navigationState.currentKey == HistoryNavKey ||
-                                                appState.navigationState.currentKey == BookmarksNavKey
-                                            ) {
+                                            if (appState.navigationState.currentKey == ArchiveNavKey) {
                                                 appState.navigator.goBack()
                                             }
                                         },
-                                        onOpenUrl = {
-                                            if (appState.navigationState.currentKey != BrowserNavKey) {
+                                        onTabRestored = {
+                                            while (appState.navigationState.currentKey == ArchiveNavKey ||
+                                                appState.navigationState.currentKey == TabsNavKey
+                                            ) {
                                                 appState.navigator.goBack()
                                             }
                                         },
@@ -416,6 +402,11 @@ fun OopsApp(
                                             if (appState.navigationState.currentKey == DownloadsNavKey) {
                                                 appState.navigator.goBack()
                                             }
+                                        },
+                                        onOpenSourcePage = { url ->
+                                            chromeBridge.dismissSearchSheet()
+                                            onOpenUrlInNewTab(url)
+                                            appState.navigator.navigateToBrowser()
                                         },
                                         onShowSnackbar = showSnackbar,
                                     )
@@ -502,8 +493,6 @@ fun OopsApp(
                                         appState.navigator.goBack()
                                     }
                                 },
-                                onOpenHistory = { appState.navigator.navigateToHistory() },
-                                onOpenBookmarks = { appState.navigator.navigateToBookmarks() },
                                 onOpenDownloads = { appState.navigator.navigateToDownloads() },
                                 onOpenUrlInNewTab = { url ->
                                     chromeBridge.dismissSearchSheet()

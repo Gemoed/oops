@@ -24,6 +24,7 @@ import com.common.oops.core.browser.internal.delegates.OopsProgressDelegate
 import com.common.oops.core.browser.internal.delegates.OopsPromptDelegate
 import com.common.oops.core.browser.internal.downloads.DownloadHandoffHandler
 import com.common.oops.core.browser.internal.extensions.GeckoFaviconExtensionBridge
+import com.common.oops.core.browser.internal.extensions.GeckoInsetsExtensionBridge
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
 import com.common.oops.core.browser.internal.security.TrackingProtectionMapper
 import com.common.oops.core.browser.internal.state.GeckoHistoryEmitter
@@ -63,12 +64,19 @@ internal class GeckoSessionBridge(
     private var zoomExtensionRequested = false
     private val pendingZoomAttachments = mutableListOf<(WebExtension) -> Unit>()
 
+    private val mainThreadDispatcher = object : MainThreadDispatcher {
+        override fun run(block: () -> Unit) = runOnMainThread(block)
+        override fun post(block: () -> Unit) = runOnMainThread(block)
+    }
+
     private val faviconBridge = GeckoFaviconExtensionBridge(
         runtime = runtime,
-        mainThreadDispatcher = object : MainThreadDispatcher {
-            override fun run(block: () -> Unit) = runOnMainThread(block)
-            override fun post(block: () -> Unit) = runOnMainThread(block)
-        },
+        mainThreadDispatcher = mainThreadDispatcher,
+    )
+
+    private val insetsBridge = GeckoInsetsExtensionBridge(
+        runtime = runtime,
+        mainThreadDispatcher = mainThreadDispatcher,
     )
 
     fun createSession(
@@ -257,6 +265,21 @@ internal class GeckoSessionBridge(
         onFaviconFound: (url: String, pageOrigin: String) -> Unit,
     ) {
         faviconBridge.attachFaviconExtension(session, onFaviconFound)
+    }
+
+    fun attachInsetsExtension(
+        tabId: String,
+        session: GeckoSession,
+    ) {
+        insetsBridge.attachInsetsExtension(tabId, session)
+    }
+
+    fun updateViewportSafeInsets(
+        tabId: String?,
+        topCssPx: Int,
+        bottomCssPx: Int,
+    ) {
+        insetsBridge.updateViewportSafeInsets(tabId, topCssPx, bottomCssPx)
     }
 
     fun sendZoomPercent(port: WebExtension.Port, zoomPercent: Int) {

@@ -202,6 +202,19 @@ class FakeDownloadRepository @Inject constructor() : DownloadRepository {
         records.update { it - downloadId }
     }
 
+    override suspend fun renameDownload(downloadId: String, newFileName: String): Result<Unit> {
+        val sanitized = newFileName.trim()
+        if (sanitized.isEmpty() || sanitized.contains('/') || sanitized.contains('\\')) {
+            return Result.failure(IllegalArgumentException("Invalid file name"))
+        }
+        val existing = records.value[downloadId]
+            ?: return Result.failure(IllegalStateException("Download not found: $downloadId"))
+        records.update { map ->
+            map + (downloadId to existing.copy(fileName = sanitized))
+        }
+        return Result.success(Unit)
+    }
+
     override suspend fun clearCompleted() {
         records.update { map -> map.filterValues { it.status != DownloadStatus.COMPLETED } }
     }

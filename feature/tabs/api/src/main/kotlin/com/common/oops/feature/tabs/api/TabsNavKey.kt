@@ -26,17 +26,6 @@ import kotlinx.serialization.Serializable
 data object TabsNavKey : NavKey
 
 /**
- * Navigation 3 destination key for the relocated archived tabs manager screen.
- */
-@Serializable
-data object ArchivedTabsNavKey : NavKey
-
-/**
  * Navigates to the multi-tab switcher destination.
  */
 fun Navigator.navigateToTabs() = navigate(TabsNavKey)
-
-/**
- * Navigates to the archived tabs manager destination.
- */
-fun Navigator.navigateToArchivedTabs() = navigate(ArchivedTabsNavKey)

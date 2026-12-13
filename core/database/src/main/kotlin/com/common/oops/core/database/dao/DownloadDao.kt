@@ -64,6 +64,20 @@ interface DownloadDao {
         updatedAtEpochMs: Long,
     )
 
+    @Query(
+        """
+        UPDATE downloads
+        SET file_name = :fileName,
+            destination_uri = :destinationUri
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateFileName(
+        id: String,
+        fileName: String,
+        destinationUri: String?,
+    )
+
     @Query("DELETE FROM downloads WHERE id = :id")
     suspend fun deleteById(id: String)
 

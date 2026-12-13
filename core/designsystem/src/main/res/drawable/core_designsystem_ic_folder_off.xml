@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Oops Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M22,8v8.77q0,0.5-0.31,0.75T21,17.77t-0.69-0.26T20,16.75V8H11.68q-0.4,0-0.76-0.15T10.28,7.43l-1.7-1.7Q8.23,5.38 8.26,4.97T8.58,4.3T9.25,3.99T10,4.3L11.7,6H20q0.83,0 1.41,0.59Q22,7.18 22,8ZM4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4L6,6H4V18H15.18L1.4,4.2Q1.13,3.92 1.11,3.51T1.4,2.8Q1.68,2.52 2.1,2.52T2.8,2.8L21.2,21.2q0.3,0.3 0.29,0.7t-0.31,0.7q-0.3,0.27-0.7,0.29t-0.7-0.29L17.18,20H4Zm5.2-8Zm5.23-0.43Z"
+        android:fillColor="#FFE3E3E3" />
+</vector>

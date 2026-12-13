@@ -15,8 +15,21 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -33,7 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.oops.core.ui.BrowserExitEasing
+import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.BrowserViewModel
 import com.common.oops.feature.browser.impl.ExternalAppLinkHandler
@@ -72,6 +88,7 @@ fun BrowserPersistentChromeHost(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeState = uiState as? BrowserUiState.Active ?: return
     val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
+    val isFindInPageVisible = isBrowserRoute && !activeState.session.isFullscreen && activeState.session.findInPage.isActive
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
@@ -153,6 +170,39 @@ fun BrowserPersistentChromeHost(
             sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        val bottomChromeClearance = if (isChromeVisible) BrowserBottomBarHeight else 0.dp
+        AnimatedVisibility(
+            visible = isFindInPageVisible,
+            enter = slideInVertically(
+                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+                initialOffsetY = { it / 2 },
+            ) + fadeIn(
+                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+            ),
+            exit = slideOutVertically(
+                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                targetOffsetY = { it / 2 },
+            ) + fadeOut(
+                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.ime.union(
+                        WindowInsets.navigationBars.add(WindowInsets(bottom = bottomChromeClearance)),
+                    ),
+                ),
+        ) {
+            FindInPageBar(
+                state = activeState.session.findInPage,
+                onQueryChanged = viewModel::onFindInPageQueryChanged,
+                onFindPrevious = { viewModel.onFindNextInPage(forward = false) },
+                onFindNext = { viewModel.onFindNextInPage(forward = true) },
+                onClose = viewModel::onClearFindInPage,
+            )
+        }
 
         SearchCommitOverlayLayer(
             activeState = activeState,

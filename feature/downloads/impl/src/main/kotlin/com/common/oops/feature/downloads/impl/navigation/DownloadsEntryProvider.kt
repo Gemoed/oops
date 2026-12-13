@@ -25,11 +25,13 @@ import com.common.oops.feature.downloads.impl.DownloadsRoute
  */
 fun EntryProviderScope<NavKey>.downloadsEntry(
     onNavigateBack: () -> Unit,
+    onOpenSourcePage: (String) -> Unit = {},
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
 ) {
     entry<DownloadsNavKey> {
         DownloadsRoute(
             onNavigateBack = onNavigateBack,
+            onOpenSourcePage = onOpenSourcePage,
             onShowSnackbar = onShowSnackbar,
         )
     }

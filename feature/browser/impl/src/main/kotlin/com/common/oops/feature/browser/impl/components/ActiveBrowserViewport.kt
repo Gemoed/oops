@@ -37,9 +37,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -54,15 +54,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.browser.BrowserSurfaceHost
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.ui.BrowserSurfaceStateHolder
@@ -103,6 +108,7 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
+    onUpdateViewportSafeInsets: (Int, Int) -> Unit = { _, _ -> },
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
@@ -191,6 +197,13 @@ internal fun ActiveBrowserViewport(
     }
 
     val isImeVisible = WindowInsets.isImeVisible
+    val topInsetPx = if (session.isFullscreen) 0 else WindowInsets.statusBars.getTop(density)
+    val bottomInsetPx = if (session.isFullscreen) 0 else WindowInsets.navigationBars.getBottom(density)
+    val topCssPx = (topInsetPx / density.density).roundToInt().coerceAtLeast(0)
+    val bottomCssPx = (bottomInsetPx / density.density).roundToInt().coerceAtLeast(0)
+    LaunchedEffect(activeState.selectedTabId, topCssPx, bottomCssPx) {
+        onUpdateViewportSafeInsets(topCssPx, bottomCssPx)
+    }
 
     Box(
         modifier = modifier
@@ -198,15 +211,7 @@ internal fun ActiveBrowserViewport(
             .background(outerContainerColor),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (session.isFullscreen) {
-                        Modifier
-                    } else {
-                        Modifier.windowInsetsPadding(WindowInsets.statusBars)
-                    },
-                ),
+            modifier = Modifier.fillMaxSize(),
         ) {
             val isSharedTransitionActive =
                 LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
@@ -248,7 +253,11 @@ internal fun ActiveBrowserViewport(
                 (transitionBitmap != null || session.isPrivate)
             val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
             val mediumShape = MaterialTheme.shapes.medium
-            val viewportShape = if (session.isFullscreen) RectangleShape else mediumShape
+            val viewportShape = if (session.isFullscreen || !isSharedTransitionActive) {
+                RectangleShape
+            } else {
+                mediumShape
+            }
             val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
             LaunchedEffect(session.isFullscreen, surfaceStateHolder) {
                 if (session.isFullscreen) {
@@ -306,6 +315,7 @@ internal fun ActiveBrowserViewport(
                     .onSizeChanged { size ->
                         val nextCornerRadiusPx = if (
                             !session.isFullscreen &&
+                            (isSharedTransitionActive || keepPostTransitionCover) &&
                             size.width > 0 &&
                             size.height > 0
                         ) {
@@ -313,10 +323,8 @@ internal fun ActiveBrowserViewport(
                                 Size(size.width.toFloat(), size.height.toFloat()),
                                 density,
                             )
-                        } else if (session.isFullscreen) {
-                            0f
                         } else {
-                            with(density) { 12.dp.toPx() }
+                            0f
                         }
                         surfaceStateHolder.setCornerRadiusPx(nextCornerRadiusPx)
                     }
@@ -389,47 +397,44 @@ internal fun ActiveBrowserViewport(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            }
 
-            if (!session.isFullscreen) {
-                if (useExternalBottomChrome) {
-                    if (!isImeVisible && !useDynamicToolbarClipping) {
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(BrowserBottomBarHeight),
-                        )
-                    }
-                } else {
-                    BrowserBottomBar(
-                        activeTabCount = activeState.activeTabCount,
-                        tabPreviews = activeState.tabPreviews,
-                        currentUrl = session.url,
+                if (!session.isFullscreen) {
+                    StatusBarScrim(
                         isPrivate = session.isPrivate,
-                        addressBarDisplayText = activeState.addressBarDisplayText,
-                        addressBarFaviconUrl = activeState.addressBarFaviconUrl,
-                        addressBarSearchEngineId = activeState.addressBarSearchEngineId,
-                        isAddressBarSearchQuery = activeState.isAddressBarSearchQuery,
-                        progressStateFlow = progressFlow,
-                        onEditCurrentUrl = onEditCurrentUrl,
-                        onOpenTabs = onOpenTabs,
-                        onOpenNewTabSearch = onOpenNewTabSearch,
-                        onOpenPageOptions = onOpenPageOptions,
-                        onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
-                            onSwitchToAdjacentTab
-                        } else {
-                            null
-                        },
-                        activeSheetOriginProvider = activeSheetOriginProvider,
-                        sheetMorphProgressProvider = sheetMorphProgressProvider,
-                        scrollBehavior = bottomBarScrollBehavior,
+                        modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }
+            }
+
+            if (!session.isFullscreen && !useExternalBottomChrome) {
+                BrowserBottomBar(
+                    activeTabCount = activeState.activeTabCount,
+                    tabPreviews = activeState.tabPreviews,
+                    currentUrl = session.url,
+                    isPrivate = session.isPrivate,
+                    addressBarDisplayText = activeState.addressBarDisplayText,
+                    addressBarFaviconUrl = activeState.addressBarFaviconUrl,
+                    addressBarSearchEngineId = activeState.addressBarSearchEngineId,
+                    isAddressBarSearchQuery = activeState.isAddressBarSearchQuery,
+                    progressStateFlow = progressFlow,
+                    onEditCurrentUrl = onEditCurrentUrl,
+                    onOpenTabs = onOpenTabs,
+                    onOpenNewTabSearch = onOpenNewTabSearch,
+                    onOpenPageOptions = onOpenPageOptions,
+                    onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+                        onSwitchToAdjacentTab
+                    } else {
+                        null
+                    },
+                    activeSheetOriginProvider = activeSheetOriginProvider,
+                    sheetMorphProgressProvider = sheetMorphProgressProvider,
+                    scrollBehavior = bottomBarScrollBehavior,
+                )
             }
         }
 
         AnimatedVisibility(
-            visible = isFindInPageActive,
+            visible = !useExternalBottomChrome && isFindInPageActive,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = if (!isImeVisible) {
                 ExitTransition.None
@@ -454,3 +459,60 @@ internal fun ActiveBrowserViewport(
 }
 
 private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 10_000L
+
+@Composable
+private fun StatusBarScrim(
+    isPrivate: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scrimBaseColor = if (isPrivate) {
+        Color.Black
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val statusBars = WindowInsets.statusBars
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val statusBarHeightPx = statusBars.getTop(this)
+                val featherPx = STATUS_BAR_SCRIM_FEATHER_HEIGHT.roundToPx()
+                val totalHeightPx = statusBarHeightPx + featherPx
+                val placeable = measurable.measure(
+                    constraints.copy(minHeight = totalHeightPx, maxHeight = totalHeightPx),
+                )
+                layout(placeable.width, placeable.height) {
+                    placeable.placeRelative(0, 0)
+                }
+            }
+            .drawBehind {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to scrimBaseColor.copy(alpha = 0.85f),
+                        0.72f to scrimBaseColor.copy(alpha = 0.55f),
+                        1.0f to Color.Transparent,
+                    ),
+                )
+            },
+    )
+}
+
+private val STATUS_BAR_SCRIM_FEATHER_HEIGHT = 18.dp
+
+@ThemePreviews
+@Composable
+private fun StatusBarScrimPreview() {
+    OopsTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .background(Color(0xFF3A7BD5)),
+        ) {
+            StatusBarScrim(
+                isPrivate = false,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+    }
+}

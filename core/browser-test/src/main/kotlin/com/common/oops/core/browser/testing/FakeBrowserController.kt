@@ -118,6 +118,7 @@ class FakeBrowserController @Inject constructor(
     val findNextDirections = mutableListOf<Boolean>()
     val directDownloads = mutableListOf<Triple<String, String?, Boolean>>()
     val trimMemoryLevels = mutableListOf<Int>()
+    val viewportSafeInsetsHistory = mutableListOf<Pair<Int, Int>>()
     var restoredTabs: List<PersistedTab> = emptyList()
     var persistedTabsSnapshot: List<PersistedTab> = emptyList()
     var backPressedConsumed: Boolean = false
@@ -415,6 +416,10 @@ class FakeBrowserController @Inject constructor(
 
     override fun warmUp() {
         warmUpCount++
+    }
+
+    override fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) {
+        viewportSafeInsetsHistory += topCssPx.coerceAtLeast(0) to bottomCssPx.coerceAtLeast(0)
     }
 
     fun tryEmitPersistedSnapshot(tabs: List<PersistedTab>) {
