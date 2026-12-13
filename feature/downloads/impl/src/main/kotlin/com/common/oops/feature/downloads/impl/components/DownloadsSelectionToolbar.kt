@@ -1,0 +1,259 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.feature.downloads.impl.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorPosition
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.feature.downloads.impl.R
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DownloadsSelectionTopBar(
+    selectedCount: Int,
+    onCancelSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            Text(
+                text = stringResource(R.string.feature_downloads_impl_selected_count, selectedCount),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onCancelSelection) {
+                Icon(
+                    painter = painterResource(OopsIcons.Close),
+                    contentDescription = stringResource(R.string.feature_downloads_impl_clear_selection),
+                )
+            }
+        },
+        actions = {
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        painter = painterResource(OopsIcons.MoreVert),
+                        contentDescription = stringResource(R.string.feature_downloads_impl_more_options),
+                    )
+                }
+                DropdownMenuPopup(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+                        MenuAnchorPosition.Below,
+                    ),
+                ) {
+                    DropdownMenuGroup(
+                        shapes = MenuDefaults.groupShape(index = 0, count = 1),
+                        containerColor = MenuDefaults.groupVibrantContainerColor,
+                        modifier = Modifier
+                            .widthIn(min = 180.dp, max = 240.dp)
+                            .width(IntrinsicSize.Max),
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.feature_downloads_impl_select_all),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            shape = MenuDefaults.itemShape(0, 1).shape,
+                            colors = MenuDefaults.itemVibrantColors(),
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(OopsIcons.CheckCircleFilled),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onSelectAll()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        scrollBehavior = scrollBehavior,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DownloadsSelectionFloatingToolbar(
+    canShare: Boolean,
+    onShareSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shareLabel = stringResource(R.string.feature_downloads_impl_share)
+    val deleteLabel = stringResource(R.string.feature_downloads_impl_delete)
+    val vibrantColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = modifier,
+        colors = vibrantColors,
+        content = {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip(
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            paneTitle = shareLabel
+                        },
+                    ) {
+                        Text(text = shareLabel)
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(
+                    onClick = onShareSelected,
+                    enabled = canShare,
+                ) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Share),
+                        contentDescription = shareLabel,
+                    )
+                }
+            }
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip(
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            paneTitle = deleteLabel
+                        },
+                    ) {
+                        Text(text = deleteLabel)
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onDeleteSelected) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Delete),
+                        contentDescription = deleteLabel,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun DownloadsSelectionTopBarPreview() {
+    OopsTheme {
+        DownloadsSelectionTopBar(
+            selectedCount = 3,
+            onCancelSelection = {},
+            onSelectAll = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun DownloadsSelectionFloatingToolbarPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DownloadsSelectionFloatingToolbar(
+                canShare = true,
+                onShareSelected = {},
+                onDeleteSelected = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun DownloadsSelectionFloatingToolbarShareDisabledPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DownloadsSelectionFloatingToolbar(
+                canShare = false,
+                onShareSelected = {},
+                onDeleteSelected = {},
+            )
+        }
+    }
+}

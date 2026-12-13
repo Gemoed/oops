@@ -15,9 +15,9 @@
  */
 package com.common.oops.core.data.downloads
 
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
@@ -51,6 +51,7 @@ internal class DownloadRepositoryImpl internal constructor(
     private val transferPort: Lazy<Optional<DownloadTransferPort>>,
     private val ioDispatcher: CoroutineDispatcher,
     private val deleteDestinationUri: (String?) -> Unit,
+    private val renameDestinationUri: (String?, String) -> String? = { uri, _ -> uri },
     private val clock: () -> Long,
 ) : DownloadRepository {
 
@@ -66,6 +67,9 @@ internal class DownloadRepositoryImpl internal constructor(
         ioDispatcher = ioDispatcher,
         deleteDestinationUri = { uriStr ->
             deleteLocalDownloadUri(appContext, uriStr)
+        },
+        renameDestinationUri = { uriStr, newName ->
+            renameLocalDownloadUri(appContext, uriStr, newName)
         },
         clock = System::currentTimeMillis,
     )
@@ -329,6 +333,36 @@ internal class DownloadRepositoryImpl internal constructor(
         }
     }
 
+    override suspend fun renameDownload(downloadId: String, newFileName: String): Result<Unit> {
+        val sanitized = newFileName.trim()
+        if (sanitized.isEmpty() || sanitized.contains('/') || sanitized.contains('\\')) {
+            return Result.failure(IllegalArgumentException("Invalid file name"))
+        }
+        val current = getDownload(downloadId)
+            ?: return Result.failure(IllegalStateException("Download not found: $downloadId"))
+        if (current.fileName == sanitized) {
+            return Result.success(Unit)
+        }
+        val updatedUri = withContext(ioDispatcher) {
+            renameDestinationUri(current.destinationUri, sanitized)
+        }
+        if (privateDownloads.value.containsKey(downloadId)) {
+            privateDownloads.update { map ->
+                val cur = map[downloadId] ?: return@update map
+                map + (downloadId to cur.copy(fileName = sanitized, destinationUri = updatedUri))
+            }
+        } else {
+            withContext(ioDispatcher) {
+                downloadDao.updateFileName(
+                    id = downloadId,
+                    fileName = sanitized,
+                    destinationUri = updatedUri,
+                )
+            }
+        }
+        return Result.success(Unit)
+    }
+
     override suspend fun clearCompleted() {
         privateDownloads.update { map ->
             map.filterValues { it.status != DownloadStatus.COMPLETED }
@@ -400,6 +434,29 @@ internal class DownloadRepositoryImpl internal constructor(
                     File(path).delete()
                 }
             }
+        }
+
+        fun renameLocalDownloadUri(context: Context, uriString: String?, newFileName: String): String? {
+            if (uriString.isNullOrBlank()) return uriString
+            return runCatching {
+                val parsed = Uri.parse(uriString)
+                if (parsed.scheme == "content") {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, newFileName)
+                    }
+                    context.contentResolver.update(parsed, values, null, null)
+                    uriString
+                } else {
+                    val path = parsed.path ?: uriString
+                    val currentFile = File(path)
+                    val targetFile = File(currentFile.parentFile, newFileName)
+                    if (currentFile.exists() && currentFile.renameTo(targetFile)) {
+                        targetFile.toURI().toString()
+                    } else {
+                        uriString
+                    }
+                }
+            }.getOrDefault(uriString)
         }
     }
 }

@@ -73,7 +73,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserRoute(
     onOpenTabs: () -> Unit,
@@ -173,6 +172,7 @@ internal fun BrowserRoute(
         onZoomIn = viewModel::onZoomIn,
         onZoomOut = viewModel::onZoomOut,
         onResetZoom = viewModel::onResetZoom,
+        onUpdateViewportSafeInsets = viewModel::onUpdateViewportSafeInsets,
         onRetryLoad = viewModel::onRetryLoad,
         onContinueToHttpSite = viewModel::onContinueToHttpSite,
         onSwitchToAdjacentTab = viewModel::onSwitchToAdjacentTab,
@@ -241,6 +241,7 @@ internal fun BrowserScreen(
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
     onResetZoom: () -> Unit = {},
+    onUpdateViewportSafeInsets: (Int, Int) -> Unit = { _, _ -> },
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit = {},
     onSwitchToAdjacentTab: (Boolean) -> Unit = {},
@@ -372,6 +373,7 @@ internal fun BrowserScreen(
                 onClearFindInPage = onClearFindInPage,
                 onRetryLoad = onRetryLoad,
                 onContinueToHttpSite = onContinueToHttpSite,
+                onUpdateViewportSafeInsets = onUpdateViewportSafeInsets,
                 activeSheetOriginProvider = { activeSheetOrigin },
                 sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             )

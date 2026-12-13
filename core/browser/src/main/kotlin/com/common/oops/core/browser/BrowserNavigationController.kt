@@ -42,6 +42,8 @@ interface BrowserNavigationController {
 
     fun setZoomPercent(zoomPercent: Int) = Unit
 
+    fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) = Unit
+
     /**
      * Asks the underlying engine session whether the webpage consumes back navigation.
      */

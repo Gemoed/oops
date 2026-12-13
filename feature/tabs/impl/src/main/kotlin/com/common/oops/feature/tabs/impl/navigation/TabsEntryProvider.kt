@@ -30,19 +30,16 @@ import androidx.navigation3.ui.NavDisplay
 import com.common.oops.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
 import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
-import com.common.oops.feature.tabs.api.ArchivedTabsNavKey
 import com.common.oops.feature.tabs.api.TabsNavKey
-import com.common.oops.feature.tabs.impl.ArchivedTabsRoute
 import com.common.oops.feature.tabs.impl.TabsRoute
 
 /**
- * Registers the multi-tab switcher sheet and archived tabs manager in Navigation 3's
- * [EntryProviderScope] with spatial crossfade transitions synchronized with `BrowserScreen`.
+ * Registers the multi-tab switcher sheet in Navigation 3's [EntryProviderScope] with spatial
+ * crossfade transitions synchronized with `BrowserScreen`.
  */
 fun EntryProviderScope<NavKey>.tabsEntry(
     onOpenArchivedTabs: () -> Unit,
     onDismiss: () -> Unit,
-    onDismissToActiveTab: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
     shouldSkipPopTransition: () -> Boolean = { false },
 ) {
@@ -94,12 +91,5 @@ fun EntryProviderScope<NavKey>.tabsEntry(
                 onShowUndoSnackbar = onShowUndoSnackbar,
             )
         }
-    }
-
-    entry<ArchivedTabsNavKey> {
-        ArchivedTabsRoute(
-            onNavigateBack = onDismiss,
-            onTabRestored = onDismissToActiveTab,
-        )
     }
 }

@@ -75,6 +75,17 @@ class DownloadRepositoryImplTest {
             }
         }
 
+        override suspend fun updateFileName(
+            id: String,
+            fileName: String,
+            destinationUri: String?,
+        ) {
+            store.update { map ->
+                val cur = map[id] ?: return@update map
+                map + (id to cur.copy(fileName = fileName, destinationUri = destinationUri))
+            }
+        }
+
         override suspend fun deleteById(id: String) {
             store.update { it - id }
         }
@@ -194,5 +205,47 @@ class DownloadRepositoryImplTest {
         assertEquals(listOf("priv-active"), port.cancelled)
         assertTrue(deletedUris.isEmpty())
         assertEquals(listOf("norm-1"), repo.downloads.first().map { it.id })
+    }
+
+    @Test
+    fun `renameDownload updates file name and destination uri for normal and private downloads`() = runTest {
+        val dao = FakeDownloadDao()
+        val port = RecordingTransferPort()
+        var now = 5_000L
+        val repo = DownloadRepositoryImpl(
+            downloadDao = dao,
+            transferPort = Lazy { Optional.of(port) },
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            deleteDestinationUri = {},
+            renameDestinationUri = { _, newName -> "file:///downloads/$newName" },
+            clock = { ++now },
+        )
+
+        repo.recordDirectCompletion(
+            id = "norm-1",
+            fileName = "report.pdf",
+            url = "https://example.org/report.pdf",
+            mimeType = "application/pdf",
+            destinationUri = "file:///downloads/report.pdf",
+            bytesDownloaded = 1024L,
+            isPrivate = false,
+        )
+        repo.recordDirectCompletion(
+            id = "priv-1",
+            fileName = "secret.txt",
+            url = "https://example.org/secret.txt",
+            mimeType = "text/plain",
+            destinationUri = "file:///downloads/secret.txt",
+            bytesDownloaded = 512L,
+            isPrivate = true,
+        )
+
+        assertTrue(repo.renameDownload("norm-1", "Q4-report.pdf").isSuccess)
+        assertEquals("Q4-report.pdf", repo.getDownload("norm-1")?.fileName)
+        assertEquals("file:///downloads/Q4-report.pdf", repo.getDownload("norm-1")?.destinationUri)
+
+        assertTrue(repo.renameDownload("priv-1", "renamed.txt").isSuccess)
+        assertEquals("renamed.txt", repo.getDownload("priv-1")?.fileName)
+        assertTrue(repo.renameDownload("norm-1", "bad/name.pdf").isFailure)
     }
 }

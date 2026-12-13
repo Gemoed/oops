@@ -1,0 +1,28 @@
+{
+  "manifest_version": 2,
+  "name": "Oops Viewport Insets Helper",
+  "version": "1.0",
+  "description": "Built-in helper for Oops edge-to-edge viewport safe-area insets.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "oops-insets@common.oops"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "insets.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "<all_urls>"
+  ]
+}

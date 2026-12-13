@@ -86,6 +86,8 @@ interface DownloadRepository {
 
     suspend fun removeDownload(downloadId: String, deleteFile: Boolean)
 
+    suspend fun renameDownload(downloadId: String, newFileName: String): Result<Unit>
+
     suspend fun clearCompleted()
 
     suspend fun onPrivateSessionEnded()

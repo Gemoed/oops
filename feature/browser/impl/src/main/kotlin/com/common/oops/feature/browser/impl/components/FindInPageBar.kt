@@ -52,8 +52,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -66,7 +69,9 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.FindInPageState
 import com.common.oops.core.ui.OopsPreviewParameterData
 import com.common.oops.feature.browser.impl.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 
 /**
  * Floating expressive Find-in-Page bar with a pill search field, trailing match navigation
@@ -85,11 +90,25 @@ internal fun FindInPageBar(
 ) {
     val textFieldState = rememberTextFieldState(initialText = state.query)
     val focusRequester = remember { FocusRequester() }
+    val windowInfo = LocalWindowInfo.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val isImeVisible = WindowInsets.isImeVisible
     var hasShownIme by remember { mutableStateOf(false) }
+    var isFieldFocused by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(windowInfo, keyboardController) {
+        snapshotFlow { windowInfo.isWindowFocused }
+            .first { it }
         focusRequester.requestFocus()
+        delay(50)
+        keyboardController?.show()
+    }
+
+    LaunchedEffect(isFieldFocused, isImeVisible, keyboardController) {
+        if (isFieldFocused && !isImeVisible && !hasShownIme) {
+            delay(50)
+            keyboardController?.show()
+        }
     }
 
     LaunchedEffect(isImeVisible) {
@@ -136,7 +155,10 @@ internal fun FindInPageBar(
                 state = textFieldState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester),
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { focusState ->
+                        isFieldFocused = focusState.isFocused
+                    },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 shape = CircleShape,
                 colors = OutlinedTextFieldDefaults.colors(
