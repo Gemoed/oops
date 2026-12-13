@@ -35,6 +35,7 @@ import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.browser.VisitedPageEvent
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.SitePermissionSettings
@@ -118,7 +119,6 @@ class FakeBrowserController @Inject constructor(
     val findNextDirections = mutableListOf<Boolean>()
     val directDownloads = mutableListOf<Triple<String, String?, Boolean>>()
     val trimMemoryLevels = mutableListOf<Int>()
-    val viewportSafeInsetsHistory = mutableListOf<Pair<Int, Int>>()
     var restoredTabs: List<PersistedTab> = emptyList()
     var persistedTabsSnapshot: List<PersistedTab> = emptyList()
     var backPressedConsumed: Boolean = false
@@ -327,7 +327,13 @@ class FakeBrowserController @Inject constructor(
 
     override fun setSitePermissionSettings(settings: SitePermissionSettings) = Unit
 
+    val preferredColorSchemeHistory = mutableListOf<DarkThemeConfig>()
+
     override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
+
+    override fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) {
+        preferredColorSchemeHistory += darkThemeConfig
+    }
 
     override fun allowHttpsOnlyBypassAndReload() {
         httpsOnlyBypassCount++
@@ -416,10 +422,6 @@ class FakeBrowserController @Inject constructor(
 
     override fun warmUp() {
         warmUpCount++
-    }
-
-    override fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) {
-        viewportSafeInsetsHistory += topCssPx.coerceAtLeast(0) to bottomCssPx.coerceAtLeast(0)
     }
 
     fun tryEmitPersistedSnapshot(tabs: List<PersistedTab>) {

@@ -204,6 +204,9 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                             privateMode = userData.cookieBannerModePrivate,
                         )
                     }
+                    if (prev == null || prev.darkThemeConfig != userData.darkThemeConfig) {
+                        browserController.setPreferredColorScheme(userData.darkThemeConfig)
+                    }
                     previous = userData
                 }
             }

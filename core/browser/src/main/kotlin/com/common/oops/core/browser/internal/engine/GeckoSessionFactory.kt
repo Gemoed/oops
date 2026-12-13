@@ -236,7 +236,6 @@ internal class GeckoSessionFactory(
                 }
             },
         )
-        sessionBridge.attachInsetsExtension(tabId, session)
         sessionBridge.attachFaviconExtension(session) { iconUrl, pageOrigin ->
             val isValidScheme = iconUrl.startsWith("https://", ignoreCase = true) ||
                 iconUrl.startsWith("http://", ignoreCase = true) ||

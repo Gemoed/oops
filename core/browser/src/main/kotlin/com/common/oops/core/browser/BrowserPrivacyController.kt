@@ -17,6 +17,7 @@ package com.common.oops.core.browser
 
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.SitePermissionSettings
@@ -37,6 +38,8 @@ interface BrowserPrivacyController {
     fun setSitePermissionSettings(settings: SitePermissionSettings)
 
     fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
+
+    fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) = Unit
 
     fun allowHttpsOnlyBypassAndReload()
 

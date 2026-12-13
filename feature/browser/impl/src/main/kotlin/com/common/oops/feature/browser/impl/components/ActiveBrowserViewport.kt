@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.BottomAppBarScrollBehavior
@@ -83,7 +82,6 @@ import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAncho
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -108,7 +106,6 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
-    onUpdateViewportSafeInsets: (Int, Int) -> Unit = { _, _ -> },
     activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
     sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
@@ -197,12 +194,15 @@ internal fun ActiveBrowserViewport(
     }
 
     val isImeVisible = WindowInsets.isImeVisible
-    val topInsetPx = if (session.isFullscreen) 0 else WindowInsets.statusBars.getTop(density)
-    val bottomInsetPx = if (session.isFullscreen) 0 else WindowInsets.navigationBars.getBottom(density)
-    val topCssPx = (topInsetPx / density.density).roundToInt().coerceAtLeast(0)
-    val bottomCssPx = (bottomInsetPx / density.density).roundToInt().coerceAtLeast(0)
-    LaunchedEffect(activeState.selectedTabId, topCssPx, bottomCssPx) {
-        onUpdateViewportSafeInsets(topCssPx, bottomCssPx)
+    val statusBars = WindowInsets.statusBars
+    val collapseFractionProvider: () -> Float = {
+        if (session.isFullscreen || bottomBarScrollBehavior == null) {
+            0f
+        } else {
+            val limit = bottomBarScrollBehavior.state.heightOffsetLimit
+            val offset = bottomBarScrollBehavior.state.heightOffset
+            if (limit < -0.5f) (offset / limit).coerceIn(0f, 1f) else 0f
+        }
     }
 
     Box(
@@ -342,6 +342,7 @@ internal fun ActiveBrowserViewport(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(viewportCoverColor)
                         .pullToRefresh(
                             isRefreshing = isUserPullRefreshing,
                             state = pullToRefreshState,
@@ -362,14 +363,30 @@ internal fun ActiveBrowserViewport(
                         useDynamicToolbarClipping = useDynamicToolbarClipping,
                         baseBottomBarPx = baseBarHeightPx,
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationY = if (session.isFullscreen) {
+                                    0f
+                                } else {
+                                    statusBars.getTop(this).toFloat() * (1f - collapseFractionProvider())
+                                }
+                            },
                     )
                     if (isPullToRefreshEnabled) {
                         OopsPullToRefreshIndicator(
                             state = pullToRefreshState,
                             isRefreshing = isUserPullRefreshing,
                             isPrivate = session.isPrivate,
-                            modifier = Modifier.align(Alignment.TopCenter),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer {
+                                    translationY = if (session.isFullscreen) {
+                                        0f
+                                    } else {
+                                        statusBars.getTop(this).toFloat() * (1f - collapseFractionProvider())
+                                    }
+                                },
                         )
                     }
                 }
@@ -401,7 +418,11 @@ internal fun ActiveBrowserViewport(
                 if (!session.isFullscreen) {
                     StatusBarScrim(
                         isPrivate = session.isPrivate,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .graphicsLayer {
+                                alpha = collapseFractionProvider()
+                            },
                     )
                 }
             }
