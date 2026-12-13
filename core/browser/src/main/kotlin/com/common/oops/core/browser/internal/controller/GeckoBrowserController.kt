@@ -58,6 +58,7 @@ import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.model.browser.VisitedPageEvent
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.SitePermissionSettings
@@ -84,7 +85,7 @@ import javax.inject.Singleton
 internal class GeckoBrowserController @Inject constructor(
     @ApplicationContext appContext: Context,
     private val runtime: Lazy<GeckoRuntime>,
-    runtimeManager: GeckoRuntimeManager,
+    private val runtimeManager: GeckoRuntimeManager,
     private val mainThreadDispatcher: MainThreadDispatcher,
     storageGateway: EngineStorageGateway,
     networkMeteredChecker: NetworkMeteredChecker,
@@ -236,7 +237,6 @@ internal class GeckoBrowserController @Inject constructor(
     override fun exitFullscreen() = navigationCoordinator.exitFullscreen()
     override fun setDesktopMode(enabled: Boolean) = navigationCoordinator.setDesktopMode(enabled)
     override fun setZoomPercent(zoomPercent: Int) = navigationCoordinator.setZoomPercent(zoomPercent)
-    override fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) = navigationCoordinator.updateViewportSafeInsets(topCssPx, bottomCssPx)
     override suspend fun processBackPressed(): Boolean = navigationCoordinator.processBackPressed()
 
     override fun openNewTab(url: String?, parentTabId: String?, select: Boolean, isPrivate: Boolean): String = tabOperationsCoordinator.openNewTab(url, parentTabId, select, isPrivate)
@@ -268,6 +268,9 @@ internal class GeckoBrowserController @Inject constructor(
         privacyCoordinator.setSitePermissionSettings(settings, sessions)
     }
     override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = privacyCoordinator.setCookieBannerMode(normalMode, privateMode)
+    override fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) = mainThreadDispatcher.run {
+        runtimeManager.setPreferredColorScheme(darkThemeConfig)
+    }
     override suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = privacyCoordinator.getSitePermissions(origin, isPrivate)
     override suspend fun setSitePermission(origin: String, scope: SitePermissionScope, decision: SitePermissionState, isPrivate: Boolean) = privacyCoordinator.setSitePermission(origin, scope, decision, isPrivate)
     override suspend fun setTrackingProtectionException(origin: String, exempt: Boolean, isPrivate: Boolean) {

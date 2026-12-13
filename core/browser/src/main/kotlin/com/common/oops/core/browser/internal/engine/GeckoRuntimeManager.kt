@@ -19,6 +19,7 @@ import android.content.Context
 import com.common.oops.core.browser.internal.security.TrackingProtectionMapper
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,13 +42,16 @@ internal class GeckoRuntimeManager @Inject constructor(
     @Volatile
     private var webExecutor: GeckoWebExecutor? = null
 
+    @Volatile
+    private var preferredColorScheme: Int = GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+
     fun getOrCreateRuntimeSync(): GeckoRuntime {
         runtime?.let { return it }
         return synchronized(lock) {
             runtime?.let { return it }
             val localeTag = Locale.getDefault().toLanguageTag()
             val settings = GeckoRuntimeSettings.Builder()
-                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
+                .preferredColorScheme(preferredColorScheme)
                 .extensionsProcessEnabled(true)
                 .extensionsWebAPIEnabled(true)
                 .automaticFontSizeAdjustment(true)
@@ -99,5 +103,15 @@ internal class GeckoRuntimeManager @Inject constructor(
     fun applyAutomaticLanguageAdjustment(locales: Array<String> = arrayOf(Locale.getDefault().toLanguageTag())) {
         val current = runtime ?: return
         current.settings.locales = locales
+    }
+
+    fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) {
+        val scheme = when (darkThemeConfig) {
+            DarkThemeConfig.FOLLOW_SYSTEM -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+            DarkThemeConfig.LIGHT -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+            DarkThemeConfig.DARK -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
+        }
+        preferredColorScheme = scheme
+        runtime?.settings?.preferredColorScheme = scheme
     }
 }

@@ -292,6 +292,16 @@ class DefaultTabSessionSynchronizerTest {
             assertEquals(baselineTracking, controller.trackingCalls)
             assertEquals(baselineHttps + 1, controller.httpsOnlyCalls)
 
+            // Changing dark theme config updates preferred color scheme
+            userDataFlow.value = userDataFlow.value.copy(darkThemeConfig = DarkThemeConfig.DARK)
+            advanceUntilIdle()
+            userDataFlow.value = userDataFlow.value.copy(darkThemeConfig = DarkThemeConfig.LIGHT)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(DarkThemeConfig.FOLLOW_SYSTEM, DarkThemeConfig.DARK, DarkThemeConfig.LIGHT),
+                controller.preferredColorSchemeHistory,
+            )
+
             // Diff persistence only uploads the changed tab
             val tabA = PersistedTab("a", 0, "https://a.test", title = "A", createdAtEpochMs = 1L, lastAccessedAtEpochMs = 1L, isSelected = true)
             val tabB = PersistedTab("b", 1, "https://b.test", title = "B", createdAtEpochMs = 2L, lastAccessedAtEpochMs = 2L, isSelected = false)

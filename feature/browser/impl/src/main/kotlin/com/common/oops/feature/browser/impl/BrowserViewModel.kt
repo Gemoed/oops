@@ -469,10 +469,6 @@ class BrowserViewModel private constructor(
         navigationController.setZoomPercent(DEFAULT_ZOOM_PERCENT)
     }
 
-    fun onUpdateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) {
-        navigationController.updateViewportSafeInsets(topCssPx, bottomCssPx)
-    }
-
     fun onNewPrivateTab() {
         isPageOptionsOpen.value = false
         tabController.openNewTab(url = null, parentTabId = null, select = true, isPrivate = true)

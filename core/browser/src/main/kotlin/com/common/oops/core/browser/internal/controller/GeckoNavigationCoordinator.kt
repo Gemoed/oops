@@ -168,13 +168,6 @@ internal class GeckoNavigationCoordinator(
         zoomExtensionBridge.setZoomPercent(tabId, clamped)
     }
 
-    fun updateViewportSafeInsets(topCssPx: Int, bottomCssPx: Int) {
-        val tabId = synchronized(stateHolder.stateLock) {
-            stateHolder.stateStore.selectedTabId
-        }
-        sessionBridge.updateViewportSafeInsets(tabId, topCssPx, bottomCssPx)
-    }
-
     suspend fun processBackPressed(): Boolean {
         val session = stateHolder.activeLiveSession() ?: return false
         return suspendCancellableCoroutine { continuation ->

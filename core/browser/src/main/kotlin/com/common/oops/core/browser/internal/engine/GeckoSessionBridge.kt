@@ -24,7 +24,6 @@ import com.common.oops.core.browser.internal.delegates.OopsProgressDelegate
 import com.common.oops.core.browser.internal.delegates.OopsPromptDelegate
 import com.common.oops.core.browser.internal.downloads.DownloadHandoffHandler
 import com.common.oops.core.browser.internal.extensions.GeckoFaviconExtensionBridge
-import com.common.oops.core.browser.internal.extensions.GeckoInsetsExtensionBridge
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
 import com.common.oops.core.browser.internal.security.TrackingProtectionMapper
 import com.common.oops.core.browser.internal.state.GeckoHistoryEmitter
@@ -70,11 +69,6 @@ internal class GeckoSessionBridge(
     }
 
     private val faviconBridge = GeckoFaviconExtensionBridge(
-        runtime = runtime,
-        mainThreadDispatcher = mainThreadDispatcher,
-    )
-
-    private val insetsBridge = GeckoInsetsExtensionBridge(
         runtime = runtime,
         mainThreadDispatcher = mainThreadDispatcher,
     )
@@ -265,21 +259,6 @@ internal class GeckoSessionBridge(
         onFaviconFound: (url: String, pageOrigin: String) -> Unit,
     ) {
         faviconBridge.attachFaviconExtension(session, onFaviconFound)
-    }
-
-    fun attachInsetsExtension(
-        tabId: String,
-        session: GeckoSession,
-    ) {
-        insetsBridge.attachInsetsExtension(tabId, session)
-    }
-
-    fun updateViewportSafeInsets(
-        tabId: String?,
-        topCssPx: Int,
-        bottomCssPx: Int,
-    ) {
-        insetsBridge.updateViewportSafeInsets(tabId, topCssPx, bottomCssPx)
     }
 
     fun sendZoomPercent(port: WebExtension.Port, zoomPercent: Int) {
