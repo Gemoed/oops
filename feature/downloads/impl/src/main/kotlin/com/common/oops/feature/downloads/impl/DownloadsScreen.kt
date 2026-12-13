@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -90,6 +91,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -106,17 +108,25 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.domain.downloads.DownloadDateBucket
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
+import com.common.oops.core.ui.formatDownloadDateLabel
+import com.common.oops.core.ui.openDownloadUri
+import com.common.oops.core.ui.openDownloadsFolder
+import com.common.oops.core.ui.shareDownloadUris
 import com.common.oops.feature.downloads.impl.components.DeleteDownloadsDialog
 import com.common.oops.feature.downloads.impl.components.DownloadDetailsBottomSheet
 import com.common.oops.feature.downloads.impl.components.DownloadListItem
 import com.common.oops.feature.downloads.impl.components.DownloadsFilterChipsRow
+import com.common.oops.feature.downloads.impl.components.DownloadsInlineSearchBar
 import com.common.oops.feature.downloads.impl.components.DownloadsOverflowMenu
 import com.common.oops.feature.downloads.impl.components.DownloadsSelectionFloatingToolbar
 import com.common.oops.feature.downloads.impl.components.DownloadsSelectionTopBar
+import com.common.oops.feature.downloads.impl.components.DownloadsTooltipIconButton
 import com.common.oops.feature.downloads.impl.components.RenameDownloadDialog
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -132,26 +142,30 @@ internal fun DownloadsRoute(
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val progressMap by viewModel.progressMap.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val copiedLinkMsg = stringResource(R.string.feature_downloads_impl_copied_link)
     val copiedLinksMsg = stringResource(R.string.feature_downloads_impl_copied_links)
     val openFailedMsg = stringResource(R.string.feature_downloads_impl_open_failed)
-    val allDeletedMsg = stringResource(R.string.feature_downloads_impl_all_deleted)
     val undoLabel = stringResource(R.string.feature_downloads_impl_undo)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is DownloadsEvent.ShowDeleteAllUndo -> {
+                is DownloadsEvent.ShowDeleteUndo -> {
+                    val deletedMsg = context.getString(
+                        R.string.feature_downloads_impl_deleted_item,
+                        event.fileName,
+                    )
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val undone = withContext(NonCancellable) {
-                            onShowSnackbar(allDeletedMsg, undoLabel)
+                            onShowSnackbar(deletedMsg, undoLabel)
                         }
                         if (undone) {
-                            viewModel.onUndoDeleteAll(event.ids)
+                            viewModel.onUndoDelete(event.ids)
                         } else {
-                            viewModel.onCommitDeleteAll(event.ids)
+                            viewModel.onCommitDelete(event.ids)
                         }
                     }
                 }
@@ -161,12 +175,14 @@ internal fun DownloadsRoute(
 
     DownloadsScreen(
         uiState = uiState,
+        progressProviderFor = { id -> progressMap[id] },
         onNavigateBack = onNavigateBack,
         onPause = viewModel::onPause,
         onResume = viewModel::onResume,
         onCancel = viewModel::onCancel,
         onRetry = viewModel::onRetry,
         onDeleteDownloads = viewModel::onDeleteDownloads,
+        onSwipeDelete = viewModel::onSwipeDelete,
         onRenameDownload = viewModel::onRenameDownload,
         onFilterSelected = viewModel::onFilterSelected,
         onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -178,19 +194,36 @@ internal fun DownloadsRoute(
         onPauseAllActive = viewModel::onPauseAllActive,
         onResumeAllPaused = viewModel::onResumeAllPaused,
         onClearCompleted = viewModel::onClearCompleted,
-        onDeleteAll = viewModel::onDeleteAll,
         onCopyLinks = { urls ->
             viewModel.onCopyLinks(urls)
             val msg = if (urls.size > 1) copiedLinksMsg else copiedLinkMsg
             scope.launch { onShowSnackbar(msg, null) }
         },
         onOpenFile = { record ->
-            if (!openDownloadUri(context, record)) {
-                scope.launch { onShowSnackbar(openFailedMsg, null) }
+            val result = openDownloadUri(
+                context = context,
+                uriString = record.destinationUri,
+                mimeType = record.mimeType,
+                fileName = record.fileName,
+            )
+            if (result.isFailure) {
+                val ext = record.fileName.substringAfterLast('.', "").lowercase()
+                val msg = if (ext.isNotEmpty()) {
+                    context.getString(R.string.feature_downloads_impl_open_failed_extension, ext)
+                } else {
+                    openFailedMsg
+                }
+                scope.launch { onShowSnackbar(msg, null) }
             }
         },
         onShareFiles = { records ->
-            shareDownloadUris(context, records)
+            shareDownloadUris(
+                context = context,
+                items = records.mapNotNull { record ->
+                    record.destinationUri?.let { uri -> uri to record.mimeType }
+                },
+                chooserTitle = records.singleOrNull()?.fileName,
+            )
         },
         onOpenSourcePage = onOpenSourcePage,
         modifier = modifier,
@@ -211,6 +244,7 @@ internal fun DownloadsScreen(
     onCancel: (String) -> Unit,
     onRetry: (String) -> Unit,
     onDeleteDownloads: (Set<String>, Boolean) -> Unit,
+    onSwipeDelete: (DownloadRecord) -> Unit = {},
     onRenameDownload: (String, String) -> Unit,
     onFilterSelected: (DownloadFilterCategory) -> Unit,
     onSearchQueryChange: (String) -> Unit = {},
@@ -222,12 +256,12 @@ internal fun DownloadsScreen(
     onPauseAllActive: () -> Unit,
     onResumeAllPaused: () -> Unit,
     onClearCompleted: () -> Unit,
-    onDeleteAll: () -> Unit,
     onCopyLinks: (List<String>) -> Unit,
     onOpenFile: (DownloadRecord) -> Unit,
     onShareFiles: (List<DownloadRecord>) -> Unit,
     onOpenSourcePage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    progressProviderFor: (String) -> DownloadProgress? = { null },
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -269,10 +303,11 @@ internal fun DownloadsScreen(
         onSearchActiveChange(false)
     }
 
+    val currentSearchQuery by rememberUpdatedState(searchQuery)
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
             .collect { query ->
-                if (query != searchQuery) {
+                if (query != currentSearchQuery) {
                     onSearchQueryChange(query)
                 }
             }
@@ -319,7 +354,7 @@ internal fun DownloadsScreen(
                             fadeOut(animationSpec = effectsSpec) +
                                 slideOutVertically(animationSpec = spatialSpec) { -it / 4 },
                         )
-                        .using(SizeTransform(clip = true))
+                        .using(SizeTransform(clip = false))
                 },
                 label = "downloads_top_bar",
             ) { mode ->
@@ -428,6 +463,9 @@ internal fun DownloadsScreen(
                         modifier = Modifier.padding(padding),
                     )
                 } else {
+                    val spatialOffsetSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                    val spatialSizeSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
+                    val effectsFloatSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -436,8 +474,8 @@ internal fun DownloadsScreen(
                         // Placed first for accessibility focus order before scrolling content.
                         AnimatedVisibility(
                             visible = isSelectionMode,
-                            enter = fadeIn() + slideInVertically { it / 2 },
-                            exit = fadeOut() + slideOutVertically { it / 2 },
+                            enter = fadeIn(effectsFloatSpec) + slideInVertically(spatialOffsetSpec) { it / 2 },
+                            exit = fadeOut(effectsFloatSpec) + slideOutVertically(spatialOffsetSpec) { it / 2 },
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
@@ -470,8 +508,8 @@ internal fun DownloadsScreen(
                             ) {
                                 AnimatedVisibility(
                                     visible = showFilterChips,
-                                    enter = expandVertically() + fadeIn(),
-                                    exit = shrinkVertically() + fadeOut(),
+                                    enter = expandVertically(spatialSizeSpec) + fadeIn(effectsFloatSpec),
+                                    exit = shrinkVertically(spatialSizeSpec) + fadeOut(effectsFloatSpec),
                                 ) {
                                     DownloadsFilterChipsRow(
                                         selectedFilter = selectedFilter,
@@ -532,18 +570,24 @@ internal fun DownloadsScreen(
                                             DownloadDateBucket.Yesterday ->
                                                 stringResource(R.string.feature_downloads_impl_group_yesterday)
 
-                                            is DownloadDateBucket.Date -> bucket.formattedLabel
+                                            is DownloadDateBucket.Date -> formatDownloadDateLabel(bucket.dayStartEpochMs)
                                         }
                                         Text(
                                             text = headerText,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(
-                                                start = 20.dp,
-                                                end = 20.dp,
-                                                top = if (sectionIndex == 0) 6.dp else 16.dp,
-                                                bottom = 6.dp,
-                                            ),
+                                            modifier = Modifier
+                                                .animateItem(
+                                                    fadeInSpec = effectsFloatSpec,
+                                                    placementSpec = spatialOffsetSpec,
+                                                    fadeOutSpec = effectsFloatSpec,
+                                                )
+                                                .padding(
+                                                    start = 20.dp,
+                                                    end = 20.dp,
+                                                    top = if (sectionIndex == 0) 6.dp else 16.dp,
+                                                    bottom = 6.dp,
+                                                ),
                                         )
                                     }
                                     itemsIndexed(
@@ -551,7 +595,6 @@ internal fun DownloadsScreen(
                                         key = { _, item -> item.id },
                                         contentType = { _, _ -> "download_item" },
                                     ) { index, record ->
-                                        val isSelected = record.id in selectedIds
                                         val dismissState = rememberSwipeToDismissBoxState()
                                         val itemShape = ListItemDefaults.segmentedShapes(
                                             index = index,
@@ -564,7 +607,7 @@ internal fun DownloadsScreen(
                                             state = dismissState,
                                             gesturesEnabled = !isSelectionMode,
                                             onDismiss = {
-                                                onDeleteDownloads(setOf(record.id), false)
+                                                onSwipeDelete(record)
                                             },
                                             backgroundContent = {
                                                 val alignment = when (dismissState.dismissDirection) {
@@ -598,21 +641,34 @@ internal fun DownloadsScreen(
                                                             tint = MaterialTheme.colorScheme.onErrorContainer,
                                                             modifier = Modifier
                                                                 .fillMaxSize()
-                                                                .wrapContentSize(alignment),
+                                                                .wrapContentSize(alignment)
+                                                                .graphicsLayer {
+                                                                    val p = dismissState.progress.coerceIn(0f, 1f)
+                                                                    val scale = 0.8f + 0.2f * p
+                                                                    scaleX = scale
+                                                                    scaleY = scale
+                                                                    alpha = (0.4f + 0.6f * p).coerceIn(0f, 1f)
+                                                                },
                                                         )
                                                     }
                                                 }
                                             },
                                             modifier = Modifier
                                                 .padding(horizontal = 16.dp)
-                                                .animateItem(),
+                                                .animateItem(
+                                                    fadeInSpec = effectsFloatSpec,
+                                                    placementSpec = spatialOffsetSpec,
+                                                    fadeOutSpec = effectsFloatSpec,
+                                                ),
                                         ) {
                                             DownloadListItem(
                                                 record = record,
                                                 index = index,
                                                 count = section.records.size,
-                                                isSelected = isSelected,
-                                                isSelectionMode = isSelectionMode,
+                                                context = context,
+                                                isSelectedProvider = { record.id in selectedIds },
+                                                isSelectionModeProvider = { isSelectionMode },
+                                                progressProvider = { progressProviderFor(record.id) },
                                                 onClick = {
                                                     if (isSelectionMode) {
                                                         onToggleSelection(record.id)
@@ -714,110 +770,8 @@ internal fun DownloadsScreen(
     }
 }
 
-@Composable
-private fun DownloadsInlineSearchBar(
-    textFieldState: TextFieldState,
-    onCloseSearch: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val hasQuery = textFieldState.text.isNotEmpty()
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            TextField(
-                state = textFieldState,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                placeholder = {
-                    Text(text = stringResource(R.string.feature_downloads_impl_search_placeholder))
-                },
-                leadingIcon = {
-                    DownloadsTooltipIconButton(
-                        iconRes = OopsIcons.ChevronLeft,
-                        contentDescription = stringResource(R.string.feature_downloads_impl_back),
-                        onClick = {
-                            textFieldState.clearText()
-                            onCloseSearch()
-                        },
-                    )
-                },
-                trailingIcon = if (hasQuery) {
-                    {
-                        IconButton(onClick = { textFieldState.clearText() }) {
-                            Icon(
-                                painter = painterResource(OopsIcons.CancelFilled),
-                                contentDescription = stringResource(R.string.feature_downloads_impl_clear_search),
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-        }
-    }
-}
-
 private enum class DownloadsTopBarMode {
     NORMAL,
     SEARCH,
     SELECTION,
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DownloadsTooltipIconButton(
-    @DrawableRes iconRes: Int,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            TooltipAnchorPosition.Below,
-        ),
-        tooltip = {
-            PlainTooltip(
-                modifier = Modifier.semantics {
-                    liveRegion = LiveRegionMode.Assertive
-                    paneTitle = contentDescription
-                },
-            ) {
-                Text(text = contentDescription)
-            }
-        },
-        state = rememberTooltipState(),
-        modifier = modifier,
-    ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = contentDescription,
-            )
-        }
-    }
 }

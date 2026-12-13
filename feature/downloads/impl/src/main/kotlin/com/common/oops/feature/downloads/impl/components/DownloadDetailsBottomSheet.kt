@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -58,14 +59,15 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.domain.downloads.DownloadDateBucket
+import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
+import com.common.oops.core.ui.formatDownloadDateLabel
+import com.common.oops.core.ui.formatDownloadSize
+import com.common.oops.core.ui.formatDownloadTime
 import com.common.oops.feature.downloads.impl.R
-import com.common.oops.feature.downloads.impl.effectiveDownloadTimestampMs
-import com.common.oops.feature.downloads.impl.formatDownloadDateLabel
-import com.common.oops.feature.downloads.impl.formatDownloadTime
-import com.common.oops.feature.downloads.impl.isSameDayAsToday
-import com.common.oops.feature.downloads.impl.isYesterday
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +90,14 @@ internal fun DownloadDetailsBottomSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    val scope = rememberCoroutineScope()
+    val dismissAndRun: (() -> Unit) -> Unit = { action ->
+        scope.launch {
+            sheetState.hide()
+        }.invokeOnCompletion {
+            action()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -96,13 +106,13 @@ internal fun DownloadDetailsBottomSheet(
     ) {
         DownloadDetailsBottomSheetContent(
             record = record,
-            onOpen = onOpen,
-            onShare = onShare,
-            onDelete = onDelete,
-            onCopyLink = onCopyLink,
-            onRename = onRename,
-            onOpenSourcePage = onOpenSourcePage,
-            onShowFileLocation = onShowFileLocation,
+            onOpen = { dismissAndRun(onOpen) },
+            onShare = { dismissAndRun(onShare) },
+            onDelete = { dismissAndRun(onDelete) },
+            onCopyLink = { dismissAndRun(onCopyLink) },
+            onRename = { dismissAndRun(onRename) },
+            onOpenSourcePage = { dismissAndRun(onOpenSourcePage) },
+            onShowFileLocation = { dismissAndRun(onShowFileLocation) },
             onPause = onPause,
             onResume = onResume,
             onCancel = onCancel,
@@ -134,7 +144,7 @@ internal fun DownloadDetailsBottomSheetContent(
     val context = LocalContext.current
     val hasFileUri = record.status == DownloadStatus.COMPLETED && !record.destinationUri.isNullOrBlank()
     val timestampMs = remember(record.status, record.updatedAtEpochMs, record.createdAtEpochMs) {
-        effectiveDownloadTimestampMs(record)
+        GetOrganizedDownloadsUseCase.effectiveDownloadTimestampMs(record)
     }
     val todayLabel = stringResource(R.string.feature_downloads_impl_group_today)
     val yesterdayLabel = stringResource(R.string.feature_downloads_impl_group_yesterday)
@@ -146,7 +156,12 @@ internal fun DownloadDetailsBottomSheetContent(
         )
     }
     val sizeText = remember(context, record.status, record.bytesDownloaded, record.totalBytes) {
-        formatDownloadSize(context, record)
+        formatDownloadSize(
+            context = context,
+            status = record.status,
+            bytesDownloaded = record.bytesDownloaded,
+            totalBytes = record.totalBytes,
+        )
     }
     val metadataLine = listOfNotNull(sizeText, dateLabel).joinToString(" · ")
 
@@ -463,129 +478,11 @@ private fun formatSheetDateTime(
     yesterdayLabel: String,
 ): String? {
     if (timestampMs <= 0L) return null
-    val dayPart = when {
-        isSameDayAsToday(timestampMs) -> todayLabel
-        isYesterday(timestampMs) -> yesterdayLabel
-        else -> formatDownloadDateLabel(timestampMs)
+    val dayPart = when (DownloadDateBucket.Classifier().bucketFor(timestampMs)) {
+        DownloadDateBucket.Today -> todayLabel
+        DownloadDateBucket.Yesterday -> yesterdayLabel
+        is DownloadDateBucket.Date -> formatDownloadDateLabel(timestampMs)
     }
     val timePart = formatDownloadTime(timestampMs)
     return listOfNotNull(dayPart, timePart).joinToString(", ")
-}
-
-@ThemePreviews
-@Composable
-private fun DownloadDetailsBottomSheetContentPreview() {
-    OopsTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            DownloadDetailsBottomSheetContent(
-                record = DownloadRecord(
-                    id = "1",
-                    fileName = "Q4-Product-Roadmap.pdf",
-                    url = "https://arc.net/files/Q4-Product-Roadmap.pdf",
-                    mimeType = "application/pdf",
-                    destinationUri = "content://downloads/1",
-                    bytesDownloaded = 2_400_000L,
-                    totalBytes = 2_400_000L,
-                    status = DownloadStatus.COMPLETED,
-                    createdAtEpochMs = 1_700_000_000_000L,
-                    updatedAtEpochMs = 1_700_000_000_000L,
-                ),
-                onOpen = {},
-                onShare = {},
-                onDelete = {},
-                onCopyLink = {},
-                onRename = {},
-                onOpenSourcePage = {},
-                onShowFileLocation = {},
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun DownloadDetailsBottomSheetDownloadingPreview() {
-    OopsTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            DownloadDetailsBottomSheetContent(
-                record = DownloadRecord(
-                    id = "2",
-                    fileName = "ambient-focus-mix.mp3",
-                    url = "https://soundcloud.com/ambient-focus-mix.mp3",
-                    mimeType = "audio/mpeg",
-                    bytesDownloaded = 450_000L,
-                    totalBytes = 1_000_000L,
-                    status = DownloadStatus.DOWNLOADING,
-                    createdAtEpochMs = 1_700_000_000_000L,
-                ),
-                onOpen = {},
-                onShare = {},
-                onDelete = {},
-                onCopyLink = {},
-                onRename = {},
-                onOpenSourcePage = {},
-                onShowFileLocation = {},
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun DownloadDetailsBottomSheetPausedPreview() {
-    OopsTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            DownloadDetailsBottomSheetContent(
-                record = DownloadRecord(
-                    id = "3",
-                    fileName = "design-tokens-2026.zip",
-                    url = "https://cdn.example.org/design-tokens-2026.zip",
-                    mimeType = "application/zip",
-                    bytesDownloaded = 48_200_000L,
-                    totalBytes = 120_000_000L,
-                    status = DownloadStatus.PAUSED,
-                    createdAtEpochMs = 1_700_000_000_000L,
-                ),
-                onOpen = {},
-                onShare = {},
-                onDelete = {},
-                onCopyLink = {},
-                onRename = {},
-                onOpenSourcePage = {},
-                onShowFileLocation = {},
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun DownloadDetailsBottomSheetFailedPreview() {
-    OopsTheme {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            DownloadDetailsBottomSheetContent(
-                record = DownloadRecord(
-                    id = "4",
-                    fileName = "oops-browser-release.apk",
-                    url = "https://github.com/oops-browser-release.apk",
-                    mimeType = "application/vnd.android.package-archive",
-                    bytesDownloaded = 12_000_000L,
-                    totalBytes = 42_000_000L,
-                    status = DownloadStatus.FAILED,
-                    createdAtEpochMs = 1_700_000_000_000L,
-                ),
-                onOpen = {},
-                onShare = {},
-                onDelete = {},
-                onCopyLink = {},
-                onRename = {},
-                onOpenSourcePage = {},
-                onShowFileLocation = {},
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-    }
 }

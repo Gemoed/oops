@@ -16,9 +16,11 @@
 package com.common.oops.core.data.downloads
 
 import com.common.oops.core.model.browser.DownloadFailureReason
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.EnqueueDownloadRequest
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Repository managing persistent normal downloads (Room) and ephemeral private-tab downloads
@@ -26,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
  */
 interface DownloadRepository {
     val downloads: Flow<List<DownloadRecord>>
+
+    val downloadProgress: StateFlow<Map<String, DownloadProgress>>
 
     suspend fun getDownload(downloadId: String): DownloadRecord?
 
@@ -85,6 +89,14 @@ interface DownloadRepository {
     suspend fun retryDownload(downloadId: String)
 
     suspend fun removeDownload(downloadId: String, deleteFile: Boolean)
+
+    suspend fun deleteDownloads(ids: Set<String>, deleteFile: Boolean)
+
+    fun commitPendingDeletions(ids: Set<String>, deleteFile: Boolean)
+
+    suspend fun pauseDownloads(ids: Set<String>)
+
+    suspend fun resumeDownloads(ids: Set<String>)
 
     suspend fun renameDownload(downloadId: String, newFileName: String): Result<Unit>
 

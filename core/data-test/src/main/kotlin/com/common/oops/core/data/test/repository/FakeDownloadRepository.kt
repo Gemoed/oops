@@ -17,11 +17,14 @@ package com.common.oops.core.data.test.repository
 
 import com.common.oops.core.data.downloads.DownloadRepository
 import com.common.oops.core.model.browser.DownloadFailureReason
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.model.browser.EnqueueDownloadRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
@@ -30,6 +33,9 @@ import javax.inject.Singleton
 @Singleton
 class FakeDownloadRepository @Inject constructor() : DownloadRepository {
     private val records = MutableStateFlow<Map<String, DownloadRecord>>(emptyMap())
+    private val _downloadProgress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+
+    override val downloadProgress: StateFlow<Map<String, DownloadProgress>> = _downloadProgress.asStateFlow()
 
     override val downloads: Flow<List<DownloadRecord>> = records.map { map ->
         map.values.sortedByDescending { it.createdAtEpochMs }
@@ -138,9 +144,9 @@ class FakeDownloadRepository @Inject constructor() : DownloadRepository {
     }
 
     override suspend fun updateProgress(downloadId: String, bytesDownloaded: Long, totalBytes: Long?) {
-        records.update { map ->
-            val cur = map[downloadId] ?: return@update map
-            map + (downloadId to cur.copy(bytesDownloaded = bytesDownloaded, totalBytes = totalBytes ?: cur.totalBytes))
+        _downloadProgress.update { map ->
+            val resolvedTotal = totalBytes ?: map[downloadId]?.totalBytes ?: records.value[downloadId]?.totalBytes
+            map + (downloadId to DownloadProgress(bytesDownloaded = bytesDownloaded, totalBytes = resolvedTotal))
         }
     }
 
@@ -199,7 +205,34 @@ class FakeDownloadRepository @Inject constructor() : DownloadRepository {
     }
 
     override suspend fun removeDownload(downloadId: String, deleteFile: Boolean) {
+        _downloadProgress.update { it - downloadId }
         records.update { it - downloadId }
+    }
+
+    override suspend fun deleteDownloads(ids: Set<String>, deleteFile: Boolean) {
+        _downloadProgress.update { it - ids }
+        records.update { it - ids }
+    }
+
+    override fun commitPendingDeletions(ids: Set<String>, deleteFile: Boolean) {
+        _downloadProgress.update { it - ids }
+        records.update { it - ids }
+    }
+
+    override suspend fun pauseDownloads(ids: Set<String>) {
+        records.update { map ->
+            map.mapValues { (id, record) ->
+                if (id in ids) record.copy(status = DownloadStatus.PAUSED) else record
+            }
+        }
+    }
+
+    override suspend fun resumeDownloads(ids: Set<String>) {
+        records.update { map ->
+            map.mapValues { (id, record) ->
+                if (id in ids) record.copy(status = DownloadStatus.QUEUED) else record
+            }
+        }
     }
 
     override suspend fun renameDownload(downloadId: String, newFileName: String): Result<Unit> {

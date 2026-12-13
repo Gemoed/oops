@@ -16,7 +16,6 @@
 package com.common.oops.feature.downloads.impl.components
 
 import android.content.Context
-import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -69,14 +68,16 @@ import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
 import com.common.oops.core.model.browser.DownloadFailureReason
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
+import com.common.oops.core.ui.formatDownloadSize
+import com.common.oops.core.ui.formatDownloadTime
 import com.common.oops.feature.downloads.impl.DownloadFilterCategory
 import com.common.oops.feature.downloads.impl.R
-import com.common.oops.feature.downloads.impl.effectiveDownloadTimestampMs
 import com.common.oops.feature.downloads.impl.filterCategory
-import com.common.oops.feature.downloads.impl.formatDownloadTime
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -84,8 +85,10 @@ internal fun DownloadListItem(
     record: DownloadRecord,
     index: Int,
     count: Int,
-    isSelected: Boolean,
-    isSelectionMode: Boolean,
+    context: Context,
+    isSelectedProvider: () -> Boolean,
+    isSelectionModeProvider: () -> Boolean,
+    progressProvider: () -> DownloadProgress?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMenuClick: () -> Unit,
@@ -94,45 +97,48 @@ internal fun DownloadListItem(
     onCancel: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val isSelected = isSelectedProvider()
+    val isSelectionMode = isSelectionModeProvider()
     val host = remember(record.url) { OopsUrlUtils.extractDisplayHost(record.url) }
     val timeLabel = remember(record.status, record.updatedAtEpochMs, record.createdAtEpochMs) {
-        formatDownloadTime(effectiveDownloadTimestampMs(record))
-    }
-    val sizeText = remember(context, record.status, record.bytesDownloaded, record.totalBytes) {
-        formatDownloadSize(context, record)
+        formatDownloadTime(GetOrganizedDownloadsUseCase.effectiveDownloadTimestampMs(record))
     }
     val statusText = if (record.status != DownloadStatus.COMPLETED) {
         stringResource(record.status.labelRes())
     } else {
         null
     }
-    val subtitle = remember(statusText, sizeText, host, timeLabel) {
-        listOfNotNull(
-            statusText,
-            sizeText,
-            host.takeIf { it.isNotBlank() },
-            timeLabel,
-        ).joinToString(" · ")
-    }
 
     val segmentedShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val itemShape = if (isSelected) segmentedShapes.selectedShape else segmentedShapes.shape
-    val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val contentColor = if (isSelected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val supportingColor = if (isSelected) {
-        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val colorEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = colorEffectsSpec,
+        label = "download_item_container_color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = colorEffectsSpec,
+        label = "download_item_content_color",
+    )
+    val supportingColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorEffectsSpec,
+        label = "download_item_supporting_color",
+    )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -209,12 +215,14 @@ internal fun DownloadListItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = supportingColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    DownloadItemSubtitle(
+                        context = context,
+                        record = record,
+                        statusText = statusText,
+                        host = host,
+                        timeLabel = timeLabel,
+                        supportingColor = supportingColor,
+                        progressProvider = progressProvider,
                     )
                 }
                 if (!isSelectionMode) {
@@ -230,45 +238,100 @@ internal fun DownloadListItem(
                 record.status == DownloadStatus.PAUSED ||
                 record.status == DownloadStatus.QUEUED
             ) {
-                val isActiveTransfer =
-                    record.status == DownloadStatus.DOWNLOADING ||
-                        record.status == DownloadStatus.QUEUED
-                val total = record.totalBytes
-                val targetProgress = if (total != null && total > 0L) {
-                    (record.bytesDownloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    Float.NaN
-                }
-                val animatedProgress by animateFloatAsState(
-                    targetValue = if (targetProgress.isNaN()) 0f else targetProgress,
-                    animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
-                    label = "download_progress",
-                )
-                LinearWavyProgressIndicator(
-                    progress = {
-                        when {
-                            !isActiveTransfer && targetProgress.isNaN() -> 0f
-                            targetProgress.isNaN() -> Float.NaN
-                            else -> animatedProgress
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    amplitude = if (isActiveTransfer) {
-                        WavyProgressIndicatorDefaults.indicatorAmplitude
-                    } else {
-                        { 0f }
-                    },
-                    waveSpeed = if (isActiveTransfer) {
-                        WavyProgressIndicatorDefaults.LinearDeterminateWavelength
-                    } else {
-                        0.dp
-                    },
-                    gapSize = 0.dp,
-                    stopSize = 0.dp,
+                DownloadItemProgressBar(
+                    status = record.status,
+                    fallbackBytesDownloaded = record.bytesDownloaded,
+                    fallbackTotalBytes = record.totalBytes,
+                    progressProvider = progressProvider,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun DownloadItemSubtitle(
+    context: Context,
+    record: DownloadRecord,
+    statusText: String?,
+    host: String,
+    timeLabel: String?,
+    supportingColor: Color,
+    progressProvider: () -> DownloadProgress?,
+) {
+    val progress = progressProvider()
+    val bytesDownloaded = progress?.bytesDownloaded ?: record.bytesDownloaded
+    val totalBytes = progress?.totalBytes ?: record.totalBytes
+    val sizeText = remember(context, record.status, bytesDownloaded, totalBytes) {
+        formatDownloadSize(
+            context = context,
+            status = record.status,
+            bytesDownloaded = bytesDownloaded,
+            totalBytes = totalBytes,
+        )
+    }
+    val subtitle = remember(statusText, sizeText, host, timeLabel) {
+        listOfNotNull(
+            statusText,
+            sizeText,
+            host.takeIf { it.isNotBlank() },
+            timeLabel,
+        ).joinToString(" · ")
+    }
+    Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = supportingColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DownloadItemProgressBar(
+    status: DownloadStatus,
+    fallbackBytesDownloaded: Long,
+    fallbackTotalBytes: Long?,
+    progressProvider: () -> DownloadProgress?,
+) {
+    val isActiveTransfer = status == DownloadStatus.DOWNLOADING || status == DownloadStatus.QUEUED
+    val progress = progressProvider()
+    val targetProgress = if (progress != null) {
+        val total = progress.totalBytes
+        if (total != null && total > 0L) progress.fraction else Float.NaN
+    } else if (fallbackTotalBytes != null && fallbackTotalBytes > 0L) {
+        (fallbackBytesDownloaded.toFloat() / fallbackTotalBytes.toFloat()).coerceIn(0f, 1f)
+    } else {
+        Float.NaN
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (targetProgress.isNaN()) 0f else targetProgress,
+        animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "download_progress",
+    )
+    LinearWavyProgressIndicator(
+        progress = {
+            when {
+                !isActiveTransfer && targetProgress.isNaN() -> 0f
+                targetProgress.isNaN() -> Float.NaN
+                else -> animatedProgress
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        amplitude = if (isActiveTransfer) {
+            WavyProgressIndicatorDefaults.indicatorAmplitude
+        } else {
+            { 0f }
+        },
+        waveSpeed = if (isActiveTransfer) {
+            WavyProgressIndicatorDefaults.LinearDeterminateWavelength
+        } else {
+            0.dp
+        },
+        gapSize = 0.dp,
+        stopSize = 0.dp,
+    )
 }
 
 @Composable
@@ -304,195 +367,6 @@ private fun DownloadItemTrailingActions(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun DownloadFileIconBadge(
-    record: DownloadRecord,
-    modifier: Modifier = Modifier,
-    isSelected: Boolean = false,
-    badgeSize: Dp = 44.dp,
-    iconSize: Dp = 20.dp,
-) {
-    val category = remember(record.mimeType, record.fileName) {
-        record.filterCategory()
-    }
-    val categoryPolygon = downloadBadgePolygon(category = category)
-    val morph = remember(categoryPolygon) {
-        Morph(start = categoryPolygon, end = MaterialShapes.Circle)
-    }
-    val morphProgress by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "badge_shape_morph",
-    )
-    val shape = remember(morph) {
-        MorphPolygonShape(morph = morph, progressProvider = { morphProgress })
-    }
-    val (targetContainerColor, targetContentColor) = downloadBadgeColors(
-        category = category,
-        isSelected = isSelected,
-    )
-    val containerColor by animateColorAsState(
-        targetValue = targetContainerColor,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "badge_container_color",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = targetContentColor,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "badge_content_color",
-    )
-    val iconRes = if (isSelected) {
-        OopsIcons.Check
-    } else {
-        remember(record.mimeType, record.fileName) {
-            downloadFileTypeIcon(
-                mimeType = record.mimeType,
-                fileName = record.fileName,
-            )
-        }
-    }
-
-    Surface(
-        modifier = modifier.size(badgeSize),
-        shape = shape,
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(iconSize),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun downloadBadgePolygon(
-    category: DownloadFilterCategory,
-): RoundedPolygon = when (category) {
-    DownloadFilterCategory.DOCUMENTS -> MaterialShapes.Cookie7Sided
-
-    DownloadFilterCategory.IMAGES -> MaterialShapes.Clover4Leaf
-
-    DownloadFilterCategory.AUDIO -> MaterialShapes.Cookie9Sided
-
-    DownloadFilterCategory.VIDEO -> MaterialShapes.Gem
-
-    DownloadFilterCategory.OTHER,
-    DownloadFilterCategory.ALL,
-    -> MaterialShapes.SoftBurst
-}
-
-private class MorphPolygonShape(
-    private val morph: Morph,
-    private val progressProvider: () -> Float,
-) : Shape {
-    private val matrix = Matrix()
-
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val path = morph.toPath(progress = progressProvider()).asComposePath()
-        matrix.reset()
-        matrix.scale(size.width, size.height)
-        path.transform(matrix)
-        return Outline.Generic(path)
-    }
-}
-
-@Composable
-private fun downloadBadgeColors(
-    category: DownloadFilterCategory,
-    isSelected: Boolean,
-): Pair<Color, Color> {
-    if (isSelected) {
-        return MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-    }
-    return when (category) {
-        DownloadFilterCategory.DOCUMENTS ->
-            MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-
-        DownloadFilterCategory.IMAGES ->
-            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-
-        DownloadFilterCategory.AUDIO ->
-            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-
-        DownloadFilterCategory.VIDEO ->
-            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-
-        DownloadFilterCategory.OTHER,
-        DownloadFilterCategory.ALL,
-        ->
-            MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-}
-
-internal fun formatDownloadSize(
-    context: Context,
-    record: DownloadRecord,
-): String? {
-    if (record.status == DownloadStatus.COMPLETED) {
-        val total = record.totalBytes?.takeIf { it > 0L } ?: record.bytesDownloaded.takeIf { it > 0L }
-        return total?.let { Formatter.formatShortFileSize(context, it) }
-    }
-    val downloadedStr = Formatter.formatShortFileSize(context, record.bytesDownloaded)
-    val total = record.totalBytes
-    return if (total != null && total > 0L) {
-        "$downloadedStr / ${Formatter.formatShortFileSize(context, total)}"
-    } else if (record.bytesDownloaded > 0L) {
-        downloadedStr
-    } else {
-        null
-    }
-}
-
-/**
- * Maps a download's MIME type and file name to an outlined Material Symbols icon matching Firefox for Android.
- */
-@DrawableRes
-internal fun downloadFileTypeIcon(mimeType: String?, fileName: String?): Int {
-    val contentTypeIcon = mimeType?.let { contentType ->
-        when {
-            contentType.contains("image/", ignoreCase = true) -> OopsIcons.Image
-
-            contentType.contains("audio/", ignoreCase = true) -> OopsIcons.MusicNote
-
-            contentType.contains("video/", ignoreCase = true) -> OopsIcons.Movie
-
-            contentType.contains("application/", ignoreCase = true) -> {
-                when {
-                    contentType.contains("rar", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("zip", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("7z", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("tar", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("freearc", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("gzip", ignoreCase = true) -> OopsIcons.FolderZip
-                    contentType.contains("octet-stream", ignoreCase = true) -> null
-                    contentType.contains("vnd.android.package-archive", ignoreCase = true) -> null
-                    else -> OopsIcons.Description
-                }
-            }
-
-            contentType.contains("text/", ignoreCase = true) -> OopsIcons.Description
-
-            else -> null
-        }
-    }
-
-    return contentTypeIcon ?: when {
-        fileName?.endsWith("apk", ignoreCase = true) == true -> OopsIcons.Android
-        fileName?.endsWith("zip", ignoreCase = true) == true -> OopsIcons.FolderZip
-        fileName?.endsWith("pdf", ignoreCase = true) == true -> OopsIcons.Description
-        else -> OopsIcons.Draft
-    }
-}
-
 private fun DownloadStatus.labelRes(): Int = when (this) {
     DownloadStatus.QUEUED -> R.string.feature_downloads_impl_status_queued
     DownloadStatus.DOWNLOADING -> R.string.feature_downloads_impl_status_downloading
@@ -507,6 +381,7 @@ private fun DownloadStatus.labelRes(): Int = when (this) {
 @Composable
 private fun DownloadListItemActiveStatesPreview() {
     OopsTheme {
+        val previewContext = LocalContext.current
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -524,8 +399,10 @@ private fun DownloadListItemActiveStatesPreview() {
                 ),
                 index = 0,
                 count = 3,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -543,8 +420,10 @@ private fun DownloadListItemActiveStatesPreview() {
                 ),
                 index = 1,
                 count = 3,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -562,8 +441,10 @@ private fun DownloadListItemActiveStatesPreview() {
                 ),
                 index = 2,
                 count = 3,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -577,6 +458,7 @@ private fun DownloadListItemActiveStatesPreview() {
 @Composable
 private fun DownloadListItemCompletedAndTerminalStatesPreview() {
     OopsTheme {
+        val previewContext = LocalContext.current
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -596,8 +478,10 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 ),
                 index = 0,
                 count = 4,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -617,8 +501,10 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 ),
                 index = 1,
                 count = 4,
-                isSelected = true,
-                isSelectionMode = true,
+                context = previewContext,
+                isSelectedProvider = { true },
+                isSelectionModeProvider = { true },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -637,8 +523,10 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 ),
                 index = 2,
                 count = 4,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -656,8 +544,10 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 ),
                 index = 3,
                 count = 4,
-                isSelected = false,
-                isSelectionMode = false,
+                context = previewContext,
+                isSelectedProvider = { false },
+                isSelectionModeProvider = { false },
+                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},

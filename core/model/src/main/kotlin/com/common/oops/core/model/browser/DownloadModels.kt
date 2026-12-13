@@ -59,6 +59,20 @@ data class DownloadRecord(
 )
 
 /**
+ * Isolated high-frequency download transfer progress, decoupled from [DownloadRecord]
+ * structural list updates so progress ticks only recompose leaf progress indicators.
+ */
+data class DownloadProgress(
+    val bytesDownloaded: Long,
+    val totalBytes: Long?,
+    val fraction: Float = if (totalBytes != null && totalBytes > 0L) {
+        (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    },
+)
+
+/**
  * Request payload to enqueue a new download into [com.common.oops.core.data.downloads.DownloadRepository].
  */
 data class EnqueueDownloadRequest(

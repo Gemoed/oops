@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.archive.impl
 
+import com.common.oops.core.domain.archive.ArchiveTimeBucket
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.util.Calendar
@@ -42,27 +43,32 @@ class ArchiveTimeGroupTest {
         val sevenDaysAgoMidnight = midnightDaysAgo(7)
         val thirtyDaysAgoMidnight = midnightDaysAgo(30)
 
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(todayMidnight, ::fixedCalendar))
+        val classifier = ArchiveTimeBucket.Classifier(
+            nowMs = fixedCalendar().timeInMillis,
+            calendarProvider = ::fixedCalendar,
+        )
+
+        assertThat(classifier.groupFor(todayMidnight).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.TODAY)
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(todayMidnight + 3_600_000L, ::fixedCalendar))
+        assertThat(classifier.groupFor(todayMidnight + 3_600_000L).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.TODAY)
 
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(todayMidnight - 1L, ::fixedCalendar))
+        assertThat(classifier.groupFor(todayMidnight - 1L).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.YESTERDAY)
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(yesterdayMidnight, ::fixedCalendar))
+        assertThat(classifier.groupFor(yesterdayMidnight).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.YESTERDAY)
 
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(yesterdayMidnight - 1L, ::fixedCalendar))
+        assertThat(classifier.groupFor(yesterdayMidnight - 1L).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.THIS_WEEK)
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(sevenDaysAgoMidnight, ::fixedCalendar))
+        assertThat(classifier.groupFor(sevenDaysAgoMidnight).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.THIS_WEEK)
 
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(sevenDaysAgoMidnight - 1L, ::fixedCalendar))
+        assertThat(classifier.groupFor(sevenDaysAgoMidnight - 1L).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.THIS_MONTH)
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(thirtyDaysAgoMidnight, ::fixedCalendar))
+        assertThat(classifier.groupFor(thirtyDaysAgoMidnight).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.THIS_MONTH)
 
-        assertThat(ArchiveTimeGroup.timeGroupForTimestamp(thirtyDaysAgoMidnight - 1L, ::fixedCalendar))
+        assertThat(classifier.groupFor(thirtyDaysAgoMidnight - 1L).toUiGroup())
             .isEqualTo(ArchiveTimeGroup.OLDER)
     }
 }

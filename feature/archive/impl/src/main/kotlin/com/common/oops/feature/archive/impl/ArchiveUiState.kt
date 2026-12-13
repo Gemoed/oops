@@ -25,6 +25,7 @@ sealed interface ArchiveUiState {
         val query: String = "",
         val hasAnyArchivedTabs: Boolean = false,
         val sections: List<ArchiveTimeGroupSection> = emptyList(),
+        val allArchivedTabIds: Set<String> = emptySet(),
     ) : ArchiveUiState
 }
 

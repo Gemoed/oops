@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -149,11 +150,13 @@ class ArchiveViewModelTest {
         }
 
         viewModel.onSearchQueryChanged("compose")
+        advanceUntilIdle()
         val byUrl = viewModel.uiState.value as ArchiveUiState.Ready
         assertThat(byUrl.hasAnyArchivedTabs).isTrue()
         assertThat(byUrl.sections.flatMap { it.tabs }.map { it.id }).containsExactly("compose")
 
         viewModel.onSearchQueryChanged("kotlin docs")
+        advanceUntilIdle()
         val byTitle = viewModel.uiState.value as ArchiveUiState.Ready
         assertThat(byTitle.sections.flatMap { it.tabs }.map { it.id }).containsExactly("kotlin")
 
@@ -283,5 +286,32 @@ class ArchiveViewModelTest {
         assertThat(state.hasAnyArchivedTabs).isFalse()
         assertThat(state.sections).isEmpty()
         assertThat(controller.mutableTabsState.value.tabs.map { it.id }).containsExactly("active")
+    }
+
+    @Test
+    fun `AutoArchiveDuration NEVER hides archived tabs`() = runTest {
+        val now = fixedCalendar().timeInMillis
+        val dayMs = 86_400_000L
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "old",
+                    url = "https://old.test",
+                    createdAtEpochMs = now - 5L * dayMs,
+                    lastAccessedAtEpochMs = now - 5L * dayMs,
+                ),
+            ),
+            selectedTabId = null,
+        )
+
+        val viewModel = createViewModel()
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.NEVER)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        val state = viewModel.uiState.value as ArchiveUiState.Ready
+        assertThat(state.hasAnyArchivedTabs).isFalse()
+        assertThat(state.sections).isEmpty()
     }
 }

@@ -17,16 +17,18 @@ package com.common.oops.feature.downloads.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.common.oops.core.common.url.OopsUrlUtils
+import com.common.oops.core.common.network.Dispatcher
+import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.downloads.DownloadRepository
 import com.common.oops.core.data.repository.ClipboardRepository
+import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
+import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,7 +47,11 @@ import javax.inject.Inject
 class DownloadsViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val clipboardRepository: ClipboardRepository,
+    private val getOrganizedDownloads: GetOrganizedDownloadsUseCase = GetOrganizedDownloadsUseCase(),
+    @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    val progressMap: StateFlow<Map<String, DownloadProgress>> = downloadRepository.downloadProgress
 
     private val pendingDeletionIds = MutableStateFlow<Set<String>>(emptySet())
     private val selectedFilter = MutableStateFlow(DownloadFilterCategory.ALL)
@@ -74,59 +81,22 @@ class DownloadsViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val currentSelectedIds = values[5] as Set<String>
 
-        val visible = if (pendingIds.isEmpty()) {
-            downloads
-        } else {
-            downloads.filterNot { it.id in pendingIds }
-        }
-        val presentCategories = visible.mapTo(HashSet()) { it.filterCategory() }
-        val availableFilters = if (presentCategories.isEmpty()) {
-            emptyList()
-        } else {
-            listOf(DownloadFilterCategory.ALL) +
-                DownloadFilterCategory.entries.filter {
-                    it != DownloadFilterCategory.ALL && it in presentCategories
-                }
-        }
-        val effectiveFilter = if (
-            currentFilter == DownloadFilterCategory.ALL ||
-            currentFilter in presentCategories
-        ) {
-            currentFilter
-        } else {
-            DownloadFilterCategory.ALL
-        }
-        val categoryFiltered = filterDownloadsByCategory(visible, effectiveFilter)
-        val queryFiltered = if (searchActive && currentQuery.isNotBlank()) {
-            filterDownloadsByQuery(categoryFiltered, currentQuery)
-        } else {
-            categoryFiltered
-        }
-        val sorted = sortDownloads(queryFiltered)
-        val sections = groupDownloadsByCompletionDate(queryFiltered)
-        val visibleIds = queryFiltered.mapTo(HashSet(queryFiltered.size)) { it.id }
-        val activeSelectedIds = currentSelectedIds.intersect(visibleIds)
-        val hasCompleted = visible.any { it.status == DownloadStatus.COMPLETED }
-        val hasInProgress = visible.any { it.status != DownloadStatus.COMPLETED }
-        val showFilterChips =
-            presentCategories.size > 1 || (hasCompleted && hasInProgress)
-
-        DownloadsUiState.Content(
-            downloads = sorted,
-            sections = sections,
-            totalDownloadsCount = visible.size,
-            selectedFilter = effectiveFilter,
-            availableFilters = availableFilters,
-            showFilterChips = showFilterChips,
-            searchQuery = currentQuery,
-            isSearchActive = searchActive,
-            selectedIds = activeSelectedIds,
+        buildDownloadsUiState(
+            downloads = downloads,
+            pendingIds = pendingIds,
+            currentFilter = currentFilter,
+            currentQuery = currentQuery,
+            searchActive = searchActive,
+            currentSelectedIds = currentSelectedIds,
+            getOrganizedDownloads = getOrganizedDownloads,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = DownloadsUiState.Loading,
-    )
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = DownloadsUiState.Loading,
+        )
 
     fun onPause(downloadId: String) {
         viewModelScope.launch { downloadRepository.pauseDownload(downloadId) }
@@ -153,9 +123,7 @@ class DownloadsViewModel @Inject constructor(
         if (ids.isEmpty()) return
         selectedIds.update { it - ids }
         viewModelScope.launch {
-            for (id in ids) {
-                downloadRepository.removeDownload(id, deleteFile)
-            }
+            downloadRepository.deleteDownloads(ids, deleteFile)
         }
     }
 
@@ -203,12 +171,10 @@ class DownloadsViewModel @Inject constructor(
         val currentDownloads = (uiState.value as? DownloadsUiState.Content)?.downloads ?: return
         val activeIds = currentDownloads
             .filter { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
-            .map { it.id }
+            .mapTo(LinkedHashSet()) { it.id }
         if (activeIds.isEmpty()) return
         viewModelScope.launch {
-            for (id in activeIds) {
-                downloadRepository.pauseDownload(id)
-            }
+            downloadRepository.pauseDownloads(activeIds)
         }
     }
 
@@ -216,12 +182,10 @@ class DownloadsViewModel @Inject constructor(
         val currentDownloads = (uiState.value as? DownloadsUiState.Content)?.downloads ?: return
         val pausedIds = currentDownloads
             .filter { it.status == DownloadStatus.PAUSED }
-            .map { it.id }
+            .mapTo(LinkedHashSet()) { it.id }
         if (pausedIds.isEmpty()) return
         viewModelScope.launch {
-            for (id in pausedIds) {
-                downloadRepository.resumeDownload(id)
-            }
+            downloadRepository.resumeDownloads(pausedIds)
         }
     }
 
@@ -229,20 +193,18 @@ class DownloadsViewModel @Inject constructor(
         viewModelScope.launch { downloadRepository.clearCompleted() }
     }
 
-    fun onDeleteAll() {
-        val currentDownloads = (uiState.value as? DownloadsUiState.Content)?.downloads ?: return
-        val ids = currentDownloads.map { it.id }.toSet()
-        if (ids.isEmpty()) return
-        selectedIds.value = emptySet()
-        pendingDeletionIds.update { it + ids }
-        _events.tryEmit(DownloadsEvent.ShowDeleteAllUndo(ids))
+    fun onSwipeDelete(record: DownloadRecord) {
+        val ids = setOf(record.id)
+        selectedIds.update { it - record.id }
+        pendingDeletionIds.update { it + record.id }
+        _events.tryEmit(DownloadsEvent.ShowDeleteUndo(ids = ids, fileName = record.fileName))
     }
 
-    fun onUndoDeleteAll(ids: Set<String>) {
+    fun onUndoDelete(ids: Set<String>) {
         pendingDeletionIds.update { it - ids }
     }
 
-    fun onCommitDeleteAll(ids: Set<String>) {
+    fun onCommitDelete(ids: Set<String>) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
             withContext(NonCancellable) {
@@ -265,11 +227,7 @@ class DownloadsViewModel @Inject constructor(
         val remaining = pendingDeletionIds.value
         if (remaining.isNotEmpty()) {
             pendingDeletionIds.value = emptySet()
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                for (id in remaining) {
-                    downloadRepository.removeDownload(id, deleteFile = true)
-                }
-            }
+            downloadRepository.commitPendingDeletions(remaining, deleteFile = false)
         }
         super.onCleared()
     }
@@ -278,24 +236,6 @@ class DownloadsViewModel @Inject constructor(
         val toDelete = pendingDeletionIds.value.intersect(ids)
         if (toDelete.isEmpty()) return
         pendingDeletionIds.update { it - toDelete }
-        for (id in toDelete) {
-            downloadRepository.removeDownload(id, deleteFile = true)
-        }
-    }
-}
-
-internal fun sortDownloads(
-    downloads: List<DownloadRecord>,
-): List<DownloadRecord> = downloads.sortedByDescending { effectiveDownloadTimestampMs(it) }
-
-internal fun filterDownloadsByQuery(
-    downloads: List<DownloadRecord>,
-    query: String,
-): List<DownloadRecord> {
-    val trimmed = query.trim()
-    if (trimmed.isEmpty()) return downloads
-    return downloads.filter { record ->
-        record.fileName.contains(trimmed, ignoreCase = true) ||
-            OopsUrlUtils.extractDisplayHost(record.url).contains(trimmed, ignoreCase = true)
+        downloadRepository.deleteDownloads(toDelete, deleteFile = false)
     }
 }
