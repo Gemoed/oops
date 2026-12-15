@@ -193,9 +193,6 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
         persistentStorage = this.sitePersistentStoragePolicy.toDomain(),
         drmContent = this.siteDrmPolicy.toDomain(),
     ),
-    developerOptionsEnabled = if (this.hasDeveloperOptionsEnabled()) this.developerOptionsEnabled else false,
-    customAmoUser = this.customAmoUser.orEmpty(),
-    customAmoCollection = this.customAmoCollection.orEmpty(),
     blockPrivateScreenshotsEnabled = if (this.hasBlockPrivateScreenshotsEnabled()) {
         this.blockPrivateScreenshotsEnabled
     } else {
@@ -203,11 +200,6 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
     },
     cookieBannerModeNormal = this.cookieBannerModeNormal.toDomain(),
     cookieBannerModePrivate = this.cookieBannerModePrivate.toDomain(),
-    translationOfferPopupEnabled = if (this.hasTranslationOfferPopupEnabled()) {
-        this.translationOfferPopupEnabled
-    } else {
-        true
-    },
     bangsEnabled = if (this.hasBangsEnabled()) {
         this.bangsEnabled
     } else {

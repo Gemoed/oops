@@ -18,10 +18,13 @@ package com.common.oops.core.data
 import com.common.oops.core.data.repository.OfflineFirstTabRepository
 import com.common.oops.core.database.dao.TabDao
 import com.common.oops.core.database.model.TabEntity
+import com.common.oops.core.database.model.TabMetadataTuple
+import com.common.oops.core.database.model.toMetadataTuple
 import com.common.oops.core.model.browser.PersistedTab
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -158,6 +161,8 @@ class OfflineFirstTabRepositoryTest {
         val deletedBatches = mutableListOf<List<String>>()
 
         override fun observeTabs(): Flow<List<TabEntity>> = state.asStateFlow()
+
+        override fun observeTabMetadata(): Flow<List<TabMetadataTuple>> = state.map { list -> list.map { it.toMetadataTuple() } }
 
         override suspend fun getAllTabsOnce(): List<TabEntity> = state.value
 

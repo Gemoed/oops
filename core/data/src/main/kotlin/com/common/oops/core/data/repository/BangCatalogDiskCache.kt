@@ -31,7 +31,7 @@ import javax.inject.Singleton
  */
 @Singleton
 internal class BangCatalogDiskCache private constructor(
-    private val cacheDirectory: File,
+    private val cacheDirectoryProvider: () -> File,
     private val ioDispatcher: CoroutineDispatcher,
     private val seedReader: () -> String?,
 ) {
@@ -40,7 +40,7 @@ internal class BangCatalogDiskCache private constructor(
         @ApplicationContext context: Context,
         @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
     ) : this(
-        cacheDirectory = context.filesDir,
+        cacheDirectoryProvider = { context.filesDir },
         ioDispatcher = ioDispatcher,
         seedReader = {
             runCatching {
@@ -54,7 +54,7 @@ internal class BangCatalogDiskCache private constructor(
         ioDispatcher: CoroutineDispatcher,
         bundledSeedJson: String?,
     ) : this(
-        cacheDirectory = cacheDirectory,
+        cacheDirectoryProvider = { cacheDirectory },
         ioDispatcher = ioDispatcher,
         seedReader = { bundledSeedJson },
     )
@@ -68,7 +68,7 @@ internal class BangCatalogDiskCache private constructor(
     }
 
     suspend fun writeCachedJson(rawJson: String) = withContext(ioDispatcher) {
-        cacheDirectory.mkdirs()
+        cacheDirectoryProvider().mkdirs()
         val atomicFile = AtomicFile(cacheFile())
         val stream = atomicFile.startWrite()
         try {
@@ -84,7 +84,7 @@ internal class BangCatalogDiskCache private constructor(
         seedReader()
     }
 
-    private fun cacheFile(): File = File(cacheDirectory, CACHE_FILE_NAME)
+    private fun cacheFile(): File = File(cacheDirectoryProvider(), CACHE_FILE_NAME)
 
     companion object {
         const val CACHE_FILE_NAME = "oops_bangs_catalog.json"

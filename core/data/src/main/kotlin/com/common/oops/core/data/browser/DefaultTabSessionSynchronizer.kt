@@ -107,6 +107,9 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     @Volatile
     private var pendingSnapshot: List<PersistedTab>? = null
 
+    private var isBackgroundFlushPending: Boolean = false
+    private var backgroundedAtMs: Long = 0L
+
     private var pendingSaveJob: Job? = null
 
     override suspend fun ensureRestored() {
@@ -295,6 +298,8 @@ internal class DefaultTabSessionSynchronizer internal constructor(
             null
         }
         synchronized(saveSchedulingLock) {
+            isBackgroundFlushPending = true
+            backgroundedAtMs = clock()
             pendingSaveJob?.cancel()
             pendingSaveJob = null
         }
@@ -317,17 +322,23 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         val isStructural = hasStructuralChange(lastSavedSnapshot, snapshot)
         synchronized(saveSchedulingLock) {
             pendingSnapshot = snapshot
-            if (isStructural) {
+            val backgroundFlushActive = isBackgroundFlushPending &&
+                (clock() - backgroundedAtMs) <= BACKGROUND_FLUSH_WINDOW_MS
+            if (isStructural || backgroundFlushActive) {
+                isBackgroundFlushPending = false
                 pendingSaveJob?.cancel()
                 pendingSaveJob = appScope.launch {
                     val latest = synchronized(saveSchedulingLock) { pendingSnapshot } ?: return@launch
                     persistSnapshot(latest)
                 }
-            } else if (pendingSaveJob?.isActive != true) {
-                pendingSaveJob = appScope.launch {
-                    delay(autoSaveDebounceMs)
-                    val latest = synchronized(saveSchedulingLock) { pendingSnapshot } ?: return@launch
-                    persistSnapshot(latest)
+            } else {
+                isBackgroundFlushPending = false
+                if (pendingSaveJob?.isActive != true) {
+                    pendingSaveJob = appScope.launch {
+                        delay(autoSaveDebounceMs)
+                        val latest = synchronized(saveSchedulingLock) { pendingSnapshot } ?: return@launch
+                        persistSnapshot(latest)
+                    }
                 }
             }
         }
@@ -411,5 +422,6 @@ internal class DefaultTabSessionSynchronizer internal constructor(
 
     private companion object {
         const val DEFAULT_AUTOSAVE_MIN_INTERVAL_MS = 2_000L
+        const val BACKGROUND_FLUSH_WINDOW_MS = 5_000L
     }
 }

@@ -23,11 +23,14 @@ import com.common.oops.core.model.browser.SitePermissionScope
 import com.common.oops.core.model.browser.SitePermissionState
 import com.common.oops.core.model.browser.SiteSecurityInfo
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Facade coordinating per-tab [SiteSecurityInfo] tracking and persistent site permissions /
@@ -45,12 +48,18 @@ internal class GeckoSiteSecurityController(
         sessionPermissionStore = sessionPermissionStore,
     )
     private val blockingGateway = storageGateway
+    private val pendingLogJobs = ConcurrentHashMap<String, Job>()
+    private val pendingLogSessions = ConcurrentHashMap<String, EngineSessionAdapter>()
 
     override val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = stateTracker.activeSiteSecurityState
 
     fun onActiveTabChanged(tabId: String?) = stateTracker.onActiveTabChanged(tabId)
 
-    fun onTabClosed(tabId: String) = stateTracker.onTabClosed(tabId)
+    fun onTabClosed(tabId: String) {
+        pendingLogJobs.remove(tabId)?.cancel()
+        pendingLogSessions.remove(tabId)
+        stateTracker.onTabClosed(tabId)
+    }
 
     fun recordHttpsOnlyException(tabId: String, host: String) = stateTracker.recordHttpsOnlyException(tabId, host)
 
@@ -62,6 +71,8 @@ internal class GeckoSiteSecurityController(
         perms: List<ContentPermission>,
         isPrivate: Boolean,
     ) {
+        pendingLogJobs.remove(tabId)?.cancel()
+        pendingLogSessions.remove(tabId)
         val baseDomain = stateTracker.onLocationChange(tabId, url, perms, isPrivate)
         if (baseDomain.isNotBlank()) {
             appScope.launch {
@@ -87,7 +98,26 @@ internal class GeckoSiteSecurityController(
     ) {
         stateTracker.onContentBlocked(tabId, event)
         if (session != null) {
-            refreshContentBlockingLog(tabId, session)
+            scheduleContentBlockingLogRefresh(tabId, session)
+        }
+    }
+
+    fun scheduleContentBlockingLogRefresh(tabId: String, session: EngineSessionAdapter) {
+        pendingLogSessions[tabId] = session
+        pendingLogJobs.remove(tabId)?.cancel()
+        pendingLogJobs[tabId] = appScope.launch {
+            delay(CONTENT_BLOCKING_LOG_DEBOUNCE_MS)
+            val targetSession = pendingLogSessions.remove(tabId) ?: session
+            refreshContentBlockingLog(tabId, targetSession)
+        }
+    }
+
+    fun flushContentBlockingLog(tabId: String) {
+        val pendingJob = pendingLogJobs.remove(tabId)
+        val pendingSession = pendingLogSessions.remove(tabId)
+        pendingJob?.cancel()
+        if (pendingSession != null) {
+            refreshContentBlockingLog(tabId, pendingSession)
         }
     }
 
@@ -159,4 +189,8 @@ internal class GeckoSiteSecurityController(
     }
 
     override suspend fun clearSiteData(domain: String): Result<Unit> = permissionsStorage.clearSiteData(domain)
+
+    internal companion object {
+        const val CONTENT_BLOCKING_LOG_DEBOUNCE_MS = 300L
+    }
 }

@@ -58,4 +58,50 @@ class DomainAutocompleteRepositoryTest {
         )
         assertNull(result)
     }
+
+    @Test
+    fun `autocomplete strips m and mobile subdomains and preserves explicit prefix matches`() {
+        val strippedMobile = repository.autocomplete(
+            input = "twit",
+            historyUrls = listOf("https://mobile.twitter.com/explore"),
+        )
+        assertNotNull(strippedMobile)
+        assertEquals("https://twitter.com/", strippedMobile.completedUrl)
+        assertEquals("ter.com/", strippedMobile.completionSuffix)
+
+        val strippedM = repository.autocomplete(
+            input = "fac",
+            historyUrls = listOf("https://m.facebook.com/home"),
+        )
+        assertNotNull(strippedM)
+        assertEquals("https://facebook.com/", strippedM.completedUrl)
+        assertEquals("ebook.com/", strippedM.completionSuffix)
+
+        val explicitM = repository.autocomplete(
+            input = "m.fac",
+            historyUrls = listOf("https://m.facebook.com/home"),
+        )
+        assertNotNull(explicitM)
+        assertEquals("https://m.facebook.com/", explicitM.completedUrl)
+        assertEquals("ebook.com/", explicitM.completionSuffix)
+    }
+
+    @Test
+    fun `autocomplete matches host port and path segments`() {
+        val pathMatch = repository.autocomplete(
+            input = "github.com/us",
+            historyUrls = listOf("https://github.com/user/repo"),
+        )
+        assertNotNull(pathMatch)
+        assertEquals("https://github.com/user/repo", pathMatch.completedUrl)
+        assertEquals("er/repo", pathMatch.completionSuffix)
+
+        val portMatch = repository.autocomplete(
+            input = "example.org:80",
+            historyUrls = listOf("https://example.org:8080/docs"),
+        )
+        assertNotNull(portMatch)
+        assertEquals("https://example.org:8080/", portMatch.completedUrl)
+        assertEquals("80/", portMatch.completionSuffix)
+    }
 }

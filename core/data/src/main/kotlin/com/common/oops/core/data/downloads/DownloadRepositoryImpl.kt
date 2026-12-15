@@ -317,24 +317,40 @@ internal class DownloadRepositoryImpl internal constructor(
 
     override suspend fun pauseDownload(downloadId: String) {
         portOrNull()?.pauseTransfer(downloadId)
-        flushPendingProgressCheckpoint(downloadId)
-        updateRecordStatus(downloadId, DownloadStatus.PAUSED, null)
+        markPausedInStore(downloadId)
     }
 
     override suspend fun resumeDownload(downloadId: String) {
-        val current = getDownload(downloadId) ?: return
-        if (current.status != DownloadStatus.PAUSED && current.status != DownloadStatus.FAILED) return
-        updateRecordStatus(downloadId, DownloadStatus.QUEUED, null)
-        portOrNull()?.startTransfer(downloadId)
+        if (markQueuedInStore(downloadId)) {
+            portOrNull()?.startTransfer(downloadId)
+        }
     }
 
     override suspend fun cancelDownload(downloadId: String) {
         portOrNull()?.cancelTransfer(downloadId)
+        markCancelledInStore(downloadId)
+    }
+
+    override suspend fun markPausedInStore(downloadId: String) {
+        flushPendingProgressCheckpoint(downloadId)
+        updateRecordStatus(downloadId, DownloadStatus.PAUSED, null)
+    }
+
+    override suspend fun markCancelledInStore(downloadId: String) {
         _downloadProgress.update { it - downloadId }
         lastDbProgressCheckpointMs.remove(downloadId)
         val current = getDownload(downloadId)
         deletePartialFile(current?.partialFilePath)
         updateRecordStatus(downloadId, DownloadStatus.CANCELLED, null)
+    }
+
+    override suspend fun markQueuedInStore(downloadId: String): Boolean {
+        val current = getDownload(downloadId) ?: return false
+        if (current.status != DownloadStatus.PAUSED && current.status != DownloadStatus.FAILED) {
+            return false
+        }
+        updateRecordStatus(downloadId, DownloadStatus.QUEUED, null)
+        return true
     }
 
     override suspend fun retryDownload(downloadId: String) {

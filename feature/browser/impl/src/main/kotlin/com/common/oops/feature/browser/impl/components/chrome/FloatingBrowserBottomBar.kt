@@ -89,8 +89,6 @@ internal fun FloatingBrowserBottomBar(
     searchEngineId: SearchEngineId? = null,
     isSearchQuery: Boolean = false,
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
-    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -129,8 +127,6 @@ internal fun FloatingBrowserBottomBar(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
-                activeSheetOriginProvider = activeSheetOriginProvider,
-                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onClick = onEditCurrentUrl,
                 onOpenPageOptions = onOpenPageOptions,
                 onSwipeToAdjacentTab = onSwipeToAdjacentTab,
@@ -159,16 +155,11 @@ internal fun FloatingBrowserBottomBar(
                 isPrivate = isPrivate,
                 isTwoButtonMode = isTwoButtonMode,
                 morphProgressProvider = morphProgressProvider,
-                activeSheetOriginProvider = activeSheetOriginProvider,
-                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onOpenPageOptions = onOpenPageOptions,
             )
 
             NewTabPlusIconButton(
                 isPrivate = isPrivate,
-                morphProgressProvider = morphProgressProvider,
-                activeSheetOriginProvider = activeSheetOriginProvider,
-                sheetMorphProgressProvider = sheetMorphProgressProvider,
                 onClick = {
                     chromeHaptics.performPrimaryPlusClick()
                     onOpenNewTabSearch()
@@ -218,8 +209,6 @@ private fun InsetPageOptionsButton(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
     morphProgressProvider: () -> Float,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
-    sheetMorphProgressProvider: () -> Float,
     onOpenPageOptions: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -257,13 +246,7 @@ private fun InsetPageOptionsButton(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val sheetProgress = sheetMorphProgressProvider()
-                val activeOrigin = activeSheetOriginProvider()
-                val barProgress = morphProgressProvider()
-                val suppressAnchor = sheetProgress > 0.001f &&
-                    activeOrigin == FloatingSheetAnchorOrigin.SearchPill &&
-                    barProgress <= 0.5f
-                alpha = if (suppressAnchor) 0f else morphChevronAlpha(barProgress)
+                alpha = morphChevronAlpha(morphProgressProvider())
             }
             .translucentPressScale(
                 interactionSource = interactionSource,
@@ -298,9 +281,6 @@ private fun InsetPageOptionsButton(
 @Composable
 private fun NewTabPlusIconButton(
     isPrivate: Boolean,
-    morphProgressProvider: () -> Float,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
-    sheetMorphProgressProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -324,15 +304,6 @@ private fun NewTabPlusIconButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val sheetProgress = sheetMorphProgressProvider()
-                val activeOrigin = activeSheetOriginProvider()
-                val barProgress = morphProgressProvider()
-                val suppressAnchor = sheetProgress > 0.001f &&
-                    activeOrigin == FloatingSheetAnchorOrigin.CenterWidePlusButton &&
-                    barProgress > 0.5f
-                alpha = if (suppressAnchor) 0f else 1f
-            }
             .translucentPressScale(interactionSource = interactionSource)
             .clip(IconButtonDefaults.mediumRoundShape)
             .semantics { contentDescription = description },

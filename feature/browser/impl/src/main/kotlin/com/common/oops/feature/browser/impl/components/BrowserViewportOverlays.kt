@@ -155,10 +155,8 @@ internal fun ViewportBrowserLoadingBar(
     isPrivate: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val progressState by progressStateFlow.collectAsStateWithLifecycle()
     BrowserLoadingBar(
-        isLoading = progressState.isLoading,
-        progress = progressState.progress,
+        progressStateFlow = progressStateFlow,
         isPrivate = isPrivate,
         modifier = modifier,
     )

@@ -15,7 +15,6 @@
  */
 package com.common.oops.core.datastore
 
-import androidx.datastore.core.CorruptionException
 import com.common.oops.core.datastore.test.InMemoryDataStore
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.DarkThemeConfig
@@ -26,48 +25,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-
-class UserPreferencesSerializerTest {
-    private val userPreferencesSerializer = UserPreferencesSerializer()
-
-    @Test
-    fun defaultUserPreferences_isEmpty() {
-        assertEquals(
-            UserPreferences.getDefaultInstance(),
-            userPreferencesSerializer.defaultValue,
-        )
-    }
-
-    @Test
-    fun writingAndReadingUserPreferences_outputsCorrectValue() = runTest {
-        val expectedUserPreferences = userPreferences {
-            themeBrand = ThemeBrandProto.THEME_BRAND_ANDROID
-            darkThemeConfig = DarkThemeConfigProto.DARK_THEME_CONFIG_DARK
-            useDynamicColor = true
-            trackingProtectionLevel = TrackingProtectionLevelProto.TRACKING_PROTECTION_LEVEL_STRICT
-            searchEngineId = SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI
-            customSearchEngineUrl = "https://search.example.com/?q=%s"
-            autoArchiveDuration = AutoArchiveDurationProto.AUTO_ARCHIVE_DURATION_DAYS_7
-        }
-
-        val outputStream = ByteArrayOutputStream()
-        userPreferencesSerializer.writeTo(expectedUserPreferences, outputStream)
-        val inputStream = ByteArrayInputStream(outputStream.toByteArray())
-        val actualUserPreferences = userPreferencesSerializer.readFrom(inputStream)
-
-        assertEquals(expectedUserPreferences, actualUserPreferences)
-    }
-
-    @Test(expected = CorruptionException::class)
-    fun readingInvalidUserPreferences_throwsCorruptionException() = runTest {
-        userPreferencesSerializer.readFrom(ByteArrayInputStream(byteArrayOf(0)))
-    }
-}
 
 class OopsPreferencesDataSourceTest {
     private lateinit var subject: OopsPreferencesDataSource

@@ -45,6 +45,26 @@ internal class GeckoRuntimeManager @Inject constructor(
     @Volatile
     private var preferredColorScheme: Int = GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
 
+    @Volatile
+    private var initialSecurityConfig = InitialRuntimeSecurityConfig()
+
+    internal data class InitialRuntimeSecurityConfig(
+        val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
+        val httpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS,
+        val cookieBannerNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+        val cookieBannerPrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
+    )
+
+    fun hasRuntime(): Boolean = runtime != null
+
+    fun updateInitialSecurityConfig(
+        transform: (InitialRuntimeSecurityConfig) -> InitialRuntimeSecurityConfig,
+    ) {
+        synchronized(lock) {
+            initialSecurityConfig = transform(initialSecurityConfig)
+        }
+    }
+
     fun getOrCreateRuntimeSync(): GeckoRuntime {
         runtime?.let { return it }
         return synchronized(lock) {
@@ -63,22 +83,29 @@ internal class GeckoRuntimeManager @Inject constructor(
                     // Fail fast on unsolicited runtime shutdown matching Firefox `GeckoEngine`.
                     throw RuntimeException("GeckoRuntime is shutting down")
                 }
-                TrackingProtectionMapper.applyToRuntime(
-                    level = TrackingProtectionLevel.STRICT,
-                    contentBlocking = created.settings.contentBlocking,
-                )
-                RuntimeSettingsMapper.applyHttpsOnlyMode(
-                    mode = HttpsOnlyMode.ALL_TABS,
-                    settings = created.settings,
-                )
-                RuntimeSettingsMapper.applyCookieBannerModes(
-                    normalMode = CookieBannerMode.REJECT_ALL,
-                    privateMode = CookieBannerMode.REJECT_ALL,
-                    contentBlocking = created.settings.contentBlocking,
-                )
+                applyInitialSecuritySettings(created.settings, initialSecurityConfig)
                 runtime = created
             }
         }
+    }
+
+    internal fun applyInitialSecuritySettings(
+        settings: GeckoRuntimeSettings,
+        config: InitialRuntimeSecurityConfig = initialSecurityConfig,
+    ) {
+        TrackingProtectionMapper.applyToRuntime(
+            level = config.trackingProtectionLevel,
+            contentBlocking = settings.contentBlocking,
+        )
+        RuntimeSettingsMapper.applyHttpsOnlyMode(
+            mode = config.httpsOnlyMode,
+            settings = settings,
+        )
+        RuntimeSettingsMapper.applyCookieBannerModes(
+            normalMode = config.cookieBannerNormal,
+            privateMode = config.cookieBannerPrivate,
+            contentBlocking = settings.contentBlocking,
+        )
     }
 
     fun speculativeConnect(url: String) {

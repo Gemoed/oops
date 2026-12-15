@@ -89,11 +89,4 @@ internal object RuntimeSettingsMapper {
     ) {
         settings.setGlobalPrivacyControl(enabled)
     }
-
-    fun applyTranslationsOfferPopup(
-        enabled: Boolean,
-        settings: GeckoRuntimeSettings,
-    ) {
-        settings.setTranslationsOfferPopup(enabled)
-    }
 }

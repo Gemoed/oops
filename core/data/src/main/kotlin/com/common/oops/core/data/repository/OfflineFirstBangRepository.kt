@@ -131,31 +131,33 @@ internal class OfflineFirstBangRepository internal constructor(
     }
 
     private suspend fun ensureLocalCatalogLoaded() {
-        stateMutex.withLock {
+        val shouldLoad = stateMutex.withLock {
             isEnabled = true
             val current = _catalog.value
-            if (current.source != BangCatalogSource.DISABLED && current.shortcuts.isNotEmpty()) {
-                return
+            current.source == BangCatalogSource.DISABLED || current.shortcuts.isEmpty()
+        }
+        if (!shouldLoad) return
+
+        val loadedSnapshot = diskCache.readCachedJson()?.let { raw ->
+            withContext(defaultDispatcher) {
+                parser.parseToSnapshot(raw, BangCatalogSource.CACHED)
             }
-            val cachedSnapshot = diskCache.readCachedJson()?.let { raw ->
-                withContext(defaultDispatcher) {
-                    parser.parseToSnapshot(raw, BangCatalogSource.CACHED)
-                }
+        } ?: diskCache.readBundledSeedJson()?.let { raw ->
+            withContext(defaultDispatcher) {
+                parser.parseToSnapshot(raw, BangCatalogSource.BUNDLED_SEED)
             }
-            if (cachedSnapshot != null) {
-                _catalog.value = cachedSnapshot
-                return
+        } ?: BangCatalogSnapshot(
+            shortcuts = emptyList(),
+            byTrigger = emptyMap(),
+            source = BangCatalogSource.BUNDLED_SEED,
+        )
+
+        stateMutex.withLock {
+            if (!isEnabled) return
+            val current = _catalog.value
+            if (current.source == BangCatalogSource.DISABLED || current.shortcuts.isEmpty()) {
+                _catalog.value = loadedSnapshot
             }
-            val seedSnapshot = diskCache.readBundledSeedJson()?.let { raw ->
-                withContext(defaultDispatcher) {
-                    parser.parseToSnapshot(raw, BangCatalogSource.BUNDLED_SEED)
-                }
-            }
-            _catalog.value = seedSnapshot ?: BangCatalogSnapshot(
-                shortcuts = emptyList(),
-                byTrigger = emptyMap(),
-                source = BangCatalogSource.BUNDLED_SEED,
-            )
         }
     }
 

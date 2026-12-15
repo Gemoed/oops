@@ -108,4 +108,30 @@ class LruTabThumbnailCacheTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `concurrent slot observations and put evictions do not fail or leak`() = runTest {
+        val cache = LruTabThumbnailCache(
+            maxMemoryKb = 4,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        val collectorJobs = (0 until 8).map { index ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                cache.observeThumbnail("tab-$index").collect {}
+            }
+        }
+        val jobs = (0 until 20).map { step ->
+            launch(kotlinx.coroutines.Dispatchers.Default) {
+                val id = "tab-${step % 8}"
+                val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+                cache.putPreallocated(id, bitmap)
+                cache.get(id)
+                if (step % 5 == 0) cache.removeAll(listOf(id))
+            }
+        }
+        jobs.forEach { it.join() }
+        collectorJobs.forEach { it.cancel() }
+        cache.removeAll((0 until 8).map { "tab-$it" })
+        assertEquals(0, cache.activeSlotCount())
+    }
 }

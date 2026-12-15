@@ -15,25 +15,18 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.HistoryEntry
 import com.common.oops.core.model.data.BangShortcut
-import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.SearchSheetState
 import com.common.oops.feature.browser.impl.SearchSheetTarget
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -42,10 +35,6 @@ internal data class PageOptionsSnapshot(
     val hasActivePage: Boolean,
     val isCurrentPageBookmarked: Boolean,
     val editSheetState: SearchSheetState?,
-    val originDisplayHost: String,
-    val originFaviconUrl: String?,
-    val originSearchEngineId: SearchEngineId?,
-    val originIsSearchQuery: Boolean,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,7 +43,6 @@ internal fun SearchCommitOverlayLayer(
     activeState: BrowserUiState.Active,
     progressStateFlow: StateFlow<ActiveTabProgressState>,
     commitCoordinator: SearchCommitTransitionCoordinator,
-    startExpanded: Boolean,
     onDismissSearchSheet: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onClearSearchQuery: () -> Unit,
@@ -94,77 +82,26 @@ internal fun SearchCommitOverlayLayer(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
-    isTwoButtonMode: Boolean = !activeState.hasOpenTabs,
     onCommitTransitionStarted: () -> Unit = {},
-    onSheetMorphStateChanged: (FloatingSheetAnchorOrigin?, Float) -> Unit = { _, _ -> },
-    scrimColor: Color = OopsFloatingSheetScrimColor,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
 
     val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
-    var searchOpeningOrigin by remember { mutableStateOf(FloatingSheetAnchorOrigin.SearchPill) }
-    var searchOriginDisplayHost by remember { mutableStateOf("") }
-    var searchOriginFaviconUrl by remember { mutableStateOf<String?>(null) }
-    var searchOriginSearchEngineId by remember { mutableStateOf<SearchEngineId?>(null) }
-    var searchOriginIsSearchQuery by remember { mutableStateOf(false) }
-    var wasSearchSheetOpen by remember { mutableStateOf(false) }
-    val isSearchSheetActive = currentSearchSheet != null
-    if (isSearchSheetActive && !wasSearchSheetOpen) {
-        searchOpeningOrigin = if (isTwoButtonMode) {
-            FloatingSheetAnchorOrigin.CenterWidePlusButton
-        } else {
-            FloatingSheetAnchorOrigin.SearchPill
-        }
-        val hasUrl = activeState.hasOpenTabs && activeState.session.url.isNotBlank()
-        searchOriginDisplayHost = when {
-            !hasUrl -> ""
-            activeState.addressBarDisplayText.isNotBlank() -> activeState.addressBarDisplayText
-            else -> OopsUrlUtils.extractDisplayHost(activeState.session.url)
-        }
-        searchOriginFaviconUrl = when {
-            !hasUrl -> null
-            !activeState.addressBarFaviconUrl.isNullOrBlank() -> activeState.addressBarFaviconUrl
-            else -> OopsUrlUtils.deriveDefaultFaviconUrl(activeState.session.url)
-        }
-        searchOriginSearchEngineId = if (hasUrl) activeState.addressBarSearchEngineId else null
-        searchOriginIsSearchQuery = hasUrl && activeState.isAddressBarSearchQuery
-    }
-    wasSearchSheetOpen = isSearchSheetActive
-
     val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
 
     val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
-        val hasUrl = activeState.session.url.isNotBlank()
         PageOptionsSnapshot(
             session = activeState.session,
             hasActivePage = activeState.hasActivePage,
             isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
             editSheetState = activeState.searchSheet,
-            originDisplayHost = when {
-                !hasUrl -> ""
-                activeState.addressBarDisplayText.isNotBlank() -> activeState.addressBarDisplayText
-                else -> OopsUrlUtils.extractDisplayHost(activeState.session.url)
-            },
-            originFaviconUrl = when {
-                !hasUrl -> null
-                !activeState.addressBarFaviconUrl.isNullOrBlank() -> activeState.addressBarFaviconUrl
-                else -> OopsUrlUtils.deriveDefaultFaviconUrl(activeState.session.url)
-            },
-            originSearchEngineId = if (hasUrl) activeState.addressBarSearchEngineId else null,
-            originIsSearchQuery = hasUrl && activeState.isAddressBarSearchQuery,
         )
     } else {
         null
     }
     val displayedPageOptions = pageOptionsExitState.resolveDisplayed(currentPageOptions)
-    val anySheetDisplayed = displayedSearchSheet != null || displayedPageOptions != null
-
-    LaunchedEffect(anySheetDisplayed) {
-        if (!anySheetDisplayed) {
-            onSheetMorphStateChanged(null, 0f)
-        }
-    }
 
     displayedSearchSheet?.let { sheetState ->
         NewTabSearchBottomSheet(
@@ -186,12 +123,6 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             scrimColor = scrimColor,
-            startExpanded = startExpanded,
-            anchorOrigin = searchOpeningOrigin,
-            originDisplayHost = searchOriginDisplayHost,
-            originFaviconUrl = searchOriginFaviconUrl,
-            originSearchEngineId = searchOriginSearchEngineId,
-            originIsSearchQuery = searchOriginIsSearchQuery,
             exitMode = searchExitState.exitMode,
             onExitAnimationFinished = {
                 searchExitState.finishCommitExit()
@@ -206,9 +137,6 @@ internal fun SearchCommitOverlayLayer(
                     isPrivate = sheetState.isPrivate,
                 )
                 searchExitState.triggerCommitExit(sheetState)
-            },
-            onMorphStateChanged = { origin, progress ->
-                onSheetMorphStateChanged(origin, progress)
             },
         )
     }
@@ -261,11 +189,6 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             onTogglePrivateMode = onToggleSearchPrivateMode,
-            anchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
-            originDisplayHost = snapshot.originDisplayHost,
-            originFaviconUrl = snapshot.originFaviconUrl,
-            originSearchEngineId = snapshot.originSearchEngineId,
-            originIsSearchQuery = snapshot.originIsSearchQuery,
             exitMode = pageOptionsExitState.exitMode,
             onExitAnimationFinished = {
                 pageOptionsExitState.finishCommitExit()
@@ -280,9 +203,6 @@ internal fun SearchCommitOverlayLayer(
                     isPrivate = snapshot.session.isPrivate,
                 )
                 pageOptionsExitState.triggerCommitExit(snapshot)
-            },
-            onMorphStateChanged = { origin, progress ->
-                onSheetMorphStateChanged(origin, progress)
             },
         )
     }

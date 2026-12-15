@@ -74,11 +74,17 @@ import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.ui.OopsMotion
+import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.formatDownloadSize
 import com.common.oops.core.ui.formatDownloadTime
 import com.common.oops.feature.downloads.impl.DownloadFilterCategory
 import com.common.oops.feature.downloads.impl.R
 import com.common.oops.feature.downloads.impl.filterCategory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+private val EmptyDownloadItemProgressFlow: StateFlow<Map<String, DownloadProgress>> =
+    MutableStateFlow(emptyMap())
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -89,7 +95,7 @@ internal fun DownloadListItem(
     context: Context,
     isSelectedProvider: () -> Boolean,
     isSelectionModeProvider: () -> Boolean,
-    progressProvider: () -> DownloadProgress?,
+    progressFlow: StateFlow<Map<String, DownloadProgress>> = EmptyDownloadItemProgressFlow,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMenuClick: () -> Unit,
@@ -100,6 +106,13 @@ internal fun DownloadListItem(
 ) {
     val isSelected = isSelectedProvider()
     val isSelectionMode = isSelectionModeProvider()
+    val isLiveTransfer = record.status == DownloadStatus.DOWNLOADING ||
+        record.status == DownloadStatus.QUEUED
+    val slicedProgress by if (isLiveTransfer) {
+        progressFlow.collectSliceWithLifecycle(key = record.id) { it[record.id] }
+    } else {
+        remember(record.id) { androidx.compose.runtime.mutableStateOf<DownloadProgress?>(null) }
+    }
     val host = remember(record.url) { OopsUrlUtils.extractDisplayHost(record.url) }
     val timeLabel = remember(record.status, record.updatedAtEpochMs, record.createdAtEpochMs) {
         formatDownloadTime(GetOrganizedDownloadsUseCase.effectiveDownloadTimestampMs(record))
@@ -223,7 +236,7 @@ internal fun DownloadListItem(
                         host = host,
                         timeLabel = timeLabel,
                         supportingColor = supportingColor,
-                        progressProvider = progressProvider,
+                        progressProvider = { slicedProgress },
                     )
                 }
                 if (!isSelectionMode) {
@@ -243,7 +256,7 @@ internal fun DownloadListItem(
                     status = record.status,
                     fallbackBytesDownloaded = record.bytesDownloaded,
                     fallbackTotalBytes = record.totalBytes,
-                    progressProvider = progressProvider,
+                    progressProvider = { slicedProgress },
                 )
             }
         }
@@ -403,7 +416,6 @@ private fun DownloadListItemActiveStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -424,7 +436,6 @@ private fun DownloadListItemActiveStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -445,7 +456,6 @@ private fun DownloadListItemActiveStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -482,7 +492,6 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -505,7 +514,6 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { true },
                 isSelectionModeProvider = { true },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -527,7 +535,6 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},
@@ -548,7 +555,6 @@ private fun DownloadListItemCompletedAndTerminalStatesPreview() {
                 context = previewContext,
                 isSelectedProvider = { false },
                 isSelectionModeProvider = { false },
-                progressProvider = { null },
                 onClick = {},
                 onLongClick = {},
                 onMenuClick = {},

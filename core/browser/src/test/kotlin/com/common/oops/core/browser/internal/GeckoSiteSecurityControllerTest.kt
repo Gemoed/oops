@@ -17,6 +17,7 @@ package com.common.oops.core.browser.internal
 
 import com.common.oops.core.browser.internal.engine.EngineSessionAdapter
 import com.common.oops.core.browser.internal.engine.EngineStorageGateway
+import com.common.oops.core.browser.internal.engine.GeckoSessionAdapter
 import com.common.oops.core.browser.internal.security.GeckoSiteSecurityController
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
 import com.common.oops.core.browser.internal.security.SiteSecurityMapper
@@ -27,7 +28,10 @@ import com.common.oops.core.model.browser.SitePermissionScope
 import com.common.oops.core.model.browser.SitePermissionState
 import com.common.oops.core.model.browser.SitePermissionType
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -180,6 +184,49 @@ class GeckoSiteSecurityControllerTest {
         assertThat(fakeGateway.writtenPermissionsByType).hasSize(2)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `onContentBlocked coalesces burst log fetches and flushContentBlockingLog runs immediately`() = runTest {
+        val store = SessionPermissionStore()
+        val fakeGateway = FakeEngineStorageGateway()
+        val controller = GeckoSiteSecurityController(
+            storageGateway = fakeGateway,
+            sessionPermissionStore = store,
+            appScope = this,
+            getSelectedTabId = { "tab-1" },
+        )
+        val adapter = GeckoSessionAdapter(GeckoSession(), dagger.Lazy { error("runtime unused") })
+        controller.onLocationChange("tab-1", "https://example.com", emptyList(), isPrivate = false)
+
+        repeat(5) {
+            controller.onContentBlocked(
+                tabId = "tab-1",
+                event = ContentBlocking.BlockEvent("https://tracker.test/$it.js", ContentBlocking.AntiTracking.AD, 0, 0, true),
+                session = adapter,
+            )
+        }
+        assertThat(fakeGateway.contentBlockingLogCalls).isEqualTo(0)
+
+        advanceTimeBy(250L)
+        assertThat(fakeGateway.contentBlockingLogCalls).isEqualTo(0)
+
+        advanceTimeBy(100L)
+        advanceUntilIdle()
+        assertThat(fakeGateway.contentBlockingLogCalls).isEqualTo(1)
+
+        // Burst followed by page-stop flush triggers immediately without waiting 300ms.
+        repeat(3) {
+            controller.onContentBlocked(
+                tabId = "tab-1",
+                event = ContentBlocking.BlockEvent("https://tracker.test/next$it.js", ContentBlocking.AntiTracking.AD, 0, 0, true),
+                session = adapter,
+            )
+        }
+        controller.flushContentBlockingLog("tab-1")
+        advanceUntilIdle()
+        assertThat(fakeGateway.contentBlockingLogCalls).isEqualTo(2)
+    }
+
     private fun securityInfo(
         isSecure: Boolean,
         isException: Boolean = false,
@@ -216,6 +263,7 @@ class GeckoSiteSecurityControllerTest {
     private class FakeEngineStorageGateway : EngineStorageGateway {
         data class WrittenPerm(val origin: String, val type: Int, val value: Int, val isPrivate: Boolean)
         val writtenPermissionsByType = mutableListOf<WrittenPerm>()
+        var contentBlockingLogCalls = 0
 
         override suspend fun getPermissions(origin: String, isPrivate: Boolean): List<ContentPermission> = emptyList()
         override suspend fun getAllPermissions(): List<ContentPermission> = emptyList()
@@ -228,6 +276,9 @@ class GeckoSiteSecurityControllerTest {
         override suspend fun getCookieBannerModeForDomain(domain: String, isPrivate: Boolean): Int? = null
         override suspend fun setCookieBannerModeForDomain(domain: String, mode: Int, isPrivate: Boolean) = Unit
         override suspend fun removeCookieBannerModeForDomain(domain: String, isPrivate: Boolean) = Unit
-        override suspend fun getContentBlockingLog(session: EngineSessionAdapter): List<ContentBlockingController.LogEntry> = emptyList()
+        override suspend fun getContentBlockingLog(session: EngineSessionAdapter): List<ContentBlockingController.LogEntry> {
+            contentBlockingLogCalls++
+            return emptyList()
+        }
     }
 }

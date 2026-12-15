@@ -17,6 +17,7 @@ package com.common.oops.core.browser.internal.controller
 
 import com.common.oops.core.browser.BrowserPrivacyController
 import com.common.oops.core.browser.internal.delegates.OopsPermissionDelegate
+import com.common.oops.core.browser.internal.engine.GeckoRuntimeManager
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.engine.RuntimeSettingsMapper
 import com.common.oops.core.browser.internal.extensions.GeckoAdBlockerExtensionBridge
@@ -74,6 +75,8 @@ internal class GeckoPrivacyPolicyCoordinator(
     private val collectLiveSessions: () -> List<GeckoSession> = { emptyList() },
     private val applyPreferredColorScheme: (DarkThemeConfig) -> Unit = {},
     private val invokeBypassReloadOnActiveTab: () -> Unit = {},
+    private val isRuntimeCreated: () -> Boolean = { true },
+    private val updateInitialSecurityConfig: ((GeckoRuntimeManager.InitialRuntimeSecurityConfig) -> GeckoRuntimeManager.InitialRuntimeSecurityConfig) -> Unit = {},
 ) : BrowserPrivacyController {
     @Volatile
     var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
@@ -173,6 +176,8 @@ internal class GeckoPrivacyPolicyCoordinator(
         sessions: List<GeckoSession>,
     ) {
         currentTrackingProtectionLevel = level
+        updateInitialSecurityConfig { it.copy(trackingProtectionLevel = level) }
+        if (!isRuntimeCreated()) return
         mainThreadDispatcher.run {
             val geckoRuntime = runtime.get()
             TrackingProtectionMapper.applyToRuntime(level, geckoRuntime.settings.contentBlocking)
@@ -185,6 +190,8 @@ internal class GeckoPrivacyPolicyCoordinator(
     override fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
         currentHttpsOnlyMode = mode
         bypassedHttpsOnlyHostsByTab.clear()
+        updateInitialSecurityConfig { it.copy(httpsOnlyMode = mode) }
+        if (!isRuntimeCreated()) return
         mainThreadDispatcher.run {
             applyRuntimeHttpsOnlyMode(mode)
         }
@@ -220,6 +227,10 @@ internal class GeckoPrivacyPolicyCoordinator(
     }
 
     override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) {
+        updateInitialSecurityConfig {
+            it.copy(cookieBannerNormal = normalMode, cookieBannerPrivate = privateMode)
+        }
+        if (!isRuntimeCreated()) return
         mainThreadDispatcher.run {
             RuntimeSettingsMapper.applyCookieBannerModes(
                 normalMode,

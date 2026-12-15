@@ -42,7 +42,6 @@ import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.ui.OopsPreviewParameterData
 import com.common.oops.feature.browser.impl.SearchSheetState
 import com.common.oops.feature.browser.impl.SearchSheetTarget
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.oops.feature.browser.impl.components.search.rememberSearchInputController
 
@@ -69,16 +68,9 @@ internal fun NewTabSearchBottomSheet(
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
-    startExpanded: Boolean = false,
-    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.CenterWidePlusButton,
-    originDisplayHost: String = "",
-    originFaviconUrl: String? = null,
-    originSearchEngineId: SearchEngineId? = null,
-    originIsSearchQuery: Boolean = false,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
-    onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }

@@ -45,13 +45,9 @@ data class UserData(
     val globalPrivacyControlEnabled: Boolean = true,
     val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
     val sitePermissions: SitePermissionSettings = SitePermissionSettings(),
-    val developerOptionsEnabled: Boolean = false,
-    val customAmoUser: String = "",
-    val customAmoCollection: String = "",
     val blockPrivateScreenshotsEnabled: Boolean = true,
     val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
-    val translationOfferPopupEnabled: Boolean = true,
     val bangsEnabled: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val defaultBrowserPromptAttempts: Int = 0,
@@ -60,9 +56,6 @@ data class UserData(
     val adBlockAllowlistedHosts: Set<String> = emptySet(),
     val adBlockEnabledHosts: Set<String> = emptySet(),
 ) {
-    val isCustomAmoCollectionActive: Boolean
-        get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()
-
     val adBlockerPolicy: AdBlockerPolicy
         get() = AdBlockerPolicy(
             globalEnabled = adBlockEnabled,

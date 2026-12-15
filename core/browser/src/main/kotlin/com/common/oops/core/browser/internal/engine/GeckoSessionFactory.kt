@@ -22,6 +22,10 @@ import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
 import dagger.Lazy
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import java.net.URI
@@ -41,6 +45,8 @@ internal class GeckoSessionFactory(
     private val privacyCoordinator: GeckoPrivacyPolicyCoordinator,
     private val thumbnailHelper: GeckoTabThumbnailHelper,
     private val controllerProvider: () -> GeckoBrowserController,
+    private val appScope: CoroutineScope? = null,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private data class SessionPreparationPlan(
         val existingSession: GeckoSession?,
@@ -138,10 +144,17 @@ internal class GeckoSessionFactory(
                 isDesktopMode = plan.isDesktopMode,
             )
         }
-        val parsedState = plan.serializedState
-            ?.takeIf { it.isNotBlank() }
-            ?.let { raw -> runCatching { GeckoSession.SessionState.fromString(raw) }.getOrNull() }
-            ?.takeIf { !it.isEmpty() }
+        val shouldParseSerializedAsync = appScope != null &&
+            !skipFallbackLoad &&
+            !plan.serializedState.isNullOrBlank()
+        val parsedState = if (shouldParseSerializedAsync) {
+            null
+        } else {
+            plan.serializedState
+                ?.takeIf { it.isNotBlank() }
+                ?.let { raw -> runCatching { GeckoSession.SessionState.fromString(raw) }.getOrNull() }
+                ?.takeIf { !it.isEmpty() }
+        }
 
         var sessionToCloseOnRace: GeckoSession? = null
         var emission: GeckoTabStateHolder.SnapshotEmission? = null
@@ -157,7 +170,7 @@ internal class GeckoSessionFactory(
             } else {
                 holder.session = created
                 holder.awaitingExternalOpen = false
-                if (parsedState != null || plan.fallbackUrl.isNotBlank()) {
+                if (!plan.serializedState.isNullOrBlank() || plan.fallbackUrl.isNotBlank()) {
                     holder.isInitialLoad = false
                 }
                 stateHolder.lifecycleCoordinator.registerSession(
@@ -176,14 +189,34 @@ internal class GeckoSessionFactory(
         if (installed !== created) return installed
 
         attachBuiltInExtensions(tabId, created)
-        mainThreadDispatcher.run {
-            if (!created.isOpen) {
-                created.open(runtime.get())
+        val rawSerialized = plan.serializedState
+        val scope = appScope
+        if (shouldParseSerializedAsync && !rawSerialized.isNullOrBlank()) {
+            scope.launch(defaultDispatcher) {
+                val restoredState = runCatching { GeckoSession.SessionState.fromString(rawSerialized) }
+                    .getOrNull()
+                    ?.takeIf { !it.isEmpty() }
+                mainThreadDispatcher.run {
+                    if (!created.isOpen) {
+                        created.open(runtime.get())
+                    }
+                    if (restoredState != null) {
+                        created.restoreState(restoredState)
+                    } else if (plan.fallbackUrl.isNotBlank()) {
+                        created.loadUri(plan.fallbackUrl)
+                    }
+                }
             }
-            if (parsedState != null) {
-                created.restoreState(parsedState)
-            } else if (plan.fallbackUrl.isNotBlank()) {
-                created.loadUri(plan.fallbackUrl)
+        } else {
+            mainThreadDispatcher.run {
+                if (!created.isOpen) {
+                    created.open(runtime.get())
+                }
+                if (parsedState != null) {
+                    created.restoreState(parsedState)
+                } else if (plan.fallbackUrl.isNotBlank()) {
+                    created.loadUri(plan.fallbackUrl)
+                }
             }
         }
         return created

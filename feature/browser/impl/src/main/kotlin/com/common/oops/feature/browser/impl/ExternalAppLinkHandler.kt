@@ -22,6 +22,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.IntentSanitizer
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -44,15 +47,19 @@ internal object ExternalAppLinkHandler {
             .build()
     }
 
-    fun resolveTargetAppLabel(context: Context, uriString: String): String? {
-        val intent = buildSanitizedIntent(context, uriString) ?: return null
+    suspend fun resolveTargetAppLabel(
+        context: Context,
+        uriString: String,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): String? = withContext(ioDispatcher) {
+        val intent = buildSanitizedIntent(context, uriString) ?: return@withContext null
         val pm = context.packageManager
-        val resolveInfo = resolveActivityCompat(pm, intent) ?: return null
+        val resolveInfo = resolveActivityCompat(pm, intent) ?: return@withContext null
         val targetPackage = resolveInfo.activityInfo?.packageName
         if (isDisallowedTargetPackage(context, targetPackage)) {
-            return null
+            return@withContext null
         }
-        return resolveInfo.loadLabel(pm).toString().takeIf { it.isNotBlank() }
+        resolveInfo.loadLabel(pm).toString().takeIf { it.isNotBlank() }
     }
 
     fun launchExternalApp(context: Context, uriString: String): Boolean {

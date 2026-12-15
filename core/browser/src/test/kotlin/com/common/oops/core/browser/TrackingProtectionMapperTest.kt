@@ -49,6 +49,9 @@ class TrackingProtectionMapperTest {
         assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.AD != 0)
         assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.FINGERPRINTING != 0)
         assertEquals(0, spec.antiTracking and ContentBlocking.AntiTracking.EMAIL)
+        assertEquals(ContentBlocking.SafeBrowsing.DEFAULT, spec.safeBrowsingPolicy)
+        assertFalse(spec.queryParameterStrippingEnabled)
+        assertTrue(spec.queryParameterStrippingPrivateBrowsingEnabled)
     }
 
     @Test
@@ -61,6 +64,9 @@ class TrackingProtectionMapperTest {
         assertTrue(spec.strictSocialTrackingProtection)
         assertTrue(spec.useTrackingProtection)
         assertTrue(spec.antiTracking and ContentBlocking.AntiTracking.EMAIL != 0)
+        assertEquals(ContentBlocking.SafeBrowsing.DEFAULT, spec.safeBrowsingPolicy)
+        assertTrue(spec.queryParameterStrippingEnabled)
+        assertTrue(spec.queryParameterStrippingPrivateBrowsingEnabled)
     }
 
     @Test
@@ -74,6 +80,9 @@ class TrackingProtectionMapperTest {
         assertFalse(spec.cookiePurging)
         assertFalse(spec.strictSocialTrackingProtection)
         assertFalse(spec.useTrackingProtection)
+        assertEquals(ContentBlocking.SafeBrowsing.DEFAULT, spec.safeBrowsingPolicy)
+        assertFalse(spec.queryParameterStrippingEnabled)
+        assertFalse(spec.queryParameterStrippingPrivateBrowsingEnabled)
     }
 
     @Test

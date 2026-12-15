@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.archive.impl
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -78,6 +77,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
@@ -187,13 +189,19 @@ internal fun ArchiveScreen(
     val isSelectionMode = selectedIds.isNotEmpty()
     val textFieldState = rememberTextFieldState(initialText = searchQuery)
 
-    BackHandler(enabled = isSelectionMode) {
-        onClearSelection()
-    }
+    val selectionBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = selectionBackState,
+        isBackEnabled = isSelectionMode,
+        onBackCompleted = onClearSelection,
+    )
 
-    BackHandler(enabled = !isSelectionMode && isSearchActive) {
-        onSearchActiveChange(false)
-    }
+    val searchBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = searchBackState,
+        isBackEnabled = !isSelectionMode && isSearchActive,
+        onBackCompleted = { onSearchActiveChange(false) },
+    )
 
     val currentSearchQuery by rememberUpdatedState(searchQuery)
     LaunchedEffect(textFieldState) {

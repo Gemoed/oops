@@ -15,66 +15,26 @@
  */
 package com.common.oops.feature.downloads.impl
 
-import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,52 +46,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.icon.OopsIcons
-import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
-import com.common.oops.core.ui.OopsMotion
-import com.common.oops.core.ui.formatDownloadDateLabel
 import com.common.oops.core.ui.openDownloadUri
 import com.common.oops.core.ui.openDownloadsFolder
 import com.common.oops.core.ui.shareDownloadUris
-import com.common.oops.feature.downloads.impl.components.DeleteDownloadsDialog
-import com.common.oops.feature.downloads.impl.components.DownloadDetailsBottomSheet
-import com.common.oops.feature.downloads.impl.components.DownloadListItem
-import com.common.oops.feature.downloads.impl.components.DownloadsFilterChipsRow
-import com.common.oops.feature.downloads.impl.components.DownloadsInlineSearchBar
-import com.common.oops.feature.downloads.impl.components.DownloadsOverflowMenu
-import com.common.oops.feature.downloads.impl.components.DownloadsSelectionFloatingToolbar
-import com.common.oops.feature.downloads.impl.components.DownloadsSelectionTopBar
-import com.common.oops.feature.downloads.impl.components.DownloadsTooltipIconButton
-import com.common.oops.feature.downloads.impl.components.RenameDownloadDialog
+import com.common.oops.feature.downloads.impl.components.DownloadsDialogHost
+import com.common.oops.feature.downloads.impl.components.DownloadsListContent
+import com.common.oops.feature.downloads.impl.components.DownloadsTopBar
+import com.common.oops.feature.downloads.impl.components.DownloadsTopBarMode
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -144,7 +85,6 @@ internal fun DownloadsRoute(
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val progressMap by viewModel.progressMap.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -180,7 +120,7 @@ internal fun DownloadsRoute(
 
     DownloadsScreen(
         uiState = uiState,
-        progressProviderFor = { id -> progressMap[id] },
+        progressFlow = viewModel.progressMap,
         onNavigateBack = onNavigateBack,
         onPause = viewModel::onPause,
         onResume = viewModel::onResume,
@@ -243,11 +183,7 @@ internal fun DownloadsRoute(
     )
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalFoundationApi::class,
-)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DownloadsScreen(
     uiState: DownloadsUiState,
@@ -275,9 +211,30 @@ internal fun DownloadsScreen(
     onOpenSourcePage: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDownloadsFolder: () -> Unit = {},
-    progressProviderFor: (String) -> DownloadProgress? = { null },
+    progressFlow: StateFlow<Map<String, DownloadProgress>> = EmptyDownloadProgressFlow,
 ) {
     val context = LocalContext.current
+    var pendingLegacyStorageAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        val action = pendingLegacyStorageAction
+        pendingLegacyStorageAction = null
+        action?.invoke()
+    }
+    val runWithLegacyStorageGuard: (() -> Unit) -> Unit = { action ->
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingLegacyStorageAction = action
+            legacyStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            action()
+        }
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentState = uiState as? DownloadsUiState.Content
@@ -300,7 +257,6 @@ internal fun DownloadsScreen(
 
     val textFieldState = rememberTextFieldState(initialText = searchQuery)
     var showOverflowMenu by remember { mutableStateOf(false) }
-
     var sheetRecord by remember { mutableStateOf<DownloadRecord?>(null) }
     var deleteDialogIds by remember { mutableStateOf<Set<String>?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadRecord?>(null) }
@@ -309,13 +265,19 @@ internal fun DownloadsScreen(
         downloads.filter { it.id in selectedIds }
     }
 
-    BackHandler(enabled = isSelectionMode) {
-        onClearSelection()
-    }
+    val selectionBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = selectionBackState,
+        isBackEnabled = isSelectionMode,
+        onBackCompleted = onClearSelection,
+    )
 
-    BackHandler(enabled = !isSelectionMode && isSearchActive) {
-        onSearchActiveChange(false)
-    }
+    val searchBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = searchBackState,
+        isBackEnabled = !isSelectionMode && isSearchActive,
+        onBackCompleted = { onSearchActiveChange(false) },
+    )
 
     val currentSearchQuery by rememberUpdatedState(searchQuery)
     LaunchedEffect(textFieldState) {
@@ -358,101 +320,31 @@ internal fun DownloadsScreen(
                 isSearchActive -> DownloadsTopBarMode.SEARCH
                 else -> DownloadsTopBarMode.NORMAL
             }
-            val spatialSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-            val effectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
-            AnimatedContent(
-                targetState = topBarMode,
-                transitionSpec = {
-                    (fadeIn(animationSpec = effectsSpec) + slideInVertically(animationSpec = spatialSpec) { -it / 4 })
-                        .togetherWith(
-                            fadeOut(animationSpec = effectsSpec) +
-                                slideOutVertically(animationSpec = spatialSpec) { -it / 4 },
-                        )
-                        .using(SizeTransform(clip = false))
+            DownloadsTopBar(
+                topBarMode = topBarMode,
+                selectedCount = selectedIds.size,
+                textFieldState = textFieldState,
+                hasAnyDownloads = hasAnyDownloads,
+                showOverflowMenu = showOverflowMenu,
+                hasActive = hasActive,
+                hasPaused = hasPaused,
+                hasCompleted = hasCompleted,
+                scrollBehavior = scrollBehavior,
+                onNavigateBack = onNavigateBack,
+                onClearSelection = onClearSelection,
+                onSelectAll = onSelectAll,
+                onSearchActiveChange = onSearchActiveChange,
+                onShowOverflowMenuChange = { showOverflowMenu = it },
+                onPauseAllActive = onPauseAllActive,
+                onResumeAllPaused = onResumeAllPaused,
+                onClearCompleted = onClearCompleted,
+                onDeleteAllClick = {
+                    val ids = downloads.mapTo(LinkedHashSet()) { it.id }
+                    if (ids.isNotEmpty()) {
+                        deleteDialogIds = ids
+                    }
                 },
-                label = "downloads_top_bar",
-            ) { mode ->
-                when (mode) {
-                    DownloadsTopBarMode.SELECTION -> {
-                        DownloadsSelectionTopBar(
-                            selectedCount = selectedIds.size,
-                            onCancelSelection = onClearSelection,
-                            onSelectAll = onSelectAll,
-                        )
-                    }
-
-                    DownloadsTopBarMode.SEARCH -> {
-                        DownloadsInlineSearchBar(
-                            textFieldState = textFieldState,
-                            onCloseSearch = { onSearchActiveChange(false) },
-                        )
-                    }
-
-                    DownloadsTopBarMode.NORMAL -> {
-                        MediumFlexibleTopAppBar(
-                            title = {
-                                Text(
-                                    text = stringResource(R.string.feature_downloads_impl_title),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            navigationIcon = {
-                                DownloadsTooltipIconButton(
-                                    iconRes = OopsIcons.ArrowBack,
-                                    contentDescription = stringResource(R.string.feature_downloads_impl_back),
-                                    onClick = onNavigateBack,
-                                )
-                            },
-                            actions = {
-                                if (hasAnyDownloads) {
-                                    DownloadsTooltipIconButton(
-                                        iconRes = OopsIcons.Search,
-                                        contentDescription = stringResource(R.string.feature_downloads_impl_search),
-                                        onClick = { onSearchActiveChange(true) },
-                                    )
-                                    Box {
-                                        DownloadsTooltipIconButton(
-                                            iconRes = OopsIcons.MoreVert,
-                                            contentDescription = stringResource(
-                                                R.string.feature_downloads_impl_more_options,
-                                            ),
-                                            onClick = { showOverflowMenu = true },
-                                        )
-                                        DownloadsOverflowMenu(
-                                            expanded = showOverflowMenu,
-                                            hasActive = hasActive,
-                                            hasPaused = hasPaused,
-                                            hasCompleted = hasCompleted,
-                                            onDismiss = { showOverflowMenu = false },
-                                            onPauseAllActive = {
-                                                showOverflowMenu = false
-                                                onPauseAllActive()
-                                            },
-                                            onResumeAllPaused = {
-                                                showOverflowMenu = false
-                                                onResumeAllPaused()
-                                            },
-                                            onClearCompleted = {
-                                                showOverflowMenu = false
-                                                onClearCompleted()
-                                            },
-                                            onDeleteAll = {
-                                                showOverflowMenu = false
-                                                val ids = downloads.mapTo(LinkedHashSet()) { it.id }
-                                                if (ids.isNotEmpty()) {
-                                                    deleteDialogIds = ids
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            },
-                            scrollBehavior = scrollBehavior,
-                        )
-                    }
-                }
-            }
+            )
         },
     ) { padding ->
         when (uiState) {
@@ -477,315 +369,60 @@ internal fun DownloadsScreen(
                         modifier = Modifier.padding(padding),
                     )
                 } else {
-                    val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-                    val spatialSizeSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
-                    val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                    ) {
-                        // Placed first for accessibility focus order before scrolling content.
-                        AnimatedVisibility(
-                            visible = isSelectionMode,
-                            enter = fadeIn(effectsFloatSpec) + slideInVertically(spatialOffsetSpec) { it / 2 },
-                            exit = fadeOut(effectsFloatSpec) + slideOutVertically(spatialOffsetSpec) { it / 2 },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .offset(y = -FloatingToolbarDefaults.ScreenOffset)
-                                .zIndex(1f),
-                        ) {
-                            val hasShareable = selectedRecords.any {
-                                it.status == DownloadStatus.COMPLETED && !it.destinationUri.isNullOrBlank()
-                            }
-                            DownloadsSelectionFloatingToolbar(
-                                canShare = hasShareable,
-                                onShareSelected = { onShareFiles(selectedRecords) },
-                                onDeleteSelected = {
-                                    deleteDialogIds = selectedIds
-                                },
-                            )
-                        }
-
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                top = 0.dp,
-                                bottom = (if (isSelectionMode) 96.dp else 24.dp) + navBarPadding,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                        ) {
-                            stickyHeader(
-                                key = "filter_chips",
-                                contentType = "filter_chips",
-                            ) {
-                                AnimatedVisibility(
-                                    visible = showFilterChips,
-                                    enter = expandVertically(spatialSizeSpec) + fadeIn(effectsFloatSpec),
-                                    exit = shrinkVertically(spatialSizeSpec) + fadeOut(effectsFloatSpec),
-                                ) {
-                                    DownloadsFilterChipsRow(
-                                        selectedFilter = selectedFilter,
-                                        onSelectFilter = onFilterSelected,
-                                        availableFilters = availableFilters,
-                                    )
-                                }
-                            }
-
-                            if (sections.isEmpty()) {
-                                item(
-                                    key = "filter_empty",
-                                    contentType = "filter_empty",
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .fillParentMaxHeight(0.72f),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        val isSearchEmpty = isSearchActive && searchQuery.isNotBlank()
-                                        OopsEmptyStatePlaceholder(
-                                            iconRes = if (isSearchEmpty) {
-                                                OopsIcons.SearchOff
-                                            } else {
-                                                OopsIcons.FolderOff
-                                            },
-                                            title = stringResource(
-                                                if (isSearchEmpty) {
-                                                    R.string.feature_downloads_impl_search_no_results
-                                                } else {
-                                                    R.string.feature_downloads_impl_filter_empty_title
-                                                },
-                                            ),
-                                            subtitle = stringResource(
-                                                if (isSearchEmpty) {
-                                                    R.string.feature_downloads_impl_search_no_results_subtitle
-                                                } else {
-                                                    R.string.feature_downloads_impl_filter_empty_subtitle
-                                                },
-                                            ),
-                                            badgeShape = OopsEmptyStateShape.Scalloped,
-                                            badgeSize = 84.dp,
-                                            iconSize = 36.dp,
-                                        )
-                                    }
-                                }
-                            } else {
-                                sections.forEachIndexed { sectionIndex, section ->
-                                    item(
-                                        key = "header-${section.key}",
-                                        contentType = "date_header",
-                                    ) {
-                                        val headerText = when (val bucket = section.bucket) {
-                                            DownloadDateBucket.Today ->
-                                                stringResource(R.string.feature_downloads_impl_group_today)
-
-                                            DownloadDateBucket.Yesterday ->
-                                                stringResource(R.string.feature_downloads_impl_group_yesterday)
-
-                                            is DownloadDateBucket.Date -> formatDownloadDateLabel(bucket.dayStartEpochMs)
-                                        }
-                                        Text(
-                                            text = headerText,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier
-                                                .animateItem(
-                                                    fadeInSpec = effectsFloatSpec,
-                                                    placementSpec = spatialOffsetSpec,
-                                                    fadeOutSpec = effectsFloatSpec,
-                                                )
-                                                .padding(
-                                                    start = 20.dp,
-                                                    end = 20.dp,
-                                                    top = if (sectionIndex == 0) 6.dp else 16.dp,
-                                                    bottom = 6.dp,
-                                                ),
-                                        )
-                                    }
-                                    itemsIndexed(
-                                        items = section.records,
-                                        key = { _, item -> item.id },
-                                        contentType = { _, _ -> "download_item" },
-                                    ) { index, record ->
-                                        val dismissState = rememberSwipeToDismissBoxState()
-                                        val itemShape = ListItemDefaults.segmentedShapes(
-                                            index = index,
-                                            count = section.records.size,
-                                        ).shape
-                                        val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                        val dismissColor = MaterialTheme.colorScheme.errorContainer
-
-                                        SwipeToDismissBox(
-                                            state = dismissState,
-                                            gesturesEnabled = !isSelectionMode,
-                                            onDismiss = {
-                                                onSwipeDelete(record)
-                                            },
-                                            backgroundContent = {
-                                                val alignment = when (dismissState.dismissDirection) {
-                                                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
-                                                    SwipeToDismissBoxValue.Settled -> null
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .clip(itemShape)
-                                                        .drawBehind {
-                                                            if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                                                                drawRect(
-                                                                    lerp(
-                                                                        restColor,
-                                                                        dismissColor,
-                                                                        dismissState.progress,
-                                                                    ),
-                                                                )
-                                                            }
-                                                        }
-                                                        .padding(horizontal = 20.dp),
-                                                ) {
-                                                    if (alignment != null) {
-                                                        Icon(
-                                                            painter = painterResource(OopsIcons.Delete),
-                                                            contentDescription = stringResource(
-                                                                R.string.feature_downloads_impl_delete,
-                                                            ),
-                                                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                                                            modifier = Modifier
-                                                                .fillMaxSize()
-                                                                .wrapContentSize(alignment)
-                                                                .graphicsLayer {
-                                                                    val p = dismissState.progress.coerceIn(0f, 1f)
-                                                                    val scale = 0.8f + 0.2f * p
-                                                                    scaleX = scale
-                                                                    scaleY = scale
-                                                                    alpha = (0.4f + 0.6f * p).coerceIn(0f, 1f)
-                                                                },
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .padding(horizontal = 16.dp)
-                                                .animateItem(
-                                                    fadeInSpec = effectsFloatSpec,
-                                                    placementSpec = spatialOffsetSpec,
-                                                    fadeOutSpec = effectsFloatSpec,
-                                                ),
-                                        ) {
-                                            DownloadListItem(
-                                                record = record,
-                                                index = index,
-                                                count = section.records.size,
-                                                context = context,
-                                                isSelectedProvider = { record.id in selectedIds },
-                                                isSelectionModeProvider = { isSelectionMode },
-                                                progressProvider = { progressProviderFor(record.id) },
-                                                onClick = {
-                                                    if (isSelectionMode) {
-                                                        onToggleSelection(record.id)
-                                                    } else if (record.status == DownloadStatus.COMPLETED) {
-                                                        onOpenFile(record)
-                                                    } else {
-                                                        sheetRecord = record
-                                                    }
-                                                },
-                                                onLongClick = {
-                                                    if (!isSelectionMode) {
-                                                        onStartSelection(record.id)
-                                                    } else {
-                                                        onToggleSelection(record.id)
-                                                    }
-                                                },
-                                                onMenuClick = { sheetRecord = record },
-                                                onPause = { onPause(record.id) },
-                                                onResume = { onResume(record.id) },
-                                                onCancel = { onCancel(record.id) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    DownloadsListContent(
+                        sections = sections,
+                        selectedFilter = selectedFilter,
+                        availableFilters = availableFilters,
+                        showFilterChips = showFilterChips,
+                        isSearchActive = isSearchActive,
+                        searchQuery = searchQuery,
+                        selectedIds = selectedIds,
+                        selectedRecords = selectedRecords,
+                        isSelectionMode = isSelectionMode,
+                        navBarPadding = navBarPadding,
+                        context = context,
+                        progressFlow = progressFlow,
+                        onFilterSelected = onFilterSelected,
+                        onSwipeDelete = onSwipeDelete,
+                        onStartSelection = onStartSelection,
+                        onToggleSelection = onToggleSelection,
+                        onOpenFile = onOpenFile,
+                        onShowDetailsSheet = { sheetRecord = it },
+                        onPause = onPause,
+                        onResume = { id -> runWithLegacyStorageGuard { onResume(id) } },
+                        onCancel = onCancel,
+                        onShareFiles = onShareFiles,
+                        onRequestDeleteSelected = { deleteDialogIds = it },
+                        modifier = Modifier.padding(padding),
+                    )
                 }
             }
         }
     }
 
-    sheetRecord?.let { target ->
-        val activeRecord = downloads.find { it.id == target.id } ?: target
-        DownloadDetailsBottomSheet(
-            record = activeRecord,
-            onDismiss = { sheetRecord = null },
-            onOpen = {
-                sheetRecord = null
-                onOpenFile(activeRecord)
-            },
-            onShare = {
-                sheetRecord = null
-                onShareFiles(listOf(activeRecord))
-            },
-            onDelete = {
-                sheetRecord = null
-                deleteDialogIds = setOf(activeRecord.id)
-            },
-            onCopyLink = {
-                sheetRecord = null
-                onCopyLinks(listOf(activeRecord.url))
-            },
-            onRename = {
-                sheetRecord = null
-                renameTarget = activeRecord
-            },
-            onOpenSourcePage = {
-                sheetRecord = null
-                onOpenSourcePage(activeRecord.url)
-            },
-            onShowFileLocation = {
-                sheetRecord = null
-                onOpenDownloadsFolder()
-            },
-            onPause = { onPause(activeRecord.id) },
-            onResume = { onResume(activeRecord.id) },
-            onCancel = { onCancel(activeRecord.id) },
-            onRetry = { onRetry(activeRecord.id) },
-        )
-    }
-
-    deleteDialogIds?.let { ids ->
-        val singleName = if (ids.size == 1) {
-            downloads.find { it.id == ids.first() }?.fileName
-        } else {
-            null
-        }
-        DeleteDownloadsDialog(
-            targetCount = ids.size,
-            singleFileName = singleName,
-            onConfirmDelete = { deleteFromDevice ->
-                deleteDialogIds = null
-                onDeleteDownloads(ids, deleteFromDevice)
-            },
-            onDismiss = { deleteDialogIds = null },
-        )
-    }
-
-    renameTarget?.let { target ->
-        RenameDownloadDialog(
-            initialFileName = target.fileName,
-            onConfirmRename = { newName ->
-                renameTarget = null
-                onRenameDownload(target.id, newName)
-            },
-            onDismiss = { renameTarget = null },
-        )
-    }
+    DownloadsDialogHost(
+        downloads = downloads,
+        sheetRecord = sheetRecord,
+        deleteDialogIds = deleteDialogIds,
+        renameTarget = renameTarget,
+        onDismissSheet = { sheetRecord = null },
+        onDismissDeleteDialog = { deleteDialogIds = null },
+        onDismissRenameDialog = { renameTarget = null },
+        onRequestDelete = { deleteDialogIds = it },
+        onRequestRename = { renameTarget = it },
+        onOpenFile = onOpenFile,
+        onShareFiles = onShareFiles,
+        onCopyLinks = onCopyLinks,
+        onOpenSourcePage = onOpenSourcePage,
+        onOpenDownloadsFolder = onOpenDownloadsFolder,
+        onPause = onPause,
+        onResume = { id -> runWithLegacyStorageGuard { onResume(id) } },
+        onCancel = onCancel,
+        onRetry = { id -> runWithLegacyStorageGuard { onRetry(id) } },
+        onConfirmDelete = onDeleteDownloads,
+        onConfirmRename = onRenameDownload,
+    )
 }
 
-private enum class DownloadsTopBarMode {
-    NORMAL,
-    SEARCH,
-    SELECTION,
-}
+private val EmptyDownloadProgressFlow: StateFlow<Map<String, DownloadProgress>> =
+    MutableStateFlow(emptyMap())

@@ -101,7 +101,7 @@ internal class SiteSecurityActionCoordinator(
         )
     }.stateIn(
         scope = scope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SiteSettingsUiState(
             pageTitle = "",
             pageUrl = "",

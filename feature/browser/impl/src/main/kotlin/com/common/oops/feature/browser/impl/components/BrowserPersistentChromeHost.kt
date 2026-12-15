@@ -30,14 +30,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -53,7 +54,6 @@ import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.BrowserViewModel
 import com.common.oops.feature.browser.impl.ExternalAppLinkHandler
 import com.common.oops.feature.browser.impl.R
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.chrome.PersistentBrowserBottomChrome
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuAction
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuPopup
@@ -94,11 +94,13 @@ fun BrowserPersistentChromeHost(
     val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
     val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
     val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
-    val siteSettingsState by viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle()
+    val siteSettingsState = if (isSiteSettingsOpen) {
+        viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
-    var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
-    val sheetMorphProgress = remember { mutableFloatStateOf(0f) }
 
     val commitCoordinator = rememberSearchCommitTransitionCoordinator()
     DisposableEffect(commitCoordinator, onSearchCommitActiveChanged) {
@@ -163,8 +165,6 @@ fun BrowserPersistentChromeHost(
             },
             scrollBehavior = scrollBehavior,
             progressStateFlow = viewModel.activeProgressState,
-            activeSheetOriginProvider = { activeSheetOrigin },
-            sheetMorphProgressProvider = { sheetMorphProgress.floatValue },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -206,20 +206,12 @@ fun BrowserPersistentChromeHost(
             activeState = activeState,
             progressStateFlow = viewModel.activeProgressState,
             commitCoordinator = commitCoordinator,
-            isTwoButtonMode = isTabSwitcherOpen || !activeState.hasOpenTabs,
             onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
-            onSheetMorphStateChanged = { origin, progress ->
-                if (activeSheetOrigin != origin) {
-                    activeSheetOrigin = origin
-                }
-                sheetMorphProgress.floatValue = progress
-            },
             scrimColor = if (isColdLaunchSearchGlowActive) {
                 Color.Black.copy(alpha = 0.24f)
             } else {
-                OopsFloatingSheetScrimColor
+                BottomSheetDefaults.ScrimColor
             },
-            startExpanded = isColdLaunchSearchGlowActive,
             onDismissSearchSheet = viewModel::onDismissSearchSheet,
             onSearchQueryChanged = viewModel::onSearchQueryChanged,
             onClearSearchQuery = viewModel::onClearSearchQuery,
@@ -306,9 +298,19 @@ fun BrowserPersistentChromeHost(
         )
 
         contextMenuTarget?.let { target ->
-            val canOpenInExternalApp = remember(target.requestId, target.linkUrl, target.srcUrl) {
-                val candidate = target.resolvedDisplayLink()
-                candidate.isNotBlank() && ExternalAppLinkHandler.resolveTargetAppLabel(context, candidate) != null
+            val candidate = remember(target.requestId, target.linkUrl, target.srcUrl) {
+                target.resolvedDisplayLink()
+            }
+            val canOpenInExternalApp by produceState(
+                initialValue = false,
+                key1 = target.requestId,
+                key2 = candidate,
+            ) {
+                value = if (candidate.isNotBlank()) {
+                    ExternalAppLinkHandler.resolveTargetAppLabel(context, candidate) != null
+                } else {
+                    false
+                }
             }
             WebContextMenuPopup(
                 target = target,

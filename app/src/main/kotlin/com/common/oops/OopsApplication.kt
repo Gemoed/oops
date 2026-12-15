@@ -24,6 +24,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -32,66 +33,89 @@ import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.data.browser.TabSessionSynchronizer
+import com.common.oops.core.data.repository.TabRepository
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.util.ProfileVerifierLogger
 import com.common.oops.util.VisualCompletenessQueue
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.HiltAndroidApp
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
- * [Application] class for Oops configuring Hilt, Coil [ImageLoader], StrictMode, and WorkManager sync.
+ * [Application] class for Oops configuring Hilt, Coil [ImageLoader], StrictMode, and startup work.
+ *
+ * All singleton entry points are resolved lazily via [MainProcessEntryPoint] strictly after
+ * [isMainProcess] succeeds so GeckoView child processes (`:tab*`, `:gpu*`, `:crashhelper*`)
+ * never instantiate Room, DataStore, OkHttp, or browser controllers.
  */
 @HiltAndroidApp
 class OopsApplication :
     Application(),
     ImageLoaderFactory {
 
-    @Inject
-    lateinit var imageLoader: dagger.Lazy<ImageLoader>
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    internal interface MainProcessEntryPoint {
+        fun imageLoader(): dagger.Lazy<ImageLoader>
+        fun profileVerifierLogger(): ProfileVerifierLogger
+        fun tabSessionSynchronizer(): TabSessionSynchronizer
+        fun browserController(): BrowserController
+        fun userDataRepository(): UserDataRepository
+        fun tabRepository(): TabRepository
 
-    @Inject
-    lateinit var profileVerifierLogger: ProfileVerifierLogger
+        @ApplicationScope
+        fun appScope(): CoroutineScope
 
-    @Inject
-    lateinit var tabSessionSynchronizer: TabSessionSynchronizer
+        @Dispatcher(OopsDispatchers.IO)
+        fun ioDispatcher(): CoroutineDispatcher
+        fun visualCompletenessQueue(): VisualCompletenessQueue
+    }
 
-    @Inject
-    lateinit var browserController: BrowserController
-
-    @Inject
-    lateinit var userDataRepository: UserDataRepository
-
-    @Inject
-    @ApplicationScope
-    lateinit var appScope: CoroutineScope
-
-    @Inject
-    @Dispatcher(OopsDispatchers.IO)
-    lateinit var ioDispatcher: CoroutineDispatcher
-
-    @Inject
-    lateinit var visualCompletenessQueue: VisualCompletenessQueue
+    @Volatile
+    private var mainProcessEntryPoint: MainProcessEntryPoint? = null
 
     override fun onCreate() {
         super.onCreate()
         // GeckoView spawns child service processes (e.g. :tab*, :gpu*, :crashhelper*);
-        // app-wide initializers like WorkManager/Sync only run in the main process.
+        // main-app singletons and observers MUST only be resolved and started in the main process.
         if (!isMainProcess()) return
 
-        setStrictModePolicy()
-        tabSessionSynchronizer.startObserving()
-        Handler(Looper.getMainLooper()).post {
-            browserController.warmUp()
-        }
+        initializeMainProcess(resolveMainProcessEntryPoint())
+    }
 
+    @VisibleForTesting
+    internal fun initializeMainProcess(entryPoint: MainProcessEntryPoint) {
+        setStrictModePolicy()
+        entryPoint.tabSessionSynchronizer().startObserving()
+        val mainHandler = Handler(Looper.getMainLooper())
+        val visualCompletenessQueue = entryPoint.visualCompletenessQueue()
+        val profileVerifierLogger = entryPoint.profileVerifierLogger()
         visualCompletenessQueue.runIfReadyOrQueue {
             profileVerifierLogger()
         }
-        appScope.launch {
+        entryPoint.appScope().launch(entryPoint.ioDispatcher()) {
+            val userData = entryPoint.userDataRepository().userData.first()
+            val hasOpenTabs = if (userData.hasCompletedOnboarding) {
+                entryPoint.tabRepository().tabs.first().isNotEmpty()
+            } else {
+                false
+            }
+            if (!userData.hasCompletedOnboarding || !hasOpenTabs) {
+                visualCompletenessQueue.runIfReadyOrQueue {
+                    mainHandler.post { entryPoint.browserController().warmUp() }
+                }
+            } else {
+                mainHandler.post { entryPoint.browserController().warmUp() }
+            }
+        }
+        entryPoint.appScope().launch {
             delay(VISUAL_COMPLETENESS_FALLBACK_MS)
             visualCompletenessQueue.attachVisualCompletenessReady()
         }
@@ -100,15 +124,23 @@ class OopsApplication :
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (isMainProcess()) {
-            tabSessionSynchronizer.onTrimMemory(level)
+            resolveMainProcessEntryPoint().tabSessionSynchronizer().onTrimMemory(level)
         }
     }
 
-    override fun newImageLoader(): ImageLoader = imageLoader.get()
+    override fun newImageLoader(): ImageLoader = resolveMainProcessEntryPoint().imageLoader().get()
 
-    private fun isMainProcess(): Boolean {
+    private fun resolveMainProcessEntryPoint(): MainProcessEntryPoint {
+        mainProcessEntryPoint?.let { return it }
+        return EntryPointAccessors.fromApplication(this, MainProcessEntryPoint::class.java).also {
+            mainProcessEntryPoint = it
+        }
+    }
+
+    @VisibleForTesting
+    internal fun isMainProcess(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            return !getProcessName().contains(":")
+            return isMainProcessName(getProcessName())
         }
         return runCatching {
             val pid = Process.myPid()
@@ -129,7 +161,9 @@ class OopsApplication :
         }
     }
 
-    private companion object {
-        const val VISUAL_COMPLETENESS_FALLBACK_MS = 3_000L
+    internal companion object {
+        private const val VISUAL_COMPLETENESS_FALLBACK_MS = 3_000L
+
+        internal fun isMainProcessName(processName: String?): Boolean = !processName.isNullOrBlank() && !processName.contains(':')
     }
 }

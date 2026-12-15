@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.browser.impl.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -47,6 +46,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -59,7 +61,6 @@ import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.feature.browser.impl.SearchSheetState
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.oops.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.oops.feature.browser.impl.components.search.rememberSearchInputController
@@ -123,15 +124,9 @@ internal fun PageOptionsBottomSheet(
     onSelectBangSuggestion: (BangShortcut) -> Unit = {},
     onClearActiveBang: () -> Unit = {},
     onTogglePrivateMode: () -> Unit = {},
-    anchorOrigin: FloatingSheetAnchorOrigin = FloatingSheetAnchorOrigin.SearchPill,
-    originDisplayHost: String? = null,
-    originFaviconUrl: String? = null,
-    originSearchEngineId: SearchEngineId? = null,
-    originIsSearchQuery: Boolean = false,
     exitMode: SheetExitMode? = null,
     onExitAnimationFinished: () -> Unit = {},
     onCommitNavigation: (() -> Unit)? = null,
-    onMorphStateChanged: ((FloatingSheetAnchorOrigin, Float) -> Unit)? = null,
 ) {
     var lastEditSheetState by remember { mutableStateOf(editSheetState) }
     LaunchedEffect(editSheetState) {
@@ -223,11 +218,12 @@ internal fun PageOptionsBottomSheet(
         onExitAnimationFinished = onExitAnimationFinished,
         modifier = modifier,
     ) {
-        BackHandler(
-            enabled = contentMode == PageOptionsSheetContentMode.SiteSettings && exitMode == null,
-        ) {
-            onCloseSiteSettings()
-        }
+        val siteSettingsBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+        NavigationBackHandler(
+            state = siteSettingsBackState,
+            isBackEnabled = contentMode == PageOptionsSheetContentMode.SiteSettings && exitMode == null,
+            onBackCompleted = onCloseSiteSettings,
+        )
 
         val spatialSpec = OopsMotion.expressive.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
         val effectsSpec = OopsMotion.expressive.fastEffectsSpec<Float>()

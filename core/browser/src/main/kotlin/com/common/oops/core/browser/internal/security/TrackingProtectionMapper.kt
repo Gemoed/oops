@@ -46,6 +46,9 @@ internal object TrackingProtectionMapper {
             cookiePurging = true,
             strictSocialTrackingProtection = false,
             useTrackingProtection = true,
+            safeBrowsingPolicy = ContentBlocking.SafeBrowsing.DEFAULT,
+            queryParameterStrippingEnabled = false,
+            queryParameterStrippingPrivateBrowsingEnabled = true,
         )
 
         TrackingProtectionLevel.STRICT -> TrackingProtectionSpec(
@@ -56,6 +59,9 @@ internal object TrackingProtectionMapper {
             cookiePurging = true,
             strictSocialTrackingProtection = true,
             useTrackingProtection = true,
+            safeBrowsingPolicy = ContentBlocking.SafeBrowsing.DEFAULT,
+            queryParameterStrippingEnabled = true,
+            queryParameterStrippingPrivateBrowsingEnabled = true,
         )
 
         TrackingProtectionLevel.OFF -> TrackingProtectionSpec(
@@ -66,6 +72,9 @@ internal object TrackingProtectionMapper {
             cookiePurging = false,
             strictSocialTrackingProtection = false,
             useTrackingProtection = false,
+            safeBrowsingPolicy = ContentBlocking.SafeBrowsing.DEFAULT,
+            queryParameterStrippingEnabled = false,
+            queryParameterStrippingPrivateBrowsingEnabled = false,
         )
     }
 
@@ -103,6 +112,15 @@ internal object TrackingProtectionMapper {
         }
         if (contentBlocking.strictSocialTrackingProtection != spec.strictSocialTrackingProtection) {
             contentBlocking.strictSocialTrackingProtection = spec.strictSocialTrackingProtection
+        }
+        if (contentBlocking.safeBrowsingCategories != spec.safeBrowsingPolicy) {
+            contentBlocking.setSafeBrowsing(spec.safeBrowsingPolicy)
+        }
+        if (contentBlocking.queryParameterStrippingEnabled != spec.queryParameterStrippingEnabled) {
+            contentBlocking.setQueryParameterStrippingEnabled(spec.queryParameterStrippingEnabled)
+        }
+        if (contentBlocking.queryParameterStrippingPrivateBrowsingEnabled != spec.queryParameterStrippingPrivateBrowsingEnabled) {
+            contentBlocking.setQueryParameterStrippingPrivateBrowsingEnabled(spec.queryParameterStrippingPrivateBrowsingEnabled)
         }
     }
 

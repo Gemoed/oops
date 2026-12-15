@@ -177,24 +177,40 @@ class FakeDownloadRepository @Inject constructor() : DownloadRepository {
     }
 
     override suspend fun pauseDownload(downloadId: String) {
+        markPausedInStore(downloadId)
+    }
+
+    override suspend fun resumeDownload(downloadId: String) {
+        markQueuedInStore(downloadId)
+    }
+
+    override suspend fun cancelDownload(downloadId: String) {
+        markCancelledInStore(downloadId)
+    }
+
+    override suspend fun markPausedInStore(downloadId: String) {
         records.update { map ->
             val cur = map[downloadId] ?: return@update map
             map + (downloadId to cur.copy(status = DownloadStatus.PAUSED))
         }
     }
 
-    override suspend fun resumeDownload(downloadId: String) {
-        records.update { map ->
-            val cur = map[downloadId] ?: return@update map
-            map + (downloadId to cur.copy(status = DownloadStatus.QUEUED))
-        }
-    }
-
-    override suspend fun cancelDownload(downloadId: String) {
+    override suspend fun markCancelledInStore(downloadId: String) {
+        _downloadProgress.update { it - downloadId }
         records.update { map ->
             val cur = map[downloadId] ?: return@update map
             map + (downloadId to cur.copy(status = DownloadStatus.CANCELLED))
         }
+    }
+
+    override suspend fun markQueuedInStore(downloadId: String): Boolean {
+        val cur = records.value[downloadId] ?: return false
+        if (cur.status != DownloadStatus.PAUSED && cur.status != DownloadStatus.FAILED) return false
+        records.update { map ->
+            val latest = map[downloadId] ?: return@update map
+            map + (downloadId to latest.copy(status = DownloadStatus.QUEUED))
+        }
+        return true
     }
 
     override suspend fun retryDownload(downloadId: String) {

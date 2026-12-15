@@ -83,6 +83,10 @@ gradlePlugin {
             id = libs.plugins.oops.android.lint.get().pluginId
             implementationClass = "AndroidLintConventionPlugin"
         }
+        register("androidTest") {
+            id = libs.plugins.oops.android.test.get().pluginId
+            implementationClass = "AndroidTestConventionPlugin"
+        }
         register("hilt") {
             id = libs.plugins.oops.hilt.get().pluginId
             implementationClass = "HiltConventionPlugin"

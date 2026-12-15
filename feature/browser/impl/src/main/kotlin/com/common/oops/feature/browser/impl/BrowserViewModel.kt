@@ -25,6 +25,8 @@ import com.common.oops.core.browser.BrowserSurfaceHost
 import com.common.oops.core.browser.BrowserTabController
 import com.common.oops.core.browser.FindInPageController
 import com.common.oops.core.browser.SiteSecurityController
+import com.common.oops.core.common.network.Dispatcher
+import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.repository.BangRepository
 import com.common.oops.core.data.repository.BookmarkRepository
 import com.common.oops.core.data.repository.ClipboardRepository
@@ -45,6 +47,8 @@ import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +58,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -81,6 +86,7 @@ class BrowserViewModel private constructor(
     private val clipboardRepository: ClipboardRepository?,
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     private val bangRepository: BangRepository?,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     @Suppress("UNUSED_PARAMETER") diMarker: Boolean,
 ) : ViewModel() {
 
@@ -103,6 +109,7 @@ class BrowserViewModel private constructor(
         clipboardRepository: ClipboardRepository,
         cleanLinkUrlUseCase: CleanLinkUrlUseCase,
         bangRepository: BangRepository,
+        @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher,
     ) : this(
         navigationController = navigationController,
         tabController = tabController,
@@ -121,6 +128,7 @@ class BrowserViewModel private constructor(
         clipboardRepository = clipboardRepository,
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         bangRepository = bangRepository,
+        defaultDispatcher = defaultDispatcher,
         diMarker = true,
     )
 
@@ -152,6 +160,7 @@ class BrowserViewModel private constructor(
         clipboardRepository = null,
         cleanLinkUrlUseCase = CleanLinkUrlUseCase(),
         bangRepository = bangRepository,
+        defaultDispatcher = Dispatchers.Unconfined,
         diMarker = false,
     )
 
@@ -229,17 +238,19 @@ class BrowserViewModel private constructor(
         overlayInputsFlow,
     ) { core, overlay ->
         composeBrowserUiState(core, overlay, resolveNavigationInput, getPartitionedTabs)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = mapToBrowserUiState(
-            session = navigationController.activeNavigationState.value,
-            tabsSnapshot = tabController.tabsState.value,
-            activeInteraction = interactionController.interactionRequest.value,
-            userData = latestUserData,
-            getPartitionedTabs = getPartitionedTabs,
-        ),
-    )
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = mapToBrowserUiState(
+                session = navigationController.activeNavigationState.value,
+                tabsSnapshot = tabController.tabsState.value,
+                activeInteraction = interactionController.interactionRequest.value,
+                userData = latestUserData,
+                getPartitionedTabs = getPartitionedTabs,
+            ),
+        )
 
     fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean) {
         if (coldLaunchHandled) return

@@ -51,7 +51,6 @@ import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.chrome.StackedTabPreviewsButton
 import kotlinx.coroutines.flow.StateFlow
 
@@ -118,8 +117,6 @@ internal fun BrowserBottomBar(
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
-    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
 ) {

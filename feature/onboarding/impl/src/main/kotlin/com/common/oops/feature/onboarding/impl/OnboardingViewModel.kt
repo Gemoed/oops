@@ -150,7 +150,9 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun createDefaultBrowserPromptIntent(useRolePrompt: Boolean): Intent = defaultBrowserChecker.createRequestDefaultBrowserIntent(allowRolePrompt = useRolePrompt)
+    suspend fun createDefaultBrowserPromptIntent(useRolePrompt: Boolean): Intent = withContext(ioDispatcher) {
+        defaultBrowserChecker.createRequestDefaultBrowserIntent(allowRolePrompt = useRolePrompt)
+    }
 
     fun onDefaultBrowserPromptReturned() {
         awaitingDefaultBrowserPromptResult.set(false)

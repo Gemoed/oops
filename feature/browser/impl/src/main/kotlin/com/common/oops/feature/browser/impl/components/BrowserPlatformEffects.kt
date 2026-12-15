@@ -18,7 +18,6 @@ package com.common.oops.feature.browser.impl.components
 import android.Manifest
 import android.os.Build
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -34,6 +33,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.model.browser.BrowserInteractionRequest
 import com.common.oops.core.ui.findActivityOrNull
 import kotlinx.coroutines.launch
@@ -150,28 +152,33 @@ internal fun BrowserPlatformEffects(
         isFindInPageActive ||
         isFullscreen ||
         canGoBack
-    BackHandler(enabled = handleBack) {
-        when {
-            activeInteraction != null -> onDismissActiveInteraction()
+    val browserBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = browserBackState,
+        isBackEnabled = handleBack,
+        onBackCompleted = {
+            when {
+                activeInteraction != null -> onDismissActiveInteraction()
 
-            isSearchSheetOpen -> onDismissSearchSheet()
+                isSearchSheetOpen -> onDismissSearchSheet()
 
-            isPageOptionsOpen -> onDismissPageOptions()
+                isPageOptionsOpen -> onDismissPageOptions()
 
-            isFindInPageActive -> onClearFindInPage()
+                isFindInPageActive -> onClearFindInPage()
 
-            isFullscreen -> onExitFullscreen()
+                isFullscreen -> onExitFullscreen()
 
-            else -> {
-                scope.launch {
-                    val consumed = onProcessBackPressed()
-                    if (!consumed && canGoBack) {
-                        onGoBack()
+                else -> {
+                    scope.launch {
+                        val consumed = onProcessBackPressed()
+                        if (!consumed && canGoBack) {
+                            onGoBack()
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

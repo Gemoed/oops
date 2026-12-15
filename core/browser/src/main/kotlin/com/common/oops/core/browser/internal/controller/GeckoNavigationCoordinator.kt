@@ -278,6 +278,7 @@ internal class GeckoNavigationCoordinator(
         ) {
             synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
         }
+        stateHolder.siteSecurityController.flushContentBlockingLog(tabId)
     }
 
     fun onLoadError(
