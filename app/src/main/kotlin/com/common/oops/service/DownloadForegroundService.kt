@@ -28,6 +28,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.content.getSystemService
 import com.common.oops.MainActivity
 import com.common.oops.R
@@ -43,6 +44,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -80,30 +82,56 @@ class DownloadForegroundService : Service() {
         val downloadId = intent?.getStringExtra(EXTRA_DOWNLOAD_ID)
         when (intent?.action) {
             ACTION_START -> if (!downloadId.isNullOrBlank()) {
-                @Suppress("UNCHECKED_CAST")
-                val headers = (intent.getSerializableExtra(EXTRA_HEADERS) as? HashMap<String, String>).orEmpty()
+                val headers = IntentCompat.getSerializableExtra(
+                    intent,
+                    EXTRA_HEADERS,
+                    HashMap::class.java,
+                )?.entries?.mapNotNull { (k, v) ->
+                    val key = k as? String ?: return@mapNotNull null
+                    val value = v as? String ?: return@mapNotNull null
+                    key to value
+                }?.toMap().orEmpty()
                 launchDownloadJob(downloadId, headers)
+            } else {
+                ensureForegroundNotification()
+                stopIfIdle()
             }
 
-            ACTION_PAUSE -> if (!downloadId.isNullOrBlank()) {
-                activeJobs.remove(downloadId)?.cancel()
-                serviceScope.launch {
-                    downloadRepository.pauseDownload(downloadId)
+            ACTION_PAUSE -> {
+                ensureForegroundNotification()
+                if (!downloadId.isNullOrBlank()) {
+                    activeJobs.remove(downloadId)?.cancel()
+                    serviceScope.launch {
+                        downloadRepository.pauseDownload(downloadId)
+                        stopIfIdle()
+                    }
+                } else {
                     stopIfIdle()
                 }
             }
 
-            ACTION_RESUME -> if (!downloadId.isNullOrBlank()) {
-                serviceScope.launch {
-                    downloadRepository.resumeDownload(downloadId)
+            ACTION_RESUME -> {
+                ensureForegroundNotification()
+                if (!downloadId.isNullOrBlank()) {
+                    serviceScope.launch {
+                        downloadRepository.resumeDownload(downloadId)
+                        stopIfIdle()
+                    }
+                } else {
+                    stopIfIdle()
                 }
             }
 
-            ACTION_CANCEL -> if (!downloadId.isNullOrBlank()) {
-                activeJobs.remove(downloadId)?.cancel()
-                serviceScope.launch {
-                    downloadRepository.cancelDownload(downloadId)
-                    getSystemService<NotificationManager>()?.cancel(downloadId.hashCode())
+            ACTION_CANCEL -> {
+                ensureForegroundNotification()
+                if (!downloadId.isNullOrBlank()) {
+                    activeJobs.remove(downloadId)?.cancel()
+                    serviceScope.launch {
+                        downloadRepository.cancelDownload(downloadId)
+                        getSystemService<NotificationManager>()?.cancel(downloadId.hashCode())
+                        stopIfIdle()
+                    }
+                } else {
                     stopIfIdle()
                 }
             }
@@ -122,9 +150,9 @@ class DownloadForegroundService : Service() {
     private fun launchDownloadJob(downloadId: String, headers: Map<String, String>) {
         if (activeJobs.containsKey(downloadId)) return
         ensureForegroundNotification()
-        startNotificationTickerIfNeeded()
 
-        val job = serviceScope.launch {
+        lateinit var job: Job
+        job = serviceScope.launch(start = CoroutineStart.LAZY) {
             try {
                 transferRunner.executeTransfer(downloadId, headers)
                 val finalRecord = downloadRepository.getDownload(downloadId)
@@ -134,11 +162,16 @@ class DownloadForegroundService : Service() {
                     postTerminalNotification(finalRecord)
                 }
             } finally {
-                activeJobs.remove(downloadId)
+                activeJobs.remove(downloadId, job)
                 stopIfIdle()
             }
         }
-        activeJobs[downloadId] = job
+        if (activeJobs.putIfAbsent(downloadId, job) != null) {
+            job.cancel()
+            return
+        }
+        job.start()
+        startNotificationTickerIfNeeded()
     }
 
     private fun ensureForegroundNotification() {
@@ -288,7 +321,7 @@ internal class DownloadServiceTransferPort @Inject constructor(
             action = DownloadForegroundService.ACTION_PAUSE
             putExtra(DownloadForegroundService.EXTRA_DOWNLOAD_ID, downloadId)
         }
-        context.startService(intent)
+        ContextCompat.startForegroundService(context, intent)
     }
 
     override fun cancelTransfer(downloadId: String) {
@@ -296,7 +329,7 @@ internal class DownloadServiceTransferPort @Inject constructor(
             action = DownloadForegroundService.ACTION_CANCEL
             putExtra(DownloadForegroundService.EXTRA_DOWNLOAD_ID, downloadId)
         }
-        context.startService(intent)
+        ContextCompat.startForegroundService(context, intent)
     }
 }
 

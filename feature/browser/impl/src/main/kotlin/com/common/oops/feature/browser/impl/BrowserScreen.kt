@@ -443,13 +443,19 @@ internal fun BrowserScreen(
         onResolveAuthPrompt = onResolveAuthPrompt,
         onResolveSitePermission = onResolveSitePermission,
         onConfirmDownload = { requestId ->
-            if (!isInspectionMode &&
+            val needsLegacyStoragePermission = !isInspectionMode &&
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                 ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.WRITE_EXTERNAL_STORAGE,
                 ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            val needsNotificationPermission = !isInspectionMode &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            if (needsLegacyStoragePermission || needsNotificationPermission) {
                 requestDownloadConfirm(requestId)
             } else {
                 onResolveDownload(requestId, true)

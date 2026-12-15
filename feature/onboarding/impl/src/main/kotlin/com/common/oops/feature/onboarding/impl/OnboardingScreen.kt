@@ -16,11 +16,11 @@
 package com.common.oops.feature.onboarding.impl
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.oops.feature.onboarding.impl.components.OnboardingBottomBar
@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * Single unified 4-screen onboarding host coordinating the frosted/grainy gradient backdrop,
  * directional [HorizontalPager], [BackHandler] backward stepping, and shared [OnboardingBottomBar].
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OnboardingScreen(
     uiState: OnboardingUiState.Ready,
@@ -62,6 +63,7 @@ internal fun OnboardingScreen(
         initialPage = uiState.currentStep.index,
         pageCount = { OnboardingStep.entries.size },
     )
+    val pagerScrollSpec = OopsMotion.expressive.defaultSpatialSpec<Float>()
 
     LaunchedEffect(uiState.currentStep) {
         val targetPage = uiState.currentStep.index
@@ -69,7 +71,7 @@ internal fun OnboardingScreen(
             if (animationsEnabled) {
                 pagerState.animateScrollToPage(
                     page = targetPage,
-                    animationSpec = tween(durationMillis = 320, easing = BrowserStandardEasing),
+                    animationSpec = pagerScrollSpec,
                 )
             } else {
                 pagerState.scrollToPage(targetPage)

@@ -15,9 +15,12 @@
  */
 package com.common.oops.core.browser.internal.controller
 
+import com.common.oops.core.browser.BrowserPrivacyController
 import com.common.oops.core.browser.internal.delegates.OopsPermissionDelegate
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.engine.RuntimeSettingsMapper
+import com.common.oops.core.browser.internal.extensions.GeckoAdBlockerExtensionBridge
+import com.common.oops.core.browser.internal.extensions.GeckoForceDarkExtensionBridge
 import com.common.oops.core.browser.internal.security.GeckoSiteSecurityController
 import com.common.oops.core.browser.internal.security.GeckoStorageCleaner
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
@@ -27,8 +30,10 @@ import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.model.browser.SitePermissionEntry
 import com.common.oops.core.model.browser.SitePermissionScope
 import com.common.oops.core.model.browser.SitePermissionState
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.GlobalPermissionPolicy
 import com.common.oops.core.model.data.HttpsOnlyMode
@@ -48,7 +53,28 @@ internal class GeckoPrivacyPolicyCoordinator(
     private val mainThreadDispatcher: MainThreadDispatcher,
     private val sessionPermissionStore: SessionPermissionStore,
     val siteSecurityController: GeckoSiteSecurityController,
-) {
+    private val adBlockerBridge: GeckoAdBlockerExtensionBridge = GeckoAdBlockerExtensionBridge(
+        runtime = runtime,
+        mainThreadDispatcher = mainThreadDispatcher,
+    ),
+    private val forceDarkBridge: GeckoForceDarkExtensionBridge = GeckoForceDarkExtensionBridge(
+        runtime = runtime,
+        mainThreadDispatcher = mainThreadDispatcher,
+    ),
+    private val applyRuntimeHttpsOnlyMode: (HttpsOnlyMode) -> Unit = { mode ->
+        RuntimeSettingsMapper.applyHttpsOnlyMode(mode, runtime.get().settings)
+    },
+    private val dispatchBypassLoad: (GeckoSession, String) -> Unit = { session, httpUrl ->
+        session.load(
+            GeckoSession.Loader()
+                .uri(httpUrl)
+                .flags(GeckoSession.LOAD_FLAGS_REPLACE_HISTORY or GeckoSession.LOAD_FLAGS_BYPASS_CACHE),
+        )
+    },
+    private val collectLiveSessions: () -> List<GeckoSession> = { emptyList() },
+    private val applyPreferredColorScheme: (DarkThemeConfig) -> Unit = {},
+    private val invokeBypassReloadOnActiveTab: () -> Unit = {},
+) : BrowserPrivacyController {
     @Volatile
     var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
         private set
@@ -79,8 +105,13 @@ internal class GeckoPrivacyPolicyCoordinator(
     }
 
     fun onTabClosed(tabId: String) {
-        bypassedHttpsOnlyHostsByTab.remove(tabId)
+        val removed = bypassedHttpsOnlyHostsByTab.remove(tabId)
         siteSecurityController.onTabClosed(tabId)
+        if (removed != null && currentHttpsOnlyMode != HttpsOnlyMode.OFF) {
+            mainThreadDispatcher.run {
+                applyRuntimeHttpsOnlyMode(currentHttpsOnlyMode)
+            }
+        }
     }
 
     fun onPrivateSessionEnded() {
@@ -88,7 +119,8 @@ internal class GeckoPrivacyPolicyCoordinator(
     }
 
     fun onTabSelected(tabId: String?, currentHost: String) {
-        syncRuntimeHttpsOnlyForActiveNavigation(tabId, currentHost, isActiveBypassLoading = false)
+        val isExemptHere = tabId != null && hasHttpsOnlyBypassForHost(tabId, currentHost)
+        syncRuntimeHttpsOnlyForActiveNavigation(tabId, currentHost, isActiveBypassLoading = isExemptHere)
     }
 
     fun onLocationUpdated(tabId: String, url: String) {
@@ -113,16 +145,7 @@ internal class GeckoPrivacyPolicyCoordinator(
         val host = recordHttpsOnlyBypass(tabId, httpUrl) ?: return
         syncRuntimeHttpsOnlyForActiveNavigation(tabId, host, isActiveBypassLoading = true)
         mainThreadDispatcher.run {
-            session.load(
-                GeckoSession.Loader()
-                    .uri(httpUrl)
-                    .flags(GeckoSession.LOAD_FLAGS_REPLACE_HISTORY or GeckoSession.LOAD_FLAGS_BYPASS_CACHE),
-            )
-            // Restore global policy immediately after dispatching the exempted request on older
-            // GeckoView builds that lack per-session HTTPS-Only bypass flags.
-            if (currentHttpsOnlyMode != HttpsOnlyMode.OFF) {
-                RuntimeSettingsMapper.applyHttpsOnlyMode(currentHttpsOnlyMode, runtime.get().settings)
-            }
+            dispatchBypassLoad(session, httpUrl)
         }
     }
 
@@ -139,9 +162,11 @@ internal class GeckoPrivacyPolicyCoordinator(
             currentHttpsOnlyMode
         }
         mainThreadDispatcher.run {
-            RuntimeSettingsMapper.applyHttpsOnlyMode(targetMode, runtime.get().settings)
+            applyRuntimeHttpsOnlyMode(targetMode)
         }
     }
+
+    override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = setTrackingProtectionLevel(level, collectLiveSessions())
 
     fun setTrackingProtectionLevel(
         level: TrackingProtectionLevel,
@@ -157,25 +182,27 @@ internal class GeckoPrivacyPolicyCoordinator(
         }
     }
 
-    fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
+    override fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
         currentHttpsOnlyMode = mode
         bypassedHttpsOnlyHostsByTab.clear()
         mainThreadDispatcher.run {
-            RuntimeSettingsMapper.applyHttpsOnlyMode(mode, runtime.get().settings)
+            applyRuntimeHttpsOnlyMode(mode)
         }
     }
 
-    fun setDohSettings(level: DohProtectionLevel, providerUri: String) {
+    override fun setDohSettings(level: DohProtectionLevel, providerUri: String) {
         mainThreadDispatcher.run {
             RuntimeSettingsMapper.applyDohSettings(level, providerUri, runtime.get().settings)
         }
     }
 
-    fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
+    override fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
         mainThreadDispatcher.run {
             RuntimeSettingsMapper.applyGlobalPrivacyControl(enabled, runtime.get().settings)
         }
     }
+
+    override fun setSitePermissionSettings(settings: SitePermissionSettings) = setSitePermissionSettings(settings, collectLiveSessions())
 
     fun setSitePermissionSettings(
         settings: SitePermissionSettings,
@@ -192,7 +219,7 @@ internal class GeckoPrivacyPolicyCoordinator(
         }
     }
 
-    fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) {
+    override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) {
         mainThreadDispatcher.run {
             RuntimeSettingsMapper.applyCookieBannerModes(
                 normalMode,
@@ -200,6 +227,18 @@ internal class GeckoPrivacyPolicyCoordinator(
                 runtime.get().settings.contentBlocking,
             )
         }
+    }
+
+    override fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) = applyPreferredColorScheme(darkThemeConfig)
+
+    override fun allowHttpsOnlyBypassAndReload() = invokeBypassReloadOnActiveTab()
+
+    override fun setAdBlockerPolicy(policy: AdBlockerPolicy) {
+        adBlockerBridge.setPolicy(policy)
+    }
+
+    override fun setForceDarkThemeEnabled(enabled: Boolean) {
+        forceDarkBridge.setEnabled(enabled)
     }
 
     suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = siteSecurityController.getSitePermissions(origin, isPrivate)
@@ -227,7 +266,7 @@ internal class GeckoPrivacyPolicyCoordinator(
 
     suspend fun clearSiteData(domain: String): Result<Unit> = siteSecurityController.clearSiteData(domain)
 
-    suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = GeckoStorageCleaner.clear(
+    override suspend fun clearEngineData(categories: Set<BrowsingDataCategory>): Result<Unit> = GeckoStorageCleaner.clear(
         storageControllerProvider = { runtime.get().storageController },
         categories = categories,
         runOnMain = mainThreadDispatcher::run,

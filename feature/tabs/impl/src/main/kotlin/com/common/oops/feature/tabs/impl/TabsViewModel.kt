@@ -21,7 +21,6 @@ import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
 import com.common.oops.core.domain.port.TabControlPort
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
-import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.AutoArchiveDuration
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
@@ -35,26 +34,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-sealed interface TabsUiState {
-    data class Ready(
-        val tabs: List<TabSummary> = emptyList(),
-        val selectedTabId: String? = null,
-    ) : TabsUiState
-}
-
-sealed interface TabsEvent {
-    data object DismissSheet : TabsEvent
-    data class ShowUndoSnackbar(val message: String) : TabsEvent
-}
-
 @HiltViewModel
-class TabsViewModel @Inject constructor(
+internal class TabsViewModel @Inject constructor(
     private val controller: TabControlPort,
     private val getPartitionedTabs: GetPartitionedTabsUseCase,
     userDataRepository: UserDataRepository,
 ) : ViewModel() {
 
-    private var latestAutoArchiveDuration = AutoArchiveDuration.DAYS_7
+    private var latestAutoArchiveDuration =
+        userDataRepository.cachedUserData?.autoArchiveDuration ?: AutoArchiveDuration.DAYS_7
     private val _events = MutableSharedFlow<TabsEvent>(extraBufferCapacity = 16)
     val events: Flow<TabsEvent> = _events.asSharedFlow()
 
@@ -133,14 +121,24 @@ class TabsViewModel @Inject constructor(
         val wasPrivate = snapshotBefore.tabs.firstOrNull { it.id == tabId }?.isPrivate == true
         if (!controller.closeTab(tabId)) return
         if (!wasPrivate) {
-            _events.tryEmit(TabsEvent.ShowUndoSnackbar("Tab closed"))
+            _events.tryEmit(TabsEvent.ShowUndoSnackbar)
         }
         val remaining = getPartitionedTabs(
             snapshot = controller.tabsState.value,
             autoArchiveDuration = latestAutoArchiveDuration,
         )
-        if (remaining.activeTabs.isEmpty() && remaining.privateTabs.isEmpty()) {
+        val openRemaining = remaining.activeTabs + remaining.privateTabs
+        if (openRemaining.isEmpty()) {
             _events.tryEmit(TabsEvent.DismissSheet)
+        } else if (controller.tabsState.value.selectedTabId == null) {
+            val fallbackId = if (wasPrivate) {
+                remaining.activeTabs.lastOrNull()?.id ?: remaining.privateTabs.lastOrNull()?.id
+            } else {
+                remaining.privateTabs.lastOrNull()?.id ?: remaining.activeTabs.lastOrNull()?.id
+            }
+            if (fallbackId != null) {
+                controller.selectTab(fallbackId)
+            }
         }
     }
 
@@ -156,11 +154,16 @@ class TabsViewModel @Inject constructor(
         val ids = currentTabs.mapTo(mutableSetOf()) { it.id }
         if (ids.isNotEmpty()) {
             controller.closeTabs(ids)
+            controller.clearUndoSnapshot()
         }
         _events.tryEmit(TabsEvent.DismissSheet)
     }
 
     fun onUndoClose() {
         controller.undoCloseTabs()
+    }
+
+    fun onUndoDismissed() {
+        controller.clearUndoSnapshot()
     }
 }

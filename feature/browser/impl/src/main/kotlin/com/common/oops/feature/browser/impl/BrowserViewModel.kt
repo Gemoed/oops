@@ -167,8 +167,12 @@ class BrowserViewModel private constructor(
     val userMessages: Flow<String> = interactionController.userMessages
     internal val siteSecurityCoordinator = SiteSecurityActionCoordinator(
         controller = siteSecurityController,
+        navigationController = navigationController,
+        privacyController = privacyController,
+        tabController = tabController,
+        userDataRepository = userDataRepository,
         scope = viewModelScope,
-        onDismissPageOptions = { isPageOptionsOpen.value = false },
+        onDismissPageOptions = { onDismissPageOptions() },
     )
     internal val contextMenuCoordinator = ContextMenuActionCoordinator(
         tabController = tabController,
@@ -248,6 +252,7 @@ class BrowserViewModel private constructor(
     fun onOpenNewTabSearch() {
         val isPrivate = navigationController.activeNavigationState.value.isPrivate
         isPageOptionsOpen.value = false
+        siteSecurityCoordinator.closeSiteSettings()
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.NEW_TAB,
             query = "",
@@ -259,6 +264,7 @@ class BrowserViewModel private constructor(
     fun onEditCurrentUrl() {
         val session = navigationController.activeNavigationState.value
         isPageOptionsOpen.value = false
+        siteSecurityCoordinator.closeSiteSettings()
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.EDIT_CURRENT_TAB,
             query = resolveEditSeedQuery(session.url),
@@ -416,11 +422,13 @@ class BrowserViewModel private constructor(
             tabController.clearSpeculativeSession()
         }
         searchDraft.value = null
+        siteSecurityCoordinator.closeSiteSettings()
         isPageOptionsOpen.value = true
     }
 
     fun onDismissPageOptions() {
         isPageOptionsOpen.value = false
+        siteSecurityCoordinator.closeSiteSettings()
         if (searchDraft.value != null) {
             tabController.clearSpeculativeSession()
         }

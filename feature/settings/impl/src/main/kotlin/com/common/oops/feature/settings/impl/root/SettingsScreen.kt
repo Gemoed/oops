@@ -30,6 +30,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -46,6 +47,7 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
 import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
+import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
 import com.common.oops.feature.settings.api.PrivacySettingsNavKey
 import com.common.oops.feature.settings.api.SearchSettingsNavKey
 import com.common.oops.feature.settings.api.SecureConnectionsSettingsNavKey
@@ -58,6 +60,7 @@ import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.oops.feature.settings.impl.components.settingsLazyListContentPadding
 import com.common.oops.feature.settings.impl.components.settingsPrimarySegmentedColors
 import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
+import kotlinx.coroutines.launch
 
 private data class RootDestinationSpec(
     val titleRes: Int,
@@ -71,21 +74,21 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_search_title,
         subtitleRes = R.string.feature_settings_impl_root_search_subtitle,
-        iconRes = OopsIcons.MagnifyingGlassFilled,
+        iconRes = OopsIcons.ManageSearchFilled,
         seedColor = SettingsBadgeSeeds.Search,
         navKey = SearchSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_address_bar_title,
         subtitleRes = R.string.feature_settings_impl_root_address_bar_subtitle,
-        iconRes = OopsIcons.InputFormFilled,
+        iconRes = OopsIcons.InputSearchFilled,
         seedColor = SettingsBadgeSeeds.AddressBar,
         navKey = AddressBarSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_appearance_title,
         subtitleRes = R.string.feature_settings_impl_root_appearance_subtitle,
-        iconRes = OopsIcons.ColorPaletteFilled,
+        iconRes = OopsIcons.PaletteFilled,
         seedColor = SettingsBadgeSeeds.Appearance,
         navKey = AppearanceSettingsNavKey,
     ),
@@ -97,16 +100,23 @@ private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
         navKey = PrivacySettingsNavKey,
     ),
     RootDestinationSpec(
+        titleRes = R.string.feature_settings_impl_root_global_site_settings_title,
+        subtitleRes = R.string.feature_settings_impl_root_global_site_settings_subtitle,
+        iconRes = OopsIcons.Tune,
+        seedColor = SettingsBadgeSeeds.Websites,
+        navKey = GlobalSiteSettingsNavKey,
+    ),
+    RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_connections_title,
         subtitleRes = R.string.feature_settings_impl_root_connections_subtitle,
-        iconRes = OopsIcons.LockRoundFilled,
+        iconRes = OopsIcons.LockFilled,
         seedColor = SettingsBadgeSeeds.SecureConnections,
         navKey = SecureConnectionsSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_tabs_title,
         subtitleRes = R.string.feature_settings_impl_root_tabs_subtitle,
-        iconRes = OopsIcons.BrowserTabsFilled,
+        iconRes = OopsIcons.TabFilled,
         seedColor = SettingsBadgeSeeds.TabsAndLinks,
         navKey = TabsAndLinksSettingsNavKey,
     ),
@@ -116,7 +126,7 @@ private val UTILITY_SETTINGS_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_help_and_settings,
         subtitleRes = R.string.feature_settings_impl_help_and_settings_subtitle,
-        iconRes = OopsIcons.QuestionmarkCircleFilled,
+        iconRes = OopsIcons.HelpFilled,
         seedColor = SettingsBadgeSeeds.About,
         navKey = AboutSettingsNavKey,
     ),
@@ -126,10 +136,15 @@ private val UTILITY_SETTINGS_DESTINATIONS = listOf(
 internal fun SettingsRoute(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
+    onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier,
     viewModel: SettingsRootViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val defaultBrowserUnavailableMessage = stringResource(
+        R.string.feature_settings_impl_default_browser_unavailable,
+    )
 
     LifecycleResumeEffect(viewModel) {
         viewModel.onRefreshDefaultBrowserStatus()
@@ -147,7 +162,13 @@ internal fun SettingsRoute(
         onNavigateTo = onNavigateTo,
         onNavigateBack = onNavigateBack,
         onRequestDefaultBrowser = {
-            defaultBrowserLauncher.launch(viewModel.createDefaultBrowserIntent())
+            runCatching {
+                defaultBrowserLauncher.launch(viewModel.createDefaultBrowserIntent())
+            }.onFailure {
+                scope.launch {
+                    onShowSnackbar(defaultBrowserUnavailableMessage, null)
+                }
+            }
         },
         modifier = modifier,
     )
@@ -202,7 +223,7 @@ internal fun SettingsScreen(
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
                         SettingsIconBadge(
-                            iconRes = OopsIcons.PhoneFilled,
+                            iconRes = OopsIcons.LanguageFilled,
                             seedColor = SettingsBadgeSeeds.DefaultBrowser,
                         )
                     },
@@ -220,7 +241,7 @@ internal fun SettingsScreen(
                     trailingContent = if (uiState.isDefaultBrowser) {
                         {
                             Icon(
-                                painter = painterResource(OopsIcons.Checkmark),
+                                painter = painterResource(OopsIcons.Check),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )

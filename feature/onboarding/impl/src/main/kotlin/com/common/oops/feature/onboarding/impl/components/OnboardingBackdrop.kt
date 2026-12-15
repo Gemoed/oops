@@ -21,10 +21,9 @@ import android.os.Build
 import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -399,8 +399,6 @@ private fun createStepScrimBrush(
     )
 }
 
-private val WelcomeSweepEasing = CubicBezierEasing(0.18f, 0.88f, 0.24f, 1.0f)
-private const val BACKDROP_INTRO_DURATION_MS = 500
 private val SplashHarmonizedSky = Color(0xFF87C4FF)
 private val SplashHarmonizedBottom = lerp(OnboardingTokens.PastelSkyBlue, OnboardingTokens.PastelBlushPink, 0.22f)
 private val SplashPalette = threeStopPalette(
@@ -423,6 +421,7 @@ private val SplashPalette = threeStopPalette(
  * and paper-grain texture across Steps 1–4 using [Modifier.drawWithCache] with zero per-frame
  * allocations and zero idle VSync redraws once the 500ms Welcome entrance settles.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun OnboardingBackdrop(
     pageOffsetProvider: () -> Float,
@@ -454,6 +453,7 @@ internal fun OnboardingBackdrop(
     }
 
     val shouldAnimateIntro = animationsEnabled && !isInspectionMode
+    val introEffectsSpec = OopsMotion.expressive.slowEffectsSpec<Float>()
     val step1IntroProgress = remember {
         Animatable(if (shouldAnimateIntro) 0f else 1f)
     }
@@ -461,10 +461,7 @@ internal fun OnboardingBackdrop(
         if (shouldAnimateIntro) {
             step1IntroProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = BACKDROP_INTRO_DURATION_MS,
-                    easing = WelcomeSweepEasing,
-                ),
+                animationSpec = introEffectsSpec,
             )
         } else {
             step1IntroProgress.snapTo(1f)

@@ -16,9 +16,6 @@
 package com.common.oops.core.browser.testing
 
 import com.common.oops.core.browser.BrowserController
-import com.common.oops.core.browser.BrowserSurfaceHost
-import com.common.oops.core.domain.port.OpenUrlPort
-import com.common.oops.core.domain.port.TabControlPort
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserDownloadEvent
@@ -33,6 +30,7 @@ import com.common.oops.core.model.browser.SitePermissionState
 import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.browser.VisitedPageEvent
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
 import com.common.oops.core.model.data.DarkThemeConfig
@@ -51,16 +49,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Full-featured fake implementing [BrowserController], all decomposed role interfaces,
- * [OpenUrlPort], and [TabControlPort] for JVM and Hilt tests across `:core:data`,
- * `:feature:*`, and `:app`.
+ * Full-featured fake implementing [BrowserController] and all decomposed role interfaces
+ * for JVM and Hilt tests across `:core:data`, `:feature:browser:impl`, and `:app`.
  */
 @Singleton
 class FakeBrowserController @Inject constructor(
     override val surfaceHost: FakeBrowserSurfaceHost,
-) : BrowserController,
-    OpenUrlPort,
-    TabControlPort {
+) : BrowserController {
 
     constructor() : this(FakeBrowserSurfaceHost())
 
@@ -71,7 +66,7 @@ class FakeBrowserController @Inject constructor(
     override val activeProgressState: StateFlow<ActiveTabProgressState> = mutableActiveProgressState.asStateFlow()
 
     val mutableActiveLoadingTabId = MutableStateFlow<String?>(null)
-    override val activeLoadingTabId: StateFlow<String?> = mutableActiveLoadingTabId.asStateFlow()
+    val activeLoadingTabId: StateFlow<String?> = mutableActiveLoadingTabId.asStateFlow()
 
     val mutableActiveNavigationState = MutableStateFlow(ActiveTabNavigationState())
     override val activeNavigationState: StateFlow<ActiveTabNavigationState> = mutableActiveNavigationState.asStateFlow()
@@ -294,6 +289,11 @@ class FakeBrowserController @Inject constructor(
         return true
     }
 
+    override fun clearUndoSnapshot() {
+        undoRemovedTabs = emptyList()
+        undoPreviousSelectedId = null
+    }
+
     override fun purgeExpiredTabs(tabIds: Set<String>) {
         if (tabIds.isEmpty()) return
         purgedBatches += tabIds
@@ -328,11 +328,21 @@ class FakeBrowserController @Inject constructor(
     override fun setSitePermissionSettings(settings: SitePermissionSettings) = Unit
 
     val preferredColorSchemeHistory = mutableListOf<DarkThemeConfig>()
+    val adBlockerPolicyHistory = mutableListOf<AdBlockerPolicy>()
+    val forceDarkThemeHistory = mutableListOf<Boolean>()
 
     override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
 
     override fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) {
         preferredColorSchemeHistory += darkThemeConfig
+    }
+
+    override fun setAdBlockerPolicy(policy: AdBlockerPolicy) {
+        adBlockerPolicyHistory += policy
+    }
+
+    override fun setForceDarkThemeEnabled(enabled: Boolean) {
+        forceDarkThemeHistory += enabled
     }
 
     override fun allowHttpsOnlyBypassAndReload() {

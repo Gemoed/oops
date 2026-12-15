@@ -16,7 +16,6 @@
 package com.common.oops.feature.browser.impl.components.chrome
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +54,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.ActiveBangSelection
 import com.common.oops.core.model.data.SearchEngineId
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.browser.impl.R
 import com.common.oops.feature.browser.impl.components.PageOptionsPillActions
 import com.common.oops.feature.browser.impl.components.SearchInputPill
@@ -100,29 +99,30 @@ internal fun MorphingSheetHeaderPill(
     originIsSearchQuery: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
+    val colorEffectsSpec = OopsMotion.expressive.fastEffectsSpec<Color>()
     val pillContainerColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHighest else cs.surfaceBright,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "MorphHeaderPillContainerColor",
     )
     val tonalButtonColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "MorphHeaderTonalColor",
     )
     val tonalContentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "MorphHeaderTonalContentColor",
     )
     val plusButtonColor by animateColorAsState(
         targetValue = if (isPrivate) cs.tertiary else cs.primary,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "MorphHeaderPlusColor",
     )
     val plusContentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onTertiary else cs.onPrimary,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "MorphHeaderPlusContentColor",
     )
     val mediumSize = IconButtonDefaults.mediumContainerSize(
@@ -187,7 +187,7 @@ internal fun MorphingSheetHeaderPill(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(OopsIcons.Plus),
+                    painter = painterResource(OopsIcons.Add),
                     contentDescription = null,
                     tint = plusContentColor,
                     modifier = Modifier

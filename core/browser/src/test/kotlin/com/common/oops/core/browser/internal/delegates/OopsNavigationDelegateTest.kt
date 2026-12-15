@@ -83,6 +83,26 @@ class OopsNavigationDelegateTest {
                 hasUserGesture = false,
             ),
         )
+        assertEquals(
+            OopsNavigationDelegate.RequestDecision.BLOCKED_SCHEME,
+            OopsNavigationDelegate.evaluateLoadRequest(
+                uri = "tel:+15551234",
+                isSubframe = false,
+                isPrivate = true,
+                isRedirect = false,
+                hasUserGesture = false,
+            ),
+        )
+        assertEquals(
+            OopsNavigationDelegate.RequestDecision.EXTERNAL_APP,
+            OopsNavigationDelegate.evaluateLoadRequest(
+                uri = "tel:+15551234",
+                isSubframe = false,
+                isPrivate = true,
+                isRedirect = true,
+                hasUserGesture = false,
+            ),
+        )
     }
 
     @Test

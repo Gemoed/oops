@@ -171,6 +171,16 @@ internal class ActiveTabProgressPublisher {
         }
     }
 
+    fun onTabsRestored(
+        restoredEntries: Map<String, TabProgressSnapshot>,
+        selectedTabId: String?,
+    ) {
+        synchronized(publishLock) {
+            perTabProgress.putAll(restoredEntries)
+            onTabSelected(selectedTabId, defaultHasPaintedFirstFrame = true)
+        }
+    }
+
     private inline fun updateTabProgress(
         tabId: String,
         isSelectedTab: () -> Boolean,

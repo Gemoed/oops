@@ -145,7 +145,7 @@ internal fun TrackingProtectionSettingsScreen(
                                 enabled = isEnabled,
                             ) {
                                 Icon(
-                                    painter = painterResource(OopsIcons.CircleInfo),
+                                    painter = painterResource(OopsIcons.Info),
                                     contentDescription = stringResource(
                                         R.string.feature_settings_impl_etp_details_action,
                                     ),

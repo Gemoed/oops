@@ -19,6 +19,8 @@ import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -85,13 +87,16 @@ val DarkAndroidColorScheme = darkColorScheme(
 )
 
 /**
- * Oops Material 3 theme supporting light/dark modes, brand palettes, and Android 12+ dynamic color.
+ * Oops Material 3 theme supporting light/dark modes, brand palettes, Android 12+ dynamic color,
+ * and unified expressive/standard/reduced [MotionScheme] physics.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OopsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     androidTheme: Boolean = false,
     disableDynamicTheming: Boolean = true,
+    reducedMotionOverride: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -105,14 +110,30 @@ fun OopsTheme(
         else -> if (darkTheme) DarkDefaultColorScheme else LightDefaultColorScheme
     }
 
+    val isReducedMotion = reducedMotionOverride ?: !rememberSystemAnimationsEnabled()
+    val expressiveMotionScheme = if (isReducedMotion) {
+        OopsReducedMotionScheme
+    } else {
+        OopsExpressiveMotionScheme
+    }
+    val standardMotionScheme = if (isReducedMotion) {
+        OopsReducedMotionScheme
+    } else {
+        OopsStandardMotionScheme
+    }
+
     val backgroundTheme = BackgroundTheme(
         color = colorScheme.surface,
         tonalElevation = 2.dp,
     )
 
-    CompositionLocalProvider(LocalBackgroundTheme provides backgroundTheme) {
-        MaterialTheme(
+    CompositionLocalProvider(
+        LocalBackgroundTheme provides backgroundTheme,
+        LocalOopsStandardMotionScheme provides standardMotionScheme,
+    ) {
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = expressiveMotionScheme,
             typography = OopsTypography,
             content = content,
         )
@@ -121,14 +142,16 @@ fun OopsTheme(
 
 /**
  * Overrides [MaterialTheme.typography] for onboarding screens so display and headline styles
- * use Instrument Serif while preserving the surrounding color scheme and shapes.
+ * use Instrument Serif while preserving the surrounding color scheme, motion scheme, and shapes.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OopsOnboardingTheme(
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = MaterialTheme.colorScheme,
+        motionScheme = MaterialTheme.motionScheme,
         shapes = MaterialTheme.shapes,
         typography = OopsOnboardingTypography,
         content = content,

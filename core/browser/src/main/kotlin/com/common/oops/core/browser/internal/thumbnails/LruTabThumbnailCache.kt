@@ -19,6 +19,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import com.common.oops.core.browser.BrowserThumbnailCache
+import com.common.oops.core.common.network.Dispatcher
+import com.common.oops.core.common.network.OopsDispatchers
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,9 +44,11 @@ internal class LruTabThumbnailCache internal constructor(
 ) : BrowserThumbnailCache {
 
     @Inject
-    constructor() : this(
+    constructor(
+        @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
+    ) : this(
         maxMemoryKb = defaultMaxMemoryKb(),
-        ioDispatcher = Dispatchers.IO,
+        ioDispatcher = ioDispatcher,
     )
 
     private data class CacheEntry(

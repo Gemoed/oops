@@ -39,14 +39,20 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +61,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -212,6 +222,40 @@ internal fun SettingsIconBadge(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsTooltipIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            TooltipAnchorPosition.Below,
+        ),
+        tooltip = {
+            PlainTooltip(
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Assertive
+                    paneTitle = contentDescription
+                },
+            ) {
+                Text(text = contentDescription)
+            }
+        },
+        state = rememberTooltipState(),
+        modifier = modifier,
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+            )
+        }
+    }
+}
+
 /**
  * Shared scaffold for Settings screens and sub-pages using [LargeFlexibleTopAppBar].
  *
@@ -226,6 +270,7 @@ internal fun SettingsSubPageScaffold(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     isRoot: Boolean = false,
+    navigationIcon: (@Composable () -> Unit)? = null,
     snackbarHost: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
@@ -268,16 +313,14 @@ internal fun SettingsSubPageScaffold(
                     }
                 },
                 navigationIcon = {
-                    if (!isRoot) {
-                        FilledTonalIconButton(
+                    if (navigationIcon != null) {
+                        navigationIcon()
+                    } else if (!isRoot) {
+                        SettingsTooltipIconButton(
+                            iconRes = OopsIcons.ArrowBack,
+                            contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
                             onClick = onNavigateBack,
-                            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(OopsIcons.ChevronLeft),
-                                contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
-                            )
-                        }
+                        )
                     }
                 },
                 actions = {
@@ -287,7 +330,7 @@ internal fun SettingsSubPageScaffold(
                             modifier = Modifier.padding(start = 4.dp, end = 8.dp),
                         ) {
                             Icon(
-                                painter = painterResource(OopsIcons.Cross),
+                                painter = painterResource(OopsIcons.Close),
                                 contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
                             )
                         }

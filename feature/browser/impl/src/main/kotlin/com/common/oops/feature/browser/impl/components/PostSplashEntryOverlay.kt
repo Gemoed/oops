@@ -18,12 +18,12 @@ package com.common.oops.feature.browser.impl.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import kotlinx.coroutines.delay
@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
  * - [PostSplashEntryMode.AUTO_OPEN_SEARCH]: Mode A top radial atmospheric glow behind the
  *   auto-opened search sheet and keyboard.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PostSplashEntryOverlay(
     mode: PostSplashEntryMode,
@@ -57,6 +58,7 @@ fun PostSplashEntryOverlay(
     modifier: Modifier = Modifier,
 ) {
     val animationsEnabled = rememberAreAnimationsEnabled()
+    val dissolveEffectsSpec = OopsMotion.expressive.slowEffectsSpec<Float>()
     val surfaceColor = MaterialTheme.colorScheme.surface
     val isDarkSurface = surfaceColor.red < 0.5f && surfaceColor.green < 0.5f && surfaceColor.blue < 0.5f
 
@@ -79,12 +81,7 @@ fun PostSplashEntryOverlay(
                 visible = visible,
                 enter = EnterTransition.None,
                 exit = if (animationsEnabled) {
-                    fadeOut(
-                        animationSpec = tween(
-                            durationMillis = DIRECT_LANDING_DISSOLVE_MS,
-                            easing = BrowserStandardEasing,
-                        ),
-                    )
+                    fadeOut(animationSpec = dissolveEffectsSpec)
                 } else {
                     ExitTransition.None
                 },
@@ -158,7 +155,7 @@ internal fun TopAtmosphericGlowScrim(
     }
 }
 
-private const val DIRECT_LANDING_DISSOLVE_MS = 280
+private const val DIRECT_LANDING_DISSOLVE_MS = 240
 
 @ThemePreviews
 @Composable

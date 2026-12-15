@@ -18,7 +18,6 @@ package com.common.oops.core.ui
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,22 +59,17 @@ fun RoundedScrollingLazyColumn(
     shape: Shape = RoundedCornerShape(16.dp),
     content: LazyListScope.() -> Unit,
 ) {
-    Box(
+    LazyColumn(
         modifier = modifier.clip(shape),
-        propagateMinConstraints = true,
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            state = state,
-            contentPadding = contentPadding,
-            reverseLayout = reverseLayout,
-            verticalArrangement = verticalArrangement,
-            horizontalAlignment = horizontalAlignment,
-            flingBehavior = flingBehavior,
-            userScrollEnabled = userScrollEnabled,
-            content = content,
-        )
-    }
+        state = state,
+        contentPadding = contentPadding,
+        reverseLayout = reverseLayout,
+        verticalArrangement = verticalArrangement,
+        horizontalAlignment = horizontalAlignment,
+        flingBehavior = flingBehavior,
+        userScrollEnabled = userScrollEnabled,
+        content = content,
+    )
 }
 
 /**
@@ -93,6 +87,7 @@ fun <T> RoundedScrollingLazyColumn(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     shape: Shape = RoundedCornerShape(16.dp),
     key: ((item: T) -> Any)? = null,
+    contentType: (item: T) -> Any? = { null },
 ) {
     RoundedScrollingLazyColumn(
         modifier = modifier,
@@ -105,6 +100,7 @@ fun <T> RoundedScrollingLazyColumn(
         items(
             items = items,
             key = key,
+            contentType = contentType,
         ) { item ->
             itemContent(item)
         }

@@ -107,7 +107,7 @@ internal fun DownloadsOverflowMenuContent(
             add(
                 DownloadsOverflowAction(
                     labelRes = R.string.feature_downloads_impl_clear_completed,
-                    iconRes = OopsIcons.CleaningServices,
+                    iconRes = OopsIcons.Mop,
                     onClick = onClearCompleted,
                 ),
             )

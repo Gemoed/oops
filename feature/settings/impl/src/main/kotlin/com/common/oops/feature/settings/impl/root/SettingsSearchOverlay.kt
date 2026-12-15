@@ -16,7 +16,6 @@
 package com.common.oops.feature.settings.impl.root
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -64,10 +63,9 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.oops.feature.settings.impl.components.settingsLazyListContentPadding
@@ -160,7 +158,7 @@ internal fun SettingsSearchBarWithOverlay(
                     }
                 } else {
                     Icon(
-                        painter = painterResource(OopsIcons.MagnifyingGlass),
+                        painter = painterResource(OopsIcons.Search),
                         contentDescription = null,
                     )
                 }
@@ -169,7 +167,7 @@ internal fun SettingsSearchBarWithOverlay(
                 {
                     IconButton(onClick = { textFieldState.clearText() }) {
                         Icon(
-                            painter = painterResource(OopsIcons.CircleX),
+                            painter = painterResource(OopsIcons.CancelFilled),
                             contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                         )
                     }
@@ -218,6 +216,7 @@ internal fun SettingsSearchResultsContent(
     onSelectEntry: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val standardMotionScheme = OopsMotion.standard
     AnimatedContent(
         targetState = searchUiState,
         contentKey = { state ->
@@ -229,9 +228,9 @@ internal fun SettingsSearchResultsContent(
         },
         transitionSpec = {
             fadeIn(
-                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+                animationSpec = standardMotionScheme.defaultEffectsSpec(),
             ) togetherWith fadeOut(
-                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                animationSpec = standardMotionScheme.fastEffectsSpec(),
             )
         },
         label = "SettingsSearchResultsTransition",
@@ -240,7 +239,7 @@ internal fun SettingsSearchResultsContent(
         when (state) {
             SettingsSearchUiState.EmptyPrompt -> {
                 OopsEmptyStatePlaceholder(
-                    iconRes = OopsIcons.SearchMenuFilled,
+                    iconRes = OopsIcons.FrameInspect,
                     title = stringResource(R.string.feature_settings_impl_search_empty_prompt),
                     subtitle = stringResource(R.string.feature_settings_impl_search_empty_prompt_subtitle),
                     badgeShape = OopsEmptyStateShape.Clover,
@@ -250,7 +249,7 @@ internal fun SettingsSearchResultsContent(
 
             SettingsSearchUiState.NoResults -> {
                 OopsEmptyStatePlaceholder(
-                    iconRes = OopsIcons.PageCrossFilled,
+                    iconRes = OopsIcons.SearchOff,
                     title = stringResource(R.string.feature_settings_impl_search_no_results),
                     subtitle = stringResource(R.string.feature_settings_impl_search_no_results_subtitle),
                     badgeShape = OopsEmptyStateShape.Scalloped,

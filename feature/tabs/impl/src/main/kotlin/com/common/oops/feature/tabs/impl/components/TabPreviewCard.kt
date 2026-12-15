@@ -15,26 +15,19 @@
  */
 package com.common.oops.feature.tabs.impl.components
 
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,9 +35,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,22 +51,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -81,41 +69,40 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.component.fluid.FluidBackdropController
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.BrowserAccelerateEasing
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
+import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.oops.core.ui.LocalTabThumbnailCache
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.OverviewTabCardMetrics
-import com.common.oops.core.ui.calculateOverviewTabCardMetrics
-import com.common.oops.core.ui.collectSliceWithLifecycle
+import com.common.oops.core.ui.TabThumbnailCache
+import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberTabThumbnail
 import com.common.oops.core.ui.sharedTabViewportBounds
 import com.common.oops.feature.tabs.impl.R
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
  * Minimal overview preview card for an open tab:
  * - Header: site favicon and single-line truncated title (no close `X` button) with brisk
  *   ease-out slide-in on entry and fade-out when held in gather mode.
  * - Surface: display-proportional rounded preview card participating in `sharedBounds` viewport
- *   transitions. Private tabs render a solid black surface with centered [OopsIcons.AnonymousFilled].
+ *   transitions. Private tabs render a solid black surface with centered [OopsIcons.DominoMaskFilled].
  * - Gestures: tap to select, upward swipe to close single tab, or press-and-hold to gather all
  *   cards with optional continuous upward swipe to clear all tabs.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TabPreviewCard(
     tab: TabSummary,
@@ -124,28 +111,34 @@ internal fun TabPreviewCard(
     onClick: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    isLoading: Boolean = false,
-    activeLoadingTabId: StateFlow<String?>? = null,
+    isLoadingProvider: () -> Boolean = { false },
     headerAlpha: () -> Float = { 1f },
     isPagerScrolling: () -> Boolean = { false },
+    onInterruptGatherAnimation: () -> Unit = {},
     onGatherStart: () -> Unit = {},
     onGatherDrag: (Float) -> Unit = {},
     onGatherRelease: (shouldClearAll: Boolean) -> Unit = {},
     fluidController: FluidBackdropController? = LocalFluidBackdropController.current,
     tabsFluidCoupling: TabsFluidCouplingState? = null,
+    context: Context = LocalContext.current,
+    density: Density = LocalDensity.current,
+    haptic: HapticFeedback = LocalHapticFeedback.current,
+    viewConfiguration: ViewConfiguration = LocalViewConfiguration.current,
+    thumbnailCache: TabThumbnailCache = LocalTabThumbnailCache.current,
+    suppressSharedTransition: Boolean = LocalSuppressBrowserSharedTransition.current,
+    navVisibilityScope: AnimatedVisibilityScope? = LocalBrowserNavAnimatedVisibilityScope.current,
+    animationsEnabled: Boolean = rememberAreAnimationsEnabled(),
+    motionScheme: MotionScheme = OopsMotion.expressive,
 ) {
     val cs = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val viewConfiguration = LocalViewConfiguration.current
-    val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
+    val activeNavVisibilityScope = navVisibilityScope.takeUnless { suppressSharedTransition }
     val singleDragOffsetY = remember(tab.id) { Animatable(0f) }
+    var activeSwipeJob by remember(tab.id) { mutableStateOf<Job?>(null) }
     var rawSingleDragY by remember(tab.id) { mutableFloatStateOf(0f) }
     var lastEmittedSingleY by remember(tab.id) { mutableFloatStateOf(0f) }
     var cardCenterX by remember { mutableFloatStateOf(0f) }
     var cardBaseCenterY by remember { mutableFloatStateOf(0f) }
     var isActivelySingleDragging by remember(tab.id) { mutableStateOf(false) }
-    var isSingleSwipingUp by remember(tab.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val host = remember(tab.url) { OopsUrlUtils.extractDisplayHost(tab.url) }
     val closeTabLabel = stringResource(R.string.feature_tabs_impl_close_tab)
@@ -158,42 +151,64 @@ internal fun TabPreviewCard(
         )
     }
 
-    val singleCloseThresholdPx = with(density) { 140.dp.toPx() }
-    val clearAllThresholdPx = with(density) { 155.dp.toPx() }
-    val flingMinDragPx = with(density) { 44.dp.toPx() }
-    val flingTargetPx = with(density) { (metrics.viewportHeight * 1.08f).toPx() }
-    val flingVelocityThresholdPx = -1250f
-
-    val dragHeaderAlphaState = animateFloatAsState(
-        targetValue = if (isSingleSwipingUp) 0f else 1f,
-        animationSpec = tween(durationMillis = 85, easing = BrowserStandardEasing),
-        label = "tabCardHeaderAlpha",
-    )
+    val cardHeightPx = with(density) { metrics.cardHeight.toPx() }
+    val thresholds = remember(cardHeightPx, density.density, viewConfiguration) {
+        computeTabCardGestureThresholds(
+            cardHeightPx = cardHeightPx,
+            density = density.density,
+            touchSlopPx = viewConfiguration.touchSlop,
+            longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis,
+        )
+    }
+    val flingTargetPx = with(density) { (metrics.viewportHeight * 1.15f).toPx() }
+    val offscreenEdgeMarginPx = with(density) { 24.dp.toPx() }
+    val dismissSpatialSpec = if (animationsEnabled) {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 950f,
+        )
+    } else {
+        motionScheme.fastSpatialSpec()
+    }
+    val snapBackSpatialSpec = motionScheme.defaultSpatialSpec<Float>()
+    val cornerRadiusSpatialSpec = motionScheme.fastSpatialSpec<Dp>()
 
     // Keep pointerInput on a stationary wrapper so vertical card translation never oscillates coordinates.
     Box(
         modifier = modifier
             .width(metrics.cardWidth)
-            .onGloballyPositioned { coords ->
-                val pos = coords.positionInRoot()
-                cardCenterX = pos.x + coords.size.width * 0.5f
-                cardBaseCenterY = pos.y + coords.size.height * 0.5f
-            }
             .tabCardPointerGestures(
                 tabId = tab.id,
                 viewportHeightKey = metrics.viewportHeight,
-                viewConfiguration = viewConfiguration,
+                thresholds = thresholds,
                 haptic = haptic,
-                singleCloseThresholdPx = singleCloseThresholdPx,
-                clearAllThresholdPx = clearAllThresholdPx,
-                flingMinDragPx = flingMinDragPx,
-                flingVelocityThresholdPx = flingVelocityThresholdPx,
                 isPagerScrolling = isPagerScrolling,
                 onClick = onClick,
+                onInterruptActiveAnimation = {
+                    onInterruptGatherAnimation()
+                    activeSwipeJob?.cancel()
+                    activeSwipeJob = null
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        singleDragOffsetY.stop()
+                    }
+                    val liveY = if (isActivelySingleDragging) {
+                        rawSingleDragY
+                    } else {
+                        singleDragOffsetY.value
+                    }
+                    if (liveY != 0f) {
+                        rawSingleDragY = liveY
+                        lastEmittedSingleY = liveY
+                        isActivelySingleDragging = true
+                    }
+                    liveY
+                },
+                onCardBoundsResolved = { centerX, baseCenterY ->
+                    cardCenterX = centerX
+                    cardBaseCenterY = baseCenterY
+                },
                 onSingleSwipeStart = {
-                    isSingleSwipingUp = true
                     isActivelySingleDragging = true
-                    lastEmittedSingleY = 0f
                 },
                 onSingleSwipeDrag = { dragY ->
                     rawSingleDragY = dragY
@@ -207,18 +222,23 @@ internal fun TabPreviewCard(
                         isDismissing = false,
                     )
                 },
-                onSingleSwipeRelease = { releaseOffsetY, shouldDismiss ->
-                    scope.launch {
+                onSingleSwipeRelease = { releaseOffsetY, velocityY, shouldDismiss ->
+                    activeSwipeJob?.cancel()
+                    activeSwipeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         singleDragOffsetY.snapTo(releaseOffsetY)
                         lastEmittedSingleY = releaseOffsetY
                         isActivelySingleDragging = false
                         if (shouldDismiss) {
+                            val offscreenClearancePx = if (cardBaseCenterY > 0f) {
+                                cardBaseCenterY + cardHeightPx * 0.5f + offscreenEdgeMarginPx
+                            } else {
+                                flingTargetPx * 0.72f
+                            }
+                            var closeDispatched = false
                             singleDragOffsetY.animateTo(
-                                targetValue = -flingTargetPx,
-                                animationSpec = tween(
-                                    durationMillis = 115,
-                                    easing = BrowserAccelerateEasing,
-                                ),
+                                targetValue = -(offscreenClearancePx * 1.25f),
+                                initialVelocity = velocityY.coerceAtMost(-900f),
+                                animationSpec = dismissSpatialSpec,
                             ) {
                                 val dy = value - lastEmittedSingleY
                                 lastEmittedSingleY = value
@@ -229,16 +249,21 @@ internal fun TabPreviewCard(
                                     deltaY = dy,
                                     isDismissing = true,
                                 )
+                                // Dispatch close immediately once the card clears the top edge so
+                                // neighboring cards reflow without waiting on off-screen settle.
+                                if (!closeDispatched && value <= -offscreenClearancePx) {
+                                    closeDispatched = true
+                                    onClose()
+                                }
                             }
-                            onClose()
+                            if (!closeDispatched) {
+                                onClose()
+                            }
                         } else {
-                            isSingleSwipingUp = false
                             singleDragOffsetY.animateTo(
                                 targetValue = 0f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.60f,
-                                    stiffness = 560f,
-                                ),
+                                initialVelocity = velocityY,
+                                animationSpec = snapBackSpatialSpec,
                             ) {
                                 val dy = value - lastEmittedSingleY
                                 lastEmittedSingleY = value
@@ -273,18 +298,16 @@ internal fun TabPreviewCard(
             TabPreviewCardHeader(
                 tab = tab,
                 host = host,
-                navVisibilityScope = navVisibilityScope,
-                alphaProvider = { dragHeaderAlphaState.value * headerAlpha() },
+                navVisibilityScope = activeNavVisibilityScope,
+                alphaProvider = headerAlpha,
+                context = context,
+                density = density,
+                motionScheme = motionScheme,
             )
 
-            val animatedCornerRadius = if (navVisibilityScope != null && isSelected) {
-                val radius by navVisibilityScope.transition.animateDp(
-                    transitionSpec = {
-                        spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = 1100f,
-                        )
-                    },
+            val animatedCornerRadius = if (activeNavVisibilityScope != null && isSelected) {
+                val radius by activeNavVisibilityScope.transition.animateDp(
+                    transitionSpec = { cornerRadiusSpatialSpec },
                     label = "tabCardCornerRadius",
                 ) { transitionState ->
                     when (transitionState) {
@@ -302,15 +325,20 @@ internal fun TabPreviewCard(
             } else {
                 null
             }
+            val sharedBoundsModifier = if (isSelected && !suppressSharedTransition) {
+                Modifier.sharedTabViewportBounds(
+                    tabId = tab.id,
+                    cornerRadius = animatedCornerRadius,
+                )
+            } else {
+                Modifier
+            }
 
             Surface(
                 modifier = Modifier
                     .width(metrics.cardWidth)
                     .height(metrics.cardHeight)
-                    .sharedTabViewportBounds(
-                        tabId = tab.id,
-                        cornerRadius = animatedCornerRadius,
-                    )
+                    .then(sharedBoundsModifier)
                     .semantics {
                         role = Role.Button
                         selected = isSelected
@@ -329,7 +357,6 @@ internal fun TabPreviewCard(
                     if (tab.isPrivate) {
                         PrivateTabCardContent(cardWidth = metrics.cardWidth)
                     } else {
-                        val thumbnailCache = LocalTabThumbnailCache.current
                         val thumbnailFlow = remember(tab.id, thumbnailCache) {
                             thumbnailCache.observeThumbnail(tab.id)
                         }
@@ -348,49 +375,18 @@ internal fun TabPreviewCard(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            val thumbPath = tab.thumbnailPath
-                            if (!thumbPath.isNullOrBlank()) {
-                                val context = LocalContext.current
-                                val request = remember(thumbPath) {
-                                    ImageRequest.Builder(context)
-                                        .data(File(thumbPath))
-                                        .build()
-                                }
-                                var loadFailed by remember(thumbPath) { mutableStateOf(false) }
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                    if (loadFailed) {
-                                        TabPreviewFallback(
-                                            tab = tab,
-                                            host = host,
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(cs.surfaceContainerHigh),
-                                        )
-                                    }
-                                    AsyncImage(
-                                        model = request,
-                                        contentDescription = tab.displayTitleOrNull(),
-                                        contentScale = ContentScale.FillWidth,
-                                        alignment = Alignment.TopCenter,
-                                        onError = { loadFailed = true },
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            } else {
-                                TabPreviewFallback(
-                                    tab = tab,
-                                    host = host,
-                                )
-                            }
+                            TabPreviewFallback(
+                                tab = tab,
+                                host = host,
+                                context = context,
+                                density = density,
+                            )
                         }
                     }
 
                     TabCardLoadingIndicator(
                         isPrivate = tab.isPrivate,
-                        isLoading = isLoading,
+                        isLoadingProvider = isLoadingProvider,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
@@ -405,10 +401,10 @@ internal fun TabPreviewCard(
 @Composable
 private fun TabCardLoadingIndicator(
     isPrivate: Boolean,
-    isLoading: Boolean,
+    isLoadingProvider: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (isLoading) {
+    if (isLoadingProvider()) {
         val cs = MaterialTheme.colorScheme
         LinearProgressIndicator(
             modifier = modifier,
@@ -427,7 +423,7 @@ private fun PrivateTabCardContent(cardWidth: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(OopsIcons.AnonymousFilled),
+            painter = painterResource(OopsIcons.DominoMaskFilled),
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.92f),
             modifier = Modifier.size((cardWidth * 0.22f).coerceIn(44.dp, 68.dp)),
@@ -439,6 +435,8 @@ private fun PrivateTabCardContent(cardWidth: Dp) {
 private fun TabPreviewFallback(
     tab: TabSummary,
     host: String,
+    context: Context,
+    density: Density,
 ) {
     val cs = MaterialTheme.colorScheme
     Box(
@@ -457,6 +455,8 @@ private fun TabPreviewFallback(
                 host = host,
                 isPrivate = tab.isPrivate,
                 size = 56.dp,
+                context = context,
+                density = density,
             )
             if (host.isNotBlank()) {
                 Text(

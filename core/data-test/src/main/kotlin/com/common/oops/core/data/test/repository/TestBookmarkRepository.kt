@@ -29,7 +29,13 @@ import javax.inject.Singleton
 class TestBookmarkRepository @Inject constructor() : BookmarkRepository {
     private val bookmarks = MutableStateFlow<List<BookmarkItem>>(emptyList())
 
-    override fun observeBookmarks(): Flow<List<BookmarkItem>> = bookmarks.map { list -> list.sortedByDescending { it.createdAtEpochMs } }
+    override fun observeBookmarks(limit: Int): Flow<List<BookmarkItem>> = bookmarks.map { list ->
+        list.sortedByDescending { it.createdAtEpochMs }.take(limit)
+    }
+
+    override fun observePinnedBookmarks(limit: Int): Flow<List<BookmarkItem>> = bookmarks.map { list ->
+        list.sortedByDescending { it.createdAtEpochMs }.take(limit)
+    }
 
     override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkItem>> {
         val trimmed = query.trim().lowercase()

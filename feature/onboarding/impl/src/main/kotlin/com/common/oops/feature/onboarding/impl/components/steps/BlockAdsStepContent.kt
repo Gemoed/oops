@@ -16,9 +16,6 @@
 package com.common.oops.feature.onboarding.impl.components.steps
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -83,8 +80,8 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.DevicePreviews
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.OnboardingStep
 import com.common.oops.feature.onboarding.impl.R
@@ -126,6 +123,8 @@ internal fun BlockAdsStepContent(
     val cleanRevealFraction = remember {
         Animatable(if ((settleImmediately || hasRunEntryDemo) && displayedSwitchOn) 1f else 0f)
     }
+    val cardSpatialSpec = OopsMotion.expressive.defaultSpatialSpec<Float>()
+    val revealEffectsSpec = OopsMotion.expressive.defaultEffectsSpec<Float>()
 
     LaunchedEffect(isSettledOnBlockAds, animationsEnabled) {
         if (isSettledOnBlockAds) {
@@ -141,17 +140,14 @@ internal fun BlockAdsStepContent(
                     val riseJob = launch {
                         cardEntryProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 320, easing = BrowserStandardEasing),
+                            animationSpec = cardSpatialSpec,
                         )
                     }
                     val tiltJob = launch {
                         delay(60L)
                         cardTiltDegrees.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = 0.68f,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
+                            animationSpec = cardSpatialSpec,
                         )
                     }
                     riseJob.join()
@@ -186,7 +182,7 @@ internal fun BlockAdsStepContent(
         } else {
             cleanRevealFraction.animateTo(
                 targetValue = target,
-                animationSpec = tween(durationMillis = 280, easing = BrowserStandardEasing),
+                animationSpec = revealEffectsSpec,
             )
         }
     }
@@ -438,7 +434,7 @@ private fun BlockAdsToggleCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                painter = painterResource(OopsIcons.CircleBanSign),
+                painter = painterResource(OopsIcons.Block),
                 contentDescription = null,
                 tint = OnboardingTokens.InkToggleCard,
                 modifier = Modifier.size(22.dp),

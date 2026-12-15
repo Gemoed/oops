@@ -23,9 +23,11 @@ sealed interface ArchiveUiState {
 
     data class Ready(
         val query: String = "",
+        val isSearchActive: Boolean = false,
         val hasAnyArchivedTabs: Boolean = false,
         val sections: List<ArchiveTimeGroupSection> = emptyList(),
         val allArchivedTabIds: Set<String> = emptySet(),
+        val selectedIds: Set<String> = emptySet(),
     ) : ArchiveUiState
 }
 
@@ -34,6 +36,6 @@ sealed interface ArchiveUiState {
  */
 sealed interface ArchiveEvent {
     data object OpenRestoredTab : ArchiveEvent
-    data class ShowDeletedUndo(val itemLabel: String) : ArchiveEvent
+    data class ShowDeletedUndo(val itemLabel: String, val count: Int = 1) : ArchiveEvent
     data object ShowCleared : ArchiveEvent
 }

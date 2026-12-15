@@ -20,9 +20,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -44,7 +44,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -270,6 +270,7 @@ internal fun SearchCommitTransitionEffect(
  * and the collapsing floating sheet, revealing the loaded page from top to bottom like a soft
  * curtain once both the sheet exit and page paint (or fallback timeout) settle.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SearchCommitTransitionVeil(
     coordinator: SearchCommitTransitionCoordinator,
@@ -286,6 +287,7 @@ internal fun SearchCommitTransitionVeil(
     }
 
     val revealProgress = remember { Animatable(0f) }
+    val revealEffectsSpec = OopsMotion.expressive.slowEffectsSpec<Float>()
     LaunchedEffect(state, animationsEnabled) {
         when (state) {
             is SearchCommitTransitionState.Committing -> {
@@ -298,10 +300,7 @@ internal fun SearchCommitTransitionVeil(
                 } else {
                     revealProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = REVEAL_FADE_DURATION_MS,
-                            easing = BrowserStandardEasing,
-                        ),
+                        animationSpec = revealEffectsSpec,
                     )
                 }
                 coordinator.markRevealFinished()
@@ -395,8 +394,6 @@ internal fun SearchCommitTransitionVeilContent(
     )
 }
 
-internal const val COMMIT_SHEET_EXIT_DURATION_MS = 175
-internal const val REVEAL_FADE_DURATION_MS = 260
 internal const val COMMIT_PAGE_READY_FALLBACK_TIMEOUT_MS = 420L
 private const val COMMIT_SHEET_EXIT_SAFETY_MARGIN_MS = 220L
 private const val CURTAIN_FEATHER_FRACTION = 0.38f

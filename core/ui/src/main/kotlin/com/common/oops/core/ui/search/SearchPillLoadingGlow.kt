@@ -34,12 +34,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -51,14 +54,12 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
-private const val GLOW_FADE_IN_MS = 180
-private const val GLOW_FADE_OUT_MS = 380
 private const val GLOW_SWEEP_PERIOD_MS = 2200
 
 private val StandardLoadingGlowColors = intArrayOf(
@@ -99,6 +100,7 @@ fun SearchPillLoadingGlow(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchPillLoadingGlowEffect(
     isLoading: Boolean,
@@ -108,6 +110,8 @@ fun SearchPillLoadingGlowEffect(
 ) {
     val animationsEnabled = rememberAreAnimationsEnabled()
     val glowAlpha = remember { Animatable(if (isLoading) initialAlpha else 0f) }
+    val glowFadeInSpec = OopsMotion.expressive.fastEffectsSpec<Float>()
+    val glowFadeOutSpec = OopsMotion.expressive.slowEffectsSpec<Float>()
 
     LaunchedEffect(isLoading, animationsEnabled) {
         val target = if (isLoading) 1f else 0f
@@ -116,15 +120,16 @@ fun SearchPillLoadingGlowEffect(
         } else {
             glowAlpha.animateTo(
                 targetValue = target,
-                animationSpec = tween(
-                    durationMillis = if (isLoading) GLOW_FADE_IN_MS else GLOW_FADE_OUT_MS,
-                    easing = BrowserStandardEasing,
-                ),
+                animationSpec = if (isLoading) glowFadeInSpec else glowFadeOutSpec,
             )
         }
     }
 
-    if (!isLoading && glowAlpha.value <= 0.001f) return
+    val latestIsLoading by rememberUpdatedState(isLoading)
+    val shouldRenderGlow by remember {
+        derivedStateOf { latestIsLoading || glowAlpha.value > 0.001f }
+    }
+    if (!shouldRenderGlow) return
 
     val phaseState = if (animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "search_pill_loading_glow")

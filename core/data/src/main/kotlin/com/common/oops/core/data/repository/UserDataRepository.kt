@@ -136,4 +136,10 @@ interface UserDataRepository {
     suspend fun setHasCompletedOnboarding(completed: Boolean)
 
     suspend fun incrementDefaultBrowserPromptAttempts()
+
+    suspend fun setAdBlockEnabled(enabled: Boolean)
+
+    suspend fun setForceDarkThemeEnabled(enabled: Boolean)
+
+    suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean)
 }

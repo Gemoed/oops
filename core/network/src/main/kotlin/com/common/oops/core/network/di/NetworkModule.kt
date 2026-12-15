@@ -53,9 +53,6 @@ internal object NetworkModule {
                 if (original.header("User-Agent") == null) {
                     requestBuilder.header("User-Agent", BROWSER_IMAGE_USER_AGENT)
                 }
-                if (original.header("Accept") == null) {
-                    requestBuilder.header("Accept", IMAGE_ACCEPT_HEADER)
-                }
                 chain.proceed(requestBuilder.build())
             }
             .build()
@@ -76,7 +73,24 @@ internal object NetworkModule {
         @ApplicationContext application: Context,
     ): ImageLoader = trace("OopsImageLoader") {
         ImageLoader.Builder(application)
-            .callFactory { okHttpCallFactory.get() }
+            .callFactory {
+                val baseFactory = okHttpCallFactory.get()
+                (baseFactory as? OkHttpClient)
+                    ?.newBuilder()
+                    ?.addInterceptor { chain ->
+                        val original = chain.request()
+                        val request = if (original.header("Accept") == null) {
+                            original.newBuilder()
+                                .header("Accept", IMAGE_ACCEPT_HEADER)
+                                .build()
+                        } else {
+                            original
+                        }
+                        chain.proceed(request)
+                    }
+                    ?.build()
+                    ?: baseFactory
+            }
             .components {
                 add(SvgDecoder.Factory())
             }

@@ -27,8 +27,6 @@ import org.junit.Test
 import org.mozilla.geckoview.ContentBlockingController
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class GeckoTabStateHolderFaviconTest {
 
@@ -79,23 +77,20 @@ class GeckoTabStateHolderFaviconTest {
     }
 
     @Test
-    fun `explicit link favicon flag marks page icon and resets on cross-host navigation`() {
+    fun `updateTabRecord sets and clears tab faviconUrl cleanly`() {
         val holder = createStateHolder()
         val record = synchronized(holder.stateLock) {
             holder.stateStore.openNewTab(url = "https://www.theverge.com/story", select = true)
         }
 
-        assertFalse(holder.hasExplicitLinkFavicon(record.id))
+        holder.updateTabRecord(record.id) { it.copy(faviconUrl = "https://www.theverge.com/static/favicon.png") }
 
-        holder.setExplicitLinkFavicon(record.id, "https://www.theverge.com/static/favicon.png")
-
-        assertTrue(holder.hasExplicitLinkFavicon(record.id))
         assertEquals(
             "https://www.theverge.com/static/favicon.png",
             holder.tabsState.value.tabs.single().faviconUrl,
         )
 
-        holder.resetExplicitLinkFavicon(record.id)
-        assertFalse(holder.hasExplicitLinkFavicon(record.id))
+        holder.updateTabRecord(record.id) { it.copy(faviconUrl = null) }
+        assertEquals(null, holder.tabsState.value.tabs.single().faviconUrl)
     }
 }

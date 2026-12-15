@@ -17,7 +17,6 @@ package com.common.oops.feature.browser.impl.components.chrome
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -54,7 +54,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.data.SearchEngineId
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.browser.impl.R
 import com.common.oops.feature.browser.impl.components.search.FaviconLeadingIcon
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +66,7 @@ private val SearchPillTextEndPadding = 56.dp
 private val SearchPillLeadingIconSize = 20.dp
 private val SearchPillIconTextGap = 10.dp
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FloatingSearchPillSlot(
     displayHost: String,
@@ -83,9 +84,10 @@ internal fun FloatingSearchPillSlot(
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
 ) {
     val cs = MaterialTheme.colorScheme
+    val colorEffectsSpec = OopsMotion.expressive.fastEffectsSpec<Color>()
     val pillContainerColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHighest else cs.surfaceBright,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "FloatingSearchPillContainerColor",
     )
     val hasDisplayHost = displayHost.isNotBlank()
@@ -96,7 +98,7 @@ internal fun FloatingSearchPillSlot(
     }
     val pillTextColor by animateColorAsState(
         targetValue = cs.onSurface,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "FloatingSearchPillTextColor",
     )
     val editUrlDescription = stringResource(R.string.feature_browser_impl_edit_url)
@@ -242,8 +244,8 @@ internal fun searchBarFallbackIcon(
     SearchEngineId.KAGI -> OopsIcons.LogoKagi
     SearchEngineId.BRAVE -> OopsIcons.LogoBrave
     SearchEngineId.PERPLEXITY -> OopsIcons.LogoPerplexity
-    SearchEngineId.CUSTOM -> OopsIcons.MagnifyingGlass
-    null -> if (isSearchQuery) OopsIcons.MagnifyingGlass else OopsIcons.Globe
+    SearchEngineId.CUSTOM -> OopsIcons.Search
+    null -> if (isSearchQuery) OopsIcons.Search else OopsIcons.Globe
 }
 
 @Composable

@@ -25,7 +25,6 @@ import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -42,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +58,7 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.ClearBrowsingDataDialog
+import com.common.oops.feature.settings.impl.components.SettingsIconBadge
 import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
 import com.common.oops.feature.settings.impl.components.settingsLazyListContentPadding
@@ -227,10 +226,7 @@ private fun ClearBrowsingDataRow(
             toggleableState = ToggleableState(checked)
         },
         leadingContent = {
-            Icon(
-                painter = painterResource(category.iconRes()),
-                contentDescription = null,
-            )
+            SettingsIconBadge(iconRes = category.iconRes())
         },
         supportingContent = subtitle?.let { text ->
             { Text(text = text) }
@@ -248,11 +244,11 @@ private fun ClearBrowsingDataRow(
 }
 
 private fun BrowsingDataCategory.iconRes(): Int = when (this) {
-    BrowsingDataCategory.OPEN_TABS -> OopsIcons.BrowserTabsFilled
-    BrowsingDataCategory.HISTORY -> OopsIcons.HourglassFilled
-    BrowsingDataCategory.COOKIES_AND_SITE_DATA -> OopsIcons.CookiesFilled
-    BrowsingDataCategory.CACHE -> OopsIcons.ImagesFilled
-    BrowsingDataCategory.SITE_PERMISSIONS -> OopsIcons.SettingsSliderHorFilled
+    BrowsingDataCategory.OPEN_TABS -> OopsIcons.Tab
+    BrowsingDataCategory.HISTORY -> OopsIcons.Hourglass
+    BrowsingDataCategory.COOKIES_AND_SITE_DATA -> OopsIcons.Cookie
+    BrowsingDataCategory.CACHE -> OopsIcons.Imagesmode
+    BrowsingDataCategory.SITE_PERMISSIONS -> OopsIcons.Tune
 }
 
 @Composable

@@ -17,9 +17,6 @@ package com.common.oops.feature.browser.impl.components.search
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -79,8 +76,7 @@ import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.HistoryEntry
 import com.common.oops.core.model.data.BangCategory
 import com.common.oops.core.model.data.BangShortcut
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.OopsPreviewParameterData
 import com.common.oops.core.ui.RoundedScrollingLazyColumn
 import com.common.oops.core.ui.search.BangTriggerBadge
@@ -149,33 +145,34 @@ internal fun SearchSheetSuggestionsContent(
         }
     }
 
+    val expressiveMotionScheme = OopsMotion.expressive
     AnimatedContent(
         targetState = isIncognitoEmpty,
         modifier = modifier,
         transitionSpec = {
             (
                 slideInVertically(
-                    animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+                    animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                 ) { slideOffsetPx } +
                     fadeIn(
-                        animationSpec = tween(durationMillis = 170, easing = BrowserStandardEasing),
+                        animationSpec = expressiveMotionScheme.fastEffectsSpec(),
                     ) +
                     scaleIn(
                         initialScale = 0.90f,
                         transformOrigin = TransformOrigin.Center,
-                        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+                        animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                     )
                 ).togetherWith(
                 slideOutVertically(
-                    animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
+                    animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                 ) { slideOffsetPx } +
                     fadeOut(
-                        animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                        animationSpec = expressiveMotionScheme.fastEffectsSpec(),
                     ) +
                     scaleOut(
                         targetScale = 0.90f,
                         transformOrigin = TransformOrigin.Center,
-                        animationSpec = tween(durationMillis = 160, easing = BrowserExitEasing),
+                        animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                     ),
             ).using(SizeTransform(clip = false))
         },
@@ -243,7 +240,7 @@ internal fun SearchSheetSuggestionsContent(
                                 count = 1,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = OopsIcons.MagnifyingGlass,
+                                        icon = OopsIcons.Search,
                                         tint = if (contentState.isPrivate) {
                                             MaterialTheme.colorScheme.tertiary
                                         } else {
@@ -305,7 +302,7 @@ internal fun SearchSheetSuggestionsContent(
                                 count = contentState.bangSuggestions.size,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = OopsIcons.SearchIntelligence,
+                                        icon = OopsIcons.Search,
                                         tint = if (isAi) {
                                             MaterialTheme.colorScheme.tertiary
                                         } else {
@@ -381,7 +378,7 @@ internal fun SearchSheetSuggestionsContent(
                                 count = contentState.searchSuggestions.size,
                                 leadingContent = {
                                     LeadingDrawableIcon(
-                                        icon = OopsIcons.MagnifyingGlass,
+                                        icon = OopsIcons.Search,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
@@ -413,7 +410,7 @@ internal fun SearchSheetSuggestionsContent(
                                 leadingContent = {
                                     FaviconLeadingIcon(
                                         faviconUrl = faviconUrl,
-                                        fallbackIcon = OopsIcons.Window,
+                                        fallbackIcon = OopsIcons.Globe,
                                         fallbackTint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -465,16 +462,18 @@ internal fun SearchSheetSuggestionsContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Modifier.suggestionAnimateItem(scope: LazyItemScope): Modifier = with(scope) {
-    animateItem(
-        fadeInSpec = tween(durationMillis = 150, easing = BrowserStandardEasing),
-        placementSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        fadeOutSpec = tween(durationMillis = 120, easing = BrowserExitEasing),
-    )
+private fun Modifier.suggestionAnimateItem(scope: LazyItemScope): Modifier {
+    val effectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+    val placementSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    return with(scope) {
+        animateItem(
+            fadeInSpec = effectsSpec,
+            placementSpec = placementSpec,
+            fadeOutSpec = effectsSpec,
+        )
+    }
 }
 
 internal fun buildSearchSuggestionAnnotatedString(

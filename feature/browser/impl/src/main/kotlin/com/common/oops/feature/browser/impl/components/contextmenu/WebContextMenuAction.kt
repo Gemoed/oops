@@ -44,49 +44,49 @@ internal sealed interface WebContextMenuAction {
 
     data class OpenInNewTab(val url: String) : WebContextMenuAction {
         override val id: String = "open_in_new_tab"
-        override val icon: Int = OopsIcons.Plus
+        override val icon: Int = OopsIcons.Add
         override val labelRes: Int = R.string.feature_browser_impl_context_open_new_tab
         override val section: ContextMenuSection = ContextMenuSection.TAB
     }
 
     data class OpenInPrivateTab(val url: String) : WebContextMenuAction {
         override val id: String = "open_in_private_tab"
-        override val icon: Int = OopsIcons.Anonymous
+        override val icon: Int = OopsIcons.DominoMask
         override val labelRes: Int = R.string.feature_browser_impl_context_open_private_tab
         override val section: ContextMenuSection = ContextMenuSection.TAB
     }
 
     data class CopyLink(val url: String) : WebContextMenuAction {
         override val id: String = "copy_link"
-        override val icon: Int = OopsIcons.ChainLink
+        override val icon: Int = OopsIcons.Link2
         override val labelRes: Int = R.string.feature_browser_impl_context_copy_link
         override val section: ContextMenuSection = ContextMenuSection.LINK
     }
 
     data class ShareLink(val url: String) : WebContextMenuAction {
         override val id: String = "share_link"
-        override val icon: Int = OopsIcons.ShareAndroid
+        override val icon: Int = OopsIcons.Share
         override val labelRes: Int = R.string.feature_browser_impl_context_share_link
         override val section: ContextMenuSection = ContextMenuSection.LINK
     }
 
     data class ShareImage(val imageUrl: String) : WebContextMenuAction {
         override val id: String = "share_image"
-        override val icon: Int = OopsIcons.ShareAndroid
+        override val icon: Int = OopsIcons.Share
         override val labelRes: Int = R.string.feature_browser_impl_context_share_image
         override val section: ContextMenuSection = ContextMenuSection.MEDIA
     }
 
     data class OpenImageInNewTab(val imageUrl: String) : WebContextMenuAction {
         override val id: String = "open_image_in_new_tab"
-        override val icon: Int = OopsIcons.AddImage
+        override val icon: Int = OopsIcons.AddPhotoAlternate
         override val labelRes: Int = R.string.feature_browser_impl_context_open_image
         override val section: ContextMenuSection = ContextMenuSection.MEDIA
     }
 
     data class CopyImage(val imageUrl: String) : WebContextMenuAction {
         override val id: String = "copy_image"
-        override val icon: Int = OopsIcons.SquareBehindSquare
+        override val icon: Int = OopsIcons.ContentCopy
         override val labelRes: Int = R.string.feature_browser_impl_context_copy_image
         override val section: ContextMenuSection = ContextMenuSection.MEDIA
     }
@@ -107,28 +107,28 @@ internal sealed interface WebContextMenuAction {
 
     data class AddToContact(val email: String) : WebContextMenuAction {
         override val id: String = "add_to_contact"
-        override val icon: Int = OopsIcons.UserAdd
+        override val icon: Int = OopsIcons.PersonAdd
         override val labelRes: Int = R.string.feature_browser_impl_context_add_to_contact
         override val section: ContextMenuSection = ContextMenuSection.EMAIL
     }
 
     data class ShareEmailAddress(val email: String) : WebContextMenuAction {
         override val id: String = "share_email"
-        override val icon: Int = OopsIcons.ShareAndroid
+        override val icon: Int = OopsIcons.Share
         override val labelRes: Int = R.string.feature_browser_impl_context_share_email_address
         override val section: ContextMenuSection = ContextMenuSection.EMAIL
     }
 
     data class CopyEmailAddress(val email: String) : WebContextMenuAction {
         override val id: String = "copy_email_address"
-        override val icon: Int = OopsIcons.Email
+        override val icon: Int = OopsIcons.Mail
         override val labelRes: Int = R.string.feature_browser_impl_context_copy_email_address
         override val section: ContextMenuSection = ContextMenuSection.EMAIL
     }
 
     data class OpenInExternalApp(val url: String) : WebContextMenuAction {
         override val id: String = "open_in_external_app"
-        override val icon: Int = OopsIcons.SquareArrowTopRight2
+        override val icon: Int = OopsIcons.OpenInNew
         override val labelRes: Int = R.string.feature_browser_impl_context_open_external_app
         override val section: ContextMenuSection = ContextMenuSection.EXTERNAL
     }

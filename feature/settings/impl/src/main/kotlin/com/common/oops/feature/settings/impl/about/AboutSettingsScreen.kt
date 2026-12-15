@@ -23,7 +23,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -33,7 +32,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
@@ -43,10 +41,12 @@ import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.feature.settings.impl.R
+import com.common.oops.feature.settings.impl.components.SettingsIconBadge
 import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.oops.feature.settings.impl.components.SettingsSectionGroup
 import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.oops.feature.settings.impl.components.SettingsTooltipIconButton
 import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -163,6 +163,13 @@ internal fun AboutSettingsScreen(
         title = stringResource(R.string.feature_settings_impl_help_and_settings),
         subtitle = stringResource(R.string.feature_settings_impl_about_page_subtitle),
         onNavigateBack = onNavigateBack,
+        navigationIcon = {
+            SettingsTooltipIconButton(
+                iconRes = OopsIcons.ArrowBack,
+                contentDescription = stringResource(R.string.feature_settings_impl_navigate_back),
+                onClick = onNavigateBack,
+            )
+        },
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
@@ -176,10 +183,7 @@ internal fun AboutSettingsScreen(
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
-                        Icon(
-                            painter = painterResource(OopsIcons.BugFilled),
-                            contentDescription = null,
-                        )
+                        SettingsIconBadge(iconRes = OopsIcons.BugReport)
                     },
                     supportingContent = {
                         Text(text = stringResource(R.string.feature_settings_impl_help_contact_team_subtitle))
@@ -198,10 +202,7 @@ internal fun AboutSettingsScreen(
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
-                        Icon(
-                            painter = painterResource(OopsIcons.FileTextFilled),
-                            contentDescription = null,
-                        )
+                        SettingsIconBadge(iconRes = OopsIcons.Description)
                     },
                     supportingContent = {
                         Text(text = stringResource(R.string.feature_settings_impl_help_terms_privacy_subtitle))
@@ -216,10 +217,7 @@ internal fun AboutSettingsScreen(
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
-                        Icon(
-                            painter = painterResource(OopsIcons.HandshakeFilled),
-                            contentDescription = null,
-                        )
+                        SettingsIconBadge(iconRes = OopsIcons.Handshake)
                     },
                     supportingContent = {
                         Text(
@@ -242,10 +240,7 @@ internal fun AboutSettingsScreen(
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     leadingContent = {
-                        Icon(
-                            painter = painterResource(OopsIcons.CircleInfoFilled),
-                            contentDescription = null,
-                        )
+                        SettingsIconBadge(iconRes = OopsIcons.Info)
                     },
                     supportingContent = {
                         Text(text = versionLabel)

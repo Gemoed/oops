@@ -254,6 +254,24 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         )
     }
 
+    override suspend fun setAdBlockEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(adBlockEnabled = enabled))
+    }
+
+    override suspend fun setForceDarkThemeEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(forceDarkThemeEnabled = enabled))
+    }
+
+    override suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean) {
+        val nextPolicy = currentUserData.adBlockerPolicy.withSiteEnabled(host, enabled)
+        _userData.tryEmit(
+            currentUserData.copy(
+                adBlockAllowlistedHosts = nextPolicy.allowlistedHosts,
+                adBlockEnabledHosts = nextPolicy.enabledOverrideHosts,
+            ),
+        )
+    }
+
     /**
      * A test-only API to emit specific [UserData] states.
      */

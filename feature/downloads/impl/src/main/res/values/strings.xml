@@ -56,6 +56,8 @@
     <string name="feature_downloads_impl_copied_links">Links copied</string>
     <string name="feature_downloads_impl_open_failed">No app on this device opens this kind of file</string>
     <string name="feature_downloads_impl_open_failed_extension">Can’t open %1$s files</string>
+    <string name="feature_downloads_impl_share_failed">Couldn’t share selected download</string>
+    <string name="feature_downloads_impl_open_folder_failed">No app on this device can open the downloads folder</string>
     <string name="feature_downloads_impl_group_today">Today</string>
     <string name="feature_downloads_impl_group_yesterday">Yesterday</string>
     <string name="feature_downloads_impl_filter_all">All</string>

@@ -210,7 +210,7 @@ private fun HorizontalSegmentedActionItemPreview() {
     OopsTheme {
         Row(horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             HorizontalSegmentedActionItem(
-                icon = OopsIcons.Pin,
+                icon = OopsIcons.Keep,
                 label = "Bookmark",
                 index = 0,
                 count = 2,
@@ -221,7 +221,7 @@ private fun HorizontalSegmentedActionItemPreview() {
                 modifier = Modifier.weight(1f),
             )
             HorizontalSegmentedActionItem(
-                icon = OopsIcons.ShareAndroid,
+                icon = OopsIcons.Share,
                 label = "Share",
                 index = 1,
                 count = 2,

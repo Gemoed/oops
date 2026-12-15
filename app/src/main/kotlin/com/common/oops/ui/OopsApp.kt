@@ -17,17 +17,12 @@ package com.common.oops.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -56,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -75,11 +73,10 @@ import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropContr
 import com.common.oops.core.designsystem.component.fluid.rememberFluidBackdropController
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.navigation.toKeyedEntries
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalBrowserSharedTransitionScope
 import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.oops.core.ui.LocalTabThumbnailCache
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.TabThumbnailCache
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.archive.api.ArchiveNavKey
@@ -139,7 +136,11 @@ internal fun resolveColdLaunchEntryMode(
  * Root Compose shell hosting Navigation 3 [NavDisplay] inside [SharedTransitionLayout] alongside
  * the persistent bottom chrome and shared new-tab search sheet overlay.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class,
+)
 @Composable
 fun OopsApp(
     appState: OopsAppState,
@@ -214,6 +215,15 @@ fun OopsApp(
         val hasOpenTabs by chromeBridge.hasOpenTabs.collectAsStateWithLifecycle(
             initialValue = chromeBridge.hasOpenTabsNow,
         )
+        val isPrivateSheetOpen by chromeBridge.isPrivateSheetOpen.collectAsStateWithLifecycle(
+            initialValue = chromeBridge.isPrivateSheetOpenNow,
+        )
+        val hasPrivateTabs by chromeBridge.hasPrivateTabs.collectAsStateWithLifecycle(
+            initialValue = chromeBridge.hasPrivateTabsNow,
+        )
+        val isActiveTabPrivate by chromeBridge.isActiveTabPrivate.collectAsStateWithLifecycle(
+            initialValue = chromeBridge.isActiveTabPrivateNow,
+        )
         val animationsEnabled = rememberAreAnimationsEnabled()
         val fluidBackdropController = rememberFluidBackdropController(reducedMotion = !animationsEnabled)
         val lifecycleOwner = LocalLifecycleOwner.current
@@ -238,15 +248,17 @@ fun OopsApp(
             (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
             !isSettingsKey &&
             isLifecycleResumed
+        val isPrivateVisible = !isOnboardingVisible &&
+            !isSettingsKey &&
+            (
+                (isBrowserRoute && (isPrivateSheetOpen || isActiveTabPrivate)) ||
+                    (isTabSwitcherRoute && (isPrivateSheetOpen || hasPrivateTabs))
+                )
+        LaunchedEffect(isPrivateVisible) {
+            onPrivateSurfaceVisibilityChanged(isPrivateVisible)
+        }
         SideEffect {
             fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
-            val isPrivateVisible = !isOnboardingVisible &&
-                !isSettingsKey &&
-                (
-                    (isBrowserRoute && (chromeBridge.isPrivateSheetOpenNow || chromeBridge.isActiveTabPrivateNow)) ||
-                        (isTabSwitcherRoute && (chromeBridge.isPrivateSheetOpenNow || chromeBridge.hasPrivateTabsNow))
-                    )
-            onPrivateSurfaceVisibilityChanged(isPrivateVisible)
         }
         val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
@@ -325,7 +337,7 @@ fun OopsApp(
             ) {
                 CompositionLocalProvider(
                     LocalBrowserSharedTransitionScope provides this,
-                    LocalSuppressBrowserSharedTransition provides isSearchCommitActive,
+                    LocalSuppressBrowserSharedTransition provides (isSearchCommitActive || chromeBridge.isSearchCommitActiveNow),
                     LocalFluidBackdropController provides fluidBackdropController,
                     LocalTabThumbnailCache provides tabThumbnailCache,
                 ) {
@@ -341,6 +353,8 @@ fun OopsApp(
                                 ) == SnackbarResult.ActionPerformed
                             }
                         }
+                        val expressiveMotionScheme = OopsMotion.expressive
+                        val standardMotionScheme = OopsMotion.standard
                         if (!isOnboardingVisible) {
                             val isDirectLanding = postSplashEntryMode == PostSplashEntryMode.DIRECT_LANDING
                             val entryProvider = remember(
@@ -349,6 +363,7 @@ fun OopsApp(
                                 bottomBarScrollBehavior,
                                 isDirectLanding,
                                 chromeBridge,
+                                expressiveMotionScheme,
                             ) {
                                 entryProvider<NavKey> {
                                     browserEntry(
@@ -382,6 +397,7 @@ fun OopsApp(
                                         shouldSkipPopTransition = {
                                             !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
                                         },
+                                        motionScheme = expressiveMotionScheme,
                                     )
                                     archiveEntry(
                                         onNavigateBack = {
@@ -457,9 +473,13 @@ fun OopsApp(
                             var exitSettingsEntries by remember {
                                 mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
                             }
+                            var isSettingsExitAnimating by remember { mutableStateOf(false) }
                             SideEffect {
                                 if (isSettingsOpen) {
                                     exitSettingsEntries = settingsEntries.toList()
+                                    isSettingsExitAnimating = false
+                                } else if (exitSettingsEntries.isNotEmpty()) {
+                                    isSettingsExitAnimating = true
                                 }
                             }
                             val displayedSettingsEntries = if (isSettingsOpen) {
@@ -468,13 +488,17 @@ fun OopsApp(
                                 exitSettingsEntries
                             }
 
+                            BackHandler(enabled = !isSettingsOpen && isSettingsExitAnimating) {
+                                // Swallow stray back presses while Settings is still animating out.
+                            }
+
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 NavDisplay(
                                     entries = baseEntries,
                                     onBack = {
-                                        if (!isSettingsOpen && appState.navigationState.currentKey != BrowserNavKey) {
+                                        if (!isSettingsOpen && !isSettingsExitAnimating && appState.navigationState.currentKey != BrowserNavKey) {
                                             appState.navigator.goBack()
                                         }
                                     },
@@ -488,17 +512,7 @@ fun OopsApp(
                                             }
                                         }
                                         if (involvesArchiveOrDownloads) {
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { it / 4 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { -it / 6 } +
-                                                    fadeOut(tween(120, easing = BrowserExitEasing))
-                                                )
+                                            OopsMotion.horizontalPushTransitionSpec(standardMotionScheme)
                                         } else {
                                             EnterTransition.None togetherWith ExitTransition.None
                                         }
@@ -513,17 +527,7 @@ fun OopsApp(
                                             }
                                         }
                                         if (involvesArchiveOrDownloads) {
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { -it / 6 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { it / 4 } +
-                                                    fadeOut(tween(140, easing = BrowserExitEasing))
-                                                )
+                                            OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
                                         } else {
                                             EnterTransition.None togetherWith ExitTransition.None
                                         }
@@ -538,17 +542,7 @@ fun OopsApp(
                                             }
                                         }
                                         if (involvesArchiveOrDownloads) {
-                                            (
-                                                slideInHorizontally(
-                                                    tween(180, easing = BrowserStandardEasing),
-                                                ) { -it / 6 } +
-                                                    fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                ) togetherWith (
-                                                slideOutHorizontally(
-                                                    tween(180, easing = BrowserExitEasing),
-                                                ) { it / 4 } +
-                                                    fadeOut(tween(140, easing = BrowserExitEasing))
-                                                )
+                                            OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
                                         } else {
                                             EnterTransition.None togetherWith ExitTransition.None
                                         }
@@ -580,35 +574,39 @@ fun OopsApp(
 
                             AnimatedVisibility(
                                 visible = isSettingsOpen && displayedSettingsEntries.isNotEmpty(),
-                                enter = fadeIn(
-                                    animationSpec = tween(
-                                        durationMillis = 155,
-                                        easing = BrowserStandardEasing,
-                                    ),
-                                ) + slideInVertically(
-                                    animationSpec = tween(
-                                        durationMillis = 170,
-                                        easing = BrowserStandardEasing,
-                                    ),
-                                ) { fullHeight -> fullHeight / 14 },
-                                exit = fadeOut(
-                                    animationSpec = tween(
-                                        durationMillis = 140,
-                                        easing = BrowserExitEasing,
-                                    ),
-                                ) + slideOutVertically(
-                                    animationSpec = tween(
-                                        durationMillis = 150,
-                                        easing = BrowserExitEasing,
-                                    ),
-                                ) { fullHeight -> fullHeight / 14 },
+                                enter = OopsMotion.verticalModalEnterTransition(standardMotionScheme),
+                                exit = OopsMotion.verticalModalExitTransition(standardMotionScheme),
                                 modifier = Modifier.fillMaxSize(),
                             ) {
+                                val isExitTransitionRunning = !isSettingsOpen &&
+                                    (transition.currentState != EnterExitState.PostExit || transition.isRunning)
+                                LaunchedEffect(isSettingsOpen, transition.currentState, transition.targetState, transition.isRunning) {
+                                    if (!isSettingsOpen &&
+                                        transition.currentState == EnterExitState.PostExit &&
+                                        transition.targetState == EnterExitState.PostExit &&
+                                        !transition.isRunning
+                                    ) {
+                                        isSettingsExitAnimating = false
+                                        exitSettingsEntries = emptyList()
+                                    }
+                                }
                                 if (displayedSettingsEntries.isNotEmpty()) {
                                     BackHandler(enabled = isSettingsOpen && settingsEntries.size == 1) {
                                         appState.navigator.goBack()
                                     }
-                                    OopsBackground(modifier = Modifier.fillMaxSize()) {
+                                    val touchBlockingModifier = if (isExitTransitionRunning) {
+                                        Modifier.pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                    OopsBackground(modifier = Modifier.fillMaxSize().then(touchBlockingModifier)) {
                                         NavDisplay(
                                             entries = displayedSettingsEntries,
                                             onBack = {
@@ -617,43 +615,13 @@ fun OopsApp(
                                                 }
                                             },
                                             transitionSpec = {
-                                                (
-                                                    slideInHorizontally(
-                                                        tween(180, easing = BrowserStandardEasing),
-                                                    ) { it / 4 } +
-                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                    ) togetherWith (
-                                                    slideOutHorizontally(
-                                                        tween(180, easing = BrowserExitEasing),
-                                                    ) { -it / 6 } +
-                                                        fadeOut(tween(120, easing = BrowserExitEasing))
-                                                    )
+                                                OopsMotion.horizontalPushTransitionSpec(standardMotionScheme)
                                             },
                                             popTransitionSpec = {
-                                                (
-                                                    slideInHorizontally(
-                                                        tween(180, easing = BrowserStandardEasing),
-                                                    ) { -it / 6 } +
-                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                    ) togetherWith (
-                                                    slideOutHorizontally(
-                                                        tween(180, easing = BrowserExitEasing),
-                                                    ) { it / 4 } +
-                                                        fadeOut(tween(140, easing = BrowserExitEasing))
-                                                    )
+                                                OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
                                             },
                                             predictivePopTransitionSpec = { _ ->
-                                                (
-                                                    slideInHorizontally(
-                                                        tween(180, easing = BrowserStandardEasing),
-                                                    ) { -it / 6 } +
-                                                        fadeIn(tween(150, easing = BrowserStandardEasing))
-                                                    ) togetherWith (
-                                                    slideOutHorizontally(
-                                                        tween(180, easing = BrowserExitEasing),
-                                                    ) { it / 4 } +
-                                                        fadeOut(tween(140, easing = BrowserExitEasing))
-                                                    )
+                                                OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
                                             },
                                         )
                                     }
@@ -664,7 +632,7 @@ fun OopsApp(
                         AnimatedVisibility(
                             visible = isOnboardingVisible,
                             enter = EnterTransition.None,
-                            exit = fadeOut(animationSpec = tween(durationMillis = 180, easing = BrowserExitEasing)),
+                            exit = fadeOut(animationSpec = expressiveMotionScheme.defaultEffectsSpec()),
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             val onboardingBackStack = rememberNavBackStack(OnboardingNavKey)

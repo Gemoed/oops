@@ -18,9 +18,11 @@ package com.common.oops
 import androidx.lifecycle.SavedStateHandle
 import com.common.oops.MainActivityUiState.Loading
 import com.common.oops.MainActivityUiState.Success
+import com.common.oops.core.browser.testing.FakeBrowserController
 import com.common.oops.core.data.test.browser.TestTabSessionSynchronizer
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.data.test.repository.emptyUserData
+import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.ThemeBrand
 import com.common.oops.core.testing.util.TestDispatcherRule
@@ -138,5 +140,37 @@ class MainActivityViewModelTest {
         assertEquals("https://example.com/restored", recreatedVm.pendingExternalUrl.value)
         assertEquals("https://example.com/restored", recreatedVm.consumePendingExternalUrl())
         assertNull(recreatedVm.pendingExternalUrl.value)
+    }
+
+    @Test
+    fun privateScreenshotBlockingReactsToTabAndSurfaceVisibilityTransitions() = runTest {
+        val browserController = FakeBrowserController()
+        val vm = MainActivityViewModel(
+            userDataRepository = userDataRepository,
+            tabSessionSynchronizer = tabSessionSynchronizer,
+            browserController = browserController,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.isPrivateScreenshotBlockingActive.collect()
+        }
+
+        userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = true))
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Entering a private tab activates blocking
+        browserController.mutableActiveNavigationState.value = ActiveTabNavigationState(isPrivate = true)
+        assertTrue(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Switching back to normal tab disables blocking unless private surface is visible
+        browserController.mutableActiveNavigationState.value = ActiveTabNavigationState(isPrivate = false)
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Opening private sheet or tabs sheet with private tabs activates blocking
+        vm.setPrivateSurfaceRouteVisible(true)
+        assertTrue(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Disabling setting turns blocking off even while private surface is visible
+        userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = false))
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
     }
 }

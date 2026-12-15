@@ -18,8 +18,6 @@ package com.common.oops.feature.browser.impl.components.chrome
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -66,9 +64,8 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalBrowserSharedTransitionScope
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
@@ -78,11 +75,6 @@ import com.common.oops.feature.browser.impl.components.DockedBrowserBottomBar
 import com.common.oops.feature.browser.impl.components.DockedCenterPlusButton
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
-
-private val BottomChromeMorphSpring = spring<Float>(
-    dampingRatio = 0.94f,
-    stiffness = 1100f,
-)
 
 /**
  * Persistent bottom chrome layer shared across active browsing (`BROWSER`),
@@ -137,14 +129,17 @@ internal fun PersistentBrowserBottomChrome(
         Modifier
     }
 
+    val motionScheme = OopsMotion.expressive
+    val morphSpatialSpec = motionScheme.fastSpatialSpec<Float>()
+
     AnimatedVisibility(
         visible = state.isVisible,
         enter = slideInVertically(
-            animationSpec = tween(durationMillis = 150, easing = BrowserStandardEasing),
-        ) { it } + fadeIn(animationSpec = tween(durationMillis = 110, easing = BrowserStandardEasing)),
+            animationSpec = motionScheme.fastSpatialSpec(),
+        ) { it } + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
         exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 130, easing = BrowserExitEasing),
-        ) { it } + fadeOut(animationSpec = tween(durationMillis = 90)),
+            animationSpec = motionScheme.fastSpatialSpec(),
+        ) { it } + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
         modifier = modifier
             .fillMaxWidth()
             .then(overlayModifier),
@@ -175,7 +170,7 @@ internal fun PersistentBrowserBottomChrome(
             } else if (morphProgress.value != target || morphProgress.isRunning) {
                 morphProgress.animateTo(
                     targetValue = target,
-                    animationSpec = BottomChromeMorphSpring,
+                    animationSpec = morphSpatialSpec,
                 )
             }
         }
@@ -287,7 +282,7 @@ private fun OverviewSettingsButtonSlot(
             ),
         ) {
             Icon(
-                painter = painterResource(OopsIcons.SettingsGearFilled),
+                painter = painterResource(OopsIcons.SettingsFilled),
                 contentDescription = null,
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )

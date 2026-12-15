@@ -38,7 +38,6 @@ internal object SettingsBadgeSeeds {
     val TrackingProtection = Privacy
     val HttpsOnly = SecureConnections
     val Doh = Color(0xFF00838F)
-    val SiteSettings = Websites
     val Archive = Color(0xFFEF6C00)
     val AutoArchive = TabsAndLinks
     val ClearBrowsingData = Color(0xFFC62828)

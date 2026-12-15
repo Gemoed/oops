@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ApplyOnboardingProtectionPreferenceUseCaseTest {
 
@@ -37,10 +39,11 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
 
         assertEquals(0, spyRepository.trackingProtectionWrites)
         assertEquals(0, spyRepository.cookieBannerWrites)
+        assertEquals(0, spyRepository.adBlockWrites)
     }
 
     @Test
-    fun `commits disabled protection and cookie modes when toggled off`() = runTest {
+    fun `commits disabled protection, cookie modes, and paused ad block when toggled off`() = runTest {
         val delegate = TestUserDataRepository()
         val spyRepository = CountingUserDataRepository(delegate)
         val useCase = ApplyOnboardingProtectionPreferenceUseCase(spyRepository)
@@ -49,20 +52,23 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
 
         assertEquals(1, spyRepository.trackingProtectionWrites)
         assertEquals(1, spyRepository.cookieBannerWrites)
+        assertEquals(1, spyRepository.adBlockWrites)
         val updated = delegate.userData.first()
         assertEquals(TrackingProtectionLevel.OFF, updated.trackingProtectionLevel)
         assertEquals(CookieBannerMode.DISABLED, updated.cookieBannerModeNormal)
         assertEquals(CookieBannerMode.DISABLED, updated.cookieBannerModePrivate)
+        assertFalse(updated.adBlockEnabled)
     }
 
     @Test
-    fun `commits strict protection and reject-all cookies when toggled back on from off`() = runTest {
+    fun `commits strict protection, reject-all cookies, and enabled ad block when toggled back on from off`() = runTest {
         val delegate = TestUserDataRepository().apply {
             sendUserData(
                 UserData(
                     trackingProtectionLevel = TrackingProtectionLevel.OFF,
                     cookieBannerModeNormal = CookieBannerMode.DISABLED,
                     cookieBannerModePrivate = CookieBannerMode.DISABLED,
+                    adBlockEnabled = false,
                 ),
             )
         }
@@ -73,10 +79,12 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
 
         assertEquals(1, spyRepository.trackingProtectionWrites)
         assertEquals(1, spyRepository.cookieBannerWrites)
+        assertEquals(1, spyRepository.adBlockWrites)
         val updated = delegate.userData.first()
         assertEquals(TrackingProtectionLevel.STRICT, updated.trackingProtectionLevel)
         assertEquals(CookieBannerMode.REJECT_ALL, updated.cookieBannerModeNormal)
         assertEquals(CookieBannerMode.REJECT_ALL, updated.cookieBannerModePrivate)
+        assertTrue(updated.adBlockEnabled)
     }
 
     @Test
@@ -87,6 +95,7 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
                     trackingProtectionLevel = TrackingProtectionLevel.OFF,
                     cookieBannerModeNormal = CookieBannerMode.DISABLED,
                     cookieBannerModePrivate = CookieBannerMode.DISABLED,
+                    adBlockEnabled = false,
                 ),
             )
         }
@@ -97,6 +106,7 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
 
         assertEquals(0, spyRepository.trackingProtectionWrites)
         assertEquals(0, spyRepository.cookieBannerWrites)
+        assertEquals(0, spyRepository.adBlockWrites)
     }
 
     private class CountingUserDataRepository(
@@ -104,6 +114,7 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
     ) : UserDataRepository by delegate {
         var trackingProtectionWrites: Int = 0
         var cookieBannerWrites: Int = 0
+        var adBlockWrites: Int = 0
 
         override suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel) {
             trackingProtectionWrites++
@@ -116,6 +127,11 @@ class ApplyOnboardingProtectionPreferenceUseCaseTest {
         ) {
             cookieBannerWrites++
             delegate.setCookieBannerModes(normalMode, privateMode)
+        }
+
+        override suspend fun setAdBlockEnabled(enabled: Boolean) {
+            adBlockWrites++
+            delegate.setAdBlockEnabled(enabled)
         }
     }
 }

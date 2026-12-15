@@ -62,6 +62,17 @@ data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 data object PrivacySettingsNavKey : SettingsDestinationNavKey
 
 /**
+ * Navigation 3 destination key for the Global Site Settings sub-page.
+ */
+@Serializable
+data object GlobalSiteSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigates to the Global Site Settings destination.
+ */
+fun Navigator.navigateToGlobalSiteSettings() = navigate(GlobalSiteSettingsNavKey)
+
+/**
  * Navigation 3 destination key for the tracking protection settings sub-page.
  */
 @Serializable

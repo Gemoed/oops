@@ -18,4 +18,5 @@ package com.common.oops.core.browser.internal.state
 internal data class UndoCloseSnapshot(
     val removedTabs: List<IndexedRemovedTab>,
     val previousSelectedTabId: String?,
+    val expiresAtEpochMs: Long = Long.MAX_VALUE,
 )

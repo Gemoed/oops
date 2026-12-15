@@ -16,7 +16,6 @@
 package com.common.oops.feature.browser.impl.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,8 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.BrowserViewModel
 import com.common.oops.feature.browser.impl.ExternalAppLinkHandler
@@ -59,14 +58,13 @@ import com.common.oops.feature.browser.impl.components.chrome.PersistentBrowserB
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuAction
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuPopup
 import com.common.oops.feature.browser.impl.components.contextmenu.resolvedDisplayLink
-import com.common.oops.feature.browser.impl.components.security.SiteSecuritySheet
 import kotlinx.coroutines.launch
 
 /**
  * Root-level persistent bottom chrome, [SearchCommitTransitionVeil], [NewTabSearchBottomSheet],
  * and [PageOptionsBottomSheet] host shared across `BrowserNavKey` and `TabsNavKey`.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BrowserPersistentChromeHost(
     viewModel: BrowserViewModel,
@@ -95,9 +93,8 @@ fun BrowserPersistentChromeHost(
     val copiedImageMessage = stringResource(R.string.feature_browser_impl_copied_image)
     val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
     val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
-    val siteSecurityInfo by viewModel.siteSecurityCoordinator.activeSiteSecurityState.collectAsStateWithLifecycle()
-    val isSiteSecurityOpen by viewModel.siteSecurityCoordinator.isSheetOpen.collectAsStateWithLifecycle()
-    val sitePermissions by viewModel.siteSecurityCoordinator.sitePermissions.collectAsStateWithLifecycle()
+    val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
+    val siteSettingsState by viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle()
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
     var activeSheetOrigin by remember { mutableStateOf<FloatingSheetAnchorOrigin?>(null) }
@@ -172,19 +169,20 @@ fun BrowserPersistentChromeHost(
         )
 
         val bottomChromeClearance = if (isChromeVisible) BrowserBottomBarHeight else 0.dp
+        val expressiveMotionScheme = OopsMotion.expressive
         AnimatedVisibility(
             visible = isFindInPageVisible,
             enter = slideInVertically(
-                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+                animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                 initialOffsetY = { it / 2 },
             ) + fadeIn(
-                animationSpec = tween(durationMillis = 200, easing = BrowserStandardEasing),
+                animationSpec = expressiveMotionScheme.fastEffectsSpec(),
             ),
             exit = slideOutVertically(
-                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                 targetOffsetY = { it / 2 },
             ) + fadeOut(
-                animationSpec = tween(durationMillis = 150, easing = BrowserExitEasing),
+                animationSpec = expressiveMotionScheme.fastEffectsSpec(),
             ),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -289,32 +287,23 @@ fun BrowserPersistentChromeHost(
                 viewModel.onDismissPageOptions()
                 onOpenSettings()
             },
-            siteSecurityInfo = siteSecurityInfo,
-            onOpenSiteSecurity = viewModel.siteSecurityCoordinator::openSheet,
-            onOpenDownloads = {
-                viewModel.onDismissPageOptions()
-                onOpenDownloads()
+            isSiteSettingsOpen = isSiteSettingsOpen,
+            siteSettingsState = siteSettingsState,
+            onOpenSiteSettings = viewModel.siteSecurityCoordinator::openSiteSettings,
+            onCloseSiteSettings = viewModel.siteSecurityCoordinator::closeSiteSettings,
+            onToggleTrackingProtection = viewModel.siteSecurityCoordinator::toggleTrackingProtection,
+            onToggleCookieBannerException = viewModel.siteSecurityCoordinator::toggleCookieBannerException,
+            onToggleBlockAds = viewModel.siteSecurityCoordinator::toggleBlockAds,
+            onToggleForceDarkTheme = viewModel.siteSecurityCoordinator::toggleForceDarkTheme,
+            onClearSiteData = {
+                viewModel.siteSecurityCoordinator.clearSiteData {
+                    scope.launch { onShowSnackbar(siteDataClearedMessage) }
+                }
             },
             onZoomIn = viewModel::onZoomIn,
             onZoomOut = viewModel::onZoomOut,
             onResetZoom = viewModel::onResetZoom,
         )
-
-        if (isSiteSecurityOpen && siteSecurityInfo != null) {
-            SiteSecuritySheet(
-                securityInfo = siteSecurityInfo!!,
-                permissions = sitePermissions,
-                onDismiss = viewModel.siteSecurityCoordinator::dismissSheet,
-                onToggleTrackingProtection = viewModel.siteSecurityCoordinator::toggleTrackingProtection,
-                onToggleCookieBannerException = viewModel.siteSecurityCoordinator::toggleCookieBannerException,
-                onUpdatePermission = viewModel.siteSecurityCoordinator::updatePermission,
-                onClearSiteData = {
-                    viewModel.siteSecurityCoordinator.clearSiteData {
-                        scope.launch { onShowSnackbar(siteDataClearedMessage) }
-                    }
-                },
-            )
-        }
 
         contextMenuTarget?.let { target ->
             val canOpenInExternalApp = remember(target.requestId, target.linkUrl, target.srcUrl) {

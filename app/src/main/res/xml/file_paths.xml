@@ -18,4 +18,10 @@
     <external-path
         name="downloads"
         path="Download/" />
+    <external-files-path
+        name="external_downloads"
+        path="Download/" />
+    <files-path
+        name="download_staging"
+        path="oops_downloads/" />
 </paths>

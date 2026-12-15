@@ -19,6 +19,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import com.common.oops.core.browser.internal.thumbnails.BitmapCaptureValidator
 import com.common.oops.core.browser.internal.thumbnails.LruTabThumbnailCache
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -36,11 +37,12 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 class TabPreviewBitmapCacheTest {
 
+    private val cache = LruTabThumbnailCache(ioDispatcher = Dispatchers.IO)
     private val createdTabIds = mutableListOf<String>()
 
     @After
     fun tearDown() {
-        TabPreviewBitmapCache.removeAll(createdTabIds)
+        cache.removeAll(createdTabIds)
         createdTabIds.clear()
     }
 
@@ -50,18 +52,18 @@ class TabPreviewBitmapCacheTest {
         createdTabIds += tabId
 
         val initialBitmap = Bitmap.createBitmap(32, 48, Bitmap.Config.ARGB_8888)
-        TabPreviewBitmapCache.putPreallocated(tabId, initialBitmap)
+        cache.putPreallocated(tabId, initialBitmap)
 
-        val firstCached = TabPreviewBitmapCache.get(tabId)
+        val firstCached = cache.get(tabId)
         assertNotNull(firstCached)
         assertEquals(32, firstCached.width)
         assertEquals(48, firstCached.height)
 
         // Simulates prepareTabsTransition() / onPageStop refreshing the same tab's preview
         val refreshedBitmap = Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888)
-        TabPreviewBitmapCache.putPreallocated(tabId, refreshedBitmap)
+        cache.putPreallocated(tabId, refreshedBitmap)
 
-        val secondCached = TabPreviewBitmapCache.get(tabId)
+        val secondCached = cache.get(tabId)
         assertNotNull(secondCached)
         assertNotSame(firstCached, secondCached)
         assertEquals(40, secondCached.width)
@@ -79,10 +81,10 @@ class TabPreviewBitmapCacheTest {
         val emissionsB = mutableListOf<Bitmap?>()
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val jobA = backgroundScope.launch(dispatcher) {
-            TabPreviewBitmapCache.observeThumbnail(tabA).collect { emissionsA.add(it) }
+            cache.observeThumbnail(tabA).collect { emissionsA.add(it) }
         }
         val jobB = backgroundScope.launch(dispatcher) {
-            TabPreviewBitmapCache.observeThumbnail(tabB).collect { emissionsB.add(it) }
+            cache.observeThumbnail(tabB).collect { emissionsB.add(it) }
         }
 
         assertEquals(1, emissionsA.size)
@@ -91,9 +93,9 @@ class TabPreviewBitmapCacheTest {
         assertNull(emissionsB.single())
 
         val bitmapA1 = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
-        TabPreviewBitmapCache.putPreallocated(tabA, bitmapA1)
+        cache.putPreallocated(tabA, bitmapA1)
         val bitmapA2 = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
-        TabPreviewBitmapCache.putPreallocated(tabA, bitmapA2)
+        cache.putPreallocated(tabA, bitmapA2)
 
         assertEquals(3, emissionsA.size)
         assertNotNull(emissionsA.last())

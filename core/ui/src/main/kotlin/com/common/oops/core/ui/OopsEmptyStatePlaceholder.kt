@@ -177,7 +177,7 @@ private fun OopsEmptyStatePlaceholderNoResultsPreview() {
     OopsTheme {
         Surface {
             OopsEmptyStatePlaceholder(
-                iconRes = OopsIcons.PageCrossFilled,
+                iconRes = OopsIcons.SearchOff,
                 title = "No results found",
                 subtitle = "Try a different keyword or browse categories",
                 badgeShape = OopsEmptyStateShape.Scalloped,
@@ -192,7 +192,7 @@ private fun OopsEmptyStatePlaceholderEmptyPromptPreview() {
     OopsTheme {
         Surface {
             OopsEmptyStatePlaceholder(
-                iconRes = OopsIcons.SearchMenuFilled,
+                iconRes = OopsIcons.FrameInspect,
                 title = "Search for a setting",
                 subtitle = "Find settings by name, feature, or keyword",
                 badgeShape = OopsEmptyStateShape.Clover,

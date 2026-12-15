@@ -121,11 +121,18 @@
     <string name="feature_browser_impl_security_etp_title">Enhanced Tracking Protection</string>
     <string name="feature_browser_impl_security_etp_on_count">Tracking protection is on (%1$d trackers blocked)</string>
     <string name="feature_browser_impl_security_etp_off">Tracking protection is off for this site</string>
-    <string name="feature_browser_impl_security_cookie_banner_title">Cookie banner handling</string>
+    <string name="feature_browser_impl_security_cookie_banner_title">Block Cookie Banners</string>
     <string name="feature_browser_impl_security_cookie_banner_active">Automatic rejection is on</string>
     <string name="feature_browser_impl_security_cookie_banner_detected">Cookie banner detected</string>
     <string name="feature_browser_impl_security_cookie_banner_handled">Cookie banner handled automatically</string>
     <string name="feature_browser_impl_security_cookie_banner_exempted">Disabled for this site</string>
+    <string name="feature_browser_impl_site_settings_block_ads_title">Block Ads</string>
+    <string name="feature_browser_impl_site_settings_block_ads_on">Blocking ads and trackers on this site</string>
+    <string name="feature_browser_impl_site_settings_block_ads_off">Ads are allowed on this site</string>
+    <string name="feature_browser_impl_site_settings_block_ads_paused_global">Global ad blocking is paused</string>
+    <string name="feature_browser_impl_site_settings_force_dark_title">Force Dark Theme</string>
+    <string name="feature_browser_impl_site_settings_force_dark_on">Dark theme forced on light websites</string>
+    <string name="feature_browser_impl_site_settings_force_dark_off">Respect website theme</string>
     <string name="feature_browser_impl_security_permissions_header">Site permissions</string>
     <string name="feature_browser_impl_security_permission_ask">Ask before allowing</string>
     <string name="feature_browser_impl_security_perm_notifications">Notifications</string>
@@ -162,8 +169,8 @@
     <string name="feature_browser_impl_copied_image">Image link copied</string>
     <string name="feature_browser_impl_copied_email_address">Email address copied to clipboard</string>
 
-    <!-- Downloads Shortcut & Translation -->
-    <string name="feature_browser_impl_menu_downloads">Downloads</string>
+    <!-- Site Settings & Translation -->
+    <string name="feature_browser_impl_menu_site_settings">Site Settings</string>
     <string name="feature_browser_impl_menu_translate">Translate page</string>
     <string name="feature_browser_impl_translate_title">Translate page</string>
     <string name="feature_browser_impl_translate_from">From</string>

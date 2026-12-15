@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.Flow
  * Persists and queries user-saved bookmarks.
  */
 interface BookmarkRepository {
-    fun observeBookmarks(): Flow<List<BookmarkItem>>
+    fun observeBookmarks(limit: Int = DEFAULT_BOOKMARK_LIMIT): Flow<List<BookmarkItem>>
+    fun observePinnedBookmarks(limit: Int = DEFAULT_PINNED_LIMIT): Flow<List<BookmarkItem>>
     fun searchBookmarks(
         query: String,
         limit: Int = DEFAULT_SEARCH_LIMIT,
@@ -36,6 +37,8 @@ interface BookmarkRepository {
     suspend fun deleteBookmark(id: String)
 
     companion object {
+        const val DEFAULT_BOOKMARK_LIMIT = 500
+        const val DEFAULT_PINNED_LIMIT = 10
         const val DEFAULT_SEARCH_LIMIT = 20
     }
 }

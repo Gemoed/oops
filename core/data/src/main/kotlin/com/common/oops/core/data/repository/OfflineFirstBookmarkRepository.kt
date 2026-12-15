@@ -20,6 +20,7 @@ import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.database.dao.BookmarkDao
 import com.common.oops.core.database.model.BookmarkEntity
 import com.common.oops.core.database.model.asExternalModel
+import com.common.oops.core.database.util.SqlLikePatternEscaper
 import com.common.oops.core.model.browser.BookmarkItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -47,17 +48,18 @@ internal class OfflineFirstBookmarkRepository internal constructor(
         idGenerator = { UUID.randomUUID().toString() },
     )
 
-    override fun observeBookmarks(): Flow<List<BookmarkItem>> = bookmarkDao.observeBookmarks().map { entities ->
+    override fun observeBookmarks(limit: Int): Flow<List<BookmarkItem>> = bookmarkDao.observeBookmarks(limit).map { entities ->
+        entities.map { it.asExternalModel() }
+    }
+
+    override fun observePinnedBookmarks(limit: Int): Flow<List<BookmarkItem>> = bookmarkDao.observePinnedBookmarks(limit).map { entities ->
         entities.map { it.asExternalModel() }
     }
 
     override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkItem>> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return flowOf(emptyList())
-        val escaped = trimmed
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
+        val escaped = SqlLikePatternEscaper.escape(trimmed)
         return bookmarkDao.searchBookmarks(escaped, limit).map { entities ->
             entities.map { it.asExternalModel() }
         }

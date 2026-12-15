@@ -16,12 +16,12 @@
 package com.common.oops.feature.archive.impl
 
 import app.cash.turbine.test
-import com.common.oops.core.browser.testing.FakeBrowserController
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.AutoArchiveDuration
+import com.common.oops.core.testing.domain.FakeTabControlPort
 import com.common.oops.core.testing.util.TestDispatcherRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.collect
@@ -41,12 +41,12 @@ class ArchiveViewModelTest {
     @get:Rule
     val dispatcherRule = TestDispatcherRule()
 
-    private lateinit var controller: FakeBrowserController
+    private lateinit var controller: FakeTabControlPort
     private lateinit var userDataRepository: TestUserDataRepository
 
     @Before
     fun setup() {
-        controller = FakeBrowserController()
+        controller = FakeTabControlPort()
         userDataRepository = TestUserDataRepository()
     }
 
@@ -313,5 +313,108 @@ class ArchiveViewModelTest {
         val state = viewModel.uiState.value as ArchiveUiState.Ready
         assertThat(state.hasAnyArchivedTabs).isFalse()
         assertThat(state.sections).isEmpty()
+    }
+
+    @Test
+    fun `search active toggle clears query when deactivated`() = runTest {
+        val now = fixedCalendar().timeInMillis
+        val dayMs = 86_400_000L
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.HOURS_24)
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "archived-1",
+                    url = "https://kotlinlang.org",
+                    title = "Kotlin",
+                    createdAtEpochMs = now - 2L * dayMs,
+                    lastAccessedAtEpochMs = now - 2L * dayMs,
+                ),
+            ),
+            selectedTabId = null,
+        )
+
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onSearchActiveChange(true)
+        viewModel.onSearchQueryChanged("compose")
+        advanceUntilIdle()
+        val searching = viewModel.uiState.value as ArchiveUiState.Ready
+        assertThat(searching.isSearchActive).isTrue()
+        assertThat(searching.query).isEqualTo("compose")
+        assertThat(searching.sections).isEmpty()
+
+        viewModel.onSearchActiveChange(false)
+        val closed = viewModel.uiState.value as ArchiveUiState.Ready
+        assertThat(closed.isSearchActive).isFalse()
+        assertThat(closed.query).isEmpty()
+        assertThat(closed.sections.flatMap { it.tabs }.map { it.id }).containsExactly("archived-1")
+    }
+
+    @Test
+    fun `selection lifecycle and batch delete with undo`() = runTest {
+        val now = fixedCalendar().timeInMillis
+        val dayMs = 86_400_000L
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.HOURS_24)
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(
+                    id = "archived-1",
+                    url = "https://one.test",
+                    title = "One",
+                    createdAtEpochMs = now - 2L * dayMs,
+                    lastAccessedAtEpochMs = now - 2L * dayMs,
+                ),
+                TabSummary(
+                    id = "archived-2",
+                    url = "https://two.test",
+                    title = "Two",
+                    createdAtEpochMs = now - 3L * dayMs,
+                    lastAccessedAtEpochMs = now - 3L * dayMs,
+                ),
+            ),
+            selectedTabId = null,
+        )
+
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        viewModel.onStartSelection("archived-1")
+        assertThat((viewModel.uiState.value as ArchiveUiState.Ready).selectedIds)
+            .containsExactly("archived-1")
+
+        viewModel.onToggleSelection("archived-2")
+        assertThat((viewModel.uiState.value as ArchiveUiState.Ready).selectedIds)
+            .containsExactly("archived-1", "archived-2")
+
+        viewModel.onToggleSelection("archived-1")
+        assertThat((viewModel.uiState.value as ArchiveUiState.Ready).selectedIds)
+            .containsExactly("archived-2")
+
+        viewModel.onClearSelection()
+        assertThat((viewModel.uiState.value as ArchiveUiState.Ready).selectedIds).isEmpty()
+
+        viewModel.onSelectAll()
+        val allSelected = (viewModel.uiState.value as ArchiveUiState.Ready).selectedIds
+        assertThat(allSelected).containsExactly("archived-1", "archived-2")
+
+        viewModel.events.test {
+            viewModel.onDeleteSelectedTabs(allSelected)
+            assertThat(awaitItem()).isEqualTo(ArchiveEvent.ShowDeletedUndo(itemLabel = "", count = 2))
+        }
+
+        val afterDelete = viewModel.uiState.value as ArchiveUiState.Ready
+        assertThat(afterDelete.hasAnyArchivedTabs).isFalse()
+        assertThat(afterDelete.selectedIds).isEmpty()
+
+        viewModel.onUndoDelete()
+        val afterUndo = viewModel.uiState.value as ArchiveUiState.Ready
+        assertThat(afterUndo.hasAnyArchivedTabs).isTrue()
+        assertThat(afterUndo.sections.flatMap { it.tabs }.map { it.id })
+            .containsExactly("archived-1", "archived-2")
     }
 }

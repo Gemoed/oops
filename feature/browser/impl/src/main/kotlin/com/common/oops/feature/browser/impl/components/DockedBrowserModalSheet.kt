@@ -17,7 +17,6 @@ package com.common.oops.feature.browser.impl.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -74,7 +73,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -180,6 +179,9 @@ internal fun DockedBrowserModalSheet(
         }
     }
 
+    val heightMorphSpatialSpec = OopsMotion.expressive.defaultSpatialSpec<Float>()
+    val commitMorphSpatialSpec = OopsMotion.expressive.fastSpatialSpec<Float>()
+
     LaunchedEffect(fillMaxHeightFraction, animationsEnabled) {
         val wasNull = previousFillMaxHeightFraction == null
         previousFillMaxHeightFraction = fillMaxHeightFraction
@@ -190,10 +192,7 @@ internal fun DockedBrowserModalSheet(
                 withFrameNanos { }
                 heightMorphProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = 200,
-                        easing = BrowserStandardEasing,
-                    ),
+                    animationSpec = heightMorphSpatialSpec,
                 )
             } else {
                 heightMorphProgress.snapTo(1f)
@@ -218,10 +217,7 @@ internal fun DockedBrowserModalSheet(
                 if (animationsEnabled) {
                     commitExpandProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = COMMIT_SHEET_EXIT_DURATION_MS,
-                            easing = BrowserStandardEasing,
-                        ),
+                        animationSpec = commitMorphSpatialSpec,
                     )
                 } else {
                     commitExpandProgress.snapTo(1f)

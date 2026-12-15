@@ -27,6 +27,7 @@ dependencies {
     api(libs.junit4)
     api(libs.kotlinx.coroutines.test)
     api(projects.core.common)
+    api(projects.core.domain)
     api(projects.core.model)
 
     implementation(libs.androidx.test.rules)

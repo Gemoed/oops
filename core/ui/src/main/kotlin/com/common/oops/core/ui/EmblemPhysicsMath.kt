@@ -20,7 +20,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 internal const val MAX_FLING_SPEED_PX_PER_SEC = 5500f
-internal const val ROTATION_DETENT_STEP_DEG = 18f
+internal const val ROTATION_DETENT_STEP_DEG = 15f
 
 internal fun clampFlingVelocity(
     velocityX: Float,
@@ -63,6 +63,6 @@ internal fun shouldTriggerReleaseHaptic(
     rotationDeg: Float,
     velocityX: Float,
     velocityY: Float,
-): Boolean = hypot(offsetX, offsetY) > 24f ||
-    abs(rotationDeg) > 12f ||
-    hypot(velocityX, velocityY) > 600f
+): Boolean = hypot(offsetX, offsetY) > 18f ||
+    abs(rotationDeg) > 10f ||
+    hypot(velocityX, velocityY) > 450f

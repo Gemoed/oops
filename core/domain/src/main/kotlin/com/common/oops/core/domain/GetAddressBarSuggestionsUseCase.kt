@@ -30,6 +30,7 @@ import com.common.oops.core.model.data.ActiveBangSelection
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.model.data.UserData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -187,9 +188,13 @@ class GetAddressBarSuggestionsUseCase private constructor(
                                 delay(SUGGESTION_DEBOUNCE_MS)
                                 val remote = supervisorScope {
                                     async {
-                                        runCatching {
+                                        try {
                                             remoteFetcher.fetch(trimmed, userData.searchEngineId)
-                                        }.getOrDefault(emptyList())
+                                        } catch (ce: CancellationException) {
+                                            throw ce
+                                        } catch (_: Throwable) {
+                                            emptyList()
+                                        }
                                     }.await()
                                 }
                                 emit(remote.map { AddressBarSuggestion.SearchSuggestion(it) })
@@ -218,7 +223,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
 
         val pinnedSitesFlow: Flow<List<BookmarkItem>> =
             if (trimmed.isEmpty() && activeBang == null && bookmarkRepository != null) {
-                bookmarkRepository.observeBookmarks()
+                bookmarkRepository.observePinnedBookmarks(limit = SUGGESTION_PINNED_SITES_LIMIT)
             } else {
                 flowOf(emptyList())
             }
@@ -293,5 +298,6 @@ class GetAddressBarSuggestionsUseCase private constructor(
         const val SUGGESTION_DEBOUNCE_MS = 150L
         const val SUGGESTION_HISTORY_LIMIT = 50
         const val SUGGESTION_BOOKMARK_LIMIT = 20
+        const val SUGGESTION_PINNED_SITES_LIMIT = 10
     }
 }

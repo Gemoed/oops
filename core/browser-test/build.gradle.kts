@@ -25,7 +25,6 @@ android {
 
 dependencies {
     api(projects.core.browser)
-    api(projects.core.domain)
     implementation(libs.hilt.android.testing)
     implementation(libs.kotlinx.coroutines.core)
     implementation(projects.core.common)

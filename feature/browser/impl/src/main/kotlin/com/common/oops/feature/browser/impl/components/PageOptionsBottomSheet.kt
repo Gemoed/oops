@@ -15,11 +15,18 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -47,16 +54,18 @@ import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.HistoryEntry
-import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.SearchEngineId
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.feature.browser.impl.SearchSheetState
 import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import com.common.oops.feature.browser.impl.components.options.PageOptionsActionGrid
 import com.common.oops.feature.browser.impl.components.search.SearchSheetSuggestionsContent
 import com.common.oops.feature.browser.impl.components.search.rememberSearchInputController
+import com.common.oops.feature.browser.impl.components.security.PageOptionsSheetContentMode
+import com.common.oops.feature.browser.impl.components.security.SiteSettingsSheetContent
+import com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,9 +98,15 @@ internal fun PageOptionsBottomSheet(
     onOpenBookmarks: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
-    siteSecurityInfo: SiteSecurityInfo? = null,
-    onOpenSiteSecurity: () -> Unit = {},
-    onOpenDownloads: () -> Unit = {},
+    isSiteSettingsOpen: Boolean = false,
+    siteSettingsState: SiteSettingsUiState? = null,
+    onOpenSiteSettings: () -> Unit = {},
+    onCloseSiteSettings: () -> Unit = {},
+    onToggleTrackingProtection: (exempt: Boolean) -> Unit = {},
+    onToggleCookieBannerException: (exempt: Boolean) -> Unit = {},
+    onToggleBlockAds: (enabled: Boolean) -> Unit = {},
+    onToggleForceDarkTheme: (enabled: Boolean) -> Unit = {},
+    onClearSiteData: () -> Unit = {},
     onZoomIn: () -> Unit = {},
     onZoomOut: () -> Unit = {},
     onResetZoom: () -> Unit = {},
@@ -172,25 +187,28 @@ internal fun PageOptionsBottomSheet(
 
     val pillPinScale = remember { Animatable(1f) }
     var previousBookmarked by remember { mutableStateOf(isCurrentPageBookmarked) }
+    val pinPulseSpec = OopsMotion.expressive.fastSpatialSpec<Float>()
 
     LaunchedEffect(isCurrentPageBookmarked) {
         if (isCurrentPageBookmarked && !previousBookmarked) {
             pillPinScale.animateTo(
                 targetValue = 1.045f,
-                animationSpec = tween(durationMillis = 90, easing = BrowserStandardEasing),
+                animationSpec = pinPulseSpec,
             )
             pillPinScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = pinPulseSpec,
             )
         }
         previousBookmarked = isCurrentPageBookmarked
     }
 
     val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
+    val contentMode = when {
+        isEditing -> PageOptionsSheetContentMode.SearchEdit
+        isSiteSettingsOpen && siteSettingsState != null -> PageOptionsSheetContentMode.SiteSettings
+        else -> PageOptionsSheetContentMode.Options
+    }
 
     val isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate
     DockedBrowserModalSheet(
@@ -200,105 +218,160 @@ internal fun PageOptionsBottomSheet(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        fillMaxHeightFraction = if (isEditing) 0.7f else null,
+        fillMaxHeightFraction = if (contentMode == PageOptionsSheetContentMode.SearchEdit) 0.7f else null,
         exitMode = exitMode,
         onExitAnimationFinished = onExitAnimationFinished,
         modifier = modifier,
     ) {
-        SearchInputPill(
-            state = inputController.textFieldState,
-            isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate,
-            canTogglePrivate = activeEditSheet?.canTogglePrivate ?: true,
-            focusRequester = focusRequester,
-            onClearQuery = inputController::clear,
-            onTogglePrivateMode = onTogglePrivateMode,
-            onSubmit = {
-                val raw = inputController.textFieldState.text.toString()
-                if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
-                    dispatchCommit { onSubmitUrlOrSearch(raw) }
-                }
+        BackHandler(
+            enabled = contentMode == PageOptionsSheetContentMode.SiteSettings && exitMode == null,
+        ) {
+            onCloseSiteSettings()
+        }
+
+        val spatialSpec = OopsMotion.expressive.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+        val effectsSpec = OopsMotion.expressive.fastEffectsSpec<Float>()
+        val sizeSpec = OopsMotion.expressive.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
+
+        AnimatedContent(
+            targetState = contentMode == PageOptionsSheetContentMode.SiteSettings,
+            transitionSpec = {
+                if (targetState) {
+                    (slideInVertically(animationSpec = spatialSpec) { it / 8 } + fadeIn(animationSpec = effectsSpec))
+                        .togetherWith(slideOutVertically(animationSpec = spatialSpec) { -it / 12 } + fadeOut(animationSpec = effectsSpec))
+                } else {
+                    (slideInVertically(animationSpec = spatialSpec) { -it / 12 } + fadeIn(animationSpec = effectsSpec))
+                        .togetherWith(slideOutVertically(animationSpec = spatialSpec) { it / 8 } + fadeOut(animationSpec = effectsSpec))
+                }.using(
+                    SizeTransform(
+                        clip = true,
+                        sizeAnimationSpec = { _, _ -> sizeSpec },
+                    ),
+                )
             },
-            isEditing = isEditing,
-            activeBang = if (isEditing) activeEditSheet?.activeBang else null,
-            onClearActiveBang = onClearActiveBang,
-            pageActions = PageOptionsPillActions(
-                canGoBack = hasActivePage && session.canGoBack,
-                canGoForward = hasActivePage && session.canGoForward,
-                canCopyAndReload = hasActivePage,
-                isLoading = isLoading,
-                onGoBack = onGoBack,
-                onGoForward = onGoForward,
-                onCopyLink = onCopyLink,
-                onReloadOrStop = onReloadOrStop,
-                onEnterEditMode = onEditCurrentUrl,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp)
-                .graphicsLayer {
-                    scaleX = pillPinScale.value
-                    scaleY = pillPinScale.value
-                },
-        )
-        val resolvedSheetState = activeEditSheet
-        if (isEditing && resolvedSheetState != null) {
-            SearchSheetSuggestionsContent(
-                state = resolvedSheetState,
-                textFieldTextProvider = { inputController.textFieldState.text.toString() },
-                onSubmit = { raw ->
-                    if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
-                        dispatchCommit { onSubmitUrlOrSearch(raw) }
-                    }
-                },
-                onHistoryItemClick = { entry ->
-                    if (entry.url.isNotBlank()) {
-                        dispatchCommit { onHistoryItemClick(entry) }
-                    }
-                },
-                onDeleteHistoryItem = onDeleteHistoryItem,
-                onBookmarkClick = { bookmark ->
-                    if (bookmark.url.isNotBlank()) {
-                        dispatchCommit { onBookmarkClick(bookmark) }
-                    }
-                },
-                onSelectSearchSuggestion = { query ->
-                    if (query.isNotBlank()) {
-                        dispatchCommit { onSelectSearchSuggestion(query) }
-                    }
-                },
-                onDeleteRecentSearch = onDeleteRecentSearch,
-                onOpenClipboardLink = { url ->
-                    if (url.isNotBlank()) {
-                        dispatchCommit { onOpenClipboardLink(url) }
-                    }
-                },
-                onSelectBangSuggestion = onSelectBangSuggestion,
-                modifier = Modifier
+            label = "PageOptionsToSiteSettings",
+            modifier = if (contentMode == PageOptionsSheetContentMode.SearchEdit) {
+                Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clipToBounds(),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                PageOptionsActionGrid(
-                    session = session,
-                    hasActivePage = hasActivePage,
-                    isCurrentPageBookmarked = isCurrentPageBookmarked,
-                    onToggleBookmark = onToggleBookmark,
-                    onFindInPage = onFindInPage,
-                    onShareLink = onShareLink,
-                    onZoomOut = onZoomOut,
-                    onZoomIn = onZoomIn,
-                    onResetZoom = onResetZoom,
-                    onToggleDesktopMode = onToggleDesktopMode,
-                    siteSecurityInfo = siteSecurityInfo,
-                    onOpenSiteSecurity = onOpenSiteSecurity,
-                    onOpenDownloads = onOpenDownloads,
-                )
+            } else {
+                Modifier.fillMaxWidth()
+            },
+        ) { showSiteSettings ->
+            if (showSiteSettings && siteSettingsState != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    SiteSettingsSheetContent(
+                        uiState = siteSettingsState,
+                        onToggleTrackingProtection = onToggleTrackingProtection,
+                        onToggleCookieBannerException = onToggleCookieBannerException,
+                        onToggleBlockAds = onToggleBlockAds,
+                        onToggleForceDarkTheme = onToggleForceDarkTheme,
+                        onClearSiteData = onClearSiteData,
+                    )
+                }
+            } else {
+                Column(
+                    modifier = if (isEditing) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                ) {
+                    SearchInputPill(
+                        state = inputController.textFieldState,
+                        isPrivate = activeEditSheet?.isPrivate ?: session.isPrivate,
+                        canTogglePrivate = activeEditSheet?.canTogglePrivate ?: true,
+                        focusRequester = focusRequester,
+                        onClearQuery = inputController::clear,
+                        onTogglePrivateMode = onTogglePrivateMode,
+                        onSubmit = {
+                            val raw = inputController.textFieldState.text.toString()
+                            if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
+                                dispatchCommit { onSubmitUrlOrSearch(raw) }
+                            }
+                        },
+                        isEditing = isEditing,
+                        activeBang = if (isEditing) activeEditSheet?.activeBang else null,
+                        onClearActiveBang = onClearActiveBang,
+                        pageActions = PageOptionsPillActions(
+                            canGoBack = hasActivePage && session.canGoBack,
+                            canGoForward = hasActivePage && session.canGoForward,
+                            canCopyAndReload = hasActivePage,
+                            isLoading = isLoading,
+                            onGoBack = onGoBack,
+                            onGoForward = onGoForward,
+                            onCopyLink = onCopyLink,
+                            onReloadOrStop = onReloadOrStop,
+                            onEnterEditMode = onEditCurrentUrl,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp)
+                            .graphicsLayer {
+                                scaleX = pillPinScale.value
+                                scaleY = pillPinScale.value
+                            },
+                    )
+                    val resolvedSheetState = activeEditSheet
+                    if (isEditing && resolvedSheetState != null) {
+                        SearchSheetSuggestionsContent(
+                            state = resolvedSheetState,
+                            textFieldTextProvider = { inputController.textFieldState.text.toString() },
+                            onSubmit = { raw ->
+                                if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
+                                    dispatchCommit { onSubmitUrlOrSearch(raw) }
+                                }
+                            },
+                            onHistoryItemClick = { entry ->
+                                if (entry.url.isNotBlank()) {
+                                    dispatchCommit { onHistoryItemClick(entry) }
+                                }
+                            },
+                            onDeleteHistoryItem = onDeleteHistoryItem,
+                            onBookmarkClick = { bookmark ->
+                                if (bookmark.url.isNotBlank()) {
+                                    dispatchCommit { onBookmarkClick(bookmark) }
+                                }
+                            },
+                            onSelectSearchSuggestion = { query ->
+                                if (query.isNotBlank()) {
+                                    dispatchCommit { onSelectSearchSuggestion(query) }
+                                }
+                            },
+                            onDeleteRecentSearch = onDeleteRecentSearch,
+                            onOpenClipboardLink = { url ->
+                                if (url.isNotBlank()) {
+                                    dispatchCommit { onOpenClipboardLink(url) }
+                                }
+                            },
+                            onSelectBangSuggestion = onSelectBangSuggestion,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clipToBounds(),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            PageOptionsActionGrid(
+                                session = session,
+                                hasActivePage = hasActivePage,
+                                isCurrentPageBookmarked = isCurrentPageBookmarked,
+                                onToggleBookmark = onToggleBookmark,
+                                onFindInPage = onFindInPage,
+                                onShareLink = onShareLink,
+                                onZoomOut = onZoomOut,
+                                onZoomIn = onZoomIn,
+                                onResetZoom = onResetZoom,
+                                onToggleDesktopMode = onToggleDesktopMode,
+                                onOpenSiteSettings = onOpenSiteSettings,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

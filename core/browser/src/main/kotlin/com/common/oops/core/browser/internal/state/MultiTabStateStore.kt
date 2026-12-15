@@ -29,6 +29,7 @@ import java.util.UUID
  */
 internal class MultiTabStateStore(
     private val clock: () -> Long = System::currentTimeMillis,
+    private val undoWindowMs: Long = DEFAULT_UNDO_WINDOW_MS,
 ) {
     private val _tabs = mutableListOf<TabRecord>()
     var selectedTabId: String? = null
@@ -70,7 +71,7 @@ internal class MultiTabStateStore(
             _tabs.size
         }
         _tabs.add(insertIndex, record)
-        if (select) {
+        if (select || selectedTabId == null) {
             selectedTabId = record.id
         }
         return record
@@ -105,7 +106,8 @@ internal class MultiTabStateStore(
         } else {
             UndoCloseSnapshot(
                 removedTabs = listOf(IndexedRemovedTab(index = index, record = removed.copy(isEngineSessionLive = false))),
-                previousSelectedTabId = previousSelected,
+                previousSelectedTabId = if (removed.id == previousSelected) previousSelected else null,
+                expiresAtEpochMs = clock() + undoWindowMs,
             )
         }
 
@@ -141,9 +143,7 @@ internal class MultiTabStateStore(
         val closedSelectedParent = removedRecords.firstOrNull { it.id == previousSelected }?.parentTabId
 
         _tabs.removeAll { it.id in tabIds }
-        for (removed in removedRecords) {
-            relinkChildren(closedId = removed.id, fallbackParentId = removed.parentTabId)
-        }
+        relinkChildrenBatch(removedRecords)
 
         val undoableRemoved = removedIndexed.filterNot { it.record.isPrivate }
         undoSnapshot = if (undoableRemoved.isEmpty()) {
@@ -151,7 +151,10 @@ internal class MultiTabStateStore(
         } else {
             UndoCloseSnapshot(
                 removedTabs = undoableRemoved,
-                previousSelectedTabId = previousSelected,
+                previousSelectedTabId = previousSelected?.takeIf { sel ->
+                    undoableRemoved.any { it.record.id == sel }
+                },
+                expiresAtEpochMs = clock() + undoWindowMs,
             )
         }
 
@@ -171,6 +174,7 @@ internal class MultiTabStateStore(
     fun undoCloseTabs(): List<TabRecord> {
         val snapshot = undoSnapshot ?: return emptyList()
         undoSnapshot = null
+        if (clock() > snapshot.expiresAtEpochMs) return emptyList()
 
         val restored = mutableListOf<TabRecord>()
         for ((index, record) in snapshot.removedTabs.sortedBy { it.index }) {
@@ -188,15 +192,19 @@ internal class MultiTabStateStore(
         return restored
     }
 
+    fun clearUndoSnapshot(): List<TabRecord> {
+        val snapshot = undoSnapshot ?: return emptyList()
+        undoSnapshot = null
+        return snapshot.removedTabs.map { it.record }
+    }
+
     fun purgeExpiredTabs(tabIds: Set<String>): List<TabRecord> {
         if (tabIds.isEmpty()) return emptyList()
         val removed = _tabs.filter { it.id in tabIds && it.id != selectedTabId }
         if (removed.isEmpty()) return emptyList()
         val removedIds = removed.mapTo(mutableSetOf()) { it.id }
         _tabs.removeAll { it.id in removedIds }
-        for (record in removed) {
-            relinkChildren(closedId = record.id, fallbackParentId = record.parentTabId)
-        }
+        relinkChildrenBatch(removed)
         return removed
     }
 
@@ -286,7 +294,30 @@ internal class MultiTabStateStore(
         }
     }
 
+    private fun relinkChildrenBatch(removedRecords: List<TabRecord>) {
+        if (removedRecords.isEmpty()) return
+        val removedById = removedRecords.associateBy { it.id }
+        for (i in _tabs.indices) {
+            val currentParentId = _tabs[i].parentTabId ?: continue
+            if (currentParentId in removedById) {
+                _tabs[i] = _tabs[i].copy(parentTabId = findNewParentId(currentParentId, removedById))
+            }
+        }
+    }
+
+    private fun findNewParentId(
+        parentId: String?,
+        removedById: Map<String, TabRecord>,
+        visited: MutableSet<String> = hashSetOf(),
+    ): String? {
+        if (parentId == null) return null
+        val removedParent = removedById[parentId] ?: return parentId
+        if (!visited.add(parentId)) return null
+        return findNewParentId(removedParent.parentTabId, removedById, visited)
+    }
+
     internal companion object {
+        const val DEFAULT_UNDO_WINDOW_MS = 15_000L
         const val MIN_ACTIVE_TABS = 3
 
         fun findNewSelectedTabId(

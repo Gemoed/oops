@@ -47,6 +47,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.DownloadRecord
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.downloads.impl.DownloadFilterCategory
 import com.common.oops.feature.downloads.impl.filterCategory
 
@@ -66,9 +67,10 @@ internal fun DownloadFileIconBadge(
     val morph = remember(categoryPolygon) {
         Morph(start = categoryPolygon, end = MaterialShapes.Circle)
     }
+    val standardMotionScheme = OopsMotion.standard
     val morphProgress by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = standardMotionScheme.fastSpatialSpec(),
         label = "badge_shape_morph",
     )
     val shape = remember(morph) {
@@ -78,14 +80,15 @@ internal fun DownloadFileIconBadge(
         category = category,
         isSelected = isSelected,
     )
+    val colorEffectsSpec = standardMotionScheme.fastEffectsSpec<Color>()
     val containerColor by animateColorAsState(
         targetValue = targetContainerColor,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = colorEffectsSpec,
         label = "badge_container_color",
     )
     val contentColor by animateColorAsState(
         targetValue = targetContentColor,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = colorEffectsSpec,
         label = "badge_content_color",
     )
     val iconRes = if (isSelected) {
@@ -108,7 +111,7 @@ internal fun DownloadFileIconBadge(
         Box(contentAlignment = Alignment.Center) {
             Crossfade(
                 targetState = iconRes,
-                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                animationSpec = standardMotionScheme.fastEffectsSpec(),
                 label = "badge_icon_crossfade",
             ) { targetIcon ->
                 Icon(

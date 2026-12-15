@@ -18,7 +18,6 @@ package com.common.oops.feature.tabs.impl
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,8 +63,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -77,13 +80,17 @@ import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropContr
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.AtmosphericSystemBarsEffect
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
+import com.common.oops.core.ui.LocalTabThumbnailCache
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.OopsNoOpenTabsStage
 import com.common.oops.core.ui.calculateOverviewTabCardMetrics
+import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberOopsChromeHaptics
+import com.common.oops.feature.tabs.impl.components.ArchivedTabsPill
 import com.common.oops.feature.tabs.impl.components.TAB_GATHER_ANCHOR_SCALE
+import com.common.oops.feature.tabs.impl.components.TabCardGestureThresholds
 import com.common.oops.feature.tabs.impl.components.TabGatherGestureState
 import com.common.oops.feature.tabs.impl.components.TabPreviewCard
 import com.common.oops.feature.tabs.impl.components.TabsGatherClearAllHintOverlay
@@ -111,19 +118,24 @@ internal fun TabsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val undoLabel = stringResource(R.string.feature_tabs_impl_undo)
+    val tabClosedMessage = stringResource(R.string.feature_tabs_impl_tab_closed_message)
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val latestOnShowUndoSnackbar by rememberUpdatedState(onShowUndoSnackbar)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                TabsEvent.DismissSheet -> onDismiss()
+                TabsEvent.DismissSheet -> latestOnDismiss()
 
-                is TabsEvent.ShowUndoSnackbar -> {
+                TabsEvent.ShowUndoSnackbar -> {
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val undone = withContext(NonCancellable) {
-                            onShowUndoSnackbar(event.message, undoLabel)
+                            latestOnShowUndoSnackbar(tabClosedMessage, undoLabel)
                         }
                         if (undone) {
                             viewModel.onUndoClose()
+                        } else {
+                            viewModel.onUndoDismissed()
                         }
                     }
                 }
@@ -131,12 +143,12 @@ internal fun TabsRoute(
         }
     }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(onBack = latestOnDismiss)
 
     TabsSheetScreen(
         uiState = uiState,
         onOpenArchivedTabs = onOpenArchivedTabs,
-        onDismiss = onDismiss,
+        onDismiss = latestOnDismiss,
         onTabClick = viewModel::onTabClick,
         onCloseTab = viewModel::onCloseTab,
         onClearAllTabs = viewModel::onClearAllTabs,
@@ -145,6 +157,7 @@ internal fun TabsRoute(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TabsSheetScreen(
     uiState: TabsUiState,
@@ -160,43 +173,31 @@ internal fun TabsSheetScreen(
     val readyState = uiState as TabsUiState.Ready
     val backgroundInteraction = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
-    val (gatherCoordinator, gatherProgressState) = rememberTabGatherCoordinator(
+    val gatherCoordinator = rememberTabGatherCoordinator(
         initialGatherState = initialGatherState,
         scope = scope,
     )
     val gatherState = gatherCoordinator.gatherState
-    var frozenTabsDuringExit by remember { mutableStateOf<List<TabSummary>?>(null) }
-    var frozenSelectedTabIdDuringExit by remember { mutableStateOf<String?>(null) }
-    var suppressEmptyForClosingTransition by remember { mutableStateOf(false) }
+    val gatherProgressState = gatherCoordinator.gatherProgressState
     val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
     val isNavExiting = navVisibilityScope?.transition?.targetState == EnterExitState.PostExit
     val suppressSharedTransition = LocalSuppressBrowserSharedTransition.current
-    var lastObservedEmpty by remember { mutableStateOf(readyState.tabs.isEmpty()) }
-    var freezeEmptyDuringNavExit by remember { mutableStateOf(false) }
-    if ((isNavExiting || suppressSharedTransition) && lastObservedEmpty && frozenTabsDuringExit == null) {
-        freezeEmptyDuringNavExit = true
-    } else if (!isNavExiting && !suppressSharedTransition) {
-        lastObservedEmpty = readyState.tabs.isEmpty()
-        freezeEmptyDuringNavExit = false
-    }
+    val transitionState = rememberTabsSheetTransitionState(
+        tabs = readyState.tabs,
+        isNavExiting = isNavExiting,
+        suppressSharedTransition = suppressSharedTransition,
+    )
     val displayTabs = when {
-        freezeEmptyDuringNavExit -> emptyList()
-        frozenTabsDuringExit != null -> frozenTabsDuringExit!!
+        transitionState.freezeEmptyDuringNavExit -> emptyList()
+        transitionState.frozenTabsDuringExit != null -> transitionState.frozenTabsDuringExit!!
         else -> readyState.tabs
     }
-    val activeTransitionTabId = frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
+    val activeTransitionTabId = transitionState.frozenSelectedTabIdDuringExit ?: readyState.selectedTabId
+    val hideEmptyStageForClosing = transitionState.isEmptyStageSuppressedDuringClose
 
-    if (displayTabs.isNotEmpty() && suppressEmptyForClosingTransition) {
-        suppressEmptyForClosingTransition = false
-    }
-
-    DisposableEffect(Unit) {
+    DisposableEffect(gatherCoordinator) {
         onDispose {
             gatherCoordinator.reset()
-            frozenTabsDuringExit = null
-            frozenSelectedTabIdDuringExit = null
-            suppressEmptyForClosingTransition = false
-            freezeEmptyDuringNavExit = false
         }
     }
 
@@ -261,7 +262,7 @@ internal fun TabsSheetScreen(
         )
 
         if (displayTabs.isEmpty()) {
-            if (!suppressEmptyForClosingTransition) {
+            if (!hideEmptyStageForClosing && readyState.tabs.isEmpty()) {
                 OopsNoOpenTabsStage(
                     animateLogoEntry = false,
                     emblemContentDescription = stringResource(R.string.feature_tabs_impl_oops_emblem_description),
@@ -271,6 +272,16 @@ internal fun TabsSheetScreen(
                 )
             }
         } else {
+            val hoistedContext = LocalContext.current
+            val hoistedDensity = LocalDensity.current
+            val hoistedHaptic = LocalHapticFeedback.current
+            val hoistedViewConfiguration = LocalViewConfiguration.current
+            val hoistedThumbnailCache = LocalTabThumbnailCache.current
+            val hoistedAnimationsEnabled = rememberAreAnimationsEnabled()
+            val expressiveMotionScheme = OopsMotion.expressive
+            val reflowSpatialSpec = expressiveMotionScheme.defaultSpatialSpec<Float>()
+            val currentLoadingTabIdState = activeLoadingTabId.collectAsStateWithLifecycle()
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -282,7 +293,6 @@ internal fun TabsSheetScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val density = LocalDensity.current
                     val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     val browserViewportHeight = (maxHeight - statusBarTopPadding).coerceAtLeast(1.dp)
                     val metrics = remember(maxWidth, browserViewportHeight) {
@@ -294,10 +304,10 @@ internal fun TabsSheetScreen(
                             headerClearance = 56.dp,
                         )
                     }
-                    val availableHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-                    val slotStridePx = with(density) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
-                    val statusBarTopPx = with(density) { statusBarTopPadding.roundToPx() }
-                    val fallbackCardHeightPx = with(density) { (metrics.cardHeight + 34.dp).roundToPx() }
+                    val availableHeightPx = with(hoistedDensity) { maxHeight.toPx() }.coerceAtLeast(1f)
+                    val slotStridePx = with(hoistedDensity) { (metrics.cardWidth + metrics.pageSpacing).toPx() }
+                    val statusBarTopPx = with(hoistedDensity) { statusBarTopPadding.roundToPx() }
+                    val fallbackCardHeightPx = with(hoistedDensity) { (metrics.cardHeight + 34.dp).roundToPx() }
                     var anchorCardHeightPx by remember { mutableIntStateOf(0) }
                     val selectedIndex = remember(displayTabs, activeTransitionTabId) {
                         displayTabs.indexOfFirst { it.id == activeTransitionTabId }
@@ -332,14 +342,15 @@ internal fun TabsSheetScreen(
                     val closingReflowOffsetX = remember { Animatable(0f) }
                     var reflowStartPage by remember { mutableIntStateOf(0) }
                     var reflowFromLeft by remember { mutableStateOf(true) }
-                    var suppressSelectionSnap by remember { mutableStateOf(false) }
+                    var handledSuppressionToken by remember { mutableIntStateOf(0) }
 
                     LaunchedEffect(readyState.selectedTabId) {
-                        if (suppressSelectionSnap) {
-                            suppressSelectionSnap = false
+                        val currentToken = transitionState.selectionSnapSuppressionToken
+                        if (currentToken != handledSuppressionToken) {
+                            handledSuppressionToken = currentToken
                             return@LaunchedEffect
                         }
-                        if (pagerState.isScrollInProgress || frozenTabsDuringExit != null) {
+                        if (pagerState.isScrollInProgress || transitionState.frozenTabsDuringExit != null) {
                             return@LaunchedEffect
                         }
                         val target = displayTabs.indexOfFirst { it.id == readyState.selectedTabId }
@@ -350,21 +361,14 @@ internal fun TabsSheetScreen(
                         }
                     }
 
-                    val isGathered = gatherState !is TabGatherGestureState.Resting
-                    val isVisuallyGathered by remember(isGathered) {
-                        derivedStateOf { isGathered || gatherProgressState.value > 0.002f }
-                    }
-
-                    val activeAnchorId = (gatherState as? TabGatherGestureState.Gathered)?.anchorTabId
+                    val isVisuallyGathered = gatherCoordinator.isVisuallyGathered
+                    val explicitGatherAnchorId = (gatherState as? TabGatherGestureState.Gathered)?.anchorTabId
                         ?: gatherCoordinator.lastGatherAnchorId?.takeIf { isVisuallyGathered }
-                        ?: displayTabs.getOrNull(pagerState.currentPage)?.id
-                    val anchorPage = remember(displayTabs, activeAnchorId, pagerState.currentPage) {
-                        displayTabs.indexOfFirst { it.id == activeAnchorId }
-                            .takeIf { it >= 0 }
-                            ?: pagerState.currentPage
+                    val explicitAnchorPage = remember(displayTabs, explicitGatherAnchorId) {
+                        explicitGatherAnchorId?.let { id ->
+                            displayTabs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+                        }
                     }
-
-                    val currentLoadingTabId by activeLoadingTabId.collectAsStateWithLifecycle()
 
                     HorizontalPager(
                         state = pagerState,
@@ -372,18 +376,27 @@ internal fun TabsSheetScreen(
                         beyondViewportPageCount = 1,
                         contentPadding = PaddingValues(horizontal = metrics.horizontalContentPadding),
                         pageSpacing = metrics.pageSpacing,
+                        flingBehavior = OopsMotion.pagerFlingBehavior(
+                            pagerState = pagerState,
+                            snapPositionalThreshold = TabCardGestureThresholds.DEFAULT_PAGER_SNAP_POSITIONAL_THRESHOLD,
+                        ),
                         modifier = Modifier.fillMaxSize(),
                         key = { displayTabs[it].id },
                     ) { page ->
                         val tab = displayTabs[page]
-                        val isAnchorCard = isVisuallyGathered && tab.id == activeAnchorId
-                        val relativePage = page - anchorPage
-                        val distance = abs(relativePage).coerceAtLeast(1)
+                        val isAnchorCard = isVisuallyGathered &&
+                            (explicitGatherAnchorId == null || tab.id == explicitGatherAnchorId)
+                        val distance = if (explicitAnchorPage != null) {
+                            abs(page - explicitAnchorPage).coerceAtLeast(1)
+                        } else {
+                            1
+                        }
 
                         val directionalEnterExitModifier = directionalTabCardEnterExitModifier(
-                            navVisibilityScope = navVisibilityScope,
+                            navVisibilityScope = navVisibilityScope.takeUnless { suppressSharedTransition },
                             isSelectedTransitionCard = tab.id == activeTransitionTabId,
                             fromLeft = page < selectedIndex,
+                            motionScheme = expressiveMotionScheme,
                         )
 
                         val cardZIndex = when {
@@ -391,27 +404,32 @@ internal fun TabsSheetScreen(
                             isVisuallyGathered -> (5f - distance).coerceAtLeast(0f)
                             else -> 0f
                         }
-                        val headerAlphaProvider = remember(gatherCoordinator, gatherProgressState) {
+                        val headerAlphaProvider = remember(gatherCoordinator) {
                             {
-                                val isGatheredNow = gatherCoordinator.gatherState !is TabGatherGestureState.Resting ||
-                                    gatherProgressState.value > 0.002f
-                                if (isGatheredNow) 1f - gatherProgressState.value else 1f
+                                if (gatherCoordinator.isVisuallyGathered) {
+                                    1f - gatherProgressState.value
+                                } else {
+                                    1f
+                                }
                             }
                         }
                         val isPagerScrollingProvider = remember(pagerState) {
                             { pagerState.isScrollInProgress }
                         }
-                        val onCardClick = remember(tab.id, chromeHaptics, gatherCoordinator) {
+                        val isLoadingProvider = remember(tab.id, currentLoadingTabIdState) {
+                            { currentLoadingTabIdState.value == tab.id }
+                        }
+                        val onCardClick = remember(tab.id, chromeHaptics, gatherCoordinator, transitionState) {
                             {
                                 if (gatherCoordinator.gatherState is TabGatherGestureState.Resting) {
                                     chromeHaptics.performTabExpandClick()
-                                    frozenTabsDuringExit = latestDisplayTabs
-                                    frozenSelectedTabIdDuringExit = tab.id
+                                    transitionState.frozenTabsDuringExit = latestDisplayTabs
+                                    transitionState.frozenSelectedTabIdDuringExit = tab.id
                                     onTabClick(tab.id)
                                 }
                             }
                         }
-                        val onCardClose = remember(tab.id, page, displayTabs.size, slotStridePx) {
+                        val onCardClose = remember(tab.id, page, displayTabs.size, slotStridePx, transitionState) {
                             {
                                 val totalBefore = displayTabs.size
                                 if (totalBefore > 1) {
@@ -419,21 +437,18 @@ internal fun TabsSheetScreen(
                                     val startOffsetX = if (closedWasLast) -slotStridePx else slotStridePx
                                     reflowFromLeft = closedWasLast
                                     reflowStartPage = page
-                                    suppressSelectionSnap = true
+                                    transitionState.requestSuppressNextSelectionSnap()
                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                         closingReflowOffsetX.snapTo(startOffsetX)
                                         onCloseTab(tab.id)
                                         closingReflowOffsetX.animateTo(
                                             targetValue = 0f,
-                                            animationSpec = tween(
-                                                durationMillis = 135,
-                                                easing = BrowserStandardEasing,
-                                            ),
+                                            animationSpec = reflowSpatialSpec,
                                         )
                                     }
                                     Unit
                                 } else {
-                                    suppressEmptyForClosingTransition = true
+                                    transitionState.isEmptyStageSuppressedDuringClose = true
                                     onCloseTab(tab.id)
                                 }
                             }
@@ -444,14 +459,14 @@ internal fun TabsSheetScreen(
                         val onCardGatherDrag = remember(tab.id, gatherCoordinator) {
                             { dragY: Float -> gatherCoordinator.dragGather(tab.id, dragY) }
                         }
-                        val onCardGatherRelease = remember(tab.id, availableHeightPx, gatherCoordinator) {
+                        val onCardGatherRelease = remember(tab.id, availableHeightPx, gatherCoordinator, transitionState) {
                             { shouldClearAll: Boolean ->
                                 gatherCoordinator.releaseGather(
                                     tabId = tab.id,
                                     shouldClearAll = shouldClearAll,
                                     availableHeightPx = availableHeightPx,
                                     onClearAllTabs = {
-                                        suppressEmptyForClosingTransition = true
+                                        transitionState.isEmptyStageSuppressedDuringClose = true
                                         onClearAllTabs()
                                     },
                                 )
@@ -471,6 +486,9 @@ internal fun TabsSheetScreen(
                                     } else {
                                         gatherCoordinator.gatherReleaseAnimY.value
                                     }
+                                    val resolvedAnchorPage = explicitAnchorPage ?: pagerState.currentPage
+                                    val relativePage = page - resolvedAnchorPage
+                                    val resolvedDistance = abs(relativePage).coerceAtLeast(1)
                                     val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                                         .absoluteValue
                                         .coerceIn(0f, 1f)
@@ -481,7 +499,7 @@ internal fun TabsSheetScreen(
                                     } else {
                                         0f
                                     }
-                                    if (isAnchorCard) {
+                                    if (isVisuallyGathered && page == resolvedAnchorPage) {
                                         val s = lerp(restingScale, TAB_GATHER_ANCHOR_SCALE, gp)
                                         scaleX = s
                                         scaleY = s
@@ -491,17 +509,17 @@ internal fun TabsSheetScreen(
                                     } else {
                                         val s = lerp(
                                             restingScale,
-                                            (0.93f - 0.03f * distance).coerceAtLeast(0.74f),
+                                            (0.93f - 0.03f * resolvedDistance).coerceAtLeast(0.74f),
                                             gp,
                                         )
                                         scaleX = s
                                         scaleY = s
                                         translationX = reflowShift -
                                             relativePage * slotStridePx * gp
-                                        translationY = dragY * (1f - 0.04f * distance).coerceAtLeast(0.85f)
+                                        translationY = dragY * (1f - 0.04f * resolvedDistance).coerceAtLeast(0.85f)
                                         alpha = lerp(
                                             restingAlpha,
-                                            (0.85f - 0.18f * distance).coerceAtLeast(0f),
+                                            (0.85f - 0.18f * resolvedDistance).coerceAtLeast(0f),
                                             gp,
                                         )
                                     }
@@ -512,17 +530,29 @@ internal fun TabsSheetScreen(
                                 tab = tab,
                                 isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
-                                isLoading = tab.id == currentLoadingTabId,
+                                isLoadingProvider = isLoadingProvider,
                                 headerAlpha = headerAlphaProvider,
                                 isPagerScrolling = isPagerScrollingProvider,
                                 onClick = onCardClick,
                                 onClose = onCardClose,
+                                onInterruptGatherAnimation = {
+                                    gatherCoordinator.interruptGatherRelease()
+                                },
                                 onGatherStart = onCardGatherStart,
                                 onGatherDrag = onCardGatherDrag,
                                 onGatherRelease = onCardGatherRelease,
                                 fluidController = fluidController,
                                 tabsFluidCoupling = tabsFluidCoupling,
-                                modifier = if (tab.id == activeAnchorId) {
+                                context = hoistedContext,
+                                density = hoistedDensity,
+                                haptic = hoistedHaptic,
+                                viewConfiguration = hoistedViewConfiguration,
+                                thumbnailCache = hoistedThumbnailCache,
+                                suppressSharedTransition = suppressSharedTransition,
+                                navVisibilityScope = navVisibilityScope,
+                                animationsEnabled = hoistedAnimationsEnabled,
+                                motionScheme = expressiveMotionScheme,
+                                modifier = if (explicitGatherAnchorId == null || tab.id == explicitGatherAnchorId) {
                                     Modifier.onSizeChanged { anchorCardHeightPx = it.height }
                                 } else {
                                     Modifier
@@ -544,33 +574,14 @@ internal fun TabsSheetScreen(
             }
         }
 
-        if (gatherState is TabGatherGestureState.Resting && !suppressEmptyForClosingTransition) {
-            Surface(
+        if (gatherState is TabGatherGestureState.Resting && !hideEmptyStageForClosing) {
+            ArchivedTabsPill(
                 onClick = onOpenArchivedTabs,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(top = 8.dp, end = 16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(OopsIcons.ArchiveFilled),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.feature_tabs_impl_archived_tabs),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
+            )
         }
     }
 }

@@ -18,6 +18,7 @@ package com.common.oops.core.domain
 import com.common.oops.core.data.repository.HistoryRepository
 import com.common.oops.core.domain.port.BrowsingDataCleanupPort
 import com.common.oops.core.model.data.BrowsingDataCategory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -38,7 +39,14 @@ class ClearBrowsingDataUseCase @Inject constructor(
             cleanupPort.closeAllOpenTabs()
         }
         val historyResult = if (BrowsingDataCategory.HISTORY in categories) {
-            runCatching { historyRepository.clearAll() }
+            try {
+                historyRepository.clearAll()
+                Result.success(Unit)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
         } else {
             Result.success(Unit)
         }

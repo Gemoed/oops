@@ -15,13 +15,11 @@
  */
 package com.common.oops.core.ui.search
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,17 +28,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -71,47 +66,20 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.ActiveBangSelection
 import com.common.oops.core.model.data.BangCategory
-import com.common.oops.core.ui.BrowserExitEasing
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.R
-import kotlin.math.roundToInt
-
-/**
- * Navigation, copy, and reload actions displayed by [OopsSearchInputPill] when resting inside
- * page options before the user taps the address text to edit.
- */
-data class OopsPageOptionsPillActions(
-    val canGoBack: Boolean,
-    val canGoForward: Boolean,
-    val canCopyAndReload: Boolean,
-    val isLoading: Boolean,
-    val onGoBack: () -> Unit,
-    val onGoForward: () -> Unit,
-    val onCopyLink: () -> Unit,
-    val onReloadOrStop: () -> Unit,
-    val onEnterEditMode: () -> Unit,
-)
-
-private val PageActionsOuterPadding = 12.dp
-private val PageActionsInnerPadding = 4.dp
-private val PageActionsButtonSpacing = 8.dp
 
 private enum class CorePillTrailingMode {
     PAGE_ACTIONS,
@@ -124,6 +92,7 @@ private enum class CorePillTrailingMode {
  * Shared pill-shaped search and address input bar backed by Material 3 Expressive's state-based
  * filled [TextField] with [CircleShape] and [TextFieldDefaults.tonalColors].
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OopsSearchInputPill(
     state: TextFieldState,
@@ -158,28 +127,49 @@ fun OopsSearchInputPill(
 
     val showPageActions = pageActions != null && !isEditing
     val voiceActive = !showPageActions && isVoiceInPill
-    val idleContentAlpha by animateFloatAsState(
+    val motionScheme = OopsMotion.expressive
+    val fastEffectsSpec = motionScheme.fastEffectsSpec<Float>()
+    val fastSpatialFloatSpec = motionScheme.fastSpatialSpec<Float>()
+    val fastSpatialIntSizeSpec = motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
+    val idleContentAlphaState = animateFloatAsState(
         targetValue = if (voiceActive) 0f else 1f,
-        animationSpec = tween(
-            durationMillis = if (voiceActive) 130 else 170,
-            easing = if (voiceActive) BrowserExitEasing else BrowserStandardEasing,
-        ),
+        animationSpec = fastEffectsSpec,
         label = "SearchInputPillIdleContentAlpha",
     )
 
-    val colors = TextFieldDefaults.tonalColors().copy(
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        focusedTextColor = pillContentColor.copy(alpha = idleContentAlpha),
-        unfocusedTextColor = pillContentColor.copy(alpha = idleContentAlpha),
-        focusedPlaceholderColor = pillContentColor.copy(alpha = idleContentAlpha),
-        unfocusedPlaceholderColor = pillContentColor.copy(alpha = idleContentAlpha),
-        cursorColor = if (voiceActive || readOnlyOverride) Color.Transparent else MaterialTheme.colorScheme.primary,
-        focusedLeadingIconColor = pillContentColor,
-        unfocusedLeadingIconColor = pillContentColor,
-        focusedTrailingIconColor = pillContentColor,
-        unfocusedTrailingIconColor = pillContentColor,
-    )
+    val cursorColor = if (voiceActive || readOnlyOverride) Color.Transparent else MaterialTheme.colorScheme.primary
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val hasTypedText = state.text.isNotEmpty()
+    val colors = if (hasTypedText && (voiceActive || idleContentAlphaState.value < 0.999f)) {
+        val alpha = idleContentAlphaState.value
+        TextFieldDefaults.tonalColors().copy(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedTextColor = pillContentColor.copy(alpha = alpha),
+            unfocusedTextColor = pillContentColor.copy(alpha = alpha),
+            focusedPlaceholderColor = pillContentColor,
+            unfocusedPlaceholderColor = pillContentColor,
+            cursorColor = cursorColor,
+            focusedLeadingIconColor = pillContentColor,
+            unfocusedLeadingIconColor = pillContentColor,
+            focusedTrailingIconColor = pillContentColor,
+            unfocusedTrailingIconColor = pillContentColor,
+        )
+    } else {
+        TextFieldDefaults.tonalColors().copy(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedTextColor = pillContentColor,
+            unfocusedTextColor = pillContentColor,
+            focusedPlaceholderColor = pillContentColor,
+            unfocusedPlaceholderColor = pillContentColor,
+            cursorColor = cursorColor,
+            focusedLeadingIconColor = pillContentColor,
+            unfocusedLeadingIconColor = pillContentColor,
+            focusedTrailingIconColor = pillContentColor,
+            unfocusedTrailingIconColor = pillContentColor,
+        )
+    }
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -299,7 +289,8 @@ fun OopsSearchInputPill(
                     textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if (showPageActions) Modifier.fillMaxWidth() else Modifier,
+                    modifier = (if (showPageActions) Modifier.fillMaxWidth() else Modifier)
+                        .graphicsLayer { alpha = idleContentAlphaState.value },
                 )
             },
             leadingIcon = leadingSlot,
@@ -314,16 +305,16 @@ fun OopsSearchInputPill(
                             ),
                         ) {
                             CorePillActionIconButton(
-                                icon = OopsIcons.ChainLink,
+                                icon = OopsIcons.Link2,
                                 contentDescription = stringResource(R.string.core_ui_copy_link),
                                 enabled = pageActions!!.canCopyAndReload,
                                 onClick = pageActions.onCopyLink,
                             )
                             CorePillActionIconButton(
                                 icon = if (pageActions.isLoading) {
-                                    OopsIcons.Cross
+                                    OopsIcons.Close
                                 } else {
-                                    OopsIcons.ArrowRotateClockwise
+                                    OopsIcons.Refresh
                                 },
                                 contentDescription = stringResource(
                                     if (pageActions.isLoading) {
@@ -343,8 +334,19 @@ fun OopsSearchInputPill(
                                 if (initialState == CorePillTrailingMode.PAGE_ACTIONS) {
                                     EnterTransition.None.togetherWith(ExitTransition.None)
                                 } else {
-                                    (fadeIn() + scaleIn(initialScale = 0.8f))
-                                        .togetherWith(fadeOut() + scaleOut(targetScale = 0.8f))
+                                    (
+                                        fadeIn(animationSpec = fastEffectsSpec) +
+                                            scaleIn(
+                                                initialScale = 0.8f,
+                                                animationSpec = fastSpatialFloatSpec,
+                                            )
+                                        ).togetherWith(
+                                        fadeOut(animationSpec = fastEffectsSpec) +
+                                            scaleOut(
+                                                targetScale = 0.8f,
+                                                animationSpec = fastSpatialFloatSpec,
+                                            ),
+                                    )
                                 }
                             },
                             contentAlignment = Alignment.Center,
@@ -361,7 +363,7 @@ fun OopsSearchInputPill(
                                             .padding(end = 4.dp),
                                     ) {
                                         Icon(
-                                            painter = painterResource(OopsIcons.CircleX),
+                                            painter = painterResource(OopsIcons.CancelFilled),
                                             contentDescription = stringResource(R.string.core_ui_clear_input),
                                         )
                                     }
@@ -379,15 +381,15 @@ fun OopsSearchInputPill(
 
                                         AnimatedVisibility(
                                             visible = canTogglePrivate && !voiceActive,
-                                            enter = fadeIn(tween(durationMillis = 150, easing = BrowserStandardEasing)) +
-                                                expandHorizontally(tween(durationMillis = 180, easing = BrowserStandardEasing)),
-                                            exit = fadeOut(tween(durationMillis = 110, easing = BrowserExitEasing)) +
-                                                shrinkHorizontally(tween(durationMillis = 150, easing = BrowserExitEasing)),
+                                            enter = fadeIn(fastEffectsSpec) +
+                                                expandHorizontally(fastSpatialIntSizeSpec),
+                                            exit = fadeOut(fastEffectsSpec) +
+                                                shrinkHorizontally(fastSpatialIntSizeSpec),
                                         ) {
                                             val toggleIcon = if (isPrivate) {
-                                                OopsIcons.AnonymousFilled
+                                                OopsIcons.DominoMaskFilled
                                             } else {
-                                                OopsIcons.Anonymous
+                                                OopsIcons.DominoMask
                                             }
                                             val toggleDescription = stringResource(
                                                 if (isPrivate) {
@@ -438,101 +440,6 @@ fun OopsSearchInputPill(
 
         voiceOverlay?.invoke()
     }
-}
-
-@Composable
-fun ActiveBangFaviconIndicator(
-    activeBang: ActiveBangSelection,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isAi = activeBang.category == BangCategory.AI
-    val faviconUrl = remember(activeBang.templateUrl) {
-        OopsUrlUtils.deriveFaviconUrlFromTemplate(activeBang.templateUrl)
-    }
-    val clearLabel = stringResource(
-        R.string.core_ui_bang_clear_cd,
-        activeBang.siteName,
-    )
-    Box(
-        modifier = modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription = clearLabel }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        FaviconLeadingIcon(
-            faviconUrl = faviconUrl,
-            fallbackIcon = OopsIcons.SearchIntelligence,
-            fallbackTint = if (isAi) {
-                MaterialTheme.colorScheme.tertiary
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-            iconSize = 20.dp,
-        )
-    }
-}
-
-@Composable
-private fun CorePillPageActionRow(
-    alphaProvider: () -> Float,
-    contentPadding: PaddingValues,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .morphReveal(alphaProvider)
-            .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(PageActionsButtonSpacing),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CorePillActionIconButton(
-    @DrawableRes icon: Int,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(
-            IconButtonDefaults.extraSmallContainerSize(
-                IconButtonDefaults.IconButtonWidthOption.Uniform,
-            ),
-        ),
-        shapes = IconButtonDefaults.shapes(
-            shape = IconButtonDefaults.smallRoundShape,
-            pressedShape = IconButtonDefaults.smallPressedShape,
-        ),
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
-        )
-    }
-}
-
-private fun Modifier.morphReveal(alphaProvider: () -> Float): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val reveal = alphaProvider().coerceIn(0f, 1f)
-    val width = (placeable.width * reveal).roundToInt()
-    layout(width, placeable.height) {
-        placeable.placeRelative(0, 0)
-    }
-}.graphicsLayer {
-    val reveal = alphaProvider().coerceIn(0f, 1f)
-    alpha = reveal
-    val scale = 0.8f + 0.2f * reveal
-    scaleX = scale
-    scaleY = scale
 }
 
 @ThemePreviews

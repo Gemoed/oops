@@ -15,69 +15,81 @@
  */
 package com.common.oops.feature.archive.impl
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.designsystem.icon.OopsIcons
-import com.common.oops.core.designsystem.theme.OopsBackground
-import com.common.oops.core.designsystem.theme.OopsTheme
-import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.archive.impl.components.ArchiveClearConfirmDialog
+import com.common.oops.feature.archive.impl.components.ArchiveInlineSearchBar
 import com.common.oops.feature.archive.impl.components.ArchiveListItem
+import com.common.oops.feature.archive.impl.components.ArchiveOverflowMenu
+import com.common.oops.feature.archive.impl.components.ArchiveSelectionFloatingToolbar
+import com.common.oops.feature.archive.impl.components.ArchiveSelectionTopBar
+import com.common.oops.feature.archive.impl.components.ArchiveTooltipIconButton
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -96,6 +108,7 @@ internal fun ArchiveRoute(
     val clearedMessage = stringResource(R.string.feature_archive_impl_cleared)
     val deletedFallbackMessage = stringResource(R.string.feature_archive_impl_item_deleted_fallback)
     val deletedFormat = stringResource(R.string.feature_archive_impl_item_deleted)
+    val deletedMultiFormat = stringResource(R.string.feature_archive_impl_items_deleted)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -103,10 +116,10 @@ internal fun ArchiveRoute(
                 ArchiveEvent.OpenRestoredTab -> onTabRestored()
 
                 is ArchiveEvent.ShowDeletedUndo -> {
-                    val message = if (event.itemLabel.isNotBlank()) {
-                        String.format(deletedFormat, event.itemLabel)
-                    } else {
-                        deletedFallbackMessage
+                    val message = when {
+                        event.count > 1 -> String.format(deletedMultiFormat, event.count)
+                        event.itemLabel.isNotBlank() -> String.format(deletedFormat, event.itemLabel)
+                        else -> deletedFallbackMessage
                     }
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val undone = withContext(NonCancellable) {
@@ -131,9 +144,14 @@ internal fun ArchiveRoute(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
-        onClearSearch = viewModel::onClearSearch,
+        onSearchActiveChange = viewModel::onSearchActiveChange,
+        onStartSelection = viewModel::onStartSelection,
+        onToggleSelection = viewModel::onToggleSelection,
+        onSelectAll = viewModel::onSelectAll,
+        onClearSelection = viewModel::onClearSelection,
         onRestoreArchivedTab = viewModel::onRestoreArchivedTab,
         onDeleteArchivedTab = viewModel::onDeleteArchivedTab,
+        onDeleteSelectedTabs = viewModel::onDeleteSelectedTabs,
         onClearArchive = viewModel::onClearArchive,
         modifier = modifier,
     )
@@ -145,76 +163,156 @@ internal fun ArchiveScreen(
     uiState: ArchiveUiState,
     onNavigateBack: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
-    onClearSearch: () -> Unit,
+    onSearchActiveChange: (Boolean) -> Unit,
+    onStartSelection: (String) -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
     onRestoreArchivedTab: (String) -> Unit,
     onDeleteArchivedTab: (TabSummary) -> Unit,
+    onDeleteSelectedTabs: (Set<String>) -> Unit,
     onClearArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val expandedFab by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-    val hasAnyArchivedTabs = (uiState as? ArchiveUiState.Ready)?.hasAnyArchivedTabs == true
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    val readyState = uiState as? ArchiveUiState.Ready
+    val hasAnyArchivedTabs = readyState?.hasAnyArchivedTabs ?: false
+    val searchQuery = readyState?.query.orEmpty()
+    val isSearchActive = readyState?.isSearchActive ?: false
+    val selectedIds = readyState?.selectedIds.orEmpty()
+    val isSelectionMode = selectedIds.isNotEmpty()
+    val textFieldState = rememberTextFieldState(initialText = searchQuery)
+
+    BackHandler(enabled = isSelectionMode) {
+        onClearSelection()
+    }
+
+    BackHandler(enabled = !isSelectionMode && isSearchActive) {
+        onSearchActiveChange(false)
+    }
+
+    val currentSearchQuery by rememberUpdatedState(searchQuery)
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { query ->
+                if (query != currentSearchQuery) {
+                    onSearchQueryChanged(query)
+                }
+            }
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (textFieldState.text.toString() != searchQuery) {
+            textFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
+        }
+    }
+
+    LaunchedEffect(hasAnyArchivedTabs, isSelectionMode) {
+        if (!hasAnyArchivedTabs || isSelectionMode) {
+            showOverflowMenu = false
+            if (isSearchActive) {
+                onSearchActiveChange(false)
+            }
+        }
+    }
+
     Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = if (isSelectionMode || isSearchActive) {
+            modifier.fillMaxSize()
+        } else {
+            modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+        },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.navigationBars),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.feature_archive_impl_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                subtitle = {
-                    Text(
-                        text = stringResource(R.string.feature_archive_impl_subtitle),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    Box(modifier = Modifier.padding(start = 8.dp, end = 4.dp)) {
-                        FilledTonalIconButton(onClick = onNavigateBack) {
-                            Icon(
-                                painter = painterResource(OopsIcons.ChevronLeft),
-                                contentDescription = stringResource(R.string.feature_archive_impl_back),
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        floatingActionButton = {
-            if (hasAnyArchivedTabs) {
-                ExtendedFloatingActionButton(
-                    onClick = { showClearConfirmDialog = true },
-                    modifier = Modifier.navigationBarsPadding(),
-                    expanded = expandedFab,
-                    icon = {
-                        Icon(
-                            painter = painterResource(OopsIcons.TrashPermanently),
-                            contentDescription = stringResource(R.string.feature_archive_impl_clear_all),
+            val topBarMode = when {
+                isSelectionMode -> ArchiveTopBarMode.SELECTION
+                isSearchActive -> ArchiveTopBarMode.SEARCH
+                else -> ArchiveTopBarMode.NORMAL
+            }
+            val spatialSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+            val effectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = topBarMode,
+                transitionSpec = {
+                    (fadeIn(animationSpec = effectsSpec) + slideInVertically(animationSpec = spatialSpec) { -it / 4 })
+                        .togetherWith(
+                            fadeOut(animationSpec = effectsSpec) +
+                                slideOutVertically(animationSpec = spatialSpec) { -it / 4 },
                         )
-                    },
-                    text = {
-                        Text(text = stringResource(R.string.feature_archive_impl_clear_all))
-                    },
-                )
+                        .using(SizeTransform(clip = false))
+                },
+                label = "archive_top_bar",
+            ) { mode ->
+                when (mode) {
+                    ArchiveTopBarMode.SELECTION -> {
+                        ArchiveSelectionTopBar(
+                            selectedCount = selectedIds.size,
+                            onCancelSelection = onClearSelection,
+                            onSelectAll = onSelectAll,
+                        )
+                    }
+
+                    ArchiveTopBarMode.SEARCH -> {
+                        ArchiveInlineSearchBar(
+                            textFieldState = textFieldState,
+                            onCloseSearch = { onSearchActiveChange(false) },
+                        )
+                    }
+
+                    ArchiveTopBarMode.NORMAL -> {
+                        MediumFlexibleTopAppBar(
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.feature_archive_impl_title),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            navigationIcon = {
+                                ArchiveTooltipIconButton(
+                                    iconRes = OopsIcons.ArrowBack,
+                                    contentDescription = stringResource(R.string.feature_archive_impl_back),
+                                    onClick = onNavigateBack,
+                                )
+                            },
+                            actions = {
+                                if (hasAnyArchivedTabs) {
+                                    ArchiveTooltipIconButton(
+                                        iconRes = OopsIcons.Search,
+                                        contentDescription = stringResource(R.string.feature_archive_impl_search),
+                                        onClick = { onSearchActiveChange(true) },
+                                    )
+                                    Box {
+                                        ArchiveTooltipIconButton(
+                                            iconRes = OopsIcons.MoreVert,
+                                            contentDescription = stringResource(
+                                                R.string.feature_archive_impl_more_options,
+                                            ),
+                                            onClick = { showOverflowMenu = true },
+                                        )
+                                        ArchiveOverflowMenu(
+                                            expanded = showOverflowMenu,
+                                            onDismiss = { showOverflowMenu = false },
+                                            onClearArchive = {
+                                                showOverflowMenu = false
+                                                showClearConfirmDialog = true
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                            scrollBehavior = scrollBehavior,
+                        )
+                    }
+                }
             }
         },
     ) { padding ->
@@ -226,84 +324,52 @@ internal fun ArchiveScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    ContainedLoadingIndicator()
                 }
             }
 
             is ArchiveUiState.Ready -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                ) {
-                    if (uiState.hasAnyArchivedTabs || uiState.query.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = uiState.query,
-                            onValueChange = onSearchQueryChanged,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            singleLine = true,
-                            shape = RoundedCornerShape(24.dp),
-                            placeholder = {
-                                Text(text = stringResource(R.string.feature_archive_impl_search_placeholder))
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(OopsIcons.MagnifyingGlass),
-                                    contentDescription = null,
-                                )
-                            },
-                            trailingIcon = if (uiState.query.isNotEmpty()) {
-                                {
-                                    IconButton(onClick = onClearSearch) {
-                                        Icon(
-                                            painter = painterResource(OopsIcons.Cross),
-                                            contentDescription = stringResource(R.string.feature_archive_impl_clear_search),
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    }
+                if (!uiState.hasAnyArchivedTabs) {
+                    OopsEmptyStatePlaceholder(
+                        iconRes = OopsIcons.ArchiveFilled,
+                        title = stringResource(R.string.feature_archive_impl_empty_title),
+                        subtitle = stringResource(R.string.feature_archive_impl_empty_subtitle),
+                        badgeShape = OopsEmptyStateShape.Clover,
+                        modifier = Modifier.padding(padding),
+                    )
+                } else if (uiState.sections.isEmpty()) {
+                    OopsEmptyStatePlaceholder(
+                        iconRes = OopsIcons.SearchOff,
+                        title = stringResource(R.string.feature_archive_impl_empty_search_title),
+                        subtitle = stringResource(R.string.feature_archive_impl_empty_search_subtitle),
+                        badgeShape = OopsEmptyStateShape.Scalloped,
+                        modifier = Modifier.padding(padding),
+                    )
+                } else {
+                    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                    val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
 
-                    if (uiState.sections.isEmpty()) {
-                        val isSearchEmpty = uiState.query.isNotBlank()
-                        OopsEmptyStatePlaceholder(
-                            iconRes = if (isSearchEmpty) {
-                                OopsIcons.PageCrossFilled
-                            } else {
-                                OopsIcons.ArchiveFilled
-                            },
-                            title = stringResource(
-                                if (isSearchEmpty) {
-                                    R.string.feature_archive_impl_empty_search_title
-                                } else {
-                                    R.string.feature_archive_impl_empty_title
-                                },
-                            ),
-                            subtitle = stringResource(
-                                if (isSearchEmpty) {
-                                    R.string.feature_archive_impl_empty_search_subtitle
-                                } else {
-                                    R.string.feature_archive_impl_empty_subtitle
-                                },
-                            ),
-                            badgeShape = if (isSearchEmpty) {
-                                OopsEmptyStateShape.Scalloped
-                            } else {
-                                OopsEmptyStateShape.Clover
-                            },
-                        )
-                    } else {
-                        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                        val itemColors = ListItemDefaults.segmentedColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                        val itemEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        val itemSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                    ) {
+                        AnimatedVisibility(
+                            visible = isSelectionMode,
+                            enter = fadeIn(effectsFloatSpec) + slideInVertically(spatialOffsetSpec) { it / 2 },
+                            exit = fadeOut(effectsFloatSpec) + slideOutVertically(spatialOffsetSpec) { it / 2 },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .offset(y = -FloatingToolbarDefaults.ScreenOffset)
+                                .zIndex(1f),
+                        ) {
+                            ArchiveSelectionFloatingToolbar(
+                                onDeleteSelected = { onDeleteSelectedTabs(selectedIds) },
+                            )
+                        }
+
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
@@ -311,7 +377,7 @@ internal fun ArchiveScreen(
                                 start = 16.dp,
                                 top = 8.dp,
                                 end = 16.dp,
-                                bottom = navBarBottom + 88.dp,
+                                bottom = (if (isSelectionMode) 96.dp else 24.dp) + navBarBottom,
                             ),
                             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                         ) {
@@ -326,9 +392,9 @@ internal fun ArchiveScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
                                             .animateItem(
-                                                fadeInSpec = itemEffectsSpec,
-                                                placementSpec = itemSpatialSpec,
-                                                fadeOutSpec = itemEffectsSpec,
+                                                fadeInSpec = effectsFloatSpec,
+                                                placementSpec = spatialOffsetSpec,
+                                                fadeOutSpec = effectsFloatSpec,
                                             )
                                             .padding(
                                                 start = 4.dp,
@@ -342,19 +408,91 @@ internal fun ArchiveScreen(
                                     key = { _, tab -> tab.id },
                                     contentType = { _, _ -> "archived_tab" },
                                 ) { index, tab ->
-                                    ArchiveListItem(
-                                        tab = tab,
+                                    val dismissState = rememberSwipeToDismissBoxState()
+                                    val itemShape = ListItemDefaults.segmentedShapes(
                                         index = index,
                                         count = section.tabs.size,
-                                        colors = itemColors,
-                                        onClick = { onRestoreArchivedTab(tab.id) },
-                                        onDelete = { onDeleteArchivedTab(tab) },
+                                    ).shape
+                                    val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                                    val dismissColor = MaterialTheme.colorScheme.errorContainer
+
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        gesturesEnabled = !isSelectionMode,
+                                        onDismiss = {
+                                            onDeleteArchivedTab(tab)
+                                        },
+                                        backgroundContent = {
+                                            val alignment = when (dismissState.dismissDirection) {
+                                                SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                                SwipeToDismissBoxValue.Settled -> null
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(itemShape)
+                                                    .drawBehind {
+                                                        if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                                                            drawRect(
+                                                                lerp(
+                                                                    restColor,
+                                                                    dismissColor,
+                                                                    dismissState.progress,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 20.dp),
+                                            ) {
+                                                if (alignment != null) {
+                                                    Icon(
+                                                        painter = painterResource(OopsIcons.Delete),
+                                                        contentDescription = stringResource(
+                                                            R.string.feature_archive_impl_delete,
+                                                        ),
+                                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .wrapContentSize(alignment)
+                                                            .graphicsLayer {
+                                                                val p = dismissState.progress.coerceIn(0f, 1f)
+                                                                val scale = 0.8f + 0.2f * p
+                                                                scaleX = scale
+                                                                scaleY = scale
+                                                                alpha = (0.4f + 0.6f * p).coerceIn(0f, 1f)
+                                                            },
+                                                    )
+                                                }
+                                            }
+                                        },
                                         modifier = Modifier.animateItem(
-                                            fadeInSpec = itemEffectsSpec,
-                                            placementSpec = itemSpatialSpec,
-                                            fadeOutSpec = itemEffectsSpec,
+                                            fadeInSpec = effectsFloatSpec,
+                                            placementSpec = spatialOffsetSpec,
+                                            fadeOutSpec = effectsFloatSpec,
                                         ),
-                                    )
+                                    ) {
+                                        ArchiveListItem(
+                                            tab = tab,
+                                            index = index,
+                                            count = section.tabs.size,
+                                            isSelectedProvider = { tab.id in selectedIds },
+                                            onClick = {
+                                                if (isSelectionMode) {
+                                                    onToggleSelection(tab.id)
+                                                } else {
+                                                    onRestoreArchivedTab(tab.id)
+                                                }
+                                            },
+                                            onLongClick = {
+                                                if (!isSelectionMode) {
+                                                    onStartSelection(tab.id)
+                                                } else {
+                                                    onToggleSelection(tab.id)
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -373,4 +511,10 @@ internal fun ArchiveScreen(
             onDismiss = { showClearConfirmDialog = false },
         )
     }
+}
+
+private enum class ArchiveTopBarMode {
+    NORMAL,
+    SEARCH,
+    SELECTION,
 }

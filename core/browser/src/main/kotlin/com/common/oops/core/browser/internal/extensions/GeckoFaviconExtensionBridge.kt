@@ -73,13 +73,22 @@ internal class GeckoFaviconExtensionBridge(
                     faviconExtensionRequested = true
                     runtime.get().webExtensionController
                         .ensureBuiltIn(FAVICON_EXTENSION_LOCATION, FAVICON_EXTENSION_ID)
-                        .accept { ext ->
-                            if (ext != null) {
-                                faviconExtension = ext
-                                pendingAttachments.forEach { it(ext) }
+                        .accept(
+                            { ext ->
+                                if (ext != null) {
+                                    faviconExtension = ext
+                                    pendingAttachments.forEach { it(ext) }
+                                    pendingAttachments.clear()
+                                } else {
+                                    faviconExtensionRequested = false
+                                    pendingAttachments.clear()
+                                }
+                            },
+                            {
+                                faviconExtensionRequested = false
                                 pendingAttachments.clear()
-                            }
-                        }
+                            },
+                        )
                 }
             }
         }

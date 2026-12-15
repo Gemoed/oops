@@ -16,6 +16,7 @@
 package com.common.oops.core.datastore
 
 import androidx.datastore.core.DataStore
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
@@ -343,6 +344,33 @@ class OopsPreferencesDataSource @Inject constructor(
     suspend fun incrementDefaultBrowserPromptAttempts() {
         userPreferences.updateData {
             it.copy { defaultBrowserPromptAttempts += 1 }
+        }
+    }
+
+    suspend fun setAdBlockEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { adBlockEnabled = enabled }
+        }
+    }
+
+    suspend fun setForceDarkThemeEnabled(enabled: Boolean) {
+        userPreferences.updateData {
+            it.copy { forceDarkThemeEnabled = enabled }
+        }
+    }
+
+    suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean) {
+        val normalizedHost = AdBlockerPolicy.normalizeHost(host)
+        if (normalizedHost.isBlank()) return
+        userPreferences.updateData { prefs ->
+            val currentPolicy = prefs.toUserData().adBlockerPolicy
+            val nextPolicy = currentPolicy.withSiteEnabled(normalizedHost, enabled)
+            prefs.copy {
+                adBlockAllowlistedHosts.clear()
+                adBlockAllowlistedHosts.addAll(nextPolicy.allowlistedHosts.sorted())
+                adBlockEnabledHosts.clear()
+                adBlockEnabledHosts.addAll(nextPolicy.enabledOverrideHosts.sorted())
+            }
         }
     }
 }

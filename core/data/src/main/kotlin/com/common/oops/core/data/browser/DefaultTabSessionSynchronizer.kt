@@ -16,7 +16,7 @@
 package com.common.oops.core.data.browser
 
 import com.common.oops.core.browser.BrowserController
-import com.common.oops.core.browser.TabPreviewBitmapCache
+import com.common.oops.core.browser.BrowserThumbnailCache
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
@@ -30,6 +30,7 @@ import com.common.oops.core.model.browser.TabLifecycleRules
 import com.common.oops.core.model.browser.TabPersistenceDiff
 import com.common.oops.core.model.data.DohProviderId
 import com.common.oops.core.model.data.UserData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,8 +63,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
     private val autoSaveDebounceMs: Long,
     private val clock: () -> Long,
-    private val prewarmThumbnail: suspend (tabId: String, thumbnailPath: String?) -> Unit =
-        TabPreviewBitmapCache::prewarmFromDisk,
+    private val prewarmThumbnail: suspend (tabId: String, thumbnailPath: String?) -> Unit = { _, _ -> },
     private val downloadRepository: DownloadRepository? = null,
 ) : TabSessionSynchronizer {
 
@@ -74,6 +74,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         userDataRepository: UserDataRepository,
         historyRepository: HistoryRepository,
         downloadRepository: DownloadRepository,
+        thumbnailCache: BrowserThumbnailCache,
         @ApplicationScope appScope: CoroutineScope,
         @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
     ) : this(
@@ -85,6 +86,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         ioDispatcher = ioDispatcher,
         autoSaveDebounceMs = DEFAULT_AUTOSAVE_MIN_INTERVAL_MS,
         clock = System::currentTimeMillis,
+        prewarmThumbnail = thumbnailCache::prewarmFromDisk,
         downloadRepository = downloadRepository,
     )
 
@@ -112,7 +114,13 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         restoreMutex.withLock {
             if (_isRestored.value) return
             withContext(ioDispatcher) {
-                val loaded = runCatching { tabRepository.loadSnapshot() }.getOrDefault(emptyList())
+                val loaded = try {
+                    tabRepository.loadSnapshot()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    emptyList()
+                }
                 val now = clock()
                 val expiredIds = mutableSetOf<String>()
                 val surviving = mutableListOf<PersistedTab>()
@@ -132,7 +140,13 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                 }
 
                 if (expiredIds.isNotEmpty()) {
-                    runCatching { tabRepository.deleteTabs(expiredIds) }
+                    try {
+                        tabRepository.deleteTabs(expiredIds)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        // Non-fatal cleanup failure during restoration.
+                    }
                 }
 
                 val normalized = normalizeSnapshot(surviving)
@@ -207,6 +221,12 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     if (prev == null || prev.darkThemeConfig != userData.darkThemeConfig) {
                         browserController.setPreferredColorScheme(userData.darkThemeConfig)
                     }
+                    if (prev == null || prev.adBlockerPolicy != userData.adBlockerPolicy) {
+                        browserController.setAdBlockerPolicy(userData.adBlockerPolicy)
+                    }
+                    if (prev == null || prev.forceDarkThemeEnabled != userData.forceDarkThemeEnabled) {
+                        browserController.setForceDarkThemeEnabled(userData.forceDarkThemeEnabled)
+                    }
                     previous = userData
                 }
             }
@@ -214,12 +234,16 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         historyRepository?.let { repo ->
             appScope.launch(ioDispatcher) {
                 browserController.visitedPages.collect { event ->
-                    runCatching {
+                    try {
                         repo.recordVisit(
                             url = event.url,
                             title = event.title,
                             visitedAtEpochMs = event.visitedAtEpochMs,
                         )
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        // Ignore transient history persistence errors.
                     }
                 }
             }
@@ -264,12 +288,12 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     }
 
     override fun onAppBackgrounded() {
+        browserController.flushActiveSessionState()
         val syncSnapshot = if (_isRestored.value) {
             browserController.currentPersistedSnapshot()
         } else {
             null
         }
-        browserController.flushActiveSessionState()
         synchronized(saveSchedulingLock) {
             pendingSaveJob?.cancel()
             pendingSaveJob = null
@@ -318,10 +342,14 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                 return
             }
             withContext(ioDispatcher) {
-                runCatching {
+                try {
                     tabRepository.applyDiff(diff)
                     lastSavedSnapshot = normalized
                     lastSavedById = normalized.associateBy { it.id }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Retry on next structural or debounced save.
                 }
             }
         }

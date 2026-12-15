@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -114,6 +115,7 @@ import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.formatDownloadDateLabel
 import com.common.oops.core.ui.openDownloadUri
 import com.common.oops.core.ui.openDownloadsFolder
@@ -144,17 +146,20 @@ internal fun DownloadsRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val progressMap by viewModel.progressMap.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val copiedLinkMsg = stringResource(R.string.feature_downloads_impl_copied_link)
     val copiedLinksMsg = stringResource(R.string.feature_downloads_impl_copied_links)
     val openFailedMsg = stringResource(R.string.feature_downloads_impl_open_failed)
+    val shareFailedMsg = stringResource(R.string.feature_downloads_impl_share_failed)
+    val openFolderFailedMsg = stringResource(R.string.feature_downloads_impl_open_folder_failed)
     val undoLabel = stringResource(R.string.feature_downloads_impl_undo)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is DownloadsEvent.ShowDeleteUndo -> {
-                    val deletedMsg = context.getString(
+                    val deletedMsg = resources.getString(
                         R.string.feature_downloads_impl_deleted_item,
                         event.fileName,
                     )
@@ -209,7 +214,7 @@ internal fun DownloadsRoute(
             if (result.isFailure) {
                 val ext = record.fileName.substringAfterLast('.', "").lowercase()
                 val msg = if (ext.isNotEmpty()) {
-                    context.getString(R.string.feature_downloads_impl_open_failed_extension, ext)
+                    resources.getString(R.string.feature_downloads_impl_open_failed_extension, ext)
                 } else {
                     openFailedMsg
                 }
@@ -217,13 +222,21 @@ internal fun DownloadsRoute(
             }
         },
         onShareFiles = { records ->
-            shareDownloadUris(
+            val launched = shareDownloadUris(
                 context = context,
                 items = records.mapNotNull { record ->
                     record.destinationUri?.let { uri -> uri to record.mimeType }
                 },
                 chooserTitle = records.singleOrNull()?.fileName,
             )
+            if (!launched) {
+                scope.launch { onShowSnackbar(shareFailedMsg, null) }
+            }
+        },
+        onOpenDownloadsFolder = {
+            if (!openDownloadsFolder(context)) {
+                scope.launch { onShowSnackbar(openFolderFailedMsg, null) }
+            }
         },
         onOpenSourcePage = onOpenSourcePage,
         modifier = modifier,
@@ -261,6 +274,7 @@ internal fun DownloadsScreen(
     onShareFiles: (List<DownloadRecord>) -> Unit,
     onOpenSourcePage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDownloadsFolder: () -> Unit = {},
     progressProviderFor: (String) -> DownloadProgress? = { null },
 ) {
     val context = LocalContext.current
@@ -344,8 +358,8 @@ internal fun DownloadsScreen(
                 isSearchActive -> DownloadsTopBarMode.SEARCH
                 else -> DownloadsTopBarMode.NORMAL
             }
-            val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-            val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val spatialSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+            val effectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
             AnimatedContent(
                 targetState = topBarMode,
                 transitionSpec = {
@@ -456,16 +470,16 @@ internal fun DownloadsScreen(
             is DownloadsUiState.Content -> {
                 if (!hasAnyDownloads) {
                     OopsEmptyStatePlaceholder(
-                        iconRes = OopsIcons.Downloads,
+                        iconRes = OopsIcons.Download,
                         title = stringResource(R.string.feature_downloads_impl_empty_title),
                         subtitle = stringResource(R.string.feature_downloads_impl_empty_subtitle),
                         badgeShape = OopsEmptyStateShape.Hexagon,
                         modifier = Modifier.padding(padding),
                     )
                 } else {
-                    val spatialOffsetSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-                    val spatialSizeSpec = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
-                    val effectsFloatSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                    val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+                    val spatialSizeSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
+                    val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -732,7 +746,7 @@ internal fun DownloadsScreen(
             },
             onShowFileLocation = {
                 sheetRecord = null
-                openDownloadsFolder(context)
+                onOpenDownloadsFolder()
             },
             onPause = { onPause(activeRecord.id) },
             onResume = { onResume(activeRecord.id) },

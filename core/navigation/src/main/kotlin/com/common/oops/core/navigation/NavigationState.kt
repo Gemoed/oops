@@ -79,6 +79,14 @@ class NavigationState(
             ?: error("Sub stack for $currentTopLevelKey does not exist")
 
     val currentKey: NavKey by derivedStateOf { currentSubStack.last() }
+
+    val stacksInUse: List<NavKey> by derivedStateOf {
+        if (currentTopLevelKey == startKey) {
+            listOf(startKey)
+        } else {
+            listOf(startKey, currentTopLevelKey)
+        }
+    }
 }
 
 /**
@@ -87,9 +95,12 @@ class NavigationState(
 @Composable
 fun NavigationState.toEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
-): SnapshotStateList<NavEntry<NavKey>> = toKeyedEntries(entryProvider)
-    .map { it.second }
-    .toMutableStateList()
+): SnapshotStateList<NavEntry<NavKey>> {
+    val keyed = toKeyedEntries(entryProvider)
+    return remember(keyed) {
+        keyed.map { it.second }.toMutableStateList()
+    }
+}
 
 /**
  * Converts [NavigationState] back stacks into decorated [NavEntry] items paired with their source [NavKey].
@@ -110,14 +121,13 @@ fun NavigationState.toKeyedEntries(
         )
     }
 
-    val keys = stacksInUse.flatMap { subStacks[it] ?: emptyList() }
-    val entries = stacksInUse.flatMap { decoratedEntries[it] ?: emptyList() }
-    return keys.zip(entries)
-}
-
-private val NavigationState.stacksInUse: List<NavKey>
-    get() = if (currentTopLevelKey == startKey) {
-        listOf(startKey)
-    } else {
-        listOf(startKey, currentTopLevelKey)
+    val snapshot by remember(this, decoratedEntries) {
+        derivedStateOf {
+            val activeStacks = stacksInUse
+            val keys = activeStacks.flatMap { subStacks[it] ?: emptyList() }
+            val entries = activeStacks.flatMap { decoratedEntries[it] ?: emptyList() }
+            keys.zip(entries)
+        }
     }
+    return snapshot
+}

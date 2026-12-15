@@ -24,10 +24,14 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
+import com.common.oops.core.model.browser.ConnectionSecurityState
+import com.common.oops.core.model.browser.CookieBannerPageStatus
+import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.ui.OopsPreviewParameterData
 import com.common.oops.feature.browser.impl.SearchSheetState
 import com.common.oops.feature.browser.impl.SearchSheetTarget
 import com.common.oops.feature.browser.impl.components.PageOptionsBottomSheet
+import com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal data class PageOptionsPreviewData(
@@ -36,6 +40,7 @@ internal data class PageOptionsPreviewData(
     val isCurrentPageBookmarked: Boolean,
     val isLoading: Boolean = false,
     val editSheetState: SearchSheetState? = null,
+    val siteSettingsState: SiteSettingsUiState? = null,
 )
 
 internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<PageOptionsPreviewData> {
@@ -113,6 +118,34 @@ internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<Pa
             hasActivePage = true,
             isCurrentPageBookmarked = false,
         ),
+        PageOptionsPreviewData(
+            session = ActiveTabNavigationState(
+                url = "https://kotlinlang.org/docs/home.html",
+                title = "Kotlin Docs",
+                canGoBack = true,
+                canGoForward = false,
+                isSecure = true,
+            ),
+            hasActivePage = true,
+            isCurrentPageBookmarked = false,
+            siteSettingsState = SiteSettingsUiState(
+                pageTitle = "Kotlin Docs",
+                pageUrl = "https://kotlinlang.org/docs/home.html",
+                faviconUrl = null,
+                securityInfo = SiteSecurityInfo(
+                    origin = "https://kotlinlang.org",
+                    host = "kotlinlang.org",
+                    baseDomain = "kotlinlang.org",
+                    securityState = ConnectionSecurityState.SECURE_VERIFIED,
+                    certificateIssuer = "Let's Encrypt",
+                    blockedTrackerCount = 4,
+                    cookieBannerStatus = CookieBannerPageStatus.HANDLED,
+                ),
+                isBlockAdsEnabled = true,
+                isGlobalAdBlockEnabled = true,
+                isForceDarkThemeEnabled = false,
+            ),
+        ),
     )
 }
 
@@ -147,6 +180,8 @@ private fun PageOptionsBottomSheetPreview(
             onOpenBookmarks = {},
             onOpenSettings = {},
             editSheetState = data.editSheetState,
+            isSiteSettingsOpen = data.siteSettingsState != null,
+            siteSettingsState = data.siteSettingsState,
         )
     }
 }

@@ -40,6 +40,8 @@ interface BrowserTabController {
 
     fun undoCloseTabs(): Boolean
 
+    fun clearUndoSnapshot() = Unit
+
     fun purgeExpiredTabs(tabIds: Set<String>)
 
     fun prepareSpeculativeSession(isPrivate: Boolean = false, speculativeUrl: String? = null) = Unit
@@ -49,7 +51,7 @@ interface BrowserTabController {
     fun captureActiveThumbnail()
 
     /**
-     * Captures the active tab's live pixels into [TabPreviewBitmapCache] before navigating into
+     * Captures the active tab's live pixels into [BrowserThumbnailCache] before navigating into
      * the tab switcher, waiting at most [timeoutMs] so the shrink transition starts with a live frame.
      */
     suspend fun captureActiveThumbnailBeforeTransition(timeoutMs: Long = 55L) {

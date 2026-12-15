@@ -16,10 +16,10 @@
 package com.common.oops.feature.settings.impl.privacy
 
 import app.cash.turbine.test
-import com.common.oops.core.data.test.browser.TestBrowsingDataCleanupPort
 import com.common.oops.core.data.test.repository.TestHistoryRepository
 import com.common.oops.core.domain.ClearBrowsingDataUseCase
 import com.common.oops.core.model.data.BrowsingDataCategory
+import com.common.oops.core.testing.domain.TestBrowsingDataCleanupPort
 import com.common.oops.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch

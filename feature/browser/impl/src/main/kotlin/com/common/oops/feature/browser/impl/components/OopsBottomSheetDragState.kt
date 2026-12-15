@@ -17,10 +17,10 @@ package com.common.oops.feature.browser.impl.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -32,20 +32,39 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.common.oops.core.designsystem.theme.OopsExpressiveMotionScheme
+import com.common.oops.core.ui.OopsMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+internal val SheetDragDismissThreshold = 84.dp
+internal val SheetFlickMinDrag = 18.dp
+internal const val SHEET_FLICK_VELOCITY_THRESHOLD_PX_PER_SEC = 650f
+
+internal fun shouldDismissBottomSheetOnRelease(
+    dragOffsetPx: Float,
+    velocityY: Float,
+    dismissThresholdPx: Float,
+    flickMinDragPx: Float,
+    flickVelocityThresholdPxPerSec: Float = SHEET_FLICK_VELOCITY_THRESHOLD_PX_PER_SEC,
+): Boolean = dragOffsetPx > dismissThresholdPx ||
+    (velocityY > flickVelocityThresholdPxPerSec && dragOffsetPx > flickMinDragPx)
+
 /**
  * Coordinates vertical drag-to-dismiss gestures and nested scroll handoff for [OopsBottomSheet],
- * mapping downward drag offsets smoothly onto `morphProgress` while preserving the `112.dp`
- * dismissal threshold.
+ * mapping downward drag offsets smoothly onto `morphProgress` with the `84.dp` dismissal threshold
+ * and `650f` px/s flick threshold.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Stable
 internal class OopsBottomSheetDragState(
     private val morphProgress: Animatable<Float, AnimationVector1D>,
     private val dismissThresholdPx: Float,
+    private val flickMinDragPx: Float,
     private val scope: CoroutineScope,
     private val onRequestCancel: () -> Unit,
+    var snapBackSpatialSpec: FiniteAnimationSpec<Float> = OopsExpressiveMotionScheme.defaultSpatialSpec(),
 ) {
     private val dragOffsetY = Animatable(0f)
     private var rawDragOffsetY by mutableFloatStateOf(0f)
@@ -70,8 +89,12 @@ internal class OopsBottomSheetDragState(
     fun settle(velocityY: Float, isExiting: Boolean) {
         if (isExiting) return
         val currentOffset = currentDragOffset()
-        val shouldDismiss = currentOffset > dismissThresholdPx ||
-            (velocityY > 850f && currentOffset > 24f)
+        val shouldDismiss = shouldDismissBottomSheetOnRelease(
+            dragOffsetPx = currentOffset,
+            velocityY = velocityY,
+            dismissThresholdPx = dismissThresholdPx,
+            flickMinDragPx = flickMinDragPx,
+        )
         if (shouldDismiss) {
             val snapProgress = effectiveProgress()
             scope.launch {
@@ -82,15 +105,13 @@ internal class OopsBottomSheetDragState(
                 onRequestCancel()
             }
         } else if (currentOffset > 0f) {
+            val spec = snapBackSpatialSpec
             scope.launch {
                 dragOffsetY.snapTo(currentOffset)
                 isActivelyDragging = false
                 dragOffsetY.animateTo(
                     targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                    animationSpec = spec,
                 )
             }
         } else {
@@ -139,21 +160,27 @@ internal class OopsBottomSheetDragState(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun rememberOopsBottomSheetDragState(
     morphProgress: Animatable<Float, AnimationVector1D>,
     dismissThresholdPx: Float,
+    flickMinDragPx: Float,
     scope: CoroutineScope,
     onRequestCancel: () -> Unit,
 ): Pair<OopsBottomSheetDragState, DraggableState> {
-    val dragState = remember(morphProgress, dismissThresholdPx, scope) {
+    val snapBackSpec = OopsMotion.expressive.defaultSpatialSpec<Float>()
+    val dragState = remember(morphProgress, dismissThresholdPx, flickMinDragPx, scope) {
         OopsBottomSheetDragState(
             morphProgress = morphProgress,
             dismissThresholdPx = dismissThresholdPx,
+            flickMinDragPx = flickMinDragPx,
             scope = scope,
             onRequestCancel = onRequestCancel,
+            snapBackSpatialSpec = snapBackSpec,
         )
     }
+    dragState.snapBackSpatialSpec = snapBackSpec
     val draggableState = rememberDraggableState { delta ->
         dragState.applyDragDelta(delta = delta, isExiting = false)
     }
