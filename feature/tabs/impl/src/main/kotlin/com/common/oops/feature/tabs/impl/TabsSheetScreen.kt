@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.tabs.impl
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -75,6 +74,9 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.component.OopsAtmosphericBackdrop
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.icon.OopsIcons
@@ -143,7 +145,12 @@ internal fun TabsRoute(
         }
     }
 
-    BackHandler(onBack = latestOnDismiss)
+    val tabsDismissBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = tabsDismissBackState,
+        isBackEnabled = true,
+        onBackCompleted = latestOnDismiss,
+    )
 
     TabsSheetScreen(
         uiState = uiState,

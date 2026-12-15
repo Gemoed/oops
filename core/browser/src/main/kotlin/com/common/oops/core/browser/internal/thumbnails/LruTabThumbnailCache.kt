@@ -82,7 +82,9 @@ internal class LruTabThumbnailCache internal constructor(
         }
     }
 
-    private fun slotFor(tabId: String): ThumbnailCacheSlot = slots.getOrPut(tabId) { ThumbnailCacheSlot() }
+    private fun slotFor(tabId: String): ThumbnailCacheSlot = synchronized(lock) {
+        slots.getOrPut(tabId) { ThumbnailCacheSlot() }
+    }
 
     override fun get(tabId: String?): Bitmap? {
         if (tabId.isNullOrBlank()) return null

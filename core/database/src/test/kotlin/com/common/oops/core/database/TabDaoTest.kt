@@ -87,6 +87,22 @@ class TabDaoTest {
         assertEquals(listOf("a", "c"), tabDao.getAllTabsOnce().map { it.id })
     }
 
+    @Test
+    fun `deleteTabsChunked deletes more than 1200 ids without hitting sqlite variable limit`() = runTest {
+        val entities = (0 until 1_250).map { index ->
+            entity(id = "tab-$index", orderIndex = index, isSelected = index == 0)
+        }
+        tabDao.upsertTabs(entities)
+        assertEquals(1_250, tabDao.getAllTabsOnce().size)
+
+        val idsToDelete = (0 until 1_100).map { "tab-$it" }
+        tabDao.deleteTabsChunked(idsToDelete)
+
+        val remaining = tabDao.getAllTabsOnce().map { it.id }
+        assertEquals(150, remaining.size)
+        assertEquals("tab-1100", remaining.first())
+    }
+
     private fun entity(
         id: String,
         orderIndex: Int,

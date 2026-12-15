@@ -86,6 +86,24 @@ interface DownloadRepository {
 
     suspend fun cancelDownload(downloadId: String)
 
+    /**
+     * Persists a pause transition triggered inside the download foreground service without
+     * re-invoking [DownloadTransferPort].
+     */
+    suspend fun markPausedInStore(downloadId: String)
+
+    /**
+     * Persists a cancellation transition triggered inside the download foreground service without
+     * re-invoking [DownloadTransferPort].
+     */
+    suspend fun markCancelledInStore(downloadId: String)
+
+    /**
+     * Transitions a paused or failed download back to [com.common.oops.core.model.browser.DownloadStatus.QUEUED]
+     * without re-invoking [DownloadTransferPort].
+     */
+    suspend fun markQueuedInStore(downloadId: String): Boolean
+
     suspend fun retryDownload(downloadId: String)
 
     suspend fun removeDownload(downloadId: String, deleteFile: Boolean)

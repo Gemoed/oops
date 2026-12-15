@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.onboarding.impl
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -29,6 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -44,7 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Single unified 4-screen onboarding host coordinating the frosted/grainy gradient backdrop,
- * directional [HorizontalPager], [BackHandler] backward stepping, and shared [OnboardingBottomBar].
+ * directional [HorizontalPager], [NavigationBackHandler] backward stepping, and shared [OnboardingBottomBar].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -87,9 +89,12 @@ internal fun OnboardingScreen(
             }
     }
 
-    BackHandler(enabled = uiState.isBackNavigationEnabled) {
-        onNavigateBackStep()
-    }
+    val onboardingBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = onboardingBackState,
+        isBackEnabled = uiState.isBackNavigationEnabled,
+        onBackCompleted = { onNavigateBackStep() },
+    )
 
     val pageOffsetProvider: () -> Float = {
         pagerState.currentPage + pagerState.currentPageOffsetFraction

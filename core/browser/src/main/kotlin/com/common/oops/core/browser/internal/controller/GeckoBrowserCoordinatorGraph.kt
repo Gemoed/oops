@@ -93,6 +93,8 @@ internal class GeckoBrowserCoordinatorGraph(
             }
         },
         invokeBypassReloadOnActiveTab = { bypassHttpsOnlyAndReload() },
+        isRuntimeCreated = runtimeManager::hasRuntime,
+        updateInitialSecurityConfig = runtimeManager::updateInitialSecurityConfig,
     )
 
     private val sessionBridge: GeckoSessionBridge = GeckoSessionBridge(
@@ -165,6 +167,7 @@ internal class GeckoBrowserCoordinatorGraph(
         privacyCoordinator = privacyCoordinator,
         thumbnailHelper = thumbnailHelper,
         controllerProvider = { controllerProviderRef },
+        appScope = appScope,
     )
 
     val navigationCoordinator: GeckoNavigationCoordinator = GeckoNavigationCoordinator(

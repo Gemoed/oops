@@ -205,19 +205,6 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(sitePermissions = updatedPermissions))
     }
 
-    override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
-        _userData.tryEmit(currentUserData.copy(developerOptionsEnabled = enabled))
-    }
-
-    override suspend fun setCustomAmoCollection(user: String, collection: String) {
-        _userData.tryEmit(
-            currentUserData.copy(
-                customAmoUser = user.trim(),
-                customAmoCollection = collection.trim(),
-            ),
-        )
-    }
-
     override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
         _userData.tryEmit(currentUserData.copy(blockPrivateScreenshotsEnabled = enabled))
     }
@@ -232,10 +219,6 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
                 cookieBannerModePrivate = privateMode,
             ),
         )
-    }
-
-    override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
-        _userData.tryEmit(currentUserData.copy(translationOfferPopupEnabled = enabled))
     }
 
     override suspend fun setBangsEnabled(enabled: Boolean) {

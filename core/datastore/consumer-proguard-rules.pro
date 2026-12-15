@@ -1,2 +1,2 @@
-# Keep generated Protobuf classes used by DataStore
--keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+# Typed Proto DataStore uses compile-time generated accessors via UserPreferencesSerializer;
+# Protobuf-Lite ships its own targeted consumer keep rules.

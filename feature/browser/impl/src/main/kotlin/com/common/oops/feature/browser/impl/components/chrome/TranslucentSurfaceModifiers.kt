@@ -26,13 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.common.oops.core.ui.OopsMotion
 
 /**
- * Shared floating sheet scrim tokens.
- */
-internal object TranslucentSurfaceTokens {
-    const val FLOATING_SHEET_SCRIM_ALPHA = 0.20f
-}
-
-/**
  * Applies a subtle Phase-2/3 tactile press scale to floating controls.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

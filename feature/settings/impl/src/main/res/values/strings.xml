@@ -17,8 +17,6 @@
 <resources>
     <string name="feature_settings_impl_title">Settings</string>
     <string name="feature_settings_impl_navigate_back">Back</string>
-    <string name="feature_settings_impl_loading">Loading settings…</string>
-    <string name="feature_settings_impl_section_search">Search</string>
     <string name="feature_settings_impl_search_engine">Search engine</string>
     <string name="feature_settings_impl_search_google">Google</string>
     <string name="feature_settings_impl_search_duckduckgo">DuckDuckGo</string>
@@ -32,13 +30,10 @@
     <string name="feature_settings_impl_add_search_engine_confirm">Add</string>
     <string name="feature_settings_impl_add_search_engine_name_error_blank">Enter a name</string>
     <string name="feature_settings_impl_clear_text_field">Clear</string>
-    <string name="feature_settings_impl_custom_url_label">Custom search URL</string>
     <string name="feature_settings_impl_custom_url_placeholder">https://example.com/search?q=%s</string>
-    <string name="feature_settings_impl_custom_url_save">Save custom URL</string>
     <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid HTTP or HTTPS URL template</string>
     <string name="feature_settings_impl_custom_url_error_placeholder">Add %s where the search query should go</string>
     <string name="feature_settings_impl_custom_url_error_blank">Enter a search URL</string>
-    <string name="feature_settings_impl_section_appearance">Appearance</string>
     <string name="feature_settings_impl_theme_mode">Theme</string>
     <string name="feature_settings_impl_theme_system">System default</string>
     <string name="feature_settings_impl_theme_system_subtitle">Follow your device\'s dark theme setting</string>
@@ -46,7 +41,6 @@
     <string name="feature_settings_impl_theme_dark">Dark</string>
     <string name="feature_settings_impl_dynamic_color">Dynamic colors</string>
     <string name="feature_settings_impl_dynamic_color_subtitle">Use colors based on your wallpaper</string>
-    <string name="feature_settings_impl_section_privacy">Privacy &amp; tabs</string>
     <string name="feature_settings_impl_tracking_protection">Tracking protection</string>
     <string name="feature_settings_impl_tracking_protection_subtitle">Block known trackers as you browse</string>
     <string name="feature_settings_impl_tracking_protection_toggle_subtitle">Turn on Enhanced Tracking Protection</string>
@@ -58,7 +52,6 @@
     <string name="feature_settings_impl_etp_off_desc">Trackers won\'t be blocked.</string>
     <string name="feature_settings_impl_etp_details_action">View blocked content</string>
     <string name="feature_settings_impl_etp_protection_section">Protection level</string>
-    <string name="feature_settings_impl_gpc_section">Global Privacy Control</string>
     <string name="feature_settings_impl_etp_standard_info_subtitle">Blocked in Standard mode</string>
     <string name="feature_settings_impl_etp_strict_info_subtitle">Blocked in Strict mode</string>
     <string name="feature_settings_impl_etp_block_social">Social media trackers</string>
@@ -76,18 +69,7 @@
     <string name="feature_settings_impl_etp_block_redirects">Redirect trackers</string>
     <string name="feature_settings_impl_etp_block_redirects_desc">Clears cookies from sites that redirect you through tracking domains.</string>
     <string name="feature_settings_impl_auto_archive">Archive inactive tabs</string>
-    <string name="feature_settings_impl_auto_archive_subtitle">Automatically archive inactive tabs after…</string>
     <string name="feature_settings_impl_auto_archive_toggle_subtitle">Automatically move inactive tabs to the archive</string>
-    <string name="feature_settings_impl_auto_archive_section">Archive after</string>
-    <string name="feature_settings_impl_archive">Archive</string>
-    <string name="feature_settings_impl_archive_subtitle">View archived tabs</string>
-    <string name="feature_settings_impl_archive_page_subtitle">Your archived tabs</string>
-    <string name="feature_settings_impl_archive_empty">No archived tabs yet</string>
-    <string name="feature_settings_impl_archive_untitled">Untitled tab</string>
-    <string name="feature_settings_impl_archive_delete">Delete archived tab</string>
-    <string name="feature_settings_impl_archive_clear_all">Clear archive</string>
-    <string name="feature_settings_impl_archive_clear_dialog_title">Clear archive?</string>
-    <string name="feature_settings_impl_archive_clear_dialog_body">This permanently deletes all archived tabs.</string>
     <string name="feature_settings_impl_archive_12h">12 hours</string>
     <string name="feature_settings_impl_archive_24h">24 hours</string>
     <string name="feature_settings_impl_archive_7d">7 days</string>
@@ -117,12 +99,10 @@
     <string name="feature_settings_impl_cancel_action">Cancel</string>
     <string name="feature_settings_impl_clear_success">Selected browsing data cleared</string>
     <string name="feature_settings_impl_clear_error">Couldn\'t clear some browsing data</string>
-    <string name="feature_settings_impl_section_system">System</string>
     <string name="feature_settings_impl_default_browser">Default browser</string>
     <string name="feature_settings_impl_default_browser_is_default">Oops is your default browser</string>
     <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
     <string name="feature_settings_impl_default_browser_not_default_subtitle">Make Oops your default browser for links and searches</string>
-    <string name="feature_settings_impl_default_browser_is_default_subtitle">Oops opens your web links automatically</string>
     <string name="feature_settings_impl_default_browser_unavailable">Default browser settings aren\'t available on this device</string>
 
     <!-- Root Settings Search -->
@@ -133,18 +113,11 @@
     <string name="feature_settings_impl_search_no_results_subtitle">Try a different keyword or browse categories</string>
 
     <!-- Search Settings -->
-    <string name="feature_settings_impl_section_search_engines">Search engines</string>
     <string name="feature_settings_impl_default_search_engine">Default search engine</string>
-    <string name="feature_settings_impl_section_search_engine_suggestions">Search engine suggestions</string>
-    <string name="feature_settings_impl_section_address_bar">Address bar</string>
-    <string name="feature_settings_impl_search_settings">Search settings</string>
-    <string name="feature_settings_impl_search_settings_subtitle">Suggestions, recent searches, history, and address autocomplete</string>
     <string name="feature_settings_impl_show_search_suggestions">Show search suggestions</string>
     <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your selected search engine</string>
     <string name="feature_settings_impl_show_recent_searches">Show recent searches</string>
     <string name="feature_settings_impl_show_recent_searches_subtitle">Display your recent searches in the address bar</string>
-    <string name="feature_settings_impl_clear_recent_searches">Clear recent searches</string>
-    <string name="feature_settings_impl_clear_recent_searches_subtitle">Remove saved searches from this device</string>
     <string name="feature_settings_impl_search_browsing_history">Search browsing history</string>
     <string name="feature_settings_impl_search_browsing_history_subtitle">Include visited pages in address bar suggestions</string>
     <string name="feature_settings_impl_search_bookmarks">Search bookmarks</string>
@@ -157,12 +130,8 @@
     <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Oops starts</string>
 
     <!-- Customize -->
-    <string name="feature_settings_impl_section_customize">Customize</string>
     <string name="feature_settings_impl_app_icon">App icon</string>
     <string name="feature_settings_impl_app_icon_subtitle">Customize the app icon</string>
-    <string name="feature_settings_impl_gestures">Gestures</string>
-    <string name="feature_settings_impl_gestures_subtitle">Pull to refresh, toolbar scrolling, and tab switching</string>
-    <string name="feature_settings_impl_gestures_page_subtitle">Customize browsing gestures</string>
     <string name="feature_settings_impl_app_icon_default">Default</string>
     <string name="feature_settings_impl_app_icon_light">Light</string>
     <string name="feature_settings_impl_app_icon_dark">Dark</string>
@@ -175,7 +144,6 @@
     <string name="feature_settings_impl_swipe_address_bar_subtitle">Swipe left or right on the bottom bar to switch tabs</string>
 
     <!-- Privacy & Security -->
-    <string name="feature_settings_impl_section_privacy_security">Privacy &amp; Security</string>
     <string name="feature_settings_impl_https_only_mode">HTTPS-Only Mode</string>
     <string name="feature_settings_impl_https_only_mode_subtitle">Try HTTPS before using an unencrypted connection</string>
     <string name="feature_settings_impl_https_only_scope_section">Apply to</string>
@@ -188,9 +156,6 @@
 
     <string name="feature_settings_impl_doh">DNS over HTTPS</string>
     <string name="feature_settings_impl_doh_subtitle">Encrypt DNS queries with HTTPS</string>
-    <string name="feature_settings_impl_doh_toggle_subtitle">Use secure DNS instead of your system resolver</string>
-    <string name="feature_settings_impl_doh_protection_section">Protection level</string>
-    <string name="feature_settings_impl_doh_provider_section">Choose provider</string>
     <string name="feature_settings_impl_doh_default">Default Protection</string>
     <string name="feature_settings_impl_doh_default_desc">Let Oops decide when to use secure DNS</string>
     <string name="feature_settings_impl_doh_increased">Increased Protection</string>
@@ -202,22 +167,13 @@
     <string name="feature_settings_impl_doh_provider_cloudflare">Cloudflare</string>
     <string name="feature_settings_impl_doh_provider_nextdns">NextDNS</string>
     <string name="feature_settings_impl_doh_provider_custom">Custom</string>
-    <string name="feature_settings_impl_doh_custom_dialog_title">Custom DNS over HTTPS provider</string>
-    <string name="feature_settings_impl_doh_custom_url_label">Provider URL</string>
-    <string name="feature_settings_impl_doh_custom_url_placeholder">https://dns.example.com/dns-query</string>
-    <string name="feature_settings_impl_doh_custom_url_error">Enter a valid HTTPS URL</string>
-    <string name="feature_settings_impl_doh_custom_url_save">Save</string>
 
     <string name="feature_settings_impl_gpc_title">Ask websites not to sell or share your data</string>
     <string name="feature_settings_impl_gpc_subtitle">Send a Global Privacy Control signal to websites</string>
 
     <string name="feature_settings_impl_autoplay_allow_all">Allow audio and video</string>
-    <string name="feature_settings_impl_autoplay_allow_audio_only">Allow audio only</string>
     <string name="feature_settings_impl_autoplay_block_cellular">Block audio and video on cellular data only</string>
     <string name="feature_settings_impl_autoplay_block_all">Block audio and video</string>
-
-    <!-- Stories & Tabs -->
-    <string name="feature_settings_impl_section_tabs">Browsing &amp; tabs</string>
 
     <!-- System -->
     <string name="feature_settings_impl_open_links_in_apps">Open links in apps</string>
@@ -231,21 +187,9 @@
     <string name="feature_settings_impl_open_links_never">Never</string>
     <string name="feature_settings_impl_open_links_never_desc">Keep links in Oops instead of opening other apps</string>
 
-    <!-- Extensions & Developer Options -->
-    <string name="feature_settings_impl_extensions">Extensions</string>
-    <string name="feature_settings_impl_extensions_subtitle">Install and manage browser extensions</string>
+    <!-- Developer Options (referenced by search index tests) -->
     <string name="feature_settings_impl_developer_options">Developer options</string>
     <string name="feature_settings_impl_developer_options_subtitle">Install local extensions and use custom collections</string>
-    <string name="feature_settings_impl_developer_options_page_subtitle">Manage developer tools for extensions</string>
-    <string name="feature_settings_impl_install_extension_from_file">Install extension from file</string>
-    <string name="feature_settings_impl_install_extension_from_file_subtitle">Install a local .xpi or .zip extension file</string>
-    <string name="feature_settings_impl_custom_amo_collection">Custom extension collection</string>
-    <string name="feature_settings_impl_custom_amo_collection_subtitle">Use a custom addons.mozilla.org collection</string>
-    <string name="feature_settings_impl_custom_amo_collection_active">%1$s / %2$s</string>
-    <string name="feature_settings_impl_custom_amo_user_label">Collection user ID</string>
-    <string name="feature_settings_impl_custom_amo_name_label">Collection name</string>
-    <string name="feature_settings_impl_custom_amo_save">Save</string>
-    <string name="feature_settings_impl_custom_amo_clear">Reset to default</string>
 
     <!-- Private Browsing Screenshot Blocking -->
     <string name="feature_settings_impl_block_private_screenshots">Block screenshots in Private Browsing</string>
@@ -263,20 +207,13 @@
     <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept">Reject when possible</string>
     <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject banners when possible; accept them when rejection isn\'t available</string>
 
-    <!-- On-Device Page Translation Settings -->
-    <string name="feature_settings_impl_translations_title">Translations</string>
-    <string name="feature_settings_impl_translations_subtitle">Translate pages on your device with downloaded language packs</string>
+    <!-- On-Device Page Translation Settings (referenced by search index tests) -->
     <string name="feature_settings_impl_translations_offer_popup">Offer to translate pages</string>
     <string name="feature_settings_impl_translations_offer_popup_subtitle">Suggest translation for pages in other languages</string>
     <string name="feature_settings_impl_translations_languages_title">Language packs</string>
     <string name="feature_settings_impl_translations_languages_subtitle">Manage downloaded language packs for offline translation</string>
     <string name="feature_settings_impl_translations_never_sites_title">Never translate these sites</string>
     <string name="feature_settings_impl_translations_never_sites_subtitle">Manage sites excluded from translation</string>
-    <string name="feature_settings_impl_translations_never_sites_empty">No sites excluded from translation</string>
-    <string name="feature_settings_impl_translations_download_action">Download</string>
-    <string name="feature_settings_impl_translations_delete_action">Delete</string>
-    <string name="feature_settings_impl_translations_downloaded">Downloaded</string>
-    <string name="feature_settings_impl_translations_remove_site">Remove</string>
 
     <!-- Native !Bangs -->
     <string name="feature_settings_impl_enable_bangs">Enable !bangs</string>
@@ -304,10 +241,8 @@
     <string name="feature_settings_impl_root_connections_subtitle">HTTPS-Only Mode, DNS over HTTPS</string>
     <string name="feature_settings_impl_connections_page_subtitle">Encrypted connections and private DNS</string>
     <string name="feature_settings_impl_https_only_page_subtitle">Require encrypted HTTPS connections before loading pages</string>
-    <string name="feature_settings_impl_doh_page_subtitle">Route domain name lookups over encrypted HTTPS</string>
     <string name="feature_settings_impl_root_websites_title">Websites</string>
     <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, page translation</string>
-    <string name="feature_settings_impl_websites_page_subtitle">Permissions, autoplay, and page translation</string>
     <string name="feature_settings_impl_root_global_site_settings_title">Global Site Settings</string>
     <string name="feature_settings_impl_root_global_site_settings_subtitle">Ad blocking and forced dark theme</string>
     <string name="feature_settings_impl_global_site_settings_page_subtitle">Default site protections and appearance across websites</string>
@@ -319,11 +254,9 @@
     <string name="feature_settings_impl_root_tabs_subtitle">Auto-archive policy, open links in apps</string>
     <string name="feature_settings_impl_tabs_links_page_subtitle">Tab archiving policy and opening links in apps</string>
     <string name="feature_settings_impl_root_advanced_title">Advanced</string>
-    <string name="feature_settings_impl_root_advanced_subtitle">Developer options</string>
     <string name="feature_settings_impl_search_subsection_engine">Search engine</string>
     <string name="feature_settings_impl_search_subsection_suggestions">Search suggestions</string>
     <string name="feature_settings_impl_search_subsection_shortcuts">Search shortcuts</string>
-    <string name="feature_settings_impl_search_subsection_address_bar">Address bar behavior</string>
     <string name="feature_settings_impl_address_bar_subsection_suggestions">Suggestions</string>
     <string name="feature_settings_impl_address_bar_subsection_typing">Typing &amp; navigation</string>
     <string name="feature_settings_impl_address_bar_subsection_startup">Startup behavior</string>
@@ -333,16 +266,7 @@
     <string name="feature_settings_impl_privacy_subsection_private_browsing">Private browsing</string>
     <string name="feature_settings_impl_privacy_subsection_data">Browsing data</string>
     <string name="feature_settings_impl_etp_status_off">No protection</string>
-    <string name="feature_settings_impl_websites_subsection_permissions">Permissions</string>
-    <string name="feature_settings_impl_websites_subsection_media">Media</string>
-    <string name="feature_settings_impl_websites_subsection_translation">Page translation</string>
-    <string name="feature_settings_impl_translations_unsupported">On-device page translation is not supported on this device</string>
-    <string name="feature_settings_impl_translations_error">Couldn\'t update translation setting</string>
-    <string name="feature_settings_impl_tabs_subsection_management">Tab management</string>
     <string name="feature_settings_impl_tabs_subsection_open_links">Open links</string>
-    <string name="feature_settings_impl_install_extension_success">Extension installed</string>
-    <string name="feature_settings_impl_install_extension_error">Couldn\'t install extension: %1$s</string>
-    <string name="feature_settings_impl_install_extension_invalid_file">Select a valid .xpi or .zip extension file</string>
     <string name="feature_settings_impl_about_page_subtitle">Feedback, legal information, and app details</string>
     <string name="feature_settings_impl_about_app_info_copied">Version details copied</string>
     <string name="feature_settings_impl_search_engine_edit_title">Edit search engine</string>

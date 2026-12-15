@@ -174,9 +174,6 @@ object OopsIcons {
     val Link2 = R.drawable.core_designsystem_ic_link_2
 
     @DrawableRes
-    val Lock = R.drawable.core_designsystem_ic_lock
-
-    @DrawableRes
     val LockFilled = R.drawable.core_designsystem_ic_lock_filled
 
     @DrawableRes

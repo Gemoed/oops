@@ -79,7 +79,6 @@ import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberTabThumbnail
 import com.common.oops.core.ui.sharedTabViewportBounds
 import com.common.oops.feature.browser.impl.BrowserUiState
-import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -108,8 +107,6 @@ internal fun ActiveBrowserViewport(
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
     onContinueToHttpSite: () -> Unit,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
-    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -292,7 +289,6 @@ internal fun ActiveBrowserViewport(
                 activeState.hasActivePage
             val pullToRefreshState = rememberPullToRefreshState()
 
-            val recessShiftPx = with(density) { 6.dp.toPx() }
             val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
                 session.error == null &&
                 !session.isFullscreen
@@ -328,15 +324,6 @@ internal fun ActiveBrowserViewport(
                                 Modifier.windowInsetsPadding(WindowInsets.statusBars)
                             },
                         )
-                        .graphicsLayer {
-                            val morph = sheetMorphProgressProvider().coerceIn(0f, 1f)
-                            if (morph > 0.001f) {
-                                val recessScale = 1f - 0.024f * morph
-                                scaleX = recessScale
-                                scaleY = recessScale
-                                translationY = -recessShiftPx * morph
-                            }
-                        }
                         .sharedTabViewportBounds(
                             tabId = activeState.selectedTabId,
                             cornerRadius = transitionCornerRadius,
@@ -474,8 +461,6 @@ internal fun ActiveBrowserViewport(
                     } else {
                         null
                     },
-                    activeSheetOriginProvider = activeSheetOriginProvider,
-                    sheetMorphProgressProvider = sheetMorphProgressProvider,
                     scrollBehavior = bottomBarScrollBehavior,
                 )
             }

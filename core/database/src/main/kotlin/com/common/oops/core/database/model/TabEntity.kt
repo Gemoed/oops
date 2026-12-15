@@ -45,6 +45,59 @@ data class TabEntity(
     val isSelected: Boolean,
 )
 
+/**
+ * Lightweight projection omitting the large `serialized_session_state` JSON column so reactive
+ * observers do not pull session blobs into SQLite's `CursorWindow`.
+ */
+data class TabMetadataTuple(
+    val id: String,
+    @ColumnInfo(name = "order_index")
+    val orderIndex: Int,
+    @ColumnInfo(name = "url")
+    val url: String,
+    @ColumnInfo(name = "title")
+    val title: String,
+    @ColumnInfo(name = "created_at_epoch_ms")
+    val createdAtEpochMs: Long,
+    @ColumnInfo(name = "last_accessed_epoch_ms")
+    val lastAccessedAtEpochMs: Long,
+    @ColumnInfo(name = "parent_tab_id")
+    val parentTabId: String?,
+    @ColumnInfo(name = "favicon_url")
+    val faviconUrl: String?,
+    @ColumnInfo(name = "thumbnail_path")
+    val thumbnailPath: String?,
+    @ColumnInfo(name = "is_selected")
+    val isSelected: Boolean,
+)
+
+fun TabMetadataTuple.toPersistedTab() = com.common.oops.core.model.browser.PersistedTab(
+    id = id,
+    orderIndex = orderIndex,
+    url = url,
+    title = title,
+    createdAtEpochMs = createdAtEpochMs,
+    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+    parentTabId = parentTabId,
+    faviconUrl = faviconUrl,
+    thumbnailPath = thumbnailPath,
+    serializedSessionState = null,
+    isSelected = isSelected,
+)
+
+fun TabEntity.toMetadataTuple() = TabMetadataTuple(
+    id = id,
+    orderIndex = orderIndex,
+    url = url,
+    title = title,
+    createdAtEpochMs = createdAtEpochMs,
+    lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+    parentTabId = parentTabId,
+    faviconUrl = faviconUrl,
+    thumbnailPath = thumbnailPath,
+    isSelected = isSelected,
+)
+
 fun TabEntity.toPersistedTab() = com.common.oops.core.model.browser.PersistedTab(
     id = id,
     orderIndex = orderIndex,

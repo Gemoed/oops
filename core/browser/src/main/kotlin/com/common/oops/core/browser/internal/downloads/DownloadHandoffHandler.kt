@@ -15,12 +15,15 @@
  */
 package com.common.oops.core.browser.internal.downloads
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.model.browser.BrowserDownloadEvent
@@ -195,9 +198,18 @@ internal class DownloadHandoffHandler @Inject constructor(
             }
             return uri.toString() to copied
         } else {
+            val hasLegacyWritePermission = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+
             @Suppress("DEPRECATION")
-            val downloadsDir =
+            val downloadsDir = if (hasLegacyWritePermission) {
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            } else {
+                appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: File(appContext.filesDir, "downloads")
+            }
             if (!downloadsDir.exists()) {
                 downloadsDir.mkdirs()
             }

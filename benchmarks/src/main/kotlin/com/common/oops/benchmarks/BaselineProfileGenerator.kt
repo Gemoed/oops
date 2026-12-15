@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.benchmarks
+
+import androidx.benchmark.macro.junit4.BaselineProfileRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Generates an ART Baseline Profile exercising Oops startup, onboarding/home chrome, search sheet
+ * typing, tab switcher, settings, downloads, and archive journeys.
+ */
+@RunWith(AndroidJUnit4::class)
+class BaselineProfileGenerator {
+
+    @get:Rule
+    val baselineProfileRule = BaselineProfileRule()
+
+    @Test
+    fun generateBaselineProfile() = baselineProfileRule.collect(
+        packageName = TARGET_PACKAGE,
+        includeInStartupProfile = true,
+    ) {
+        pressHome()
+        startActivityAndWait()
+        dismissOnboardingIfPresent()
+
+        openSearchSheet()
+        device.wait(Until.findObject(By.clazz("android.widget.EditText")), UI_TIMEOUT_MS)
+            ?.apply { text = "about:blank" }
+        device.waitForIdle()
+        device.pressBack()
+
+        openTabSwitcher()
+        device.findObject(By.text("Archived tabs"))?.let { archiveButton ->
+            archiveButton.click()
+            device.wait(Until.hasObject(By.text("Archived tabs")), UI_TIMEOUT_MS)
+            device.pressBack()
+        }
+        device.pressBack()
+
+        openSettingsRoot()
+        scrollToAndClickText("Downloads")
+        device.wait(Until.hasObject(By.text("Downloads")), UI_TIMEOUT_MS)
+        device.pressBack()
+        device.pressBack()
+    }
+}

@@ -15,50 +15,6 @@
      limitations under the License.
 -->
 <resources>
-    <string name="core_ui_ext_perm_all_urls">Access your data on all websites</string>
-    <string name="core_ui_ext_perm_site_access">Access your data on %1$s</string>
-    <string name="core_ui_ext_perm_sites_for_domain">sites in the %1$s domain</string>
-    <string name="core_ui_ext_perm_bookmarks">Read and modify bookmarks</string>
-    <string name="core_ui_ext_perm_browser_settings">Read and modify browser settings</string>
-    <string name="core_ui_ext_perm_browsing_data">Clear browsing history, cookies, and site data</string>
-    <string name="core_ui_ext_perm_clipboard_read">Read data from your clipboard</string>
-    <string name="core_ui_ext_perm_clipboard_write">Write data to your clipboard</string>
-    <string name="core_ui_ext_perm_declarative_net_request">Block content on any page you visit</string>
-    <string name="core_ui_ext_perm_declarative_net_request_feedback">Read your browsing history</string>
-    <string name="core_ui_ext_perm_downloads">Download files and view or change download history</string>
-    <string name="core_ui_ext_perm_downloads_open">Open files downloaded to your device</string>
-    <string name="core_ui_ext_perm_find">Read text in all open tabs</string>
-    <string name="core_ui_ext_perm_geolocation">Access your location</string>
-    <string name="core_ui_ext_perm_history">Access browsing history</string>
-    <string name="core_ui_ext_perm_management">Monitor extension usage and manage themes</string>
-    <string name="core_ui_ext_perm_native_messaging">Exchange messages with programs other than Oops</string>
-    <string name="core_ui_ext_perm_notifications">Show notifications</string>
-    <string name="core_ui_ext_perm_pkcs11">Use cryptographic authentication services</string>
-    <string name="core_ui_ext_perm_privacy">Read and modify privacy settings</string>
-    <string name="core_ui_ext_perm_proxy">Control browser proxy settings</string>
-    <string name="core_ui_ext_perm_sessions">Access recently closed tabs</string>
-    <string name="core_ui_ext_perm_tabs">Access browser tabs</string>
-    <string name="core_ui_ext_perm_top_sites">Access your most visited websites</string>
-    <string name="core_ui_ext_perm_unlimited_storage">Store data without the usual browser storage limit</string>
-    <string name="core_ui_ext_perm_user_scripts">Let unverified third-party scripts access your data</string>
-    <string name="core_ui_ext_perm_web_navigation">See your browsing activity as pages load</string>
-    <string name="core_ui_ext_perm_web_request">Monitor and change network requests</string>
-
-    <!-- Data collection permissions -->
-    <string name="core_ui_ext_data_none">No data collection required</string>
-    <string name="core_ui_ext_data_authentication_info">Authentication information</string>
-    <string name="core_ui_ext_data_bookmarks_info">Bookmarks</string>
-    <string name="core_ui_ext_data_browsing_activity">Browsing activity</string>
-    <string name="core_ui_ext_data_financial_and_payment_info">Financial and payment information</string>
-    <string name="core_ui_ext_data_health_info">Health information</string>
-    <string name="core_ui_ext_data_location_info">Location information</string>
-    <string name="core_ui_ext_data_personal_communications">Personal communications</string>
-    <string name="core_ui_ext_data_personally_identifying_info">Personally identifying information</string>
-    <string name="core_ui_ext_data_search_terms">Search terms</string>
-    <string name="core_ui_ext_data_technical_and_interaction">Technical and interaction data</string>
-    <string name="core_ui_ext_data_website_activity">Website activity</string>
-    <string name="core_ui_ext_data_website_content">Website content</string>
-
     <!-- Shared search pill & sheet controls -->
     <string name="core_ui_address_bar_placeholder">Search or enter an address</string>
     <string name="core_ui_bang_placeholder_ask">Ask %1$s…</string>

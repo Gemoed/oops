@@ -51,14 +51,13 @@ message UserPreferences {
   optional bool search_bookmarks = 31;
   GlobalPermissionPolicyProto site_cross_site_cookies_policy = 32;
   GlobalPermissionPolicyProto site_local_network_devices_policy = 33;
+  reserved 35, 36, 37, 41;
+  reserved "developer_options_enabled", "custom_amo_user", "custom_amo_collection", "translation_offer_popup_enabled";
+
   optional bool auto_open_keyboard_on_launch = 34;
-  optional bool developer_options_enabled = 35;
-  string custom_amo_user = 36;
-  string custom_amo_collection = 37;
   optional bool block_private_screenshots_enabled = 38;
   CookieBannerModeProto cookie_banner_mode_normal = 39;
   CookieBannerModeProto cookie_banner_mode_private = 40;
-  optional bool translation_offer_popup_enabled = 41;
   optional bool bangs_enabled = 42;
   optional bool has_completed_onboarding = 43;
   int32 default_browser_prompt_attempts = 44;

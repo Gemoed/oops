@@ -20,7 +20,6 @@ import android.net.Uri
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.database.dao.TabDao
-import com.common.oops.core.database.model.TabEntity
 import com.common.oops.core.database.model.toEntity
 import com.common.oops.core.database.model.toPersistedTab
 import com.common.oops.core.model.browser.PersistedTab
@@ -56,19 +55,28 @@ internal class OfflineFirstTabRepository internal constructor(
         isContentUriReadable = { rawUri -> checkContentUriReadable(appContext, rawUri) },
     )
 
-    override val tabs: Flow<List<PersistedTab>> = tabDao.observeTabs()
-        .map { entities -> entities.map { it.toPersistedTab() } }
+    override val tabs: Flow<List<PersistedTab>> = tabDao.observeTabMetadata()
+        .map { rows -> rows.map { it.toPersistedTab() } }
 
     override suspend fun loadSnapshot(): List<PersistedTab> = withContext(ioDispatcher) {
         val loaded = tabDao.getAllTabsOnce()
-        val readable = coroutineScope {
-            loaded.map { entity ->
-                async(ioDispatcher) {
-                    val keep = !entity.url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true) ||
-                        isContentUriReadable(entity.url)
-                    if (keep) entity else null
+        val contentIndices = loaded.indices.filter { index ->
+            loaded[index].url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true)
+        }
+        val readable = if (contentIndices.isEmpty()) {
+            loaded
+        } else {
+            val contentValidity = coroutineScope {
+                contentIndices.associateWith { index ->
+                    async(ioDispatcher) {
+                        isContentUriReadable(loaded[index].url)
+                    }
                 }
-            }.awaitAll().filterNotNull()
+            }
+            loaded.filterIndexed { index, _ ->
+                val deferred = contentValidity[index]
+                deferred == null || deferred.await()
+            }
         }
         val selectedId = readable.firstOrNull { it.isSelected }?.id
         readable.mapIndexed { index, entity ->
@@ -109,7 +117,7 @@ internal class OfflineFirstTabRepository internal constructor(
 
     override suspend fun deleteTabs(tabIds: Set<String>) = withContext(ioDispatcher) {
         if (tabIds.isNotEmpty()) {
-            tabDao.deleteTabsByIds(tabIds.toList())
+            tabDao.deleteTabsChunked(tabIds.toList())
         }
     }
 

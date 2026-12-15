@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Determines the exit choreography of [OopsBottomSheet].
+ * Determines the exit choreography of [DockedBrowserModalSheet].
  */
 internal enum class SheetExitMode {
     CANCEL,

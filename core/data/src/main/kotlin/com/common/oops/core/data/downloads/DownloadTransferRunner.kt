@@ -15,11 +15,14 @@
  */
 package com.common.oops.core.data.downloads
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.model.browser.DownloadFailureReason
@@ -28,8 +31,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -41,6 +47,8 @@ import java.net.HttpURLConnection
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Executes resumable OkHttp downloads using Fenix's `Range` / `If-Range` / `.part` staging
@@ -54,6 +62,15 @@ class DownloadTransferRunner @Inject constructor(
     private val downloadRepository: DownloadRepository,
     @Dispatcher(OopsDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
+    private val transferCallFactory: Call.Factory by lazy {
+        (callFactory as? OkHttpClient)
+            ?.newBuilder()
+            ?.followRedirects(false)
+            ?.followSslRedirects(false)
+            ?.build()
+            ?: callFactory
+    }
+
     suspend fun executeTransfer(
         downloadId: String,
         headers: Map<String, String> = emptyMap(),
@@ -66,16 +83,10 @@ class DownloadTransferRunner @Inject constructor(
         val attemptingResume = existingOffset > 0L && record.supportsRanges
 
         try {
-            val effectiveFactory: Call.Factory = (callFactory as? OkHttpClient)
-                ?.newBuilder()
-                ?.followRedirects(false)
-                ?.followSslRedirects(false)
-                ?.build()
-                ?: callFactory
-
             var currentUrl = record.url
             var currentHeaders = headers.filterKeys { it.isNotBlank() }
             var redirectCount = 0
+            var activeCall: Call? = null
             var activeResponse: Response? = null
 
             while (true) {
@@ -89,7 +100,8 @@ class DownloadTransferRunner @Inject constructor(
                     requestBuilder.header("Range", "bytes=$existingOffset-")
                     record.eTag?.takeIf { it.isNotBlank() }?.let { requestBuilder.header("If-Range", it) }
                 }
-                val candidateResponse = effectiveFactory.newCall(requestBuilder.build()).execute()
+                val candidateCall = transferCallFactory.newCall(requestBuilder.build())
+                val candidateResponse = candidateCall.awaitResponse()
                 if (candidateResponse.isRedirect) {
                     val location = candidateResponse.header("Location")
                     val resolvedNext = location?.let { loc ->
@@ -105,6 +117,7 @@ class DownloadTransferRunner @Inject constructor(
                     redirectCount++
                     continue
                 }
+                activeCall = candidateCall
                 activeResponse = candidateResponse
                 break
             }
@@ -157,21 +170,26 @@ class DownloadTransferRunner @Inject constructor(
 
                 val buffer = ByteArray(BUFFER_SIZE)
                 var lastProgressEmitMs = 0L
-                body.byteStream().use { input ->
-                    FileOutputStream(partFile, resumeAppend).use { output ->
-                        while (coroutineContext.isActive) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            bytesCopied += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastProgressEmitMs >= PROGRESS_EMIT_INTERVAL_MS) {
-                                lastProgressEmitMs = now
-                                downloadRepository.updateProgress(downloadId, bytesCopied, totalBytes)
+                val cancelHandle = coroutineContext.job.invokeOnCompletion { activeCall?.cancel() }
+                try {
+                    body.byteStream().use { input ->
+                        FileOutputStream(partFile, resumeAppend).use { output ->
+                            while (coroutineContext.isActive) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                bytesCopied += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastProgressEmitMs >= PROGRESS_EMIT_INTERVAL_MS) {
+                                    lastProgressEmitMs = now
+                                    downloadRepository.updateProgress(downloadId, bytesCopied, totalBytes)
+                                }
                             }
+                            output.flush()
                         }
-                        output.flush()
                     }
+                } finally {
+                    cancelHandle.dispose()
                 }
 
                 if (!coroutineContext.isActive) {
@@ -238,8 +256,18 @@ class DownloadTransferRunner @Inject constructor(
             }
             return uri.toString()
         } else {
+            val hasLegacyWritePermission = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+
             @Suppress("DEPRECATION")
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val downloadsDir = if (hasLegacyWritePermission) {
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            } else {
+                appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: File(appContext.filesDir, "downloads")
+            }
             if (!downloadsDir.exists()) downloadsDir.mkdirs()
             val target = resolveUniqueLegacyFile(downloadsDir, record.fileName)
             FileOutputStream(target).use { out ->
@@ -247,6 +275,25 @@ class DownloadTransferRunner @Inject constructor(
             }
             return target.toURI().toString()
         }
+    }
+
+    private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (cont.isActive) {
+                        cont.resume(response)
+                    } else {
+                        response.close()
+                    }
+                }
+            },
+        )
     }
 
     companion object {
@@ -276,7 +323,9 @@ class DownloadTransferRunner @Inject constructor(
 
         internal fun parseContentRangeStart(header: String?): Long? {
             if (header.isNullOrBlank()) return null
-            val rangePart = header.substringAfter("bytes ", "").substringBefore('-').trim()
+            val bytesIdx = header.indexOf("bytes ", ignoreCase = true)
+            if (bytesIdx < 0) return null
+            val rangePart = header.substring(bytesIdx + "bytes ".length).substringBefore('-').trim()
             return rangePart.toLongOrNull()
         }
 

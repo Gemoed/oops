@@ -40,6 +40,7 @@ class AndroidFeatureImplConventionPlugin : Plugin<Project> {
                 "implementation"(libs.findLibrary("androidx-lifecycle-runtime-compose").get())
                 "implementation"(libs.findLibrary("androidx-lifecycle-viewmodel-compose").get())
                 "implementation"(libs.findLibrary("androidx-navigation3-runtime").get())
+                "implementation"(libs.findLibrary("androidx-navigationevent-compose").get())
                 "implementation"(libs.findLibrary("androidx-tracing-ktx").get())
 
                 "androidTestImplementation"(

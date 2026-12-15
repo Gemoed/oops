@@ -20,16 +20,22 @@ import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.model.data.SearchEngineId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Fetches search query suggestions over HTTPS from supported search engine OpenSearch endpoints.
@@ -55,7 +61,25 @@ class SearchSuggestionsNetworkDataSource @Inject constructor(
                     .url(endpointUrl)
                     .get()
                     .build()
-                callFactory.newCall(request).execute().use { response ->
+                val call = callFactory.newCall(request)
+                suspendCancellableCoroutine<Response> { cont ->
+                    cont.invokeOnCancellation { call.cancel() }
+                    call.enqueue(
+                        object : Callback {
+                            override fun onFailure(call: Call, e: IOException) {
+                                if (cont.isActive) cont.resumeWithException(e)
+                            }
+
+                            override fun onResponse(call: Call, response: Response) {
+                                if (cont.isActive) {
+                                    cont.resume(response)
+                                } else {
+                                    response.close()
+                                }
+                            }
+                        },
+                    )
+                }.use { response ->
                     if (!response.isSuccessful) return@withContext emptyList()
                     val body = response.body?.string().orEmpty()
                     parseOpenSearchJson(body, limit)

@@ -19,6 +19,8 @@ import com.common.oops.core.data.repository.HistoryRepository
 import com.common.oops.core.domain.port.BrowsingDataCleanupPort
 import com.common.oops.core.model.data.BrowsingDataCategory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -33,30 +35,34 @@ class ClearBrowsingDataUseCase @Inject constructor(
     fun observeOpenTabCount(): Flow<Int> = cleanupPort.observeOpenTabCount()
 
     fun observeHistoryCount(): Flow<Int> = historyRepository.observeHistoryCount()
-    suspend operator fun invoke(categories: Set<BrowsingDataCategory>): Result<Unit> {
-        if (categories.isEmpty()) return Result.success(Unit)
+    suspend operator fun invoke(categories: Set<BrowsingDataCategory>): Result<Unit> = coroutineScope {
+        if (categories.isEmpty()) return@coroutineScope Result.success(Unit)
         if (BrowsingDataCategory.OPEN_TABS in categories) {
             cleanupPort.closeAllOpenTabs()
         }
-        val historyResult = if (BrowsingDataCategory.HISTORY in categories) {
-            try {
-                historyRepository.clearAll()
-                Result.success(Unit)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                Result.failure(t)
+        val engineCategories = categories - BrowsingDataCategory.HISTORY - BrowsingDataCategory.OPEN_TABS
+        val historyDeferred = if (BrowsingDataCategory.HISTORY in categories) {
+            async {
+                try {
+                    historyRepository.clearAll()
+                    Result.success(Unit)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Result.failure(t)
+                }
             }
         } else {
-            Result.success(Unit)
+            null
         }
-        val engineCategories = categories - BrowsingDataCategory.HISTORY - BrowsingDataCategory.OPEN_TABS
-        val engineResult = if (engineCategories.isNotEmpty()) {
-            cleanupPort.clearEngineData(engineCategories)
+        val engineDeferred = if (engineCategories.isNotEmpty()) {
+            async { cleanupPort.clearEngineData(engineCategories) }
         } else {
-            Result.success(Unit)
+            null
         }
-        return when {
+        val historyResult = historyDeferred?.await() ?: Result.success(Unit)
+        val engineResult = engineDeferred?.await() ?: Result.success(Unit)
+        when {
             historyResult.isFailure -> historyResult
             engineResult.isFailure -> engineResult
             else -> Result.success(Unit)

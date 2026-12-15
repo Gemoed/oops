@@ -17,7 +17,6 @@ package com.common.oops.benchmarks
 
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
-import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -28,9 +27,6 @@ import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-
-private const val TARGET_PACKAGE = "com.common.oops"
-private const val UI_TIMEOUT_MS = 5_000L
 
 @RunWith(AndroidJUnit4::class)
 class SettingsBenchmark {
@@ -144,77 +140,5 @@ class SettingsBenchmark {
         scrollToAndClickText("Tabs & links")
         device.waitForIdle()
         device.pressBack()
-    }
-
-    private fun MacrobenchmarkScope.openSettingsRoot() {
-        if (device.findObject(By.text("Search settings")) != null) return
-
-        dismissOnboardingIfPresent()
-
-        var settingsButton = device.wait(Until.findObject(By.desc("Settings")), 1_500L)
-        if (settingsButton == null) {
-            // Dismiss auto-focused omnibox/IME if Browser home opened in search mode.
-            device.pressBack()
-            settingsButton = device.wait(Until.findObject(By.desc("Settings")), UI_TIMEOUT_MS)
-        }
-        if (settingsButton != null) {
-            settingsButton.click()
-        } else {
-            val moreOptions = device.wait(
-                Until.findObject(By.descContains("Options")),
-                UI_TIMEOUT_MS,
-            ) ?: device.findObject(By.descContains("Menu"))
-            moreOptions?.click()
-            val menuSettings = device.wait(
-                Until.findObject(By.text("Settings")),
-                UI_TIMEOUT_MS,
-            )
-            menuSettings?.click()
-        }
-        device.wait(Until.hasObject(By.text("Search settings")), UI_TIMEOUT_MS)
-    }
-
-    private fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
-        repeat(6) {
-            if (device.findObject(By.desc("Settings")) != null ||
-                device.findObject(By.text("Search or enter an address")) != null
-            ) {
-                return
-            }
-            device.findObject(By.text("Skip"))?.let {
-                it.click()
-                device.waitForIdle()
-                return
-            }
-            device.findObject(By.text("Let's go"))?.let {
-                it.click()
-                device.waitForIdle()
-                return@repeat
-            }
-            device.findObject(By.text("Try it"))?.let {
-                device.findObject(By.text("Wikipedia"))?.click()
-                device.waitForIdle()
-            }
-            device.findObject(By.text("Next"))?.let {
-                it.click()
-                device.waitForIdle()
-                return@repeat
-            }
-            device.waitForIdle()
-        }
-    }
-
-    private fun MacrobenchmarkScope.scrollToAndClickText(text: String) {
-        var target = device.findObject(By.text(text))
-        var attempts = 0
-        while (target == null && attempts < 4) {
-            val scrollable = device.findObject(By.scrollable(true)) ?: break
-            scrollable.scroll(Direction.DOWN, 0.8f)
-            device.waitForIdle()
-            target = device.findObject(By.text(text))
-            attempts++
-        }
-        target?.click()
-        device.waitForIdle()
     }
 }

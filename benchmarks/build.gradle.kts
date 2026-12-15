@@ -15,23 +15,14 @@
  */
 
 plugins {
-    alias(libs.plugins.android.test)
+    alias(libs.plugins.oops.android.test)
 }
 
 android {
     namespace = "com.common.oops.benchmarks"
-    compileSdk = 37
-    compileSdkMinor = 1
 
     defaultConfig {
-        minSdk = 26
-        targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 
     buildTypes {
@@ -44,12 +35,6 @@ android {
 
     targetProjectPath = ":app"
     experimentalProperties["android.experimental.self-instrumenting"] = true
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
-    }
 }
 
 dependencies {

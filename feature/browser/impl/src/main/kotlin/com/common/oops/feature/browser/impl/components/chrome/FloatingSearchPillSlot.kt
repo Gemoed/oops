@@ -77,8 +77,6 @@ internal fun FloatingSearchPillSlot(
     isPrivate: Boolean,
     isTwoButtonMode: Boolean,
     morphProgressProvider: () -> Float,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin?,
-    sheetMorphProgressProvider: () -> Float,
     onClick: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onSwipeToAdjacentTab: ((Boolean) -> Unit)?,
@@ -156,9 +154,7 @@ internal fun FloatingSearchPillSlot(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val suppressAnchor = activeSheetOriginProvider() == FloatingSheetAnchorOrigin.SearchPill &&
-                    sheetMorphProgressProvider() > 0.001f
-                alpha = if (suppressAnchor) 0f else morphPillSurfaceAlpha(morphProgressProvider())
+                alpha = morphPillSurfaceAlpha(morphProgressProvider())
             }
             .translucentPressScale(
                 interactionSource = interactionSource,

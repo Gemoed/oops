@@ -15,9 +15,8 @@
  */
 package com.common.oops.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -35,14 +34,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarDuration.Indefinite
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,12 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -68,7 +60,6 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.common.oops.R
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.component.fluid.rememberFluidBackdropController
 import com.common.oops.core.designsystem.theme.OopsBackground
@@ -96,15 +87,12 @@ import com.common.oops.feature.onboarding.api.OnboardingNavKey
 import com.common.oops.feature.onboarding.impl.navigation.onboardingEntry
 import com.common.oops.feature.settings.api.SettingsDestinationNavKey
 import com.common.oops.feature.settings.api.navigateToSettings
-import com.common.oops.feature.settings.impl.components.prewarmSettingsBadgeColors
 import com.common.oops.feature.settings.impl.navigation.settingsEntries
 import com.common.oops.feature.tabs.api.TabsNavKey
 import com.common.oops.feature.tabs.api.navigateToTabs
 import com.common.oops.feature.tabs.impl.navigation.tabsEntry
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.withContext
 
 /**
  * Returns `true` when startup state is loaded and the user has not completed or skipped
@@ -158,56 +146,18 @@ fun OopsApp(
     onOpenPendingExternalUrl: (String) -> Unit = {},
     onOpenUrlInNewTab: (String) -> Unit = {},
 ) {
+    ReportDrawnWhen { isStartupLoaded }
     OopsBackground(modifier = modifier) {
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
-        val notConnectedMessage = stringResource(R.string.not_connected)
-        val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
         val chromeBridge = rememberBrowserChromeBridge()
         val isOnboardingVisible = shouldShowOnboarding(
             isStartupLoaded = isStartupLoaded,
             hasCompletedOnboarding = hasCompletedOnboarding,
         )
 
-        LaunchedEffect(Unit) {
-            withContext(Dispatchers.Default) {
-                prewarmSettingsBadgeColors()
-            }
-        }
-
         var hasConsumedColdLaunch by rememberSaveable { mutableStateOf(false) }
         var postSplashEntryMode by remember { mutableStateOf(PostSplashEntryMode.NONE) }
-        LaunchedEffect(
-            isStartupLoaded,
-            isOnboardingVisible,
-            autoOpenKeyboardOnLaunch,
-            pendingExternalUrl,
-            hasExternalViewIntentOnLaunch,
-            hasConsumedColdLaunch,
-        ) {
-            if (!isStartupLoaded || isOnboardingVisible) return@LaunchedEffect
-            val consumedPendingUrl = onConsumePendingExternalUrl()
-            if (consumedPendingUrl != null) {
-                hasConsumedColdLaunch = true
-                postSplashEntryMode = PostSplashEntryMode.DIRECT_LANDING
-                chromeBridge.prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen = false)
-                onOpenPendingExternalUrl(consumedPendingUrl)
-                return@LaunchedEffect
-            }
-            val resolvedColdLaunchMode = resolveColdLaunchEntryMode(
-                hasConsumedColdLaunch = hasConsumedColdLaunch,
-                hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
-                isStartupLoaded = isStartupLoaded,
-                autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
-            )
-            if (resolvedColdLaunchMode != null) {
-                hasConsumedColdLaunch = true
-                postSplashEntryMode = resolvedColdLaunchMode
-                chromeBridge.prepareColdLaunchSearchSheetIfNeeded(
-                    shouldAutoOpen = resolvedColdLaunchMode == PostSplashEntryMode.AUTO_OPEN_SEARCH,
-                )
-            }
-        }
 
         val isFullscreen by chromeBridge.isFullscreen.collectAsStateWithLifecycle(initialValue = false)
         val scrollToHideEnabled by chromeBridge.scrollToHideToolbarEnabled.collectAsStateWithLifecycle(initialValue = true)
@@ -230,13 +180,6 @@ fun OopsApp(
         var isLifecycleResumed by remember(lifecycleOwner) {
             mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, _ ->
-                isLifecycleResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
         val currentKey = appState.navigationState.currentKey
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val nonSettingsCurrentKey = appState.navigationState.currentSubStack
@@ -254,63 +197,44 @@ fun OopsApp(
                 (isBrowserRoute && (isPrivateSheetOpen || isActiveTabPrivate)) ||
                     (isTabSwitcherRoute && (isPrivateSheetOpen || hasPrivateTabs))
                 )
-        LaunchedEffect(isPrivateVisible) {
-            onPrivateSurfaceVisibilityChanged(isPrivateVisible)
-        }
-        SideEffect {
-            fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
-        }
         val exitScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
         val bottomBarScrollBehavior = remember(scrollToHideEnabled, exitScrollBehavior) {
             if (scrollToHideEnabled) exitScrollBehavior else null
         }
 
-        LaunchedEffect(scrollToHideEnabled, isBrowserRoute, isFullscreen, isSettingsKey) {
-            if (!scrollToHideEnabled || !isBrowserRoute || isFullscreen) {
-                exitScrollBehavior.state.heightOffset = 0f
-            }
-        }
-
-        LaunchedEffect(postSplashEntryMode, chromeBridge) {
-            if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
-                chromeBridge.isSearchSheetOpen.collect { isSearchSheetOpen ->
-                    if (!isSearchSheetOpen) {
-                        postSplashEntryMode = PostSplashEntryMode.NONE
-                    }
-                }
-            }
-        }
-
-        LaunchedEffect(externalLinkOpenedEvents, appState, chromeBridge) {
-            externalLinkOpenedEvents.collect {
-                chromeBridge.dismissSearchSheet()
-                if (postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH) {
-                    postSplashEntryMode = PostSplashEntryMode.NONE
-                }
-                if (appState.navigationState.currentKey != BrowserNavKey) {
-                    appState.navigator.navigateToBrowser()
-                }
-            }
-        }
-
-        LaunchedEffect(isOffline) {
-            if (isOffline) {
-                snackbarHostState.showSnackbar(
-                    message = notConnectedMessage,
-                    duration = Indefinite,
-                )
-            }
-        }
-
-        LaunchedEffect(privateScreenshotAttemptEvents, privateScreenshotBlockedMessage) {
-            privateScreenshotAttemptEvents.collect {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(
-                    message = privateScreenshotBlockedMessage,
-                    duration = SnackbarDuration.Short,
-                )
-            }
-        }
+        OopsAppSystemEffects(
+            appState = appState,
+            chromeBridge = chromeBridge,
+            fluidBackdropController = fluidBackdropController,
+            lifecycleOwner = lifecycleOwner,
+            snackbarHostState = snackbarHostState,
+            isStartupLoaded = isStartupLoaded,
+            isOnboardingVisible = isOnboardingVisible,
+            isBrowserRoute = isBrowserRoute,
+            isFullscreen = isFullscreen,
+            scrollToHideEnabled = scrollToHideEnabled,
+            isSettingsKey = isSettingsKey,
+            isFluidBackdropVisible = isFluidBackdropVisible,
+            isPrivateVisible = isPrivateVisible,
+            isOffline = isOffline,
+            autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
+            hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
+            pendingExternalUrl = pendingExternalUrl,
+            hasConsumedColdLaunch = hasConsumedColdLaunch,
+            postSplashEntryMode = postSplashEntryMode,
+            bottomBarExitScrollBehavior = exitScrollBehavior,
+            externalLinkOpenedEvents = externalLinkOpenedEvents,
+            privateScreenshotAttemptEvents = privateScreenshotAttemptEvents,
+            onConsumePendingExternalUrl = onConsumePendingExternalUrl,
+            onOpenPendingExternalUrl = onOpenPendingExternalUrl,
+            onColdLaunchConsumed = { mode ->
+                hasConsumedColdLaunch = true
+                postSplashEntryMode = mode
+            },
+            onPostSplashEntryModeChanged = { postSplashEntryMode = it },
+            onLifecycleResumedChanged = { isLifecycleResumed = it },
+            onPrivateSurfaceVisibilityChanged = onPrivateSurfaceVisibilityChanged,
+        )
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -488,10 +412,6 @@ fun OopsApp(
                                 exitSettingsEntries
                             }
 
-                            BackHandler(enabled = !isSettingsOpen && isSettingsExitAnimating) {
-                                // Swallow stray back presses while Settings is still animating out.
-                            }
-
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
@@ -572,61 +492,18 @@ fun OopsApp(
                                 onShowSnackbar = { message -> showSnackbar(message, null) },
                             )
 
-                            AnimatedVisibility(
-                                visible = isSettingsOpen && displayedSettingsEntries.isNotEmpty(),
-                                enter = OopsMotion.verticalModalEnterTransition(standardMotionScheme),
-                                exit = OopsMotion.verticalModalExitTransition(standardMotionScheme),
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                val isExitTransitionRunning = !isSettingsOpen &&
-                                    (transition.currentState != EnterExitState.PostExit || transition.isRunning)
-                                LaunchedEffect(isSettingsOpen, transition.currentState, transition.targetState, transition.isRunning) {
-                                    if (!isSettingsOpen &&
-                                        transition.currentState == EnterExitState.PostExit &&
-                                        transition.targetState == EnterExitState.PostExit &&
-                                        !transition.isRunning
-                                    ) {
-                                        isSettingsExitAnimating = false
-                                        exitSettingsEntries = emptyList()
-                                    }
-                                }
-                                if (displayedSettingsEntries.isNotEmpty()) {
-                                    BackHandler(enabled = isSettingsOpen && settingsEntries.size == 1) {
-                                        appState.navigator.goBack()
-                                    }
-                                    val touchBlockingModifier = if (isExitTransitionRunning) {
-                                        Modifier.pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                    event.changes.forEach { it.consume() }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        Modifier
-                                    }
-                                    OopsBackground(modifier = Modifier.fillMaxSize().then(touchBlockingModifier)) {
-                                        NavDisplay(
-                                            entries = displayedSettingsEntries,
-                                            onBack = {
-                                                if (appState.navigationState.currentKey != BrowserNavKey) {
-                                                    appState.navigator.goBack()
-                                                }
-                                            },
-                                            transitionSpec = {
-                                                OopsMotion.horizontalPushTransitionSpec(standardMotionScheme)
-                                            },
-                                            popTransitionSpec = {
-                                                OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
-                                            },
-                                            predictivePopTransitionSpec = { _ ->
-                                                OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
-                                            },
-                                        )
-                                    }
-                                }
-                            }
+                            OopsSettingsOverlayHost(
+                                appState = appState,
+                                isSettingsOpen = isSettingsOpen,
+                                isSettingsExitAnimating = isSettingsExitAnimating,
+                                settingsEntriesSize = settingsEntries.size,
+                                displayedSettingsEntries = displayedSettingsEntries,
+                                standardMotionScheme = standardMotionScheme,
+                                onSettingsExitSettled = {
+                                    isSettingsExitAnimating = false
+                                    exitSettingsEntries = emptyList()
+                                },
+                            )
                         }
 
                         AnimatedVisibility(

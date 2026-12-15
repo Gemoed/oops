@@ -118,18 +118,12 @@ interface UserDataRepository {
         policy: GlobalPermissionPolicy,
     )
 
-    suspend fun setDeveloperOptionsEnabled(enabled: Boolean)
-
-    suspend fun setCustomAmoCollection(user: String, collection: String)
-
     suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean)
 
     suspend fun setCookieBannerModes(
         normalMode: CookieBannerMode,
         privateMode: CookieBannerMode,
     )
-
-    suspend fun setTranslationOfferPopupEnabled(enabled: Boolean)
 
     suspend fun setBangsEnabled(enabled: Boolean)
 

@@ -20,12 +20,23 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.common.oops.core.database.model.TabEntity
+import com.common.oops.core.database.model.TabMetadataTuple
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TabDao {
     @Query("SELECT * FROM tabs ORDER BY order_index ASC, created_at_epoch_ms ASC")
     fun observeTabs(): Flow<List<TabEntity>>
+
+    @Query(
+        """
+        SELECT id, order_index, url, title, created_at_epoch_ms, last_accessed_epoch_ms,
+               parent_tab_id, favicon_url, thumbnail_path, is_selected
+        FROM tabs
+        ORDER BY order_index ASC, created_at_epoch_ms ASC
+        """,
+    )
+    fun observeTabMetadata(): Flow<List<TabMetadataTuple>>
 
     @Query("SELECT * FROM tabs ORDER BY order_index ASC, created_at_epoch_ms ASC")
     suspend fun getAllTabsOnce(): List<TabEntity>
@@ -37,15 +48,19 @@ interface TabDao {
     suspend fun deleteTabsByIds(ids: List<String>)
 
     @Transaction
+    suspend fun deleteTabsChunked(ids: List<String>) {
+        if (ids.isEmpty()) return
+        ids.chunked(MAX_SQLITE_BIND_PARAMS).forEach { chunk ->
+            deleteTabsByIds(chunk)
+        }
+    }
+
+    @Transaction
     suspend fun applyTabDiff(
         upsert: List<TabEntity>,
         deleteIds: List<String>,
     ) {
-        if (deleteIds.isNotEmpty()) {
-            deleteIds.chunked(MAX_SQLITE_BIND_PARAMS).forEach { chunk ->
-                deleteTabsByIds(chunk)
-            }
-        }
+        deleteTabsChunked(deleteIds)
         if (upsert.isNotEmpty()) {
             upsertTabs(upsert)
         }

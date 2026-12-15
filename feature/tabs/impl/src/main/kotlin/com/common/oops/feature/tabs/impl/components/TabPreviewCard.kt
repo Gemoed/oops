@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -325,7 +326,8 @@ internal fun TabPreviewCard(
             } else {
                 null
             }
-            val sharedBoundsModifier = if (isSelected && !suppressSharedTransition) {
+            var isCardVisibleInViewport by remember(tab.id) { mutableStateOf(isSelected) }
+            val sharedBoundsModifier = if (isSelected && !suppressSharedTransition && isCardVisibleInViewport) {
                 Modifier.sharedTabViewportBounds(
                     tabId = tab.id,
                     cornerRadius = animatedCornerRadius,
@@ -338,6 +340,9 @@ internal fun TabPreviewCard(
                 modifier = Modifier
                     .width(metrics.cardWidth)
                     .height(metrics.cardHeight)
+                    .onVisibilityChanged(minFractionVisible = 0.001f) { visible ->
+                        isCardVisibleInViewport = visible
+                    }
                     .then(sharedBoundsModifier)
                     .semantics {
                         role = Role.Button

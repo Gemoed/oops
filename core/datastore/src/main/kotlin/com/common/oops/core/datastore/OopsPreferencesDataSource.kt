@@ -290,21 +290,6 @@ class OopsPreferencesDataSource @Inject constructor(
         }
     }
 
-    suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
-        userPreferences.updateData {
-            it.copy { developerOptionsEnabled = enabled }
-        }
-    }
-
-    suspend fun setCustomAmoCollection(user: String, collection: String) {
-        userPreferences.updateData {
-            it.copy {
-                customAmoUser = user.trim()
-                customAmoCollection = collection.trim()
-            }
-        }
-    }
-
     suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
         userPreferences.updateData {
             it.copy { blockPrivateScreenshotsEnabled = enabled }
@@ -320,12 +305,6 @@ class OopsPreferencesDataSource @Inject constructor(
                 cookieBannerModeNormal = normalMode.toProto()
                 cookieBannerModePrivate = privateMode.toProto()
             }
-        }
-    }
-
-    suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
-        userPreferences.updateData {
-            it.copy { translationOfferPopupEnabled = enabled }
         }
     }
 

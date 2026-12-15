@@ -168,14 +168,6 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         oopsPreferencesDataSource.setSitePermissionPolicy(permission, policy)
     }
 
-    override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) {
-        oopsPreferencesDataSource.setDeveloperOptionsEnabled(enabled)
-    }
-
-    override suspend fun setCustomAmoCollection(user: String, collection: String) {
-        oopsPreferencesDataSource.setCustomAmoCollection(user, collection)
-    }
-
     override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) {
         oopsPreferencesDataSource.setBlockPrivateScreenshotsEnabled(enabled)
     }
@@ -185,10 +177,6 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         privateMode: CookieBannerMode,
     ) {
         oopsPreferencesDataSource.setCookieBannerModes(normalMode, privateMode)
-    }
-
-    override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) {
-        oopsPreferencesDataSource.setTranslationOfferPopupEnabled(enabled)
     }
 
     override suspend fun setBangsEnabled(enabled: Boolean) {

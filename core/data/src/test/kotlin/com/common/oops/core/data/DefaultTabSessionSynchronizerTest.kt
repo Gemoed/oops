@@ -253,14 +253,11 @@ class DefaultTabSessionSynchronizerTest {
                 override suspend fun setOpenLinksInAppsMode(mode: OpenLinksInAppsMode) = Unit
                 override suspend fun setAutoplayPolicy(policy: AutoplayPolicy) = Unit
                 override suspend fun setSitePermissionPolicy(permission: ConfigurableSitePermission, policy: GlobalPermissionPolicy) = Unit
-                override suspend fun setDeveloperOptionsEnabled(enabled: Boolean) = Unit
-                override suspend fun setCustomAmoCollection(user: String, collection: String) = Unit
                 override suspend fun setBlockPrivateScreenshotsEnabled(enabled: Boolean) = Unit
                 override suspend fun setCookieBannerModes(
                     normalMode: com.common.oops.core.model.data.CookieBannerMode,
                     privateMode: com.common.oops.core.model.data.CookieBannerMode,
                 ) = Unit
-                override suspend fun setTranslationOfferPopupEnabled(enabled: Boolean) = Unit
                 override suspend fun setBangsEnabled(enabled: Boolean) = Unit
                 override suspend fun setHasCompletedOnboarding(completed: Boolean) = Unit
                 override suspend fun incrementDefaultBrowserPromptAttempts() = Unit
@@ -438,6 +435,51 @@ class DefaultTabSessionSynchronizerTest {
 
             assertEquals(listOf("flush", "snapshot"), events)
             assertEquals("flushed-state", repository.savedTabs.single().serializedSessionState)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `follow-up async non-structural update right after onAppBackgrounded persists without waiting debounce`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val baseTab = PersistedTab(
+                id = "t1",
+                orderIndex = 0,
+                url = "https://one.test",
+                createdAtEpochMs = 1_000L,
+                lastAccessedAtEpochMs = 1_000L,
+                serializedSessionState = "before-flush",
+                isSelected = true,
+            )
+            val repository = FakeTabRepository(initial = listOf(baseTab))
+            val controller = FakeBrowserController().apply {
+                persistedTabsSnapshot = listOf(baseTab)
+            }
+            val synchronizer = DefaultTabSessionSynchronizer(
+                browserController = controller,
+                tabRepository = repository,
+                userDataRepository = null,
+                historyRepository = null,
+                appScope = scope,
+                ioDispatcher = dispatcher,
+                autoSaveDebounceMs = 10_000L,
+                clock = { 1_000L },
+            )
+
+            synchronizer.startObserving()
+            synchronizer.ensureRestored()
+            synchronizer.onAppBackgrounded()
+            dispatcher.scheduler.runCurrent()
+
+            // Simulate async sessionState.toString() callback arriving immediately after backgrounding.
+            controller.tryEmitPersistedSnapshot(listOf(baseTab.copy(serializedSessionState = "async-flushed-state")))
+            dispatcher.scheduler.advanceTimeBy(100L)
+            dispatcher.scheduler.runCurrent()
+
+            assertEquals("async-flushed-state", repository.savedTabs.single().serializedSessionState)
         } finally {
             scope.cancel()
         }

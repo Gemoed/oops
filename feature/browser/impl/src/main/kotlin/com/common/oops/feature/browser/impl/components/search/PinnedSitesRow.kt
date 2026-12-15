@@ -15,16 +15,16 @@
  */
 package com.common.oops.feature.browser.impl.components.search
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -33,12 +33,19 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
@@ -48,6 +55,7 @@ import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.ui.OopsPreviewParameterData
 import com.common.oops.core.ui.search.browserSheetItemContainerColor
 import com.common.oops.feature.browser.impl.components.options.horizontalSegmentedShapes
+import kotlin.math.roundToInt
 
 private const val MAX_VISIBLE_EQUAL_PINNED_SITES = 4
 
@@ -85,27 +93,67 @@ internal fun PinnedSitesRow(
             }
         }
     } else {
-        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-            val gap = ListItemDefaults.SegmentedGap
-            val itemWidth = ((maxWidth - gap * (MAX_VISIBLE_EQUAL_PINNED_SITES - 1)) / MAX_VISIBLE_EQUAL_PINNED_SITES)
-                .coerceAtLeast(0.dp)
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                itemsIndexed(
-                    items = pinnedSites,
-                    key = { _, bookmark -> bookmark.id },
-                    contentType = { _, _ -> "pinned-site" },
-                ) { index, bookmark ->
-                    PinnedSiteSegmentedItem(
-                        bookmark = bookmark,
-                        index = index,
-                        count = pinnedSites.size,
-                        colors = itemColors,
-                        onClick = { onPinnedSiteClick(bookmark) },
-                        modifier = Modifier.width(itemWidth),
-                    )
+        val density = LocalDensity.current
+        val gapPx = with(density) { ListItemDefaults.SegmentedGap.roundToPx() }
+        var scrollOffsetPx by remember { mutableFloatStateOf(0f) }
+        var maxScrollPx by remember { mutableFloatStateOf(0f) }
+        val scrollableState = rememberScrollableState { delta ->
+            val previous = scrollOffsetPx
+            val next = (previous - delta).coerceIn(0f, maxScrollPx)
+            scrollOffsetPx = next
+            previous - next
+        }
+        Layout(
+            content = {
+                pinnedSites.forEachIndexed { index, bookmark ->
+                    key(bookmark.id) {
+                        PinnedSiteSegmentedItem(
+                            bookmark = bookmark,
+                            index = index,
+                            count = pinnedSites.size,
+                            colors = itemColors,
+                            onClick = { onPinnedSiteClick(bookmark) },
+                        )
+                    }
+                }
+            },
+            modifier = modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .scrollable(
+                    state = scrollableState,
+                    orientation = Orientation.Horizontal,
+                    flingBehavior = ScrollableDefaults.flingBehavior(),
+                ),
+        ) { measurables, constraints ->
+            val viewportWidthPx = if (constraints.hasBoundedWidth) {
+                constraints.maxWidth
+            } else {
+                constraints.minWidth
+            }
+            val totalGapPx = gapPx * (MAX_VISIBLE_EQUAL_PINNED_SITES - 1)
+            val itemWidthPx = ((viewportWidthPx - totalGapPx) / MAX_VISIBLE_EQUAL_PINNED_SITES)
+                .coerceAtLeast(0)
+            val itemConstraints = Constraints.fixedWidth(itemWidthPx)
+            val placeables = measurables.map { it.measure(itemConstraints) }
+            val heightPx = placeables.maxOfOrNull { it.height } ?: 0
+            val contentWidthPx = if (placeables.isEmpty()) {
+                0
+            } else {
+                placeables.size * itemWidthPx + (placeables.size - 1) * gapPx
+            }
+            val nextMaxScroll = (contentWidthPx - viewportWidthPx).coerceAtLeast(0).toFloat()
+            maxScrollPx = nextMaxScroll
+            if (scrollOffsetPx > nextMaxScroll) {
+                scrollOffsetPx = nextMaxScroll
+            }
+            layout(viewportWidthPx, heightPx) {
+                var x = -scrollOffsetPx.roundToInt()
+                placeables.forEach { placeable ->
+                    if (x + placeable.width >= 0 && x <= viewportWidthPx) {
+                        placeable.placeRelative(x, 0)
+                    }
+                    x += placeable.width + gapPx
                 }
             }
         }

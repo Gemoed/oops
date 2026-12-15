@@ -119,6 +119,7 @@ internal class GeckoSessionBridge(
         progressDelegate = OopsProgressDelegate(
             tabId = tabId,
             controller = controller,
+            appScope = appScope,
         )
         historyDelegate = historyEmitter.createHistoryDelegate(
             isPrivate = { controller.isTabPrivate(tabId) },
@@ -242,16 +243,32 @@ internal class GeckoSessionBridge(
                     zoomExtensionRequested = true
                     runtime.get().webExtensionController
                         .ensureBuiltIn(ZOOM_EXTENSION_LOCATION, ZOOM_EXTENSION_ID)
-                        .accept { ext ->
-                            if (ext != null) {
-                                zoomExtension = ext
-                                pendingZoomAttachments.forEach { it(ext) }
-                                pendingZoomAttachments.clear()
-                            }
-                        }
+                        .accept(
+                            { ext -> handleZoomExtensionResult(ext) },
+                            { handleZoomExtensionResult(null) },
+                        )
                 }
             }
         }
+    }
+
+    internal fun enqueuePendingZoomAttachmentForTest(attachment: (WebExtension) -> Unit) {
+        zoomExtensionRequested = true
+        pendingZoomAttachments += attachment
+    }
+
+    internal fun pendingZoomAttachmentCount(): Int = pendingZoomAttachments.size
+
+    internal fun isZoomExtensionRequested(): Boolean = zoomExtensionRequested
+
+    internal fun handleZoomExtensionResult(ext: WebExtension?) {
+        if (ext != null) {
+            zoomExtension = ext
+            pendingZoomAttachments.forEach { it(ext) }
+        } else {
+            zoomExtensionRequested = false
+        }
+        pendingZoomAttachments.clear()
     }
 
     fun attachFaviconExtension(

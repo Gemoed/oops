@@ -70,5 +70,7 @@ internal class SettingsRootViewModel @Inject constructor(
         }
     }
 
-    fun createDefaultBrowserIntent(): Intent = defaultBrowserChecker.createRequestDefaultBrowserIntent()
+    suspend fun createDefaultBrowserIntent(): Intent = withContext(ioDispatcher) {
+        defaultBrowserChecker.createRequestDefaultBrowserIntent()
+    }
 }

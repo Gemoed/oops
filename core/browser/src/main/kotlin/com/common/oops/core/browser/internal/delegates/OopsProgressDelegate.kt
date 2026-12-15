@@ -17,11 +17,17 @@ package com.common.oops.core.browser.internal.delegates
 
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.security.SiteSecurityMapper
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoSession
 
 internal class OopsProgressDelegate(
     private val tabId: String,
     private val controller: GeckoBrowserController,
+    private val appScope: CoroutineScope? = null,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GeckoSession.ProgressDelegate {
 
     override fun onPageStart(session: GeckoSession, url: String) {
@@ -78,8 +84,15 @@ internal class OopsProgressDelegate(
         session: GeckoSession,
         sessionState: GeckoSession.SessionState,
     ) {
-        val serialized = sessionState.toString()
-        controller.updateSerializedSessionState(tabId, serialized)
+        if (appScope != null) {
+            appScope.launch(defaultDispatcher) {
+                val serialized = sessionState.toString()
+                controller.updateSerializedSessionState(tabId, serialized)
+            }
+        } else {
+            val serialized = sessionState.toString()
+            controller.updateSerializedSessionState(tabId, serialized)
+        }
     }
 
     internal companion object {

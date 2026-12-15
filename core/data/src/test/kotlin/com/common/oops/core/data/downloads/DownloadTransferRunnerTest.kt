@@ -58,4 +58,12 @@ class DownloadTransferRunnerTest {
         assertFalse(protocolDowngrade.containsKey("Authorization"))
         assertTrue(protocolDowngrade.containsKey("User-Agent"))
     }
+
+    @Test
+    fun `parseContentRangeStart handles lowercase and uppercase units`() {
+        assertEquals(512L, DownloadTransferRunner.parseContentRangeStart("bytes 512-1023/1024"))
+        assertEquals(512L, DownloadTransferRunner.parseContentRangeStart("BYTES 512-1023/*"))
+        assertEquals(null, DownloadTransferRunner.parseContentRangeStart(null))
+        assertEquals(null, DownloadTransferRunner.parseContentRangeStart("bytes */1024"))
+    }
 }

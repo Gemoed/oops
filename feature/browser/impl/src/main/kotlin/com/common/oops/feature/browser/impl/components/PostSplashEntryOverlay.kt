@@ -19,9 +19,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -111,48 +110,60 @@ private fun DirectLandingAtmosphericVeil(
     } else {
         Color(0xFFDCD8F8).copy(alpha = 0.45f)
     }
-    Box(
+    val baseTint = surfaceColor.copy(alpha = 0.72f)
+    val midTint = surfaceColor.copy(alpha = 0.18f)
+    Spacer(
         modifier = modifier
             .fillMaxSize()
-            .background(surfaceColor.copy(alpha = 0.72f)),
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.radialGradient(
+            .drawWithCache {
+                val gradient = Brush.radialGradient(
                     colorStops = arrayOf(
                         0.0f to accentTint,
-                        0.65f to surfaceColor.copy(alpha = 0.18f),
+                        0.65f to midTint,
                         1.0f to Color.Transparent,
                     ),
                     center = Offset(size.width * 0.5f, size.height * 0.12f),
-                    radius = maxOf(size.width, size.height) * 0.78f,
-                ),
-            )
-        }
-    }
+                    radius = maxOf(size.width, size.height).coerceAtLeast(1f) * 0.78f,
+                )
+                onDrawBehind {
+                    drawRect(color = baseTint)
+                    drawRect(brush = gradient)
+                }
+            },
+    )
 }
 
 @Composable
 internal fun TopAtmosphericGlowScrim(
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val width = size.width
-        val height = size.height
-        if (width <= 0f || height <= 0f) return@Canvas
-        drawRect(color = Color.Black.copy(alpha = 0.48f))
-        drawRect(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to Color(0xFF2B245A).copy(alpha = 0.52f),
-                    0.45f to Color(0xFF1A143A).copy(alpha = 0.28f),
-                    1.0f to Color.Transparent,
-                ),
-                center = Offset(width * 0.5f, height * 0.04f),
-                radius = maxOf(width * 0.95f, height * 0.45f),
-            ),
-        )
-    }
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val width = size.width
+                val height = size.height
+                val backdropScrim = Color.Black.copy(alpha = 0.48f)
+                val radialGlow = if (width > 0f && height > 0f) {
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFF2B245A).copy(alpha = 0.52f),
+                            0.45f to Color(0xFF1A143A).copy(alpha = 0.28f),
+                            1.0f to Color.Transparent,
+                        ),
+                        center = Offset(width * 0.5f, height * 0.04f),
+                        radius = maxOf(width * 0.95f, height * 0.45f),
+                    )
+                } else {
+                    null
+                }
+                onDrawBehind {
+                    if (radialGlow == null) return@onDrawBehind
+                    drawRect(color = backdropScrim)
+                    drawRect(brush = radialGlow)
+                }
+            },
+    )
 }
 
 private const val DIRECT_LANDING_DISSOLVE_MS = 240

@@ -17,11 +17,7 @@
 <resources>
     <string name="feature_browser_impl_address_bar_placeholder">Search or enter an address</string>
     <string name="feature_browser_impl_oops_emblem_description">Oops logo</string>
-    <string name="feature_browser_impl_clear_input">Clear input</string>
-    <string name="feature_browser_impl_back">Back</string>
-    <string name="feature_browser_impl_forward">Forward</string>
     <string name="feature_browser_impl_reload">Reload</string>
-    <string name="feature_browser_impl_stop">Stop loading</string>
     <string name="feature_browser_impl_tabs_button">Open tabs (%1$d)</string>
     <string name="feature_browser_impl_error_title">Couldn\'t load this page</string>
     <string name="feature_browser_impl_https_only_error_title">Secure connection unavailable</string>
@@ -46,19 +42,10 @@
     <string name="feature_browser_impl_download_title">Download this file?</string>
     <string name="feature_browser_impl_download_size">Size: %1$s</string>
     <string name="feature_browser_impl_download_unknown_size">Size: Unknown</string>
-    <string name="feature_browser_impl_private_mode_banner">Private Browsing</string>
-    <string name="feature_browser_impl_private_mode_subtitle">Your history and tabs won\'t be saved</string>
-    <string name="feature_browser_impl_menu_bookmark">Add bookmark</string>
-    <string name="feature_browser_impl_menu_remove_bookmark">Remove bookmark</string>
     <string name="feature_browser_impl_action_pin">Pin</string>
     <string name="feature_browser_impl_action_pinned">Pinned</string>
     <string name="feature_browser_impl_action_find">Find</string>
     <string name="feature_browser_impl_action_share">Share</string>
-    <string name="feature_browser_impl_menu_find_in_page">Find on page</string>
-    <string name="feature_browser_impl_menu_share">Share link</string>
-    <string name="feature_browser_impl_menu_new_private_tab">New private tab</string>
-    <string name="feature_browser_impl_menu_history">History</string>
-    <string name="feature_browser_impl_menu_bookmarks">Bookmarks</string>
     <string name="feature_browser_impl_menu_settings">Settings</string>
     <string name="feature_browser_impl_copied_url">Address copied</string>
     <string name="feature_browser_impl_find_placeholder">Find on page…</string>
@@ -67,52 +54,27 @@
     <string name="feature_browser_impl_find_close">Close search</string>
     <string name="feature_browser_impl_new_tab_search_button">New tab or search</string>
     <string name="feature_browser_impl_page_options_button">Page options</string>
-    <string name="feature_browser_impl_private_toggle_on">Private Browsing on</string>
-    <string name="feature_browser_impl_private_toggle_off">Private Browsing off</string>
     <string name="feature_browser_impl_pinned_header">Pinned</string>
     <string name="feature_browser_impl_recent_history_header">Recent history</string>
-    <string name="feature_browser_impl_empty_history">Your history is empty</string>
-    <string name="feature_browser_impl_private_sheet_hint">Your history is hidden in Private Browsing.</string>
     <string name="feature_browser_impl_gone_incognito_title">You\'re browsing privately</string>
     <string name="feature_browser_impl_go_to_url">Go to %1$s</string>
-    <string name="feature_browser_impl_search_with_engine">Search with %1$s</string>
-    <string name="feature_browser_impl_delete_history_item">Delete from history</string>
     <string name="feature_browser_impl_untitled_page">Untitled page</string>
     <string name="feature_browser_impl_page_options_empty_url">New tab</string>
     <string name="feature_browser_impl_edit_url">Edit address</string>
-    <string name="feature_browser_impl_secure_connection">Secure connection</string>
     <string name="feature_browser_impl_menu_desktop_site">Desktop site</string>
     <string name="feature_browser_impl_menu_zoom">Zoom</string>
     <string name="feature_browser_impl_zoom_in">Zoom in</string>
     <string name="feature_browser_impl_zoom_out">Zoom out</string>
     <string name="feature_browser_impl_zoom_percent">%1$d%%</string>
-    <string name="feature_browser_impl_menu_copy_link">Copy link</string>
-    <string name="feature_browser_impl_browser_shortcuts_header">Shortcuts</string>
     <string name="feature_browser_impl_recent_searches_header">Recent searches</string>
-    <string name="feature_browser_impl_delete_recent_search">Remove recent search</string>
-    <string name="feature_browser_impl_search_suggestions_header">Search suggestions</string>
     <string name="feature_browser_impl_open_in_app_title">Open in another app?</string>
     <string name="feature_browser_impl_open_in_app_body">Open %1$s in %2$s?</string>
     <string name="feature_browser_impl_open_in_app_body_generic">Open this link in an external app?</string>
     <string name="feature_browser_impl_open_action">Open</string>
     <string name="feature_browser_impl_open_links_disabled">Opening links in external apps is disabled</string>
     <string name="feature_browser_impl_clipboard_link_title">Link you copied</string>
-    <string name="feature_browser_impl_submit_search">Submit</string>
-
-    <!-- Extensions in Page Options -->
-    <string name="feature_browser_impl_menu_extensions">Extensions</string>
-    <string name="feature_browser_impl_extensions_temporarily_disabled">Temporarily disabled</string>
-    <string name="feature_browser_impl_extensions_review_update">Review update for %1$s</string>
-    <string name="feature_browser_impl_extensions_review_settings">Review settings to update</string>
-    <string name="feature_browser_impl_extensions_try_recommended">Try a recommended extension</string>
-    <string name="feature_browser_impl_extensions_none_enabled">No extensions enabled</string>
-    <string name="feature_browser_impl_extensions_discover_more">Discover more extensions</string>
-    <string name="feature_browser_impl_extensions_manage">Manage extensions</string>
-    <string name="feature_browser_impl_extensions_install_cd">Install %1$s</string>
-    <string name="feature_browser_impl_extensions_settings_cd">%1$s settings</string>
 
     <!-- Site Security & Connection Sheet -->
-    <string name="feature_browser_impl_security_row_title">Connection &amp; site security</string>
     <string name="feature_browser_impl_security_connection_secure">Connection is secure</string>
     <string name="feature_browser_impl_security_connection_insecure">Connection is not secure</string>
     <string name="feature_browser_impl_security_connection_warning">Connection has mixed content or a certificate warning</string>
@@ -133,14 +95,6 @@
     <string name="feature_browser_impl_site_settings_force_dark_title">Force Dark Theme</string>
     <string name="feature_browser_impl_site_settings_force_dark_on">Dark theme forced on light websites</string>
     <string name="feature_browser_impl_site_settings_force_dark_off">Respect website theme</string>
-    <string name="feature_browser_impl_security_permissions_header">Site permissions</string>
-    <string name="feature_browser_impl_security_permission_ask">Ask before allowing</string>
-    <string name="feature_browser_impl_security_perm_notifications">Notifications</string>
-    <string name="feature_browser_impl_security_perm_storage">Persistent storage</string>
-    <string name="feature_browser_impl_security_perm_drm">DRM-controlled content</string>
-    <string name="feature_browser_impl_security_perm_autoplay">Autoplay</string>
-    <string name="feature_browser_impl_security_perm_local_device">Local devices</string>
-    <string name="feature_browser_impl_security_perm_local_network">Local network</string>
     <string name="feature_browser_impl_security_clear_site_data">Clear cookies and site data</string>
     <string name="feature_browser_impl_security_clear_dialog_title">Clear cookies and site data?</string>
     <string name="feature_browser_impl_security_clear_dialog_body">This will sign you out and delete cookies and site data for %1$s.</string>
@@ -151,56 +105,19 @@
     <string name="feature_browser_impl_context_open_new_tab">Open link in new tab</string>
     <string name="feature_browser_impl_context_open_private_tab">Open link in private tab</string>
     <string name="feature_browser_impl_context_copy_link">Copy link</string>
-    <string name="feature_browser_impl_context_copy_clean_link">Copy clean link</string>
-    <string name="feature_browser_impl_context_download_link">Download link</string>
     <string name="feature_browser_impl_context_share_link">Share link</string>
     <string name="feature_browser_impl_context_share_image">Share image</string>
     <string name="feature_browser_impl_context_open_image">Open image in new tab</string>
     <string name="feature_browser_impl_context_copy_image">Copy image</string>
     <string name="feature_browser_impl_context_save_image">Save image</string>
     <string name="feature_browser_impl_context_save_file_to_device">Save file to device</string>
-    <string name="feature_browser_impl_context_copy_image_location">Copy image location</string>
     <string name="feature_browser_impl_context_add_to_contact">Add to contact</string>
     <string name="feature_browser_impl_context_share_email_address">Share email address</string>
     <string name="feature_browser_impl_context_copy_email_address">Copy email address</string>
     <string name="feature_browser_impl_context_open_external_app">Open link in external app</string>
-    <string name="feature_browser_impl_copied_clean_link">Clean link copied</string>
-    <string name="feature_browser_impl_copied_image_location">Image link copied</string>
     <string name="feature_browser_impl_copied_image">Image link copied</string>
     <string name="feature_browser_impl_copied_email_address">Email address copied to clipboard</string>
 
-    <!-- Site Settings & Translation -->
+    <!-- Site Settings -->
     <string name="feature_browser_impl_menu_site_settings">Site Settings</string>
-    <string name="feature_browser_impl_menu_translate">Translate page</string>
-    <string name="feature_browser_impl_translate_title">Translate page</string>
-    <string name="feature_browser_impl_translate_from">From</string>
-    <string name="feature_browser_impl_translate_to">To</string>
-    <string name="feature_browser_impl_translate_action">Translate</string>
-    <string name="feature_browser_impl_translate_show_original">Show original</string>
-    <string name="feature_browser_impl_translate_in_progress">Translating on this device…</string>
-    <string name="feature_browser_impl_translate_downloading_model">Downloading language pack…</string>
-    <string name="feature_browser_impl_translate_translated_summary">Translated from %1$s to %2$s on device</string>
-    <string name="feature_browser_impl_translate_never_site">Never translate this site</string>
-    <string name="feature_browser_impl_translate_error_fallback">Couldn\'t translate this page</string>
-
-    <!-- Voice Search -->
-    <string name="feature_browser_impl_voice_search_cd">Voice search</string>
-    <string name="feature_browser_impl_voice_stop_cd">Stop voice search</string>
-    <string name="feature_browser_impl_voice_cancel_cd">Cancel voice search</string>
-    <string name="feature_browser_impl_voice_listening">Listening…</string>
-    <string name="feature_browser_impl_voice_processing">Processing…</string>
-    <string name="feature_browser_impl_voice_speak_prompt">Speak a search query or web address</string>
-    <string name="feature_browser_impl_voice_retry">Try again</string>
-    <string name="feature_browser_impl_voice_open_settings">Open settings</string>
-    <string name="feature_browser_impl_voice_permission_denied">Microphone access is required for voice search</string>
-    <string name="feature_browser_impl_voice_unavailable">Speech recognition isn\'t available on this device</string>
-    <string name="feature_browser_impl_voice_no_match">Didn\'t catch that. Tap to try again.</string>
-    <string name="feature_browser_impl_voice_network_error">Network error. Tap to try again.</string>
-
-    <!-- Native !Bangs -->
-    <string name="feature_browser_impl_bang_search_label">Search %1$s</string>
-    <string name="feature_browser_impl_bang_ask_label">Ask %1$s</string>
-    <string name="feature_browser_impl_bang_placeholder_search">Search %1$s…</string>
-    <string name="feature_browser_impl_bang_placeholder_ask">Ask %1$s…</string>
-    <string name="feature_browser_impl_bang_clear_cd">Clear %1$s shortcut</string>
 </resources>

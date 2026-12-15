@@ -45,7 +45,6 @@ class RuntimeSettingsMapperTest {
         assertThat(defaults.cookieBannerModeNormal).isEqualTo(CookieBannerMode.REJECT_ALL)
         assertThat(defaults.cookieBannerModePrivate).isEqualTo(CookieBannerMode.REJECT_ALL)
         assertThat(defaults.blockPrivateScreenshotsEnabled).isTrue()
-        assertThat(defaults.translationOfferPopupEnabled).isTrue()
     }
 
     @Test

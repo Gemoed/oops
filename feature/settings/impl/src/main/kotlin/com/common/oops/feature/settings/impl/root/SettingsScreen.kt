@@ -162,10 +162,11 @@ internal fun SettingsRoute(
         onNavigateTo = onNavigateTo,
         onNavigateBack = onNavigateBack,
         onRequestDefaultBrowser = {
-            runCatching {
-                defaultBrowserLauncher.launch(viewModel.createDefaultBrowserIntent())
-            }.onFailure {
-                scope.launch {
+            scope.launch {
+                runCatching {
+                    val intent = viewModel.createDefaultBrowserIntent()
+                    defaultBrowserLauncher.launch(intent)
+                }.onFailure {
                     onShowSnackbar(defaultBrowserUnavailableMessage, null)
                 }
             }

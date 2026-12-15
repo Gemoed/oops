@@ -18,14 +18,13 @@ package com.common.oops.browser
 import com.common.oops.core.browser.BrowserNavigationController
 import com.common.oops.core.browser.BrowserPrivacyController
 import com.common.oops.core.browser.BrowserTabController
+import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.domain.port.BrowsingDataCleanupPort
 import com.common.oops.core.domain.port.OpenUrlPort
 import com.common.oops.core.domain.port.TabControlPort
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.data.BrowsingDataCategory
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,8 +64,8 @@ internal class BrowserOpenUrlPort @Inject constructor(
 internal class BrowserTabControlPort @Inject constructor(
     private val tabController: BrowserTabController,
     private val navigationController: BrowserNavigationController,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : TabControlPort {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val tabsState: StateFlow<BrowserTabsSnapshot> = tabController.tabsState
 
@@ -74,7 +73,7 @@ internal class BrowserTabControlPort @Inject constructor(
         .map { if (it.isLoading) it.tabId else null }
         .distinctUntilChanged()
         .stateIn(
-            scope = scope,
+            scope = appScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )

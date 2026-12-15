@@ -104,8 +104,6 @@ internal fun PersistentBrowserBottomChrome(
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
-    activeSheetOriginProvider: () -> FloatingSheetAnchorOrigin? = { null },
-    sheetMorphProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
     val isTwoButtonMode = state.isTwoButtonMode

@@ -15,6 +15,8 @@
  */
 package com.common.oops.core.browser.internal.security
 
+import org.mozilla.geckoview.ContentBlocking
+
 internal data class TrackingProtectionSpec(
     val etpLevel: Int,
     val etpCategory: Int,
@@ -23,4 +25,7 @@ internal data class TrackingProtectionSpec(
     val cookiePurging: Boolean,
     val strictSocialTrackingProtection: Boolean,
     val useTrackingProtection: Boolean,
+    val safeBrowsingPolicy: Int = ContentBlocking.SafeBrowsing.DEFAULT,
+    val queryParameterStrippingEnabled: Boolean = false,
+    val queryParameterStrippingPrivateBrowsingEnabled: Boolean = false,
 )

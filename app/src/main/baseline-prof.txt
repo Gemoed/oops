@@ -1,0 +1,43 @@
+# Baseline Profile for Oops Browser
+# Covers critical cold-startup, process isolation, Navigation 3, GeckoView session wiring,
+# DataStore/Room initialization, Compose bottom chrome, search sheet, tabs, settings, downloads,
+# and archived tabs hot paths.
+
+Lcom/common/oops/OopsApplication;
+HSPLcom/common/oops/OopsApplication;->**(**)**
+Lcom/common/oops/MainActivity;
+HSPLcom/common/oops/MainActivity;->**(**)**
+Lcom/common/oops/MainActivityViewModel;
+HSPLcom/common/oops/MainActivityViewModel;->**(**)**
+Lcom/common/oops/ui/OopsAppState;
+HSPLcom/common/oops/ui/OopsAppKt;->**(**)**
+HSPLcom/common/oops/ui/OopsAppState;->**(**)**
+
+HSPLcom/common/oops/core/browser/internal/controller/GeckoBrowserController;->**(**)**
+HSPLcom/common/oops/core/browser/internal/controller/GeckoNavigationCoordinator;->**(**)**
+HSPLcom/common/oops/core/browser/internal/controller/GeckoTabOperationsCoordinator;->**(**)**
+HSPLcom/common/oops/core/browser/internal/controller/GeckoTabLifecycleCoordinator;->**(**)**
+HSPLcom/common/oops/core/browser/internal/engine/GeckoRuntimeManager;->**(**)**
+HSPLcom/common/oops/core/browser/internal/engine/GeckoSessionFactory;->**(**)**
+HSPLcom/common/oops/core/browser/internal/engine/GeckoSessionBridge;->**(**)**
+
+HSPLcom/common/oops/core/data/browser/DefaultTabSessionSynchronizer;->**(**)**
+HSPLcom/common/oops/core/data/repository/OfflineFirstTabRepository;->**(**)**
+HSPLcom/common/oops/core/data/repository/OfflineFirstUserDataRepository;->**(**)**
+HSPLcom/common/oops/core/data/repository/OfflineFirstBangRepository;->**(**)**
+HSPLcom/common/oops/core/data/downloads/DownloadRepositoryImpl;->**(**)**
+HSPLcom/common/oops/core/datastore/OopsPreferencesDataSource;->**(**)**
+
+HSPLcom/common/oops/feature/browser/impl/BrowserViewModel;->**(**)**
+HSPLcom/common/oops/feature/browser/impl/BrowserRouteKt;->**(**)**
+HSPLcom/common/oops/feature/browser/impl/components/BrowserPersistentChromeHostKt;->**(**)**
+HSPLcom/common/oops/feature/browser/impl/components/chrome/PersistentBrowserBottomChromeKt;->**(**)**
+HSPLcom/common/oops/feature/tabs/impl/TabsViewModel;->**(**)**
+HSPLcom/common/oops/feature/tabs/impl/TabsSheetScreenKt;->**(**)**
+HSPLcom/common/oops/feature/settings/impl/root/SettingsRootViewModel;->**(**)**
+HSPLcom/common/oops/feature/settings/impl/root/SettingsScreenKt;->**(**)**
+HSPLcom/common/oops/feature/downloads/impl/DownloadsViewModel;->**(**)**
+HSPLcom/common/oops/feature/downloads/impl/DownloadsScreenKt;->**(**)**
+HSPLcom/common/oops/feature/archive/impl/ArchiveViewModel;->**(**)**
+HSPLcom/common/oops/feature/archive/impl/ArchiveScreenKt;->**(**)**
+HSPLcom/common/oops/service/DownloadForegroundService;->**(**)**

@@ -430,8 +430,10 @@ internal class GeckoTabOperationsCoordinator(
         emission?.let(stateHolder::publishSnapshotEmission)
         sessionFactory.closeAndDetachSessions(oldSessions)
         if (selectedTabId != null) {
-            acquireSessionForTab(selectedTabId)
-            syncAttachedViewForTab(stateHolder.selectedTabId())
+            mainThreadDispatcher.post {
+                acquireSessionForTab(selectedTabId)
+                syncAttachedViewForTab(stateHolder.selectedTabId())
+            }
         } else {
             syncAttachedViewForTab(null)
         }
