@@ -144,6 +144,7 @@ internal class GeckoSessionFactory(
             ?.takeIf { !it.isEmpty() }
 
         var sessionToCloseOnRace: GeckoSession? = null
+        var emission: GeckoTabStateHolder.SnapshotEmission? = null
         val installed = synchronized(stateHolder.stateLock) {
             val record = stateHolder.stateStore.getTab(tabId)
             val holder = stateHolder.sessionHolders[tabId]
@@ -166,10 +167,11 @@ internal class GeckoSessionFactory(
                     lastKnownState = holder.lastKnownSessionState ?: record.serializedSessionState,
                 )
                 stateHolder.stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = true) }
-                stateHolder.emitSnapshotsLocked()
+                emission = stateHolder.prepareSnapshotEmissionLocked()
                 created
             }
         }
+        emission?.let(stateHolder::publishSnapshotEmission)
         sessionToCloseOnRace?.let { sessionCoordinator.closeSessionSafely(it) }
         if (installed !== created) return installed
 
@@ -193,7 +195,7 @@ internal class GeckoSessionFactory(
             UUID.randomUUID().toString() to (stateHolder.stateStore.getTab(parentTabId)?.isPrivate == true)
         }
         val createdSession = configureSessionDelegates(newTabId, isPrivate = parentIsPrivate)
-        val selectedId = synchronized(stateHolder.stateLock) {
+        val (selectedId, emission) = synchronized(stateHolder.stateLock) {
             val record = stateHolder.stateStore.openNewTab(
                 url = initialUrl,
                 parentTabId = parentTabId,
@@ -217,9 +219,9 @@ internal class GeckoSessionFactory(
                 tabId = record.id,
                 defaultHasPaintedFirstFrame = initialUrl.isBlank(),
             )
-            stateHolder.emitSnapshotsLocked()
-            stateHolder.stateStore.selectedTabId
+            stateHolder.stateStore.selectedTabId to stateHolder.prepareSnapshotEmissionLocked()
         }
+        stateHolder.publishSnapshotEmission(emission)
         attachBuiltInExtensions(newTabId, createdSession)
         stateHolder.lifecycleCoordinator.onTabActivated(newTabId, parentTabId)
         sessionCoordinator.syncAttachedView(selectedId)
@@ -259,7 +261,7 @@ internal class GeckoSessionFactory(
     }
 
     private fun handleSessionCrashed(crashedTabId: String) {
-        val deadSession = synchronized(stateHolder.stateLock) {
+        val (deadSession, emission) = synchronized(stateHolder.stateLock) {
             val holder = stateHolder.sessionHolders[crashedTabId]
             val existing = holder?.session
             holder?.session = null
@@ -270,9 +272,9 @@ internal class GeckoSessionFactory(
                     isCrashed = true,
                 )
             }
-            stateHolder.emitSnapshotsLocked()
-            existing
+            existing to stateHolder.prepareSnapshotEmissionLocked()
         }
+        stateHolder.publishSnapshotEmission(emission)
         deadSession?.let { sessionCoordinator.detachViewIfShowing(it) }
         stateHolder.lifecycleCoordinator.onSessionCrashedOrKilled(crashedTabId)
         sessionCoordinator.syncAttachedView(stateHolder.selectedTabId())

@@ -58,12 +58,18 @@ internal class OopsNavigationDelegate(
 
         controller.markNonInitialLoad(tabId)
         val defaultFavicon = deriveDefaultFaviconUrl(url)
+        val newHost = Uri.parse(url).host
+        val previousSnapshotUrl = controller.currentUrlForTab(tabId)
+        val previousSnapshotHost = previousSnapshotUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it).host }
         var urlChanged = false
         controller.updateTabRecord(tabId) { record ->
             val previousUrl = record.sessionState.currentUrl
             urlChanged = previousUrl != url
-            val currentHost = Uri.parse(previousUrl).host
-            val newHost = Uri.parse(url).host
+            val currentHost = if (previousUrl == previousSnapshotUrl) {
+                previousSnapshotHost
+            } else {
+                null
+            }
             val nextFavicon = if (currentHost != null && currentHost == newHost && !record.faviconUrl.isNullOrBlank()) {
                 record.faviconUrl
             } else {
@@ -239,6 +245,8 @@ internal class OopsNavigationDelegate(
             }
             if (scheme != null && scheme !in BROWSER_SCHEMES) {
                 return if (isSubframe && !hasUserGesture) {
+                    RequestDecision.BLOCKED_SCHEME
+                } else if (isPrivate && !hasUserGesture && !isRedirect) {
                     RequestDecision.BLOCKED_SCHEME
                 } else {
                     RequestDecision.EXTERNAL_APP

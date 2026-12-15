@@ -72,6 +72,18 @@ internal class GeckoTabStateHolder(
 
     val historyEmitter = GeckoHistoryEmitter(visitedPagesFlow)
 
+    internal data class SnapshotEmission(
+        val generation: Long,
+        val tabs: BrowserTabsSnapshot,
+        val nav: ActiveTabNavigationState,
+        val selectedId: String?,
+        val persisted: List<PersistedTab>?,
+    )
+
+    private var emissionGeneration = 0L
+    private var lastPublishedGeneration = 0L
+    private val publishLock = Any()
+
     fun selectedTabId(): String? = synchronized(stateLock) { stateStore.selectedTabId }
 
     fun activeLiveSession(): GeckoSession? = synchronized(stateLock) {
@@ -126,11 +138,14 @@ internal class GeckoTabStateHolder(
     }
 
     fun updateTabRecord(tabId: String, transform: (TabRecord) -> TabRecord) {
-        synchronized(stateLock) {
+        val emission = synchronized(stateLock) {
             if (stateStore.updateTab(tabId, transform)) {
-                emitSnapshotsLocked()
+                prepareSnapshotEmissionLocked()
+            } else {
+                null
             }
         }
+        emission?.let(::publishSnapshotEmission)
     }
 
     fun updateTabSessionState(
@@ -143,6 +158,7 @@ internal class GeckoTabStateHolder(
     }
 
     fun clearFindInPageForTab(tabId: String) {
+        var emission: SnapshotEmission? = null
         val session = synchronized(stateLock) {
             val hadFindState = stateStore.getTab(tabId)?.sessionState?.findInPage?.let {
                 it.isActive || it.query.isNotEmpty() || it.totalMatches > 0
@@ -151,10 +167,12 @@ internal class GeckoTabStateHolder(
                 stateStore.updateTab(tabId) { record ->
                     record.copy(sessionState = record.sessionState.copy(findInPage = FindInPageMapper.cleared()))
                 }
-                emitSnapshotsLocked()
+                emission = prepareSnapshotEmissionLocked()
             }
             sessionHolders[tabId]?.session
-        } ?: return
+        }
+        emission?.let(::publishSnapshotEmission)
+        session ?: return
         runOnMainThread { session.finder.clear() }
     }
 
@@ -165,6 +183,25 @@ internal class GeckoTabStateHolder(
         } else {
             persisted
         }
+    }
+
+    fun prepareSnapshotEmissionLocked(notifyPersistence: Boolean = true): SnapshotEmission = SnapshotEmission(
+        generation = ++emissionGeneration,
+        tabs = stateStore.toTabsSnapshot(),
+        nav = stateStore.toActiveNavigationState(),
+        selectedId = stateStore.selectedTabId,
+        persisted = if (notifyPersistence) buildPersistedSnapshotLocked() else null,
+    )
+
+    fun publishSnapshotEmission(emission: SnapshotEmission) {
+        synchronized(publishLock) {
+            if (emission.generation < lastPublishedGeneration) return
+            lastPublishedGeneration = emission.generation
+            if (_tabsState.value != emission.tabs) _tabsState.value = emission.tabs
+            if (_activeNavigationState.value != emission.nav) _activeNavigationState.value = emission.nav
+            emission.persisted?.let { persistedSnapshotFlow.tryEmit(it) }
+        }
+        siteSecurityController.onActiveTabChanged(emission.selectedId)
     }
 
     fun emitSnapshotsLocked(notifyPersistence: Boolean = true) {

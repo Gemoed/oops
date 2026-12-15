@@ -43,12 +43,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import java.util.Calendar
 import javax.inject.Inject
 
 /**
  * ViewModel for the archived tabs manager, supporting chronological grouping, search filtering,
- * single-tab restoration, undoable deletion, and bulk archive clearance.
+ * multi-selection, single-tab restoration, undoable deletion, and bulk archive clearance.
  */
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -81,6 +82,8 @@ class ArchiveViewModel internal constructor(
         userDataRepository.cachedUserData?.autoArchiveDuration ?: AutoArchiveDuration.HOURS_24
 
     private val searchQuery = MutableStateFlow("")
+    private val isSearchActive = MutableStateFlow(false)
+    private val selectedIds = MutableStateFlow<Set<String>>(emptySet())
     private val _events = MutableSharedFlow<ArchiveEvent>(extraBufferCapacity = 16)
     val events: Flow<ArchiveEvent> = _events.asSharedFlow()
 
@@ -89,6 +92,8 @@ class ArchiveViewModel internal constructor(
             snapshot = browserController.tabsState.value,
             autoArchiveDuration = cached.autoArchiveDuration,
             query = "",
+            searchActive = false,
+            currentSelectedIds = emptySet(),
         )
     } ?: ArchiveUiState.Loading
 
@@ -96,12 +101,16 @@ class ArchiveViewModel internal constructor(
         browserController.tabsState,
         userDataRepository.userData.map { it.autoArchiveDuration }.distinctUntilChanged(),
         searchQuery.debounce { query -> if (query.isBlank()) 0L else 150L }.distinctUntilChanged(),
-    ) { snapshot, autoArchiveDuration, query ->
+        isSearchActive,
+        selectedIds,
+    ) { snapshot, autoArchiveDuration, query, searchActive, currentSelectedIds ->
         latestAutoArchiveDuration = autoArchiveDuration
         buildReadyState(
             snapshot = snapshot,
             autoArchiveDuration = autoArchiveDuration,
             query = query,
+            searchActive = searchActive,
+            currentSelectedIds = currentSelectedIds,
         )
     }
         .flowOn(defaultDispatcher)
@@ -115,8 +124,36 @@ class ArchiveViewModel internal constructor(
         searchQuery.value = query
     }
 
+    fun onSearchActiveChange(active: Boolean) {
+        isSearchActive.value = active
+        if (!active) {
+            searchQuery.value = ""
+        }
+    }
+
     fun onClearSearch() {
         searchQuery.value = ""
+    }
+
+    fun onStartSelection(tabId: String) {
+        selectedIds.update { it + tabId }
+    }
+
+    fun onToggleSelection(tabId: String) {
+        selectedIds.update { current ->
+            if (tabId in current) current - tabId else current + tabId
+        }
+    }
+
+    fun onSelectAll() {
+        val currentSections = (uiState.value as? ArchiveUiState.Ready)?.sections ?: return
+        selectedIds.value = currentSections.flatMapTo(LinkedHashSet()) { section ->
+            section.tabs.map { it.id }
+        }
+    }
+
+    fun onClearSelection() {
+        selectedIds.value = emptySet()
     }
 
     fun onRestoreArchivedTab(tabId: String) {
@@ -125,10 +162,30 @@ class ArchiveViewModel internal constructor(
     }
 
     fun onDeleteArchivedTab(tab: TabSummary) {
+        selectedIds.update { it - tab.id }
         val closed = browserController.closeTabs(setOf(tab.id))
         if (closed > 0) {
             val label = OopsUrlUtils.extractDisplayHost(tab.url).ifBlank { tab.title }
-            _events.tryEmit(ArchiveEvent.ShowDeletedUndo(itemLabel = label))
+            _events.tryEmit(ArchiveEvent.ShowDeletedUndo(itemLabel = label, count = 1))
+        }
+    }
+
+    fun onDeleteSelectedTabs(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val tabsSnapshot = browserController.tabsState.value.tabs
+        val singleTab = if (ids.size == 1) {
+            val targetId = ids.first()
+            tabsSnapshot.find { it.id == targetId }
+        } else {
+            null
+        }
+        selectedIds.update { it - ids }
+        val closed = browserController.closeTabs(ids)
+        if (closed > 0) {
+            val label = singleTab?.let { tab ->
+                OopsUrlUtils.extractDisplayHost(tab.url).ifBlank { tab.title }
+            }.orEmpty()
+            _events.tryEmit(ArchiveEvent.ShowDeletedUndo(itemLabel = label, count = closed))
         }
     }
 
@@ -137,6 +194,7 @@ class ArchiveViewModel internal constructor(
     }
 
     fun onClearArchive() {
+        selectedIds.value = emptySet()
         val archivedIds = getPartitionedTabs(
             snapshot = browserController.tabsState.value,
             autoArchiveDuration = latestAutoArchiveDuration,
@@ -153,6 +211,8 @@ class ArchiveViewModel internal constructor(
         snapshot: BrowserTabsSnapshot,
         autoArchiveDuration: AutoArchiveDuration,
         query: String,
+        searchActive: Boolean,
+        currentSelectedIds: Set<String>,
     ): ArchiveUiState.Ready {
         val organized = getArchivedTabs(
             snapshot = snapshot,
@@ -167,12 +227,18 @@ class ArchiveViewModel internal constructor(
                 tabs = section.tabs,
             )
         }
+        val visibleIds = sections.flatMapTo(HashSet()) { section ->
+            section.tabs.map { it.id }
+        }
+        val validSelectedIds = currentSelectedIds.intersect(visibleIds)
 
         return ArchiveUiState.Ready(
             query = query,
+            isSearchActive = searchActive,
             hasAnyArchivedTabs = organized.totalArchivedCount > 0,
             sections = sections,
             allArchivedTabIds = organized.allArchivedTabIds,
+            selectedIds = validSelectedIds,
         )
     }
 }

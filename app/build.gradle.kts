@@ -42,7 +42,10 @@ android {
         release {
             isMinifyEnabled = true
             applicationIdSuffix = OopsBuildType.RELEASE.applicationIdSuffix
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
         create("benchmark") {
             initWith(buildTypes.getByName("release"))
@@ -113,6 +116,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.turbine)
 
+    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(projects.core.testing)
     androidTestImplementation(projects.core.dataTest)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

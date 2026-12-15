@@ -63,14 +63,16 @@ class DomainAutocompleteRepository private constructor(
         preindexEnabled = false,
     )
 
+    private class HistoryDomainCache(
+        val sourceUrls: List<String>,
+        val extractedDomains: List<IndexedDomain>,
+    )
+
     @Volatile
     private var preindexedHistoryDomains: List<IndexedDomain> = emptyList()
 
     @Volatile
-    private var cachedHistoryUrlsInput: List<String>? = null
-
-    @Volatile
-    private var cachedHistoryUrlDomains: List<IndexedDomain> = emptyList()
+    private var historyDomainCache: HistoryDomainCache? = null
 
     init {
         if (historyRepository != null && ioDispatcher != null && appScope != null) {
@@ -123,12 +125,15 @@ class DomainAutocompleteRepository private constructor(
     }
 
     private fun resolveCachedDomains(historyUrls: List<String>): List<IndexedDomain> {
-        if (historyUrls == cachedHistoryUrlsInput) {
-            return cachedHistoryUrlDomains
+        val current = historyDomainCache
+        if (current != null && current.sourceUrls == historyUrls) {
+            return current.extractedDomains
         }
         val indexed = indexUrls(historyUrls.asSequence())
-        cachedHistoryUrlsInput = historyUrls
-        cachedHistoryUrlDomains = indexed
+        historyDomainCache = HistoryDomainCache(
+            sourceUrls = historyUrls,
+            extractedDomains = indexed,
+        )
         return indexed
     }
 

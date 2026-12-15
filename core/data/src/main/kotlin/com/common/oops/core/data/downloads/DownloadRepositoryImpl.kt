@@ -15,15 +15,11 @@
  */
 package com.common.oops.core.data.downloads
 
-import android.content.ContentValues
 import android.content.Context
-import android.net.Uri
-import android.provider.MediaStore
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.database.dao.DownloadDao
-import com.common.oops.core.database.model.DownloadEntity
 import com.common.oops.core.model.browser.DownloadFailureReason
 import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
@@ -48,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,10 +76,10 @@ internal class DownloadRepositoryImpl internal constructor(
         transferPort = transferPort,
         ioDispatcher = ioDispatcher,
         deleteDestinationUri = { uriStr ->
-            deleteLocalDownloadUri(appContext, uriStr)
+            DownloadMediaStoreFileOps.deleteLocalDownloadUri(appContext, uriStr)
         },
         renameDestinationUri = { uriStr, newName ->
-            renameLocalDownloadUri(appContext, uriStr, newName)
+            DownloadMediaStoreFileOps.renameLocalDownloadUri(appContext, uriStr, newName)
         },
         clock = System::currentTimeMillis,
         applicationScope = applicationScope,
@@ -90,6 +87,7 @@ internal class DownloadRepositoryImpl internal constructor(
 
     private val privateDownloads = MutableStateFlow<Map<String, DownloadRecord>>(emptyMap())
     private val _downloadProgress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    private val lastDbProgressCheckpointMs = ConcurrentHashMap<String, Long>()
     override val downloadProgress: StateFlow<Map<String, DownloadProgress>> = _downloadProgress.asStateFlow()
 
     override val downloads: Flow<List<DownloadRecord>> = combine(
@@ -243,6 +241,12 @@ internal class DownloadRepositoryImpl internal constructor(
             map + (downloadId to DownloadProgress(bytesDownloaded = bytesDownloaded, totalBytes = resolvedTotal))
         }
         val now = clock()
+        val lastCheckpoint = lastDbProgressCheckpointMs[downloadId]
+        val shouldPersistCheckpoint = lastCheckpoint == null ||
+            now - lastCheckpoint >= PROGRESS_DB_CHECKPOINT_INTERVAL_MS
+        if (!shouldPersistCheckpoint) return
+        lastDbProgressCheckpointMs[downloadId] = now
+
         if (privateDownloads.value.containsKey(downloadId)) {
             privateDownloads.update { map ->
                 val cur = map[downloadId] ?: return@update map
@@ -268,6 +272,7 @@ internal class DownloadRepositoryImpl internal constructor(
         totalBytes: Long?,
     ) {
         _downloadProgress.update { it - downloadId }
+        lastDbProgressCheckpointMs.remove(downloadId)
         val now = clock()
         if (privateDownloads.value.containsKey(downloadId)) {
             privateDownloads.update { map ->
@@ -306,11 +311,13 @@ internal class DownloadRepositoryImpl internal constructor(
         downloadId: String,
         reason: DownloadFailureReason,
     ) {
+        flushPendingProgressCheckpoint(downloadId)
         updateRecordStatus(downloadId, DownloadStatus.FAILED, reason)
     }
 
     override suspend fun pauseDownload(downloadId: String) {
         portOrNull()?.pauseTransfer(downloadId)
+        flushPendingProgressCheckpoint(downloadId)
         updateRecordStatus(downloadId, DownloadStatus.PAUSED, null)
     }
 
@@ -323,6 +330,8 @@ internal class DownloadRepositoryImpl internal constructor(
 
     override suspend fun cancelDownload(downloadId: String) {
         portOrNull()?.cancelTransfer(downloadId)
+        _downloadProgress.update { it - downloadId }
+        lastDbProgressCheckpointMs.remove(downloadId)
         val current = getDownload(downloadId)
         deletePartialFile(current?.partialFilePath)
         updateRecordStatus(downloadId, DownloadStatus.CANCELLED, null)
@@ -340,6 +349,7 @@ internal class DownloadRepositoryImpl internal constructor(
 
     override suspend fun removeDownload(downloadId: String, deleteFile: Boolean) {
         _downloadProgress.update { it - downloadId }
+        lastDbProgressCheckpointMs.remove(downloadId)
         portOrNull()?.cancelTransfer(downloadId)
         val current = getDownload(downloadId)
         deletePartialFile(current?.partialFilePath)
@@ -447,6 +457,28 @@ internal class DownloadRepositoryImpl internal constructor(
         }
     }
 
+    private suspend fun flushPendingProgressCheckpoint(downloadId: String) {
+        lastDbProgressCheckpointMs.remove(downloadId)
+        val latest = _downloadProgress.value[downloadId] ?: return
+        val now = clock()
+        if (privateDownloads.value.containsKey(downloadId)) {
+            privateDownloads.update { map ->
+                val cur = map[downloadId] ?: return@update map
+                map + (
+                    downloadId to cur.copy(
+                        bytesDownloaded = latest.bytesDownloaded,
+                        totalBytes = latest.totalBytes ?: cur.totalBytes,
+                        updatedAtEpochMs = now,
+                    )
+                    )
+            }
+        } else {
+            withContext(ioDispatcher) {
+                downloadDao.updateProgress(downloadId, latest.bytesDownloaded, latest.totalBytes, now)
+            }
+        }
+    }
+
     private suspend fun updateRecordStatus(
         downloadId: String,
         status: DownloadStatus,
@@ -481,93 +513,6 @@ internal class DownloadRepositoryImpl internal constructor(
     private fun portOrNull(): DownloadTransferPort? = runCatching { transferPort.get().orElse(null) }.getOrNull()
 
     private companion object {
-        fun deleteLocalDownloadUri(context: Context, uriString: String?) {
-            if (uriString.isNullOrBlank()) return
-            runCatching {
-                val parsed = Uri.parse(uriString)
-                if (parsed.scheme == "content") {
-                    context.contentResolver.delete(parsed, null, null)
-                } else {
-                    val path = parsed.path ?: uriString
-                    File(path).delete()
-                }
-            }
-        }
-
-        fun renameLocalDownloadUri(context: Context, uriString: String?, newFileName: String): String? {
-            if (uriString.isNullOrBlank()) return uriString
-            return runCatching {
-                val parsed = Uri.parse(uriString)
-                if (parsed.scheme == "content") {
-                    val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, newFileName)
-                    }
-                    context.contentResolver.update(parsed, values, null, null)
-                    uriString
-                } else {
-                    val path = parsed.path ?: uriString
-                    val currentFile = File(path)
-                    val targetFile = File(currentFile.parentFile, newFileName)
-                    if (currentFile.exists() && currentFile.renameTo(targetFile)) {
-                        targetFile.toURI().toString()
-                    } else {
-                        uriString
-                    }
-                }
-            }.getOrDefault(uriString)
-        }
+        const val PROGRESS_DB_CHECKPOINT_INTERVAL_MS = 5_000L
     }
-}
-
-private fun DownloadEntity.toDomain(): DownloadRecord = DownloadRecord(
-    id = id,
-    fileName = fileName,
-    url = url,
-    mimeType = mimeType,
-    destinationUri = destinationUri,
-    partialFilePath = partialFilePath,
-    bytesDownloaded = bytesDownloaded,
-    totalBytes = totalBytes,
-    eTag = eTag,
-    supportsRanges = supportsRanges,
-    status = runCatching { DownloadStatus.valueOf(status) }.getOrDefault(DownloadStatus.FAILED),
-    failureReason = failureReason?.let { runCatching { DownloadFailureReason.valueOf(it) }.getOrNull() },
-    isPrivate = false,
-    createdAtEpochMs = createdAtEpochMs,
-    updatedAtEpochMs = updatedAtEpochMs,
-)
-
-private fun DownloadRecord.toEntity(): DownloadEntity = DownloadEntity(
-    id = id,
-    fileName = fileName,
-    url = url,
-    mimeType = mimeType,
-    destinationUri = destinationUri,
-    partialFilePath = partialFilePath,
-    bytesDownloaded = bytesDownloaded,
-    totalBytes = totalBytes,
-    eTag = eTag,
-    supportsRanges = supportsRanges,
-    status = status.name,
-    failureReason = failureReason?.name,
-    createdAtEpochMs = createdAtEpochMs,
-    updatedAtEpochMs = updatedAtEpochMs,
-)
-
-private fun DownloadRecord.isStructurallyEqualTo(other: DownloadRecord): Boolean {
-    if (this === other) return true
-    if (status == DownloadStatus.DOWNLOADING && other.status == DownloadStatus.DOWNLOADING) {
-        return id == other.id &&
-            fileName == other.fileName &&
-            url == other.url &&
-            mimeType == other.mimeType &&
-            destinationUri == other.destinationUri &&
-            partialFilePath == other.partialFilePath &&
-            eTag == other.eTag &&
-            supportsRanges == other.supportsRanges &&
-            failureReason == other.failureReason &&
-            isPrivate == other.isPrivate &&
-            createdAtEpochMs == other.createdAtEpochMs
-    }
-    return this == other
 }

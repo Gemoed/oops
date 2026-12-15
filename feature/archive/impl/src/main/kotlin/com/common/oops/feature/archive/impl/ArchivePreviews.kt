@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.DevicePreviews
 
 @ThemePreviews
 @Composable
@@ -29,33 +30,37 @@ private fun ArchiveScreenPreview(
 ) {
     OopsTheme {
         Surface {
-            ArchiveScreen(
-                uiState = uiState,
-                onNavigateBack = {},
-                onSearchQueryChanged = {},
-                onClearSearch = {},
-                onRestoreArchivedTab = {},
-                onDeleteArchivedTab = {},
-                onClearArchive = {},
+            ArchiveScreenContentForPreview(uiState = uiState)
+        }
+    }
+}
+
+@DevicePreviews
+@Composable
+private fun ArchiveScreenDevicePreview() {
+    OopsTheme {
+        Surface {
+            ArchiveScreenContentForPreview(
+                uiState = ArchiveUiStatePreviewParameterProvider().values.elementAt(1),
             )
         }
     }
 }
 
-@ThemePreviews
 @Composable
-private fun ArchiveScreenDevicePreview() {
-    OopsTheme {
-        Surface {
-            ArchiveScreen(
-                uiState = ArchiveUiStatePreviewParameterProvider().values.first(),
-                onNavigateBack = {},
-                onSearchQueryChanged = {},
-                onClearSearch = {},
-                onRestoreArchivedTab = {},
-                onDeleteArchivedTab = {},
-                onClearArchive = {},
-            )
-        }
-    }
+private fun ArchiveScreenContentForPreview(uiState: ArchiveUiState) {
+    ArchiveScreen(
+        uiState = uiState,
+        onNavigateBack = {},
+        onSearchQueryChanged = {},
+        onSearchActiveChange = {},
+        onStartSelection = {},
+        onToggleSelection = {},
+        onSelectAll = {},
+        onClearSelection = {},
+        onRestoreArchivedTab = {},
+        onDeleteArchivedTab = {},
+        onDeleteSelectedTabs = {},
+        onClearArchive = {},
+    )
 }

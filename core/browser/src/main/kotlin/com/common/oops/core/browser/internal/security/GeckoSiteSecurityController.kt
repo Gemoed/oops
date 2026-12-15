@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.security
 
+import com.common.oops.core.browser.SiteSecurityController
 import com.common.oops.core.browser.internal.engine.EngineSessionAdapter
 import com.common.oops.core.browser.internal.engine.EngineStorageGateway
 import com.common.oops.core.model.browser.SitePermissionEntry
@@ -36,8 +37,8 @@ internal class GeckoSiteSecurityController(
     storageGateway: EngineStorageGateway,
     sessionPermissionStore: SessionPermissionStore,
     private val appScope: CoroutineScope,
-    getSelectedTabId: () -> String?,
-) {
+    private val getSelectedTabId: () -> String?,
+) : SiteSecurityController {
     private val stateTracker = SiteSecurityStateTracker(getSelectedTabId = getSelectedTabId)
     private val permissionsStorage = GeckoSitePermissionsStorage(
         storageGateway = storageGateway,
@@ -45,7 +46,7 @@ internal class GeckoSiteSecurityController(
     )
     private val blockingGateway = storageGateway
 
-    val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = stateTracker.activeSiteSecurityState
+    override val activeSiteSecurityState: StateFlow<SiteSecurityInfo?> = stateTracker.activeSiteSecurityState
 
     fun onActiveTabChanged(tabId: String?) = stateTracker.onActiveTabChanged(tabId)
 
@@ -103,14 +104,26 @@ internal class GeckoSiteSecurityController(
 
     fun onCookieBannerHandled(tabId: String) = stateTracker.onCookieBannerHandled(tabId)
 
-    suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = permissionsStorage.getSitePermissions(origin, isPrivate)
+    override suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = permissionsStorage.getSitePermissions(origin, isPrivate)
 
-    suspend fun setSitePermission(
+    override suspend fun setSitePermission(
         origin: String,
         scope: SitePermissionScope,
         decision: SitePermissionState,
         isPrivate: Boolean,
     ) = permissionsStorage.setSitePermission(origin, scope, decision, isPrivate)
+
+    override suspend fun setTrackingProtectionException(
+        origin: String,
+        exempt: Boolean,
+        isPrivate: Boolean,
+    ) = setTrackingProtectionException(getSelectedTabId(), origin, exempt, isPrivate)
+
+    override suspend fun setCookieBannerException(
+        domain: String,
+        exempt: Boolean,
+        isPrivate: Boolean,
+    ) = setCookieBannerException(getSelectedTabId(), domain, exempt, isPrivate)
 
     suspend fun setTrackingProtectionException(
         tabId: String?,
@@ -145,5 +158,5 @@ internal class GeckoSiteSecurityController(
         }
     }
 
-    suspend fun clearSiteData(domain: String): Result<Unit> = permissionsStorage.clearSiteData(domain)
+    override suspend fun clearSiteData(domain: String): Result<Unit> = permissionsStorage.clearSiteData(domain)
 }

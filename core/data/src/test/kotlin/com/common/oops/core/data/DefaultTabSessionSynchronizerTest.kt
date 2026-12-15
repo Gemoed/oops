@@ -21,6 +21,7 @@ import com.common.oops.core.data.repository.TabRepository
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.model.browser.PersistedTab
 import com.common.oops.core.model.browser.TabPersistenceDiff
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
@@ -263,6 +264,9 @@ class DefaultTabSessionSynchronizerTest {
                 override suspend fun setBangsEnabled(enabled: Boolean) = Unit
                 override suspend fun setHasCompletedOnboarding(completed: Boolean) = Unit
                 override suspend fun incrementDefaultBrowserPromptAttempts() = Unit
+                override suspend fun setAdBlockEnabled(enabled: Boolean) = Unit
+                override suspend fun setForceDarkThemeEnabled(enabled: Boolean) = Unit
+                override suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean) = Unit
             }
             val synchronizer = DefaultTabSessionSynchronizer(
                 browserController = controller,
@@ -301,6 +305,23 @@ class DefaultTabSessionSynchronizerTest {
                 listOf(DarkThemeConfig.FOLLOW_SYSTEM, DarkThemeConfig.DARK, DarkThemeConfig.LIGHT),
                 controller.preferredColorSchemeHistory,
             )
+
+            // Changing ad-blocker and force-dark preferences only pushes those deltas
+            userDataFlow.value = userDataFlow.value.copy(
+                adBlockEnabled = false,
+                adBlockEnabledHosts = setOf("ads.example"),
+            )
+            advanceUntilIdle()
+            userDataFlow.value = userDataFlow.value.copy(forceDarkThemeEnabled = true)
+            advanceUntilIdle()
+            assertEquals(
+                listOf(
+                    AdBlockerPolicy(),
+                    AdBlockerPolicy(globalEnabled = false, enabledOverrideHosts = setOf("ads.example")),
+                ),
+                controller.adBlockerPolicyHistory,
+            )
+            assertEquals(listOf(false, true), controller.forceDarkThemeHistory)
 
             // Diff persistence only uploads the changed tab
             val tabA = PersistedTab("a", 0, "https://a.test", title = "A", createdAtEpochMs = 1L, lastAccessedAtEpochMs = 1L, isSelected = true)
@@ -363,6 +384,60 @@ class DefaultTabSessionSynchronizerTest {
                 "latest-known-state",
                 repository.savedTabs.single().serializedSessionState,
             )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `onAppBackgrounded flushes active session state before snapshotting`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val controller = FakeBrowserController()
+            val baseTab = PersistedTab(
+                id = "t1",
+                orderIndex = 0,
+                url = "https://one.test",
+                createdAtEpochMs = 1_000L,
+                lastAccessedAtEpochMs = 1_000L,
+                serializedSessionState = "before-flush",
+                isSelected = true,
+            )
+            controller.persistedTabsSnapshot = listOf(baseTab)
+            val repository = FakeTabRepository(initial = listOf(baseTab))
+            val events = mutableListOf<String>()
+            val orderedController = object : com.common.oops.core.browser.BrowserController by controller {
+                override fun flushActiveSessionState() {
+                    events += "flush"
+                    controller.flushActiveSessionState()
+                    controller.persistedTabsSnapshot = listOf(
+                        baseTab.copy(serializedSessionState = "flushed-state"),
+                    )
+                }
+
+                override fun currentPersistedSnapshot(): List<PersistedTab> {
+                    events += "snapshot"
+                    return controller.currentPersistedSnapshot()
+                }
+            }
+            val synchronizer = DefaultTabSessionSynchronizer(
+                browserController = orderedController,
+                tabRepository = repository,
+                userDataRepository = null,
+                historyRepository = null,
+                appScope = scope,
+                ioDispatcher = dispatcher,
+                autoSaveDebounceMs = 500L,
+                clock = { 1_000L },
+            )
+
+            synchronizer.ensureRestored()
+            synchronizer.onAppBackgrounded()
+            advanceUntilIdle()
+
+            assertEquals(listOf("flush", "snapshot"), events)
+            assertEquals("flushed-state", repository.savedTabs.single().serializedSessionState)
         } finally {
             scope.cancel()
         }

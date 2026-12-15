@@ -25,7 +25,6 @@ import com.common.oops.core.browser.BrowserTabController
 import com.common.oops.core.browser.BrowserThumbnailCache
 import com.common.oops.core.browser.FindInPageController
 import com.common.oops.core.browser.SiteSecurityController
-import com.common.oops.core.browser.TabPreviewBitmapCache
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.engine.AndroidLowMemoryStateProvider
 import com.common.oops.core.browser.internal.engine.AndroidMainThreadDispatcher
@@ -54,48 +53,6 @@ abstract class BrowserModule {
     internal abstract fun bindBrowserController(
         impl: GeckoBrowserController,
     ): BrowserController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindBrowserNavigationController(
-        impl: GeckoBrowserController,
-    ): BrowserNavigationController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindBrowserTabController(
-        impl: GeckoBrowserController,
-    ): BrowserTabController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindBrowserPrivacyController(
-        impl: GeckoBrowserController,
-    ): BrowserPrivacyController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindSiteSecurityController(
-        impl: GeckoBrowserController,
-    ): SiteSecurityController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindFindInPageController(
-        impl: GeckoBrowserController,
-    ): FindInPageController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindBrowserInteractionController(
-        impl: GeckoBrowserController,
-    ): BrowserInteractionController
-
-    @Binds
-    @Singleton
-    internal abstract fun bindBrowserSessionPersistenceBridge(
-        impl: GeckoBrowserController,
-    ): BrowserSessionPersistenceBridge
 
     @Binds
     @Singleton
@@ -130,13 +87,51 @@ abstract class BrowserModule {
     companion object {
         @Provides
         @Singleton
-        internal fun provideLruTabThumbnailCache(): LruTabThumbnailCache = TabPreviewBitmapCache.defaultInstance
+        internal fun provideBrowserNavigationController(
+            controller: GeckoBrowserController,
+        ): BrowserNavigationController = controller.navigationCoordinator
+
+        @Provides
+        @Singleton
+        internal fun provideBrowserTabController(
+            controller: GeckoBrowserController,
+        ): BrowserTabController = controller.tabOperationsCoordinator
+
+        @Provides
+        @Singleton
+        internal fun provideBrowserPrivacyController(
+            controller: GeckoBrowserController,
+        ): BrowserPrivacyController = controller.privacyCoordinator
+
+        @Provides
+        @Singleton
+        internal fun provideSiteSecurityController(
+            controller: GeckoBrowserController,
+        ): SiteSecurityController = controller.siteSecurityController
+
+        @Provides
+        @Singleton
+        internal fun provideFindInPageController(
+            controller: GeckoBrowserController,
+        ): FindInPageController = controller.findInPageHelper
+
+        @Provides
+        @Singleton
+        internal fun provideBrowserInteractionController(
+            controller: GeckoBrowserController,
+        ): BrowserInteractionController = controller.interactionCoordinator
+
+        @Provides
+        @Singleton
+        internal fun provideBrowserSessionPersistenceBridge(
+            controller: GeckoBrowserController,
+        ): BrowserSessionPersistenceBridge = controller.persistenceCoordinator
 
         @Provides
         @Singleton
         internal fun provideBrowserSurfaceHost(
             controller: GeckoBrowserController,
-        ): BrowserSurfaceHost = controller.surfaceHost
+        ): BrowserSurfaceHost = controller.sessionCoordinator
 
         @Provides
         @Singleton

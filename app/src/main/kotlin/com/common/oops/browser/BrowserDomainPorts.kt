@@ -87,6 +87,8 @@ internal class BrowserTabControlPort @Inject constructor(
 
     override fun undoCloseTabs(): Boolean = tabController.undoCloseTabs()
 
+    override fun clearUndoSnapshot() = tabController.clearUndoSnapshot()
+
     override fun purgeExpiredTabs(tabIds: Set<String>) = tabController.purgeExpiredTabs(tabIds)
 
     override fun openUrlInActiveOrNewTab(url: String) = navigationController.openUrlInActiveOrNewTab(url)

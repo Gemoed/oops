@@ -23,8 +23,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DownloadDao {
-    @Query("SELECT * FROM downloads ORDER BY created_at_epoch_ms DESC")
-    fun observeDownloads(): Flow<List<DownloadEntity>>
+    @Query("SELECT * FROM downloads ORDER BY created_at_epoch_ms DESC LIMIT :limit")
+    fun observeDownloads(limit: Int = DEFAULT_DOWNLOAD_LIMIT): Flow<List<DownloadEntity>>
+
+    private companion object {
+        const val DEFAULT_DOWNLOAD_LIMIT = 500
+    }
 
     @Query("SELECT * FROM downloads WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DownloadEntity?

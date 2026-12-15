@@ -1,0 +1,111 @@
+/*
+ * Copyright 2026 Oops Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.common.oops.core.browser.internal.thumbnails
+
+import android.graphics.Bitmap
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class LruTabThumbnailCacheTest {
+
+    @Test
+    fun `eviction clears slot flow and prunes unsubscribed slots`() = runTest {
+        // 16 x 16 ARGB_8888 bitmap = 1,024 bytes = 1 KB. Budget of 2 KB holds two entries.
+        val cache = LruTabThumbnailCache(
+            maxMemoryKb = 2,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        val observedTab1 = mutableListOf<Bitmap?>()
+        val collectorJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            cache.observeThumbnail("tab-1").collect { observedTab1 += it }
+        }
+
+        val bitmap1 = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val bitmap2 = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val bitmap3 = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+
+        cache.putPreallocated("tab-1", bitmap1)
+        cache.putPreallocated("tab-2", bitmap2) // tab-2 has zero active subscribers
+        assertEquals(2, cache.activeSlotCount())
+
+        // Adding tab-3 evicts tab-1 (LRU). Because tab-1 is observed, its slot remains with null.
+        cache.putPreallocated("tab-3", bitmap3)
+        assertNull(cache.get("tab-1"))
+        assertNull(observedTab1.last())
+        assertTrue(cache.activeSlotCount() >= 2)
+
+        // Adding tab-4 (2 KB) evicts unsubscribed tab-2 and prunes its dead slot immediately.
+        val largeBitmap = Bitmap.createBitmap(16, 32, Bitmap.Config.ARGB_8888) // 2 KB
+        cache.putPreallocated("tab-4", largeBitmap)
+        assertNull(cache.get("tab-2"))
+
+        collectorJob.cancel()
+        cache.removeAll(listOf("tab-1", "tab-2", "tab-3", "tab-4"))
+        assertEquals(0, cache.activeSlotCount())
+    }
+
+    @Test
+    fun `prewarmFromDisk dispatches decode onto IO dispatcher and skips subsequent disk reads`() = runTest {
+        val ioDispatcher = StandardTestDispatcher(testScheduler)
+        val cache = LruTabThumbnailCache(
+            maxMemoryKb = 64,
+            ioDispatcher = ioDispatcher,
+        )
+        val tempDir = Files.createTempDirectory("thumb-cache-test").toFile()
+        val imageFile = File(tempDir, "tab-1.png")
+        try {
+            val source = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+            imageFile.outputStream().use { out ->
+                source.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+
+            // Before advancing ioDispatcher, cache remains empty because decode runs on ioDispatcher.
+            val job = launch { cache.prewarmFromDisk("tab-1", imageFile.absolutePath) }
+            assertNull(cache.get("tab-1"))
+
+            advanceUntilIdle()
+            job.join()
+
+            val decoded = cache.get("tab-1")
+            assertNotNull(decoded)
+
+            // Deleting the file proves a second prewarmFromDisk returns the cached bitmap without touching disk.
+            assertTrue(imageFile.delete())
+            cache.prewarmFromDisk("tab-1", imageFile.absolutePath)
+            assertSame(decoded, cache.get("tab-1"))
+        } finally {
+            cache.removeAll(listOf("tab-1"))
+            tempDir.deleteRecursively()
+        }
+    }
+}

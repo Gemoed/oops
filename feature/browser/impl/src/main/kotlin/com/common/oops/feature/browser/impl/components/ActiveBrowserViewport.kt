@@ -19,9 +19,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -39,8 +37,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -73,6 +73,7 @@ import com.common.oops.core.ui.BrowserSurfaceStateHolder
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalBrowserSharedTransitionScope
 import com.common.oops.core.ui.LocalTabThumbnailCache
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberTabThumbnail
@@ -85,6 +86,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(
     ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
     ExperimentalLayoutApi::class,
     ExperimentalSharedTransitionApi::class,
 )
@@ -114,6 +116,7 @@ internal fun ActiveBrowserViewport(
     val isLoading by progressFlow.collectSliceWithLifecycle { it.isLoading }
     val hasPaintedFirstFrame by progressFlow.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
     val animationsEnabled = rememberAreAnimationsEnabled()
+    val expressiveMotionScheme = OopsMotion.expressive
     val density = LocalDensity.current
     val viewportCoverColor = if (session.isPrivate) {
         Color.Black
@@ -265,24 +268,20 @@ internal fun ActiveBrowserViewport(
                 }
             }
             val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
+            val cornerRadiusSpatialSpec = expressiveMotionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
             val transitionCornerRadius = if (navVisibilityScope != null) {
                 val animatedRadius by navVisibilityScope.transition.animateDp(
-                    transitionSpec = {
-                        spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = 1100f,
-                        )
-                    },
+                    transitionSpec = { cornerRadiusSpatialSpec },
                     label = "browserViewportTransitionCornerRadius",
                 ) { transitionState ->
                     when (transitionState) {
-                        EnterExitState.Visible -> if (session.isFullscreen) 0.dp else 12.dp
+                        EnterExitState.Visible -> 0.dp
                         EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
                     }
                 }
                 animatedRadius.coerceAtLeast(0.dp)
             } else {
-                if (session.isFullscreen) 0.dp else 12.dp
+                0.dp
             }
             val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
             val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
@@ -294,40 +293,23 @@ internal fun ActiveBrowserViewport(
             val pullToRefreshState = rememberPullToRefreshState()
 
             val recessShiftPx = with(density) { 6.dp.toPx() }
+            val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
+                session.error == null &&
+                !session.isFullscreen
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        val morph = sheetMorphProgressProvider().coerceIn(0f, 1f)
-                        if (morph > 0.001f) {
-                            val recessScale = 1f - 0.024f * morph
-                            scaleX = recessScale
-                            scaleY = recessScale
-                            translationY = -recessShiftPx * morph
-                        }
-                    }
-                    .sharedTabViewportBounds(
-                        tabId = activeState.selectedTabId,
-                        cornerRadius = transitionCornerRadius,
+                    .background(viewportCoverColor)
+                    .pullToRefresh(
+                        isRefreshing = isUserPullRefreshing,
+                        state = pullToRefreshState,
+                        enabled = isPullToRefreshEnabled,
+                        onRefresh = {
+                            isUserPullRefreshing = true
+                            onRetryLoad()
+                        },
                     )
-                    .clip(viewportShape)
-                    .onSizeChanged { size ->
-                        val nextCornerRadiusPx = if (
-                            !session.isFullscreen &&
-                            (isSharedTransitionActive || keepPostTransitionCover) &&
-                            size.width > 0 &&
-                            size.height > 0
-                        ) {
-                            mediumShape.topStart.toPx(
-                                Size(size.width.toFloat(), size.height.toFloat()),
-                                density,
-                            )
-                        } else {
-                            0f
-                        }
-                        surfaceStateHolder.setCornerRadiusPx(nextCornerRadiusPx)
-                    }
                     .then(
                         if (bottomBarScrollBehavior != null) {
                             Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
@@ -336,22 +318,52 @@ internal fun ActiveBrowserViewport(
                         },
                     ),
             ) {
-                val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
-                    session.error == null &&
-                    !session.isFullscreen
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(viewportCoverColor)
-                        .pullToRefresh(
-                            isRefreshing = isUserPullRefreshing,
-                            state = pullToRefreshState,
-                            enabled = isPullToRefreshEnabled,
-                            onRefresh = {
-                                isUserPullRefreshing = true
-                                onRetryLoad()
+                        .then(
+                            if (session.isFullscreen) {
+                                Modifier
+                            } else {
+                                Modifier.windowInsetsPadding(WindowInsets.statusBars)
                             },
-                        ),
+                        )
+                        .graphicsLayer {
+                            val morph = sheetMorphProgressProvider().coerceIn(0f, 1f)
+                            if (morph > 0.001f) {
+                                val recessScale = 1f - 0.024f * morph
+                                scaleX = recessScale
+                                scaleY = recessScale
+                                translationY = -recessShiftPx * morph
+                            }
+                        }
+                        .sharedTabViewportBounds(
+                            tabId = activeState.selectedTabId,
+                            cornerRadius = transitionCornerRadius,
+                        )
+                        .then(
+                            if (!session.isFullscreen && isSharedTransitionActive) {
+                                Modifier.clip(viewportShape)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .onSizeChanged { size ->
+                            val nextCornerRadiusPx = if (
+                                !session.isFullscreen &&
+                                (isSharedTransitionActive || keepPostTransitionCover) &&
+                                size.width > 0 &&
+                                size.height > 0
+                            ) {
+                                mediumShape.topStart.toPx(
+                                    Size(size.width.toFloat(), size.height.toFloat()),
+                                    density,
+                                )
+                            } else {
+                                0f
+                            }
+                            surfaceStateHolder.setCornerRadiusPx(nextCornerRadiusPx)
+                        },
                 ) {
                     DynamicClipBrowserSurface(
                         tabsStateFlow = tabsStateFlow,
@@ -365,6 +377,61 @@ internal fun ActiveBrowserViewport(
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
                         modifier = Modifier
                             .fillMaxSize()
+                            .layout { measurable, constraints ->
+                                val topInsetPx = if (session.isFullscreen) 0 else statusBars.getTop(this)
+                                val fullHeight = (constraints.maxHeight + topInsetPx).coerceAtLeast(0)
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minHeight = fullHeight,
+                                        maxHeight = fullHeight,
+                                    ),
+                                )
+                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            }
+                            .graphicsLayer {
+                                translationY = if (session.isFullscreen) {
+                                    0f
+                                } else {
+                                    -statusBars.getTop(this).toFloat() * collapseFractionProvider()
+                                }
+                            },
+                    )
+
+                    if (session.error == null) {
+                        ActiveTabColdStartCover(
+                            visible = showSnapshotCover,
+                            transitionBitmap = transitionBitmap,
+                            isPrivate = session.isPrivate,
+                            fallbackSurfaceColor = viewportCoverColor,
+                            tabId = activeState.selectedTabId,
+                            fadeOutAnimationSpec = when {
+                                !animationsEnabled -> null
+                                isSharedCoverActive -> expressiveMotionScheme.fastEffectsSpec()
+                                else -> expressiveMotionScheme.defaultEffectsSpec()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    session.error?.let { error ->
+                        BrowserErrorOverlay(
+                            error = error,
+                            onRetry = onRetryLoad,
+                            onContinueToHttpSite = onContinueToHttpSite,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+
+                if (isPullToRefreshEnabled) {
+                    OopsPullToRefreshIndicator(
+                        state = pullToRefreshState,
+                        isRefreshing = isUserPullRefreshing,
+                        isPrivate = session.isPrivate,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
                             .graphicsLayer {
                                 translationY = if (session.isFullscreen) {
                                     0f
@@ -372,46 +439,6 @@ internal fun ActiveBrowserViewport(
                                     statusBars.getTop(this).toFloat() * (1f - collapseFractionProvider())
                                 }
                             },
-                    )
-                    if (isPullToRefreshEnabled) {
-                        OopsPullToRefreshIndicator(
-                            state = pullToRefreshState,
-                            isRefreshing = isUserPullRefreshing,
-                            isPrivate = session.isPrivate,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .graphicsLayer {
-                                    translationY = if (session.isFullscreen) {
-                                        0f
-                                    } else {
-                                        statusBars.getTop(this).toFloat() * (1f - collapseFractionProvider())
-                                    }
-                                },
-                        )
-                    }
-                }
-
-                if (session.error == null) {
-                    ActiveTabColdStartCover(
-                        visible = showSnapshotCover,
-                        transitionBitmap = transitionBitmap,
-                        isPrivate = session.isPrivate,
-                        fallbackSurfaceColor = viewportCoverColor,
-                        fadeOutDurationMs = when {
-                            !animationsEnabled -> 0
-                            isSharedCoverActive -> 75
-                            else -> COLD_START_COVER_FADE_MS
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                session.error?.let { error ->
-                    BrowserErrorOverlay(
-                        error = error,
-                        onRetry = onRetryLoad,
-                        onContinueToHttpSite = onContinueToHttpSite,
-                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -456,11 +483,17 @@ internal fun ActiveBrowserViewport(
 
         AnimatedVisibility(
             visible = !useExternalBottomChrome && isFindInPageActive,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            enter = slideInVertically(
+                animationSpec = expressiveMotionScheme.fastSpatialSpec(),
+                initialOffsetY = { it },
+            ) + fadeIn(animationSpec = expressiveMotionScheme.fastEffectsSpec()),
             exit = if (!isImeVisible) {
                 ExitTransition.None
             } else {
-                slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                slideOutVertically(
+                    animationSpec = expressiveMotionScheme.fastSpatialSpec(),
+                    targetOffsetY = { it },
+                ) + fadeOut(animationSpec = expressiveMotionScheme.fastEffectsSpec())
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)

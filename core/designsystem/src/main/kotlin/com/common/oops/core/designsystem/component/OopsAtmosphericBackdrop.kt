@@ -20,18 +20,14 @@ import android.os.Build
 import android.view.TextureView
 import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,7 +104,6 @@ fun OopsAtmosphericBackdrop(
 
         if (renderFluid) {
             val activeController = fluidController
-            var mountedTextureView by remember { mutableStateOf<TextureView?>(null) }
 
             SideEffect {
                 activeController.setPrivateTintActive(isPrivateTintActive)
@@ -117,27 +112,17 @@ fun OopsAtmosphericBackdrop(
             AndroidView(
                 factory = { context ->
                     TextureView(context).also { tv ->
-                        mountedTextureView = tv
                         activeController.attachTextureView(tv)
                     }
                 },
                 update = { tv ->
-                    if (mountedTextureView !== tv) {
-                        mountedTextureView = tv
-                    }
                     activeController.attachTextureView(tv)
+                },
+                onRelease = { tv ->
+                    activeController.detachTextureView(tv)
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-
-            DisposableEffect(activeController, mountedTextureView) {
-                val tv = mountedTextureView
-                onDispose {
-                    if (tv != null) {
-                        activeController.detachTextureView(tv)
-                    }
-                }
-            }
         }
     }
 }
@@ -148,90 +133,80 @@ private fun StaticOopsAtmosphericCanvas(
     grainBrush: ShaderBrush?,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val width = size.width
-        val height = size.height
-        if (width <= 0f || height <= 0f) return@Canvas
-
-        // 1. Base vertical-diagonal gradient from deep midnight indigo to cool slate-blue.
-        drawRect(
-            brush = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0.00f to OopsAtmosphericPalette.DeepMidnightIndigo,
-                    0.34f to OopsAtmosphericPalette.LowerMidIndigo,
-                    0.58f to OopsAtmosphericPalette.MidTwilightViolet,
-                    0.82f to OopsAtmosphericPalette.UpperSlateIndigo,
-                    1.00f to OopsAtmosphericPalette.LowerSlateBlue,
-                ),
-                start = Offset(width * 0.15f, 0f),
-                end = Offset(width * 0.85f, height),
-            ),
-        )
-
-        // 2. Upper-left deep indigo anchor reinforcing diagonal depth.
-        drawRect(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to OopsAtmosphericPalette.UpperLeftIndigoAnchor.copy(alpha = 0.88f),
-                    0.48f to OopsAtmosphericPalette.DeepMidnightIndigo.copy(alpha = 0.42f),
-                    1.00f to Color.Transparent,
-                ),
-                center = Offset(width * 0.08f, height * 0.07f),
-                radius = maxOf(width * 0.92f, height * 0.52f),
-            ),
-        )
-
-        // 3. Upper-right warm burgundy-rose / plum ambient glow.
-        drawRect(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to OopsAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.78f),
-                    0.34f to OopsAtmosphericPalette.UpperRightPlumCore.copy(alpha = 0.42f),
-                    0.72f to OopsAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.14f),
-                    1.00f to Color.Transparent,
-                ),
-                center = Offset(width * 0.94f, height * 0.16f),
-                radius = maxOf(width * 1.15f, height * 0.68f),
-            ),
-        )
-
-        // 4. Frosted milky glass haze + subtle center diffusion softening gradient transitions.
-        drawRect(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.12f),
-                    0.55f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
-                    1.00f to Color.Transparent,
-                ),
-                center = Offset(width * 0.48f, height * 0.62f),
-                radius = maxOf(width, height) * 0.78f,
-            ),
-        )
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.09f),
-                    0.48f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
-                    0.82f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.10f),
-                    1.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.06f),
-                ),
-            ),
-        )
-
-        // 5. Optional private-browsing tint.
-        if (isPrivateTintActive) {
-            drawRect(
-                color = OopsAtmosphericPalette.PrivateModeTint.copy(
+    Box(
+        modifier = modifier.drawWithCache {
+            val width = size.width
+            val height = size.height
+            if (width <= 0f || height <= 0f) {
+                onDrawBehind {}
+            } else {
+                val baseBrush = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.00f to OopsAtmosphericPalette.DeepMidnightIndigo,
+                        0.34f to OopsAtmosphericPalette.LowerMidIndigo,
+                        0.58f to OopsAtmosphericPalette.MidTwilightViolet,
+                        0.82f to OopsAtmosphericPalette.UpperSlateIndigo,
+                        1.00f to OopsAtmosphericPalette.LowerSlateBlue,
+                    ),
+                    start = Offset(width * 0.15f, 0f),
+                    end = Offset(width * 0.85f, height),
+                )
+                val upperLeftBrush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.00f to OopsAtmosphericPalette.UpperLeftIndigoAnchor.copy(alpha = 0.88f),
+                        0.48f to OopsAtmosphericPalette.DeepMidnightIndigo.copy(alpha = 0.42f),
+                        1.00f to Color.Transparent,
+                    ),
+                    center = Offset(width * 0.08f, height * 0.07f),
+                    radius = maxOf(width * 0.92f, height * 0.52f),
+                )
+                val upperRightBrush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.00f to OopsAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.78f),
+                        0.34f to OopsAtmosphericPalette.UpperRightPlumCore.copy(alpha = 0.42f),
+                        0.72f to OopsAtmosphericPalette.UpperRightWarmBurgundy.copy(alpha = 0.14f),
+                        1.00f to Color.Transparent,
+                    ),
+                    center = Offset(width * 0.94f, height * 0.16f),
+                    radius = maxOf(width * 1.15f, height * 0.68f),
+                )
+                val frostedCenterBrush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.12f),
+                        0.55f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
+                        1.00f to Color.Transparent,
+                    ),
+                    center = Offset(width * 0.48f, height * 0.62f),
+                    radius = maxOf(width, height) * 0.78f,
+                )
+                val frostedVerticalBrush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.09f),
+                        0.48f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.07f),
+                        0.82f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.10f),
+                        1.00f to OopsAtmosphericPalette.FrostedVeilTint.copy(alpha = 0.06f),
+                    ),
+                )
+                val privateTintColor = OopsAtmosphericPalette.PrivateModeTint.copy(
                     alpha = OopsAtmosphericPalette.PRIVATE_TINT_ALPHA,
-                ),
-            )
-        }
+                )
 
-        // 6. Optional API 33+ frosted micro-grain overlay to give tactile frosted glass depth.
-        if (grainBrush != null) {
-            drawRect(brush = grainBrush)
-        }
-    }
+                onDrawBehind {
+                    drawRect(brush = baseBrush)
+                    drawRect(brush = upperLeftBrush)
+                    drawRect(brush = upperRightBrush)
+                    drawRect(brush = frostedCenterBrush)
+                    drawRect(brush = frostedVerticalBrush)
+                    if (isPrivateTintActive) {
+                        drawRect(color = privateTintColor)
+                    }
+                    if (grainBrush != null) {
+                        drawRect(brush = grainBrush)
+                    }
+                }
+            }
+        },
+    )
 }
 
 @ThemePreviews

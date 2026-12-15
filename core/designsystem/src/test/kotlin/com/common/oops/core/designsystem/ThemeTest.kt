@@ -23,8 +23,13 @@ import com.common.oops.core.designsystem.theme.DarkAndroidColorScheme
 import com.common.oops.core.designsystem.theme.DarkDefaultColorScheme
 import com.common.oops.core.designsystem.theme.LightAndroidColorScheme
 import com.common.oops.core.designsystem.theme.LightDefaultColorScheme
+import com.common.oops.core.designsystem.theme.LocalOopsStandardMotionScheme
+import com.common.oops.core.designsystem.theme.OopsExpressiveMotionScheme
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
+import com.common.oops.core.designsystem.theme.OopsReducedMotionScheme
+import com.common.oops.core.designsystem.theme.OopsStandardMotionScheme
 import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.OopsThemeDefaults
 import com.common.oops.core.designsystem.theme.bodyFontFamily
 import com.common.oops.core.designsystem.theme.displayFontFamily
 import com.common.oops.core.designsystem.theme.onboardingDisplayFontFamily
@@ -132,6 +137,45 @@ class ThemeTest {
                     assertEquals(bodyFontFamily, typography.titleLarge.fontFamily)
                     assertEquals(bodyFontFamily, typography.bodyLarge.fontFamily)
                     assertEquals(bodyFontFamily, typography.labelSmall.fontFamily)
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun oopsTheme_providesExpressiveAndStandardMotionSchemes() {
+        composeTestRule.setContent {
+            OopsTheme(reducedMotionOverride = false) {
+                assertEquals(OopsExpressiveMotionScheme, MaterialTheme.motionScheme)
+                assertEquals(OopsStandardMotionScheme, LocalOopsStandardMotionScheme.current)
+                assertEquals(OopsStandardMotionScheme, OopsThemeDefaults.standardMotionScheme)
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun oopsOnboardingTheme_preservesActiveMotionScheme() {
+        composeTestRule.setContent {
+            OopsTheme(reducedMotionOverride = false) {
+                OopsOnboardingTheme {
+                    assertEquals(OopsExpressiveMotionScheme, MaterialTheme.motionScheme)
+                    assertEquals(OopsStandardMotionScheme, LocalOopsStandardMotionScheme.current)
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun oopsTheme_reducedMotionOverrideSwitchesToReducedMotionScheme() {
+        composeTestRule.setContent {
+            OopsTheme(reducedMotionOverride = true) {
+                assertEquals(OopsReducedMotionScheme, MaterialTheme.motionScheme)
+                assertEquals(OopsReducedMotionScheme, LocalOopsStandardMotionScheme.current)
+                OopsOnboardingTheme {
+                    assertEquals(OopsReducedMotionScheme, MaterialTheme.motionScheme)
                 }
             }
         }

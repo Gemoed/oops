@@ -28,13 +28,13 @@ import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.HistoryEntry
-import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.SearchSheetState
 import com.common.oops.feature.browser.impl.SearchSheetTarget
 import com.common.oops.feature.browser.impl.components.chrome.FloatingSheetAnchorOrigin
+import com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class PageOptionsSnapshot(
@@ -82,9 +82,15 @@ internal fun SearchCommitOverlayLayer(
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenSettings: () -> Unit,
-    siteSecurityInfo: SiteSecurityInfo? = null,
-    onOpenSiteSecurity: () -> Unit = {},
-    onOpenDownloads: () -> Unit = {},
+    isSiteSettingsOpen: Boolean = false,
+    siteSettingsState: SiteSettingsUiState? = null,
+    onOpenSiteSettings: () -> Unit = {},
+    onCloseSiteSettings: () -> Unit = {},
+    onToggleTrackingProtection: (exempt: Boolean) -> Unit = {},
+    onToggleCookieBannerException: (exempt: Boolean) -> Unit = {},
+    onToggleBlockAds: (enabled: Boolean) -> Unit = {},
+    onToggleForceDarkTheme: (enabled: Boolean) -> Unit = {},
+    onClearSiteData: () -> Unit = {},
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
@@ -230,9 +236,15 @@ internal fun SearchCommitOverlayLayer(
             onOpenHistory = onOpenHistory,
             onOpenBookmarks = onOpenBookmarks,
             onOpenSettings = onOpenSettings,
-            siteSecurityInfo = siteSecurityInfo,
-            onOpenSiteSecurity = onOpenSiteSecurity,
-            onOpenDownloads = onOpenDownloads,
+            isSiteSettingsOpen = isSiteSettingsOpen,
+            siteSettingsState = siteSettingsState,
+            onOpenSiteSettings = onOpenSiteSettings,
+            onCloseSiteSettings = onCloseSiteSettings,
+            onToggleTrackingProtection = onToggleTrackingProtection,
+            onToggleCookieBannerException = onToggleCookieBannerException,
+            onToggleBlockAds = onToggleBlockAds,
+            onToggleForceDarkTheme = onToggleForceDarkTheme,
+            onClearSiteData = onClearSiteData,
             onZoomIn = onZoomIn,
             onZoomOut = onZoomOut,
             onResetZoom = onResetZoom,

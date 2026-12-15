@@ -16,7 +16,6 @@
 package com.common.oops.feature.browser.impl.components.chrome
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,7 +54,7 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.SearchEngineId
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
 import kotlinx.coroutines.flow.StateFlow
@@ -224,14 +223,15 @@ private fun InsetPageOptionsButton(
     onOpenPageOptions: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val colorEffectsSpec = OopsMotion.expressive.fastEffectsSpec<Color>()
     val containerColor by animateColorAsState(
         targetValue = if (isPrivate) cs.surfaceContainerHigh else cs.secondaryContainer,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "InsetPageOptionsContainerColor",
     )
     val contentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onSurface else cs.onSecondaryContainer,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "InsetPageOptionsContentColor",
     )
     val pageOptionsDescription = stringResource(R.string.feature_browser_impl_page_options_button)
@@ -306,14 +306,15 @@ private fun NewTabPlusIconButton(
 ) {
     val cs = MaterialTheme.colorScheme
     val description = stringResource(R.string.feature_browser_impl_new_tab_search_button)
+    val colorEffectsSpec = OopsMotion.expressive.fastEffectsSpec<Color>()
     val baseContainerColor by animateColorAsState(
         targetValue = if (isPrivate) cs.tertiary else cs.primary,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "NewTabPlusContainerColor",
     )
     val contentColor by animateColorAsState(
         targetValue = if (isPrivate) cs.onTertiary else cs.onPrimary,
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "NewTabPlusContentColor",
     )
     val interactionSource = remember { MutableInteractionSource() }
@@ -344,7 +345,7 @@ private fun NewTabPlusIconButton(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(OopsIcons.Plus),
+                painter = painterResource(OopsIcons.Add),
                 contentDescription = null,
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )

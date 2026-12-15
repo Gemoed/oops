@@ -16,7 +16,6 @@
 package com.common.oops.feature.browser.impl.components.chrome
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,8 +65,8 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.LocalTabThumbnailCache
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.browser.impl.R
 import java.io.File
 
@@ -100,13 +99,14 @@ internal fun StackedTabPreviewsButton(
     val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
     val description = if (isSettingsMode) settingsDescription else tabsDescription
     val cs = MaterialTheme.colorScheme
+    val colorEffectsSpec = OopsMotion.expressive.fastEffectsSpec<Color>()
     val surfaceReferenceColor by animateColorAsState(
         targetValue = when {
             !showContainerBackground -> cs.surfaceContainer
             isPrivate -> cs.surfaceContainerHigh
             else -> cs.secondaryContainer
         },
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "StackedTabButtonContainerColor",
     )
     val contentColor by animateColorAsState(
@@ -115,7 +115,7 @@ internal fun StackedTabPreviewsButton(
             isPrivate -> cs.onSurface
             else -> cs.onSecondaryContainer
         },
-        animationSpec = tween(durationMillis = 180, easing = BrowserStandardEasing),
+        animationSpec = colorEffectsSpec,
         label = "StackedTabButtonContentColor",
     )
 
@@ -188,7 +188,7 @@ internal fun StackedTabPreviewsButton(
                     shape = IconButtonDefaults.mediumRoundShape,
                 ) {
                     Icon(
-                        painter = painterResource(OopsIcons.SettingsGearFilled),
+                        painter = painterResource(OopsIcons.SettingsFilled),
                         contentDescription = null,
                         modifier = Modifier
                             .size(IconButtonDefaults.mediumIconSize)
@@ -204,7 +204,7 @@ internal fun StackedTabPreviewsButton(
                 }
             } else if (showContainerBackground) {
                 Icon(
-                    painter = painterResource(OopsIcons.SettingsGearFilled),
+                    painter = painterResource(OopsIcons.SettingsFilled),
                     contentDescription = null,
                     modifier = Modifier
                         .size(IconButtonDefaults.mediumIconSize)
@@ -238,7 +238,7 @@ internal fun StackedTabPreviewsButton(
             colors = IconButtonDefaults.iconButtonColors(contentColor = cs.onSurface),
         ) {
             Icon(
-                painter = painterResource(OopsIcons.SettingsGearFilled),
+                painter = painterResource(OopsIcons.SettingsFilled),
                 contentDescription = null,
                 modifier = Modifier
                     .size(IconButtonDefaults.mediumIconSize)

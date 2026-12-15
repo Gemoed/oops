@@ -65,6 +65,7 @@ class Navigator(val state: NavigationState) {
             add(key)
         }
         state.currentTopLevelKey = key
+        clearSubStack()
     }
 
     private fun clearSubStack() {

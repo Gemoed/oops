@@ -156,7 +156,7 @@ private fun SearchSheetListItemPreview() {
             count = 1,
             leadingContent = {
                 LeadingDrawableIcon(
-                    icon = OopsIcons.SearchIntelligence,
+                    icon = OopsIcons.Search,
                     tint = MaterialTheme.colorScheme.primary,
                 )
             },

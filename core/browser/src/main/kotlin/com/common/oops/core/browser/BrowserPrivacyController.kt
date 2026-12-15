@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser
 
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
 import com.common.oops.core.model.data.DarkThemeConfig
@@ -40,6 +41,10 @@ interface BrowserPrivacyController {
     fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) = Unit
 
     fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) = Unit
+
+    fun setAdBlockerPolicy(policy: AdBlockerPolicy) = Unit
+
+    fun setForceDarkThemeEnabled(enabled: Boolean) = Unit
 
     fun allowHttpsOnlyBypassAndReload()
 

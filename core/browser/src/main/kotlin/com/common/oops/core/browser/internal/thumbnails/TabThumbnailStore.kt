@@ -18,7 +18,6 @@ package com.common.oops.core.browser.internal.thumbnails
 import android.content.Context
 import android.graphics.Bitmap
 import com.common.oops.core.browser.BrowserThumbnailCache
-import com.common.oops.core.browser.TabPreviewBitmapCache
 import com.common.oops.core.browser.internal.engine.LowMemoryStateProvider
 import com.common.oops.core.browser.internal.view.OopsGeckoView
 import com.common.oops.core.common.network.Dispatcher
@@ -50,7 +49,7 @@ internal class TabThumbnailStore @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
     @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
     private val lowMemoryStateProvider: LowMemoryStateProvider,
-    private val thumbnailCache: BrowserThumbnailCache = TabPreviewBitmapCache.defaultInstance,
+    private val thumbnailCache: BrowserThumbnailCache,
 ) {
     private val thumbnailDispatcher: CoroutineDispatcher = ioDispatcher.limitedParallelism(MAX_PARALLEL_IO)
     private val sequence = AtomicLong(0L)

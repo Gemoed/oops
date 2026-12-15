@@ -144,4 +144,31 @@ class OopsPreferencesDataSourceTest {
         subject.setAutoOpenKeyboardOnLaunch(true)
         assertTrue(subject.userData.first().autoOpenKeyboardOnLaunch)
     }
+
+    @Test
+    fun adBlockAndForceDarkThemeDefaultsAndSiteOverridesPersist() = runTest {
+        val defaults = subject.userData.first()
+        assertTrue(defaults.adBlockEnabled)
+        assertFalse(defaults.forceDarkThemeEnabled)
+        assertTrue(defaults.adBlockAllowlistedHosts.isEmpty())
+        assertTrue(defaults.adBlockEnabledHosts.isEmpty())
+
+        subject.setAdBlockSiteEnabled("Example.COM", enabled = false)
+        assertEquals(setOf("example.com"), subject.userData.first().adBlockAllowlistedHosts)
+        assertFalse(subject.userData.first().adBlockerPolicy.isBlockingEnabledForHost("example.com"))
+
+        subject.setAdBlockSiteEnabled("example.com", enabled = true)
+        assertTrue(subject.userData.first().adBlockAllowlistedHosts.isEmpty())
+
+        subject.setAdBlockEnabled(false)
+        subject.setAdBlockSiteEnabled("Site.Org", enabled = true)
+        val paused = subject.userData.first()
+        assertFalse(paused.adBlockEnabled)
+        assertEquals(setOf("site.org"), paused.adBlockEnabledHosts)
+        assertTrue(paused.adBlockerPolicy.isBlockingEnabledForHost("site.org"))
+        assertFalse(paused.adBlockerPolicy.isBlockingEnabledForHost("other.org"))
+
+        subject.setForceDarkThemeEnabled(true)
+        assertTrue(subject.userData.first().forceDarkThemeEnabled)
+    }
 }

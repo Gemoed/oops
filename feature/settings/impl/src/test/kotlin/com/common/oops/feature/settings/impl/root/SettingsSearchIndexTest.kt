@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.settings.impl.root
 
+import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.oops.feature.settings.impl.R
 import com.google.common.truth.Truth.assertThat
@@ -74,6 +75,12 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_block_private_screenshots_subtitle to "Hide private tabs in screenshots, screen recordings, and the app switcher",
         R.string.feature_settings_impl_clear_browsing_data to "Clear browsing data",
         R.string.feature_settings_impl_clear_browsing_data_subtitle to "Delete history, cookies, cache, and site data",
+        R.string.feature_settings_impl_root_global_site_settings_title to "Global Site Settings",
+        R.string.feature_settings_impl_root_global_site_settings_subtitle to "Ad blocking and forced dark theme",
+        R.string.feature_settings_impl_global_site_settings_block_ads_title to "Block ads and trackers",
+        R.string.feature_settings_impl_global_site_settings_block_ads_subtitle to "Block ads and trackers across websites by default with uBlock Origin",
+        R.string.feature_settings_impl_global_site_settings_force_dark_title to "Force Dark Theme",
+        R.string.feature_settings_impl_global_site_settings_force_dark_subtitle to "Apply dark theme to websites that do not natively support dark mode",
         R.string.feature_settings_impl_root_connections_title to "Secure connections",
         R.string.feature_settings_impl_root_connections_subtitle to "HTTPS-Only Mode, DNS over HTTPS",
         R.string.feature_settings_impl_https_only_mode to "HTTPS-Only Mode",
@@ -82,17 +89,6 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_doh_subtitle to "Encrypt DNS queries with HTTPS",
         R.string.feature_settings_impl_root_websites_title to "Websites",
         R.string.feature_settings_impl_root_websites_subtitle to "Permissions, autoplay, page translation",
-        R.string.feature_settings_impl_site_settings_subtitle to "Manage website permissions",
-        R.string.feature_settings_impl_site_camera to "Camera",
-        R.string.feature_settings_impl_site_cross_site_cookies to "Cross-site cookies",
-        R.string.feature_settings_impl_site_local_network_devices to "Local network devices",
-        R.string.feature_settings_impl_site_location to "Location",
-        R.string.feature_settings_impl_site_microphone to "Microphone",
-        R.string.feature_settings_impl_site_notifications to "Notifications",
-        R.string.feature_settings_impl_site_persistent_storage to "Persistent storage",
-        R.string.feature_settings_impl_site_drm to "DRM-controlled content",
-        R.string.feature_settings_impl_site_autoplay to "Autoplay",
-        R.string.feature_settings_impl_site_autoplay_subtitle to "Manage automatic media playback",
         R.string.feature_settings_impl_translations_offer_popup to "Offer to translate pages",
         R.string.feature_settings_impl_translations_offer_popup_subtitle to "Suggest translation for pages in other languages",
         R.string.feature_settings_impl_translations_languages_title to "Language packs",
@@ -148,6 +144,13 @@ class SettingsSearchIndexTest {
         val gpcGroups = (gpcState as SettingsSearchUiState.Results).groups
         assertThat(gpcGroups.first().section).isEqualTo(SettingsRootSection.PRIVACY)
         assertThat(gpcGroups.first().items.map { it.id }).contains("privacy.gpc")
+
+        val siteSettingsState = SettingsSearchIndex.search("ublock", context, resolver)
+        assertThat(siteSettingsState).isInstanceOf(SettingsSearchUiState.Results::class.java)
+        val siteEntries = (siteSettingsState as SettingsSearchUiState.Results).groups.flatMap { it.items }
+        assertThat(siteEntries.map { it.id }).contains("global_site_settings.block_ads")
+        assertThat(siteEntries.first { it.id == "global_site_settings.block_ads" }.action)
+            .isEqualTo(SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey))
     }
 
     @Test

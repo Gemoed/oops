@@ -24,33 +24,39 @@ import androidx.core.content.getSystemService
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-internal class AndroidClipboardRepository @Inject constructor(
+internal class AndroidClipboardRepository internal constructor(
     @ApplicationContext private val context: Context,
     @Dispatcher(OopsDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
+    private val primaryClipTextReader: () -> String?,
 ) : ClipboardRepository {
 
-    override suspend fun getCopiedUrl(): String? = withContext(ioDispatcher) {
-        val clipboard = context.getSystemService<ClipboardManager>() ?: return@withContext null
-        if (!clipboard.hasPrimaryClip()) return@withContext null
-        val description = clipboard.primaryClipDescription ?: return@withContext null
-        val hasText = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-            description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
-        if (!hasText) return@withContext null
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        context = context,
+        ioDispatcher = ioDispatcher,
+        primaryClipTextReader = { readPrimaryClipText(context) },
+    )
 
-        val rawText = clipboard.primaryClip
-            ?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)
-            ?.coerceToText(context)
-            ?.toString()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: return@withContext null
+    override suspend fun getCopiedUrl(): String? = withContext(ioDispatcher) {
+        val rawText = try {
+            primaryClipTextReader() ?: return@withContext null
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: SecurityException) {
+            return@withContext null
+        } catch (_: RuntimeException) {
+            return@withContext null
+        }
 
         val matcher = Patterns.WEB_URL.matcher(rawText)
         if (!matcher.find()) return@withContext null
@@ -65,7 +71,34 @@ internal class AndroidClipboardRepository @Inject constructor(
     }
 
     override suspend fun copyText(label: String, text: String) = withContext(ioDispatcher) {
-        val clipboard = context.getSystemService<ClipboardManager>() ?: return@withContext
-        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        try {
+            val clipboard = context.getSystemService<ClipboardManager>() ?: return@withContext
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: SecurityException) {
+            // Ignore restricted clipboard writes.
+        } catch (_: RuntimeException) {
+            // Ignore binder / IPC clipboard errors.
+        }
+    }
+
+    private companion object {
+        fun readPrimaryClipText(context: Context): String? {
+            val clipboard = context.getSystemService<ClipboardManager>() ?: return null
+            if (!clipboard.hasPrimaryClip()) return null
+            val description = clipboard.primaryClipDescription ?: return null
+            val hasText = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+            if (!hasText) return null
+
+            return clipboard.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(context)
+                ?.toString()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }
     }
 }

@@ -40,9 +40,11 @@ class DownloadRepositoryImplTest {
 
     private class FakeDownloadDao : DownloadDao {
         private val store = MutableStateFlow<Map<String, DownloadEntity>>(emptyMap())
+        var updateProgressCallCount = 0
+            private set
 
-        override fun observeDownloads(): Flow<List<DownloadEntity>> = store.map { map ->
-            map.values.sortedByDescending { it.createdAtEpochMs }
+        override fun observeDownloads(limit: Int): Flow<List<DownloadEntity>> = store.map { map ->
+            map.values.sortedByDescending { it.createdAtEpochMs }.take(limit)
         }
 
         override suspend fun getById(id: String): DownloadEntity? = store.value[id]
@@ -57,6 +59,7 @@ class DownloadRepositoryImplTest {
             totalBytes: Long?,
             updatedAtEpochMs: Long,
         ) {
+            updateProgressCallCount++
             store.update { map ->
                 val cur = map[id] ?: return@update map
                 map + (id to cur.copy(bytesDownloaded = bytesDownloaded, totalBytes = totalBytes, updatedAtEpochMs = updatedAtEpochMs))
@@ -247,5 +250,59 @@ class DownloadRepositoryImplTest {
         assertTrue(repo.renameDownload("priv-1", "renamed.txt").isSuccess)
         assertEquals("renamed.txt", repo.getDownload("priv-1")?.fileName)
         assertTrue(repo.renameDownload("norm-1", "bad/name.pdf").isFailure)
+    }
+
+    @Test
+    fun `updateProgress emits live progress every tick while checkpointing Room every 5 seconds`() = runTest {
+        val dao = FakeDownloadDao()
+        val port = RecordingTransferPort()
+        var now = 1_000L
+        val repo = DownloadRepositoryImpl(
+            downloadDao = dao,
+            transferPort = Lazy { Optional.of(port) },
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            deleteDestinationUri = {},
+            clock = { now },
+        )
+
+        repo.enqueueDownload(
+            EnqueueDownloadRequest(
+                id = "dl-progress",
+                fileName = "archive.zip",
+                url = "https://example.org/archive.zip",
+                totalBytes = 10_000L,
+            ),
+        )
+        assertEquals(0, dao.updateProgressCallCount)
+
+        // First progress tick records an immediate baseline checkpoint.
+        now = 1_250L
+        repo.updateProgress("dl-progress", bytesDownloaded = 1_000L, totalBytes = 10_000L)
+        assertEquals(1, dao.updateProgressCallCount)
+        assertEquals(1_000L, repo.downloadProgress.value["dl-progress"]?.bytesDownloaded)
+
+        // Sub-5s ticks update the in-memory progress stream without hitting Room DAO.
+        now = 1_500L
+        repo.updateProgress("dl-progress", bytesDownloaded = 2_000L, totalBytes = 10_000L)
+        now = 1_750L
+        repo.updateProgress("dl-progress", bytesDownloaded = 3_000L, totalBytes = 10_000L)
+        now = 6_249L
+        repo.updateProgress("dl-progress", bytesDownloaded = 4_000L, totalBytes = 10_000L)
+        assertEquals(1, dao.updateProgressCallCount)
+        assertEquals(4_000L, repo.downloadProgress.value["dl-progress"]?.bytesDownloaded)
+
+        // At >= 5,000ms since last checkpoint, Room DAO receives the checkpoint.
+        now = 6_250L
+        repo.updateProgress("dl-progress", bytesDownloaded = 5_000L, totalBytes = 10_000L)
+        assertEquals(2, dao.updateProgressCallCount)
+        assertEquals(5_000L, dao.getById("dl-progress")?.bytesDownloaded)
+
+        // Pausing immediately flushes pending in-memory progress bytes to Room.
+        now = 6_500L
+        repo.updateProgress("dl-progress", bytesDownloaded = 5_500L, totalBytes = 10_000L)
+        assertEquals(2, dao.updateProgressCallCount)
+        repo.pauseDownload("dl-progress")
+        assertEquals(3, dao.updateProgressCallCount)
+        assertEquals(5_500L, dao.getById("dl-progress")?.bytesDownloaded)
     }
 }

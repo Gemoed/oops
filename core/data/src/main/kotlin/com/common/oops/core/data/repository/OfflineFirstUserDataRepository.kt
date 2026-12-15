@@ -202,4 +202,16 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
     override suspend fun incrementDefaultBrowserPromptAttempts() {
         oopsPreferencesDataSource.incrementDefaultBrowserPromptAttempts()
     }
+
+    override suspend fun setAdBlockEnabled(enabled: Boolean) {
+        oopsPreferencesDataSource.setAdBlockEnabled(enabled)
+    }
+
+    override suspend fun setForceDarkThemeEnabled(enabled: Boolean) {
+        oopsPreferencesDataSource.setForceDarkThemeEnabled(enabled)
+    }
+
+    override suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean) {
+        oopsPreferencesDataSource.setAdBlockSiteEnabled(host, enabled)
+    }
 }

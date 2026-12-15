@@ -84,4 +84,15 @@ class NavigatorTest {
     fun testGoBackFromStartRouteThrows() {
         navigator.goBack()
     }
+
+    @Test
+    fun testGoToTopLevelClearsNestedSubStack() {
+        navigator.navigate(DetailRoute)
+        assertThat(navigationState.currentKey).isEqualTo(DetailRoute)
+
+        navigator.navigate(FirstRoute)
+        assertThat(navigationState.currentTopLevelKey).isEqualTo(FirstRoute)
+        assertThat(navigationState.currentKey).isEqualTo(FirstRoute)
+        assertThat(navigationState.currentSubStack).containsExactly(FirstRoute)
+    }
 }

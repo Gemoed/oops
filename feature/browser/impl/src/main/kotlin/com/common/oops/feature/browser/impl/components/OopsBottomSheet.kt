@@ -17,7 +17,6 @@ package com.common.oops.feature.browser.impl.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,6 +77,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.browser.impl.components.chrome.FloatingBarBottomMargin
 import com.common.oops.feature.browser.impl.components.chrome.FloatingBarHorizontalPadding
@@ -90,11 +90,6 @@ import com.common.oops.feature.browser.impl.components.chrome.TranslucentSurface
 import com.common.oops.feature.browser.impl.components.chrome.computeFloatingSheetMorphMetrics
 import kotlin.math.roundToInt
 
-private val BottomSheetMorphSpring = spring<Float>(
-    dampingRatio = 0.94f,
-    stiffness = 620f,
-)
-
 internal val OopsFloatingSheetCornerRadius = 36.dp
 internal val OopsFloatingSheetInnerPadding = 12.dp
 internal val OopsFloatingSheetRestingBottomMargin = 12.dp
@@ -102,7 +97,6 @@ internal val OopsFloatingSheetScrimColor = Color.Black.copy(
     alpha = TranslucentSurfaceTokens.FLOATING_SHEET_SCRIM_ALPHA,
 )
 private val SheetHeaderBodyGap = 10.dp
-private val SheetDragDismissThreshold = 112.dp
 private val MinSearchSheetHeightWithIme = 220.dp
 
 private class MorphConstraintsHolder {
@@ -158,6 +152,7 @@ internal fun OopsBottomSheet(
     val headerBodyGapPx = with(density) { SheetHeaderBodyGap.roundToPx() }
     val sheetCornerPx = with(density) { OopsFloatingSheetCornerRadius.toPx() }
     val dismissThresholdPx = with(density) { SheetDragDismissThreshold.toPx() }
+    val flickMinDragPx = with(density) { SheetFlickMinDrag.toPx() }
     val minSearchImeHeightPx = with(density) { MinSearchSheetHeightWithIme.roundToPx() }
 
     if (LocalInspectionMode.current) {
@@ -221,9 +216,12 @@ internal fun OopsBottomSheet(
     val (dragState, draggableState) = rememberOopsBottomSheetDragState(
         morphProgress = morphProgress,
         dismissThresholdPx = dismissThresholdPx,
+        flickMinDragPx = flickMinDragPx,
         scope = scope,
         onRequestCancel = requestCancel,
     )
+    val morphSpatialSpec = OopsMotion.expressive.defaultSpatialSpec<Float>()
+    val resizeSpatialSpec = OopsMotion.expressive.fastSpatialSpec<Float>()
     val nestedScrollConnection = remember(dragState, isExiting) {
         dragState.createNestedScrollConnection(isExiting)
     }
@@ -249,7 +247,7 @@ internal fun OopsBottomSheet(
         if (!startExpanded && animationsEnabled && activeExitMode == null) {
             morphProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = BottomSheetMorphSpring,
+                animationSpec = morphSpatialSpec,
             )
         } else if (activeExitMode == null) {
             morphProgress.snapTo(1f)
@@ -263,7 +261,7 @@ internal fun OopsBottomSheet(
         } else if (editResizeProgress.value != target || editResizeProgress.isRunning) {
             editResizeProgress.animateTo(
                 targetValue = target,
-                animationSpec = BottomSheetMorphSpring,
+                animationSpec = resizeSpatialSpec,
             )
         }
     }
@@ -280,7 +278,7 @@ internal fun OopsBottomSheet(
                 } else {
                     morphProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = BottomSheetMorphSpring,
+                        animationSpec = morphSpatialSpec,
                     )
                 }
                 if (activeExitMode == SheetExitMode.COMMIT || exitMode != null) {

@@ -138,24 +138,7 @@ internal fun SearchEngineSettingsScreen(
                             )
                         },
                         trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (engine == SearchEngineId.CUSTOM) {
-                                    IconButton(
-                                        onClick = {
-                                            editingCustomEngine = true
-                                            onOpenAddSearchEngineDialog()
-                                        },
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(OopsIcons.SettingsSliderHorFilled),
-                                            contentDescription = stringResource(
-                                                R.string.feature_settings_impl_search_engine_edit_title,
-                                            ),
-                                        )
-                                    }
-                                }
-                                RadioButton(selected = selected, onClick = null)
-                            }
+                            RadioButton(selected = selected, onClick = null)
                         },
                         supportingContent = if (engine == SearchEngineId.CUSTOM) {
                             {
@@ -183,7 +166,7 @@ internal fun SearchEngineSettingsScreen(
                 colors = itemColors,
                 contentPadding = SettingsSegmentedContentPadding,
                 leadingContent = {
-                    SettingsIconBadge(iconRes = OopsIcons.Plus)
+                    SettingsIconBadge(iconRes = OopsIcons.Add)
                 },
             ) {
                 Text(text = stringResource(R.string.feature_settings_impl_add_search_engine))

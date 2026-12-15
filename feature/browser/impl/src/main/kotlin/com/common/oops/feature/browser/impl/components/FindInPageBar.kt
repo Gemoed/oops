@@ -223,7 +223,7 @@ internal fun FindInPageBar(
                 ),
             ) {
                 Icon(
-                    painter = painterResource(OopsIcons.Cross),
+                    painter = painterResource(OopsIcons.Close),
                     contentDescription = stringResource(R.string.feature_browser_impl_find_close),
                     modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                 )

@@ -20,7 +20,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -78,7 +79,11 @@ fun OopsNoOpenTabsStage(
     val navBottomPx = navBottomInsets.getBottom(density).toFloat()
     val bottomExclusionPx = navBottomPx + with(density) { (bottomChromeClearance * 2.2f).toPx() }
 
-    BoxWithConstraints(
+    val windowSize = LocalWindowInfo.current.containerSize
+    val containerWidthDp = with(density) { windowSize.width.toDp() }
+    val containerHeightDp = with(density) { windowSize.height.toDp() }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(fluidController, emblemHaptics, bottomExclusionPx) {
@@ -127,9 +132,9 @@ fun OopsNoOpenTabsStage(
             OopsAtmosphericBackdrop(modifier = Modifier.fillMaxSize())
         }
 
-        val shorterDimension = minOf(maxWidth, maxHeight)
+        val shorterDimension = minOf(containerWidthDp, containerHeightDp)
         val emblemSize = (shorterDimension * 0.46f).coerceIn(168.dp, 248.dp)
-        val entranceOffsetPx = with(density) { (maxHeight * 0.35f).toPx() }
+        val entranceOffsetPx = with(density) { (containerHeightDp * 0.35f).toPx() }
         val initialEntryOffsetPx = if (animateLogoEntry) {
             resolveEmblemEntryOffsetPx(
                 entryOffsetPx = entranceOffsetPx,

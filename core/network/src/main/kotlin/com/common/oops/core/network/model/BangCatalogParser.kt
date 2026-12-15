@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.network.model
 
+import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangCatalogSource
 import com.common.oops.core.model.data.BangCategory
@@ -88,10 +89,7 @@ class BangCatalogParser @Inject constructor(
 
     internal fun isValidTemplateUrl(templateUrl: String): Boolean {
         if (templateUrl.isBlank()) return false
-        val probe = templateUrl
-            .replace("{{{s}}}", "test")
-            .replace("{searchTerms}", "test")
-            .replace("%s", "test")
+        val probe = OopsUrlUtils.substituteSearchTemplate(templateUrl, replacement = "test")
         val parsed = probe.toHttpUrlOrNull() ?: return false
         return (parsed.scheme == "http" || parsed.scheme == "https") && parsed.host.isNotBlank()
     }

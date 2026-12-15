@@ -26,8 +26,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -62,9 +62,10 @@ internal fun BrowserPlatformEffects(
 
     FullscreenSystemBarsEffect(isFullscreen = isFullscreen)
 
-    var pendingFileRequestId by remember { mutableStateOf<String?>(null) }
-    var pendingOsPermissionRequestId by remember { mutableStateOf<String?>(null) }
-    var pendingStorageDownloadRequestId by remember { mutableStateOf<String?>(null) }
+    var pendingFileRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingOsPermissionRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingStorageDownloadRequestId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingNotificationDownloadRequestId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val singleFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -98,10 +99,23 @@ internal fun BrowserPlatformEffects(
         onResolveDownload(requestId, granted)
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        val requestId = pendingNotificationDownloadRequestId ?: return@rememberLauncherForActivityResult
+        pendingNotificationDownloadRequestId = null
+        onResolveDownload(requestId, true)
+    }
+
     LaunchedEffect(Unit) {
         onRegisterDownloadHandler { requestId ->
-            pendingStorageDownloadRequestId = requestId
-            legacyDownloadStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pendingNotificationDownloadRequestId = requestId
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                pendingStorageDownloadRequestId = requestId
+                legacyDownloadStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
         }
     }
 

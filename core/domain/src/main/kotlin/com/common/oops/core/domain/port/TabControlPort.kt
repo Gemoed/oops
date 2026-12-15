@@ -34,6 +34,8 @@ interface TabControlPort {
 
     fun undoCloseTabs(): Boolean
 
+    fun clearUndoSnapshot()
+
     fun purgeExpiredTabs(tabIds: Set<String>)
 
     fun openUrlInActiveOrNewTab(url: String)

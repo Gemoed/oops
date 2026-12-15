@@ -20,7 +20,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.EntryProviderScope
@@ -46,6 +49,7 @@ private class ViewModelBrowserChromeBridge(
     internal val viewModel: BrowserViewModel,
 ) : BrowserChromeBridge {
     private val _isSearchCommitActive = MutableStateFlow(false)
+    private var isSearchCommitActiveSnapshot by mutableStateOf(false)
 
     override val isFullscreen: Flow<Boolean> = viewModel.uiState
         .map { (it as? BrowserUiState.Active)?.session?.isFullscreen == true }
@@ -65,11 +69,25 @@ private class ViewModelBrowserChromeBridge(
         .map { (it as? BrowserUiState.Active)?.hasOpenTabs == true }
         .distinctUntilChanged()
 
+    override val isPrivateSheetOpen: Flow<Boolean> = viewModel.uiState
+        .map { (it as? BrowserUiState.Active)?.searchSheet?.isPrivate == true }
+        .distinctUntilChanged()
+
+    override val hasPrivateTabs: Flow<Boolean> = viewModel.uiState
+        .map { state ->
+            (state as? BrowserUiState.Active)?.tabPreviews?.any { it.isPrivate } == true
+        }
+        .distinctUntilChanged()
+
+    override val isActiveTabPrivate: Flow<Boolean> = viewModel.uiState
+        .map { (it as? BrowserUiState.Active)?.session?.isPrivate == true }
+        .distinctUntilChanged()
+
     override val hasOpenTabsNow: Boolean
         get() = (viewModel.uiState.value as? BrowserUiState.Active)?.hasOpenTabs == true
 
     override val isSearchCommitActiveNow: Boolean
-        get() = _isSearchCommitActive.value
+        get() = isSearchCommitActiveSnapshot
 
     override val isPrivateSheetOpenNow: Boolean
         get() = (viewModel.uiState.value as? BrowserUiState.Active)?.searchSheet?.isPrivate == true
@@ -83,6 +101,7 @@ private class ViewModelBrowserChromeBridge(
             ?.any { it.isPrivate } == true
 
     internal fun setSearchCommitActive(active: Boolean) {
+        isSearchCommitActiveSnapshot = active
         _isSearchCommitActive.value = active
     }
 

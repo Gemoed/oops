@@ -21,11 +21,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
@@ -38,10 +41,17 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 
 private val LoadingBarHeight = 3.dp
+
+@Immutable
+private data class LoadingBarSlice(
+    val isLoading: Boolean,
+    val progress: Int,
+)
 
 /**
  * Leaf composable observing only [ActiveTabProgressState.isLoading] and
@@ -55,16 +65,21 @@ fun BrowserLoadingBar(
     modifier: Modifier = Modifier,
 ) {
     if (progressStateFlow == null) return
-    val isLoading by progressStateFlow.collectSliceWithLifecycle { it.isLoading }
-    val progress by progressStateFlow.collectSliceWithLifecycle { it.progress }
+    val slice by progressStateFlow.collectSliceWithLifecycle { state ->
+        LoadingBarSlice(
+            isLoading = enabled && state.isLoading,
+            progress = state.progress,
+        )
+    }
     BrowserLoadingBar(
-        isLoading = enabled && isLoading,
-        progress = progress,
+        isLoading = slice.isLoading,
+        progress = slice.progress,
         isPrivate = isPrivate,
         modifier = modifier,
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BrowserLoadingBar(
     isLoading: Boolean,
@@ -72,25 +87,28 @@ fun BrowserLoadingBar(
     isPrivate: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val effectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
     AnimatedVisibility(
         visible = isLoading,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = effectsSpec),
+        exit = fadeOut(animationSpec = effectsSpec),
         modifier = modifier,
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val gradientColors = if (isPrivate) {
-            listOf(
-                colorScheme.tertiary.copy(alpha = 0.85f),
-                colorScheme.tertiary,
-                colorScheme.secondary,
-            )
-        } else {
-            listOf(
-                colorScheme.primary.copy(alpha = 0.85f),
-                colorScheme.primary,
-                colorScheme.tertiary,
-            )
+        val gradientColors = remember(isPrivate, colorScheme) {
+            if (isPrivate) {
+                listOf(
+                    colorScheme.tertiary.copy(alpha = 0.85f),
+                    colorScheme.tertiary,
+                    colorScheme.secondary,
+                )
+            } else {
+                listOf(
+                    colorScheme.primary.copy(alpha = 0.85f),
+                    colorScheme.primary,
+                    colorScheme.tertiary,
+                )
+            }
         }
         val indicatorModifier = Modifier
             .fillMaxWidth()

@@ -45,7 +45,7 @@ internal object TrackingProtectionMapper {
             cookieBehavior = ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS,
             cookiePurging = true,
             strictSocialTrackingProtection = false,
-            useTrackingProtection = false,
+            useTrackingProtection = true,
         )
 
         TrackingProtectionLevel.STRICT -> TrackingProtectionSpec(
@@ -74,7 +74,7 @@ internal object TrackingProtectionMapper {
         isPrivate: Boolean,
     ): Boolean = when (level) {
         TrackingProtectionLevel.STRICT -> true
-        TrackingProtectionLevel.STANDARD -> isPrivate
+        TrackingProtectionLevel.STANDARD -> true
         TrackingProtectionLevel.OFF -> false
     }
 

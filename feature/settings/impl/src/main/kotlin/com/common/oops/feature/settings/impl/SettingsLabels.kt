@@ -22,11 +22,9 @@ import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
-import com.common.oops.core.model.data.ConfigurableSitePermission
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.DohProviderId
-import com.common.oops.core.model.data.GlobalPermissionPolicy
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.OpenLinksInAppsMode
 import com.common.oops.core.model.data.SearchEngineId
@@ -164,23 +162,4 @@ internal fun AutoplayPolicy.labelRes(): Int = when (this) {
     AutoplayPolicy.ALLOW_AUDIO_ONLY -> R.string.feature_settings_impl_autoplay_block_audio_only
     AutoplayPolicy.BLOCK_ON_CELLULAR -> R.string.feature_settings_impl_autoplay_block_cellular
     AutoplayPolicy.BLOCK_AUDIO_AND_VIDEO -> R.string.feature_settings_impl_autoplay_block_all
-}
-
-@StringRes
-internal fun GlobalPermissionPolicy.labelRes(): Int = when (this) {
-    GlobalPermissionPolicy.ASK_TO_ALLOW -> R.string.feature_settings_impl_permission_ask
-    GlobalPermissionPolicy.BLOCKED -> R.string.feature_settings_impl_permission_blocked
-    GlobalPermissionPolicy.ALLOWED -> R.string.feature_settings_impl_permission_allowed
-}
-
-@StringRes
-internal fun ConfigurableSitePermission.labelRes(): Int = when (this) {
-    ConfigurableSitePermission.CAMERA -> R.string.feature_settings_impl_site_camera
-    ConfigurableSitePermission.CROSS_SITE_COOKIES -> R.string.feature_settings_impl_site_cross_site_cookies
-    ConfigurableSitePermission.LOCAL_NETWORK_DEVICES -> R.string.feature_settings_impl_site_local_network_devices
-    ConfigurableSitePermission.LOCATION -> R.string.feature_settings_impl_site_location
-    ConfigurableSitePermission.MICROPHONE -> R.string.feature_settings_impl_site_microphone
-    ConfigurableSitePermission.NOTIFICATIONS -> R.string.feature_settings_impl_site_notifications
-    ConfigurableSitePermission.PERSISTENT_STORAGE -> R.string.feature_settings_impl_site_persistent_storage
-    ConfigurableSitePermission.DRM_CONTENT -> R.string.feature_settings_impl_site_drm
 }

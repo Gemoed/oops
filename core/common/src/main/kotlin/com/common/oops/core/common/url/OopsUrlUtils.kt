@@ -71,14 +71,35 @@ object OopsUrlUtils {
     }
 
     /**
+     * Substitutes search-engine or bang template placeholders (`{{{s}}}`, `{searchTerms}`, `%s`)
+     * with [replacement]. Set [firstMatchOnly] to `true` when building user query URLs so an
+     * encoded replacement cannot affect subsequent placeholders; set to `false` when probing a
+     * template's origin or validity.
+     */
+    fun substituteSearchTemplate(
+        templateUrl: String,
+        replacement: String,
+        firstMatchOnly: Boolean = false,
+    ): String {
+        if (!firstMatchOnly) {
+            return templateUrl
+                .replace("{{{s}}}", replacement)
+                .replace("{searchTerms}", replacement)
+                .replace("%s", replacement)
+        }
+        return when {
+            templateUrl.contains("{{{s}}}") -> templateUrl.replace("{{{s}}}", replacement)
+            templateUrl.contains("{searchTerms}") -> templateUrl.replace("{searchTerms}", replacement)
+            templateUrl.contains("%s") -> templateUrl.replace("%s", replacement)
+            else -> templateUrl
+        }
+    }
+
+    /**
      * Derives the default favicon URL for a search/bang URL template (which may contain
      * `{searchTerms}`, `{{{s}}}`, or `%s` placeholders).
      */
-    fun deriveFaviconUrlFromTemplate(templateUrl: String): String? {
-        val probe = templateUrl
-            .replace("{{{s}}}", "x")
-            .replace("{searchTerms}", "x")
-            .replace("%s", "x")
-        return deriveDefaultFaviconUrl(probe)
-    }
+    fun deriveFaviconUrlFromTemplate(templateUrl: String): String? = deriveDefaultFaviconUrl(
+        substituteSearchTemplate(templateUrl, replacement = "x"),
+    )
 }

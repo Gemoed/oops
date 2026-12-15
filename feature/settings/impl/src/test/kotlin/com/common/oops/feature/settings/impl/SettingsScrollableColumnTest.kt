@@ -29,8 +29,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
-import com.common.oops.core.model.data.ConfigurableSitePermission
-import com.common.oops.core.model.data.GlobalPermissionPolicy
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.feature.settings.impl.about.AboutSettingsScreen
 import com.common.oops.feature.settings.impl.appearance.AppearanceSettingsScreen

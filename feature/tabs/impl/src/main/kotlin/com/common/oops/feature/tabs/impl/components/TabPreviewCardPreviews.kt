@@ -78,7 +78,7 @@ private fun TabPreviewCardPrivatePreview() {
                 ),
                 isSelected = true,
                 metrics = metrics,
-                isLoading = true,
+                isLoadingProvider = { true },
                 onClick = {},
                 onClose = {},
             )

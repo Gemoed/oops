@@ -51,26 +51,26 @@ class InteractiveOopsEmblemTest {
     }
 
     @Test
-    fun `computeDetentTicksCrossed counts 18 degree steps across multi-turn positive and negative rotations`() {
-        val (noTicks, angle0) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = 17.5f)
+    fun `computeDetentTicksCrossed counts 15 degree steps across multi-turn positive and negative rotations`() {
+        val (noTicks, angle0) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = 14.5f)
         assertEquals(0, noTicks)
         assertEquals(0f, angle0, 0.001f)
 
-        val (oneTick, angle18) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = 21f)
+        val (oneTick, angle15) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = 18f)
         assertEquals(1, oneTick)
-        assertEquals(18f, angle18, 0.001f)
+        assertEquals(15f, angle15, 0.001f)
 
-        val (multiTicks, angle396) = computeDetentTicksCrossed(previousDetentAngle = 18f, currentAngle = 400f)
-        assertEquals(21, multiTicks)
-        assertEquals(396f, angle396, 0.001f)
+        val (multiTicks, angle390) = computeDetentTicksCrossed(previousDetentAngle = 15f, currentAngle = 400f)
+        assertEquals(25, multiTicks)
+        assertEquals(390f, angle390, 0.001f)
 
-        val (reverseTicks, angle342) = computeDetentTicksCrossed(previousDetentAngle = 396f, currentAngle = 335f)
+        val (reverseTicks, angle345) = computeDetentTicksCrossed(previousDetentAngle = 390f, currentAngle = 335f)
         assertEquals(3, reverseTicks)
-        assertEquals(342f, angle342, 0.001f)
+        assertEquals(345f, angle345, 0.001f)
 
-        val (negTurnTicks, angleNeg396) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = -405f)
-        assertEquals(22, negTurnTicks)
-        assertEquals(-396f, angleNeg396, 0.001f)
+        val (negTurnTicks, angleNeg405) = computeDetentTicksCrossed(previousDetentAngle = 0f, currentAngle = -410f)
+        assertEquals(27, negTurnTicks)
+        assertEquals(-405f, angleNeg405, 0.001f)
     }
 
     @Test
@@ -99,16 +99,16 @@ class InteractiveOopsEmblemTest {
     fun `shouldTriggerReleaseHaptic fires only for meaningful displacement, rotation, or fling speed`() {
         assertFalse(
             shouldTriggerReleaseHaptic(
-                offsetX = 4f,
-                offsetY = 6f,
-                rotationDeg = 2f,
-                velocityX = 80f,
-                velocityY = 120f,
+                offsetX = 17f,
+                offsetY = 0f,
+                rotationDeg = 9.5f,
+                velocityX = 440f,
+                velocityY = 0f,
             ),
         )
         assertTrue(
             shouldTriggerReleaseHaptic(
-                offsetX = 40f,
+                offsetX = 19f,
                 offsetY = 0f,
                 rotationDeg = 0f,
                 velocityX = 0f,
@@ -119,7 +119,7 @@ class InteractiveOopsEmblemTest {
             shouldTriggerReleaseHaptic(
                 offsetX = 0f,
                 offsetY = 0f,
-                rotationDeg = -25f,
+                rotationDeg = -11f,
                 velocityX = 0f,
                 velocityY = 0f,
             ),
@@ -129,7 +129,7 @@ class InteractiveOopsEmblemTest {
                 offsetX = 0f,
                 offsetY = 0f,
                 rotationDeg = 0f,
-                velocityX = 750f,
+                velocityX = 460f,
                 velocityY = 0f,
             ),
         )

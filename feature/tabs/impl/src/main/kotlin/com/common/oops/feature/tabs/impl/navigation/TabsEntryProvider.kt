@@ -18,17 +18,16 @@ package com.common.oops.feature.tabs.impl.navigation
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
-import com.common.oops.core.ui.BROWSER_SPATIAL_TRANSITION_DURATION_MS
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.designsystem.theme.OopsExpressiveMotionScheme
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.feature.tabs.api.TabsNavKey
 import com.common.oops.feature.tabs.impl.TabsRoute
@@ -37,23 +36,26 @@ import com.common.oops.feature.tabs.impl.TabsRoute
  * Registers the multi-tab switcher sheet in Navigation 3's [EntryProviderScope] with spatial
  * crossfade transitions synchronized with `BrowserScreen`.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun EntryProviderScope<NavKey>.tabsEntry(
     onOpenArchivedTabs: () -> Unit,
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
     shouldSkipPopTransition: () -> Boolean = { false },
+    motionScheme: MotionScheme = OopsExpressiveMotionScheme,
 ) {
     val popSpec: () -> ContentTransform = {
         if (shouldSkipPopTransition()) {
-            EnterTransition.None togetherWith ExitTransition.None
+            ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                targetContentZIndex = 1f,
+            )
         } else {
             ContentTransform(
                 targetContentEnter = EnterTransition.None,
                 initialContentExit = fadeOut(
-                    animationSpec = tween(
-                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                        easing = BrowserStandardEasing,
-                    ),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                 ),
                 targetContentZIndex = -1f,
             )
@@ -63,17 +65,9 @@ fun EntryProviderScope<NavKey>.tabsEntry(
         metadata = NavDisplay.transitionSpec {
             ContentTransform(
                 targetContentEnter = fadeIn(
-                    animationSpec = tween(
-                        durationMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS,
-                        easing = BrowserStandardEasing,
-                    ),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                 ),
-                initialContentExit = fadeOut(
-                    animationSpec = tween(
-                        durationMillis = 1,
-                        delayMillis = BROWSER_SPATIAL_TRANSITION_DURATION_MS - 1,
-                    ),
-                ),
+                initialContentExit = ExitTransition.KeepUntilTransitionsFinished,
                 targetContentZIndex = 1f,
             )
         } + NavDisplay.popTransitionSpec {

@@ -16,9 +16,10 @@
 package com.common.oops.feature.browser.impl.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,12 +28,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,16 +52,14 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
-import com.common.oops.core.ui.BrowserStandardEasing
 import com.common.oops.core.ui.BrowserSurface
 import com.common.oops.core.ui.BrowserSurfaceCallbacks
 import com.common.oops.core.ui.BrowserSurfaceStateHolder
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.collectSliceWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-internal const val COLD_START_COVER_FADE_MS = 220
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,34 +164,48 @@ internal fun ViewportBrowserLoadingBar(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ActiveTabColdStartCover(
     visible: Boolean,
     transitionBitmap: ImageBitmap?,
     isPrivate: Boolean,
     fallbackSurfaceColor: Color,
-    fadeOutDurationMs: Int = COLD_START_COVER_FADE_MS,
     modifier: Modifier = Modifier,
+    tabId: String? = null,
+    fadeOutAnimationSpec: FiniteAnimationSpec<Float>? = OopsMotion.expressive.defaultEffectsSpec(),
 ) {
+    // Retain the last captured bitmap across the fade-out exit so clearing the live transition
+    // bitmap request does not flash a solid fallback color mid-dissolve.
+    var retainedBitmap by remember(tabId, isPrivate) { mutableStateOf(transitionBitmap) }
+    if (transitionBitmap != null && !isPrivate) {
+        retainedBitmap = transitionBitmap
+    }
+
     AnimatedVisibility(
         visible = visible,
         enter = EnterTransition.None,
-        exit = if (fadeOutDurationMs > 0) {
-            fadeOut(
-                animationSpec = tween(
-                    durationMillis = fadeOutDurationMs,
-                    easing = BrowserStandardEasing,
-                ),
-            )
+        exit = if (fadeOutAnimationSpec != null) {
+            fadeOut(animationSpec = fadeOutAnimationSpec)
         } else {
             ExitTransition.None
         },
         modifier = modifier,
     ) {
+        LaunchedEffect(transition.currentState, transition.targetState, visible, transitionBitmap) {
+            if (!visible &&
+                transitionBitmap == null &&
+                transition.currentState == EnterExitState.PostExit &&
+                transition.targetState == EnterExitState.PostExit
+            ) {
+                retainedBitmap = null
+            }
+        }
+        val effectiveBitmap = transitionBitmap ?: retainedBitmap
         when {
-            transitionBitmap != null && !isPrivate -> {
+            effectiveBitmap != null && !isPrivate -> {
                 Image(
-                    bitmap = transitionBitmap,
+                    bitmap = effectiveBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.FillWidth,
                     alignment = Alignment.TopCenter,
@@ -205,7 +221,7 @@ internal fun ActiveTabColdStartCover(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(OopsIcons.AnonymousFilled),
+                        painter = painterResource(OopsIcons.DominoMaskFilled),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.size(48.dp),

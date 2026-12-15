@@ -55,7 +55,18 @@ data class UserData(
     val bangsEnabled: Boolean = true,
     val hasCompletedOnboarding: Boolean = false,
     val defaultBrowserPromptAttempts: Int = 0,
+    val adBlockEnabled: Boolean = true,
+    val forceDarkThemeEnabled: Boolean = false,
+    val adBlockAllowlistedHosts: Set<String> = emptySet(),
+    val adBlockEnabledHosts: Set<String> = emptySet(),
 ) {
     val isCustomAmoCollectionActive: Boolean
         get() = developerOptionsEnabled && customAmoUser.isNotBlank() && customAmoCollection.isNotBlank()
+
+    val adBlockerPolicy: AdBlockerPolicy
+        get() = AdBlockerPolicy(
+            globalEnabled = adBlockEnabled,
+            allowlistedHosts = adBlockAllowlistedHosts,
+            enabledOverrideHosts = adBlockEnabledHosts,
+        )
 }

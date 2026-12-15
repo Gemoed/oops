@@ -75,7 +75,9 @@ class OfflineFirstBookmarkRepositoryTest {
     private class FakeBookmarkDao : BookmarkDao {
         private val items = MutableStateFlow<List<BookmarkEntity>>(emptyList())
 
-        override fun observeBookmarks(): Flow<List<BookmarkEntity>> = items.map { list -> list.sortedByDescending { it.createdAtEpochMs } }
+        override fun observeBookmarks(limit: Int): Flow<List<BookmarkEntity>> = items.map { list -> list.sortedByDescending { it.createdAtEpochMs }.take(limit) }
+
+        override fun observePinnedBookmarks(limit: Int): Flow<List<BookmarkEntity>> = items.map { list -> list.sortedByDescending { it.createdAtEpochMs }.take(limit) }
 
         override fun searchBookmarks(query: String, limit: Int): Flow<List<BookmarkEntity>> = items.map { list ->
             val lowered = query.lowercase()

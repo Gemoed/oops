@@ -18,6 +18,7 @@ package com.common.oops.feature.browser.api
 import androidx.navigation3.runtime.NavKey
 import com.common.oops.core.navigation.Navigator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
 /**
@@ -56,6 +57,12 @@ interface BrowserChromeBridge {
     val isSearchSheetOpen: Flow<Boolean>
     val isSearchCommitActive: Flow<Boolean>
     val hasOpenTabs: Flow<Boolean>
+    val isPrivateSheetOpen: Flow<Boolean>
+        get() = flowOf(false)
+    val hasPrivateTabs: Flow<Boolean>
+        get() = flowOf(false)
+    val isActiveTabPrivate: Flow<Boolean>
+        get() = flowOf(false)
     val hasOpenTabsNow: Boolean
     val isSearchCommitActiveNow: Boolean
     val isPrivateSheetOpenNow: Boolean

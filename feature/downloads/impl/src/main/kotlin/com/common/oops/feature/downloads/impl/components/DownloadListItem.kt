@@ -73,6 +73,7 @@ import com.common.oops.core.model.browser.DownloadFailureReason
 import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.formatDownloadSize
 import com.common.oops.core.ui.formatDownloadTime
 import com.common.oops.feature.downloads.impl.DownloadFilterCategory
@@ -111,7 +112,7 @@ internal fun DownloadListItem(
 
     val segmentedShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val itemShape = if (isSelected) segmentedShapes.selectedShape else segmentedShapes.shape
-    val colorEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val colorEffectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.secondaryContainer

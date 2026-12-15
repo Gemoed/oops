@@ -15,16 +15,22 @@
  */
 package com.common.oops.core.browser.internal.controller
 
+import android.net.Uri
+import com.common.oops.core.browser.BrowserNavigationController
 import com.common.oops.core.browser.internal.engine.GeckoSessionBridge
 import com.common.oops.core.browser.internal.engine.GeckoSessionFactory
 import com.common.oops.core.browser.internal.engine.GeckoTabSessionCoordinator
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
+import com.common.oops.core.model.browser.ActiveTabNavigationState
+import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserErrorType
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.mozilla.geckoview.GeckoSession
+import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
@@ -39,8 +45,24 @@ internal class GeckoNavigationCoordinator(
     private val zoomExtensionBridge: GeckoZoomExtensionBridge,
     private val privacyCoordinator: GeckoPrivacyPolicyCoordinator,
     private val mainThreadDispatcher: MainThreadDispatcher,
-) {
-    fun loadUrl(url: String) {
+    private val onOpenNewTabUrl: (String) -> Unit = {},
+) : BrowserNavigationController {
+    override val activeProgressState: StateFlow<ActiveTabProgressState> =
+        stateHolder.progressPublisher.activeProgressState
+
+    override val activeNavigationState: StateFlow<ActiveTabNavigationState> =
+        stateHolder.activeNavigationState
+
+    override fun openUrlInActiveOrNewTab(url: String) {
+        if (url.isBlank()) return
+        if (stateHolder.selectedTabId() != null) {
+            loadUrl(url)
+        } else {
+            onOpenNewTabUrl(url)
+        }
+    }
+
+    override fun loadUrl(url: String) {
         if (url.isBlank()) return
         val targetId = synchronized(stateHolder.stateLock) {
             val isNewTab = stateHolder.stateStore.selectedTabId == null
@@ -65,16 +87,22 @@ internal class GeckoNavigationCoordinator(
             if (isNewTab) {
                 stateHolder.progressPublisher.onTabSelected(id, defaultHasPaintedFirstFrame = false)
             }
-            if (isNewTab || hadError || wasCrashed) {
-                stateHolder.emitSnapshotsLocked()
+            val emission = if (isNewTab || hadError || wasCrashed) {
+                stateHolder.prepareSnapshotEmissionLocked()
+            } else {
+                null
             }
+            id to emission
+        }.let { (id, emission) ->
+            emission?.let(stateHolder::publishSnapshotEmission)
             id
         }
         val session = sessionFactory.acquireOrCreateSession(targetId, skipFallbackLoad = true) ?: return
         mainThreadDispatcher.run { session.loadUri(url) }
     }
 
-    fun reload() {
+    override fun reload() {
+        var emission: GeckoTabStateHolder.SnapshotEmission? = null
         val (targetId, failingUrl, wasCrashed) = synchronized(stateHolder.stateLock) {
             val id = stateHolder.stateStore.selectedTabId ?: return
             val tabRecord = stateHolder.stateStore.getTab(id)
@@ -87,13 +115,14 @@ internal class GeckoNavigationCoordinator(
                         sessionState = it.sessionState.copy(error = null),
                     )
                 }
-                stateHolder.emitSnapshotsLocked()
+                emission = stateHolder.prepareSnapshotEmissionLocked()
             }
             if (crashed) {
                 stateHolder.lifecycleCoordinator.clearCrashState(id)
             }
             Triple(id, errUrl, crashed)
         }
+        emission?.let(stateHolder::publishSnapshotEmission)
         if (!failingUrl.isNullOrBlank()) {
             loadUrl(failingUrl)
             return
@@ -106,30 +135,37 @@ internal class GeckoNavigationCoordinator(
         mainThreadDispatcher.run { session.reload() }
     }
 
-    fun stopLoading() {
+    override fun stopLoading() {
         val session = stateHolder.activeLiveSession() ?: return
         mainThreadDispatcher.run { session.stop() }
     }
 
-    fun goBack() {
+    override fun goBack() {
         val session = stateHolder.activeLiveSession() ?: return
         mainThreadDispatcher.run { session.goBack() }
     }
 
-    fun goForward() {
+    override fun goForward() {
         val session = stateHolder.activeLiveSession() ?: return
         mainThreadDispatcher.run { session.goForward() }
     }
 
-    fun exitFullscreen() {
+    override fun exitFullscreen() {
         val session = stateHolder.activeLiveSession() ?: return
         mainThreadDispatcher.run { session.exitFullScreen() }
     }
 
-    fun setDesktopMode(enabled: Boolean) {
-        val (targetId, failingUrl) = synchronized(stateHolder.stateLock) {
+    override fun setDesktopMode(enabled: Boolean) {
+        val (targetId, failingUrl, overrideUrl, emission) = synchronized(stateHolder.stateLock) {
             val id = stateHolder.stateStore.selectedTabId ?: return
-            val previousErrorUrl = stateHolder.stateStore.getTab(id)?.sessionState?.error?.failingUrl
+            val tabRecord = stateHolder.stateStore.getTab(id)
+            val previousErrorUrl = tabRecord?.sessionState?.error?.failingUrl
+            val candidateUrl = previousErrorUrl ?: tabRecord?.sessionState?.currentUrl
+            val desktopOverrideUrl = if (enabled) {
+                candidateUrl?.let(::stripMobileSubdomain)
+            } else {
+                null
+            }
             stateHolder.stateStore.updateTab(id) { record ->
                 record.copy(
                     sessionState = record.sessionState.copy(
@@ -138,37 +174,43 @@ internal class GeckoNavigationCoordinator(
                     ),
                 )
             }
-            stateHolder.emitSnapshotsLocked()
-            id to previousErrorUrl
+            Quadruple(id, previousErrorUrl, desktopOverrideUrl, stateHolder.prepareSnapshotEmissionLocked())
         }
+        stateHolder.publishSnapshotEmission(emission)
         val session = sessionFactory.acquireOrCreateSession(
             tabId = targetId,
-            skipFallbackLoad = !failingUrl.isNullOrBlank(),
+            skipFallbackLoad = !failingUrl.isNullOrBlank() || overrideUrl != null,
         ) ?: return
         mainThreadDispatcher.run {
             sessionBridge.applyDesktopModeSettings(session, enabled)
-            if (!failingUrl.isNullOrBlank()) {
-                session.loadUri(failingUrl)
-            } else {
-                session.reload()
+            when {
+                overrideUrl != null -> session.load(
+                    GeckoSession.Loader()
+                        .uri(overrideUrl)
+                        .flags(GeckoSession.LOAD_FLAGS_REPLACE_HISTORY),
+                )
+
+                !failingUrl.isNullOrBlank() -> session.loadUri(failingUrl)
+
+                else -> session.reload()
             }
         }
     }
 
-    fun setZoomPercent(zoomPercent: Int) {
+    override fun setZoomPercent(zoomPercent: Int) {
         val clamped = zoomPercent.coerceIn(30, 300)
-        val tabId = synchronized(stateHolder.stateLock) {
+        val (tabId, emission) = synchronized(stateHolder.stateLock) {
             val targetId = stateHolder.stateStore.selectedTabId ?: return
             stateHolder.stateStore.updateTab(targetId) { record ->
                 record.copy(sessionState = record.sessionState.copy(zoomPercent = clamped))
             }
-            stateHolder.emitSnapshotsLocked()
-            targetId
+            targetId to stateHolder.prepareSnapshotEmissionLocked()
         }
+        stateHolder.publishSnapshotEmission(emission)
         zoomExtensionBridge.setZoomPercent(tabId, clamped)
     }
 
-    suspend fun processBackPressed(): Boolean {
+    override suspend fun processBackPressed(): Boolean {
         val session = stateHolder.activeLiveSession() ?: return false
         return suspendCancellableCoroutine { continuation ->
             session.processBackPressed().accept(
@@ -275,6 +317,35 @@ internal class GeckoNavigationCoordinator(
             ) {
                 stateHolder.persistedSnapshotFlow.tryEmit(stateHolder.buildPersistedSnapshotLocked())
             }
+        }
+    }
+
+    private data class Quadruple<A, B, C, D>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+    )
+
+    internal companion object {
+        private const val MOBILE_PREFIX_M = "m."
+        private const val MOBILE_PREFIX_MOBILE = "mobile."
+
+        /**
+         * Matches Firefox `GeckoEngineSession.checkForMobileSite(url)` by stripping leading
+         * `m.` or `mobile.` subdomains when switching into desktop mode.
+         */
+        internal fun stripMobileSubdomain(url: String): String? {
+            val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return null
+            val authority = parsed.authority?.lowercase(Locale.ROOT) ?: return null
+            val prefix = when {
+                authority.startsWith(MOBILE_PREFIX_M) -> MOBILE_PREFIX_M
+                authority.startsWith(MOBILE_PREFIX_MOBILE) -> MOBILE_PREFIX_MOBILE
+                else -> return null
+            }
+            return parsed.buildUpon()
+                .authority(authority.substring(prefix.length))
+                .toString()
         }
     }
 }

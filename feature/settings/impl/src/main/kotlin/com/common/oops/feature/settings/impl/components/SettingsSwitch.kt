@@ -46,7 +46,7 @@ internal fun SettingsSwitch(
         thumbContent = {
             Icon(
                 painter = painterResource(
-                    if (checked) OopsIcons.Checkmark else OopsIcons.Cross,
+                    if (checked) OopsIcons.Check else OopsIcons.Close,
                 ),
                 contentDescription = null,
                 tint = if (checked) {

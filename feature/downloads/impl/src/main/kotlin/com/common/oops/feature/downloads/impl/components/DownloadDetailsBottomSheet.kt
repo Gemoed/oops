@@ -277,7 +277,7 @@ internal fun DownloadDetailsBottomSheetContent(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             VerticalDownloadSheetItem(
-                iconRes = OopsIcons.Link,
+                iconRes = OopsIcons.Link2,
                 label = stringResource(R.string.feature_downloads_impl_copy_download_link),
                 index = 0,
                 count = 4,
@@ -293,7 +293,7 @@ internal fun DownloadDetailsBottomSheetContent(
                 onClick = onRename,
             )
             VerticalDownloadSheetItem(
-                iconRes = OopsIcons.Public,
+                iconRes = OopsIcons.Globe,
                 label = stringResource(R.string.feature_downloads_impl_open_source_page),
                 index = 2,
                 count = 4,

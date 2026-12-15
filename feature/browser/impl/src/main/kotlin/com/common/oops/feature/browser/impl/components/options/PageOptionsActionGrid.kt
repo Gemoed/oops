@@ -40,8 +40,6 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabNavigationState
-import com.common.oops.core.model.browser.ConnectionSecurityState
-import com.common.oops.core.model.browser.SiteSecurityInfo
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.core.ui.search.browserSheetItemContainerColor
 import com.common.oops.feature.browser.impl.R
@@ -60,9 +58,7 @@ internal fun PageOptionsActionGrid(
     onResetZoom: () -> Unit,
     onToggleDesktopMode: () -> Unit,
     modifier: Modifier = Modifier,
-    siteSecurityInfo: SiteSecurityInfo? = null,
-    onOpenSiteSecurity: () -> Unit = {},
-    onOpenDownloads: () -> Unit = {},
+    onOpenSiteSettings: () -> Unit = {},
 ) {
     val chromeHaptics = rememberOopsChromeHaptics()
     val baseContainerColor = browserSheetItemContainerColor()
@@ -106,7 +102,7 @@ internal fun PageOptionsActionGrid(
             horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             HorizontalSegmentedActionItem(
-                icon = if (isCurrentPageBookmarked) OopsIcons.PinFilled else OopsIcons.Pin,
+                icon = OopsIcons.Keep,
                 label = stringResource(
                     if (isCurrentPageBookmarked) {
                         R.string.feature_browser_impl_action_pinned
@@ -130,7 +126,7 @@ internal fun PageOptionsActionGrid(
                 modifier = Modifier.weight(1f),
             )
             HorizontalSegmentedActionItem(
-                icon = OopsIcons.PageSearch,
+                icon = OopsIcons.FeatureSearch,
                 label = stringResource(R.string.feature_browser_impl_action_find),
                 index = 1,
                 count = 3,
@@ -141,7 +137,7 @@ internal fun PageOptionsActionGrid(
                 modifier = Modifier.weight(1f),
             )
             HorizontalSegmentedActionItem(
-                icon = OopsIcons.ShareAndroid,
+                icon = OopsIcons.Share,
                 label = stringResource(R.string.feature_browser_impl_action_share),
                 index = 2,
                 count = 3,
@@ -157,54 +153,11 @@ internal fun PageOptionsActionGrid(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            val securityIcon = when (siteSecurityInfo?.securityState) {
-                ConnectionSecurityState.SECURE_VERIFIED,
-                ConnectionSecurityState.SECURE_IDENTIFIED,
-                -> OopsIcons.LockFilled
-
-                ConnectionSecurityState.INSECURE,
-                ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION,
-                -> OopsIcons.Unlocked
-
-                else -> if (session.isSecure) OopsIcons.LockFilled else OopsIcons.CircleInfoFilled
-            }
-            val securitySubtitleRes = when (siteSecurityInfo?.securityState) {
-                ConnectionSecurityState.SECURE_VERIFIED,
-                ConnectionSecurityState.SECURE_IDENTIFIED,
-                -> R.string.feature_browser_impl_security_connection_secure
-
-                ConnectionSecurityState.INSECURE -> R.string.feature_browser_impl_security_connection_insecure
-
-                ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION -> R.string.feature_browser_impl_security_connection_warning
-
-                ConnectionSecurityState.INTERNAL -> R.string.feature_browser_impl_security_connection_internal
-
-                null -> if (session.isSecure) {
-                    R.string.feature_browser_impl_security_connection_secure
-                } else {
-                    R.string.feature_browser_impl_security_connection_insecure
-                }
-            }
             SegmentedShortcutRow(
-                icon = securityIcon,
-                label = stringResource(R.string.feature_browser_impl_security_row_title),
-                index = 0,
-                count = 4,
-                colors = rowItemColors,
-                enabled = hasActivePage,
-                selected = false,
-                supportingContent = {
-                    if (hasActivePage) {
-                        Text(text = stringResource(securitySubtitleRes))
-                    }
-                },
-                onClick = onOpenSiteSecurity,
-            )
-            SegmentedShortcutRow(
-                icon = OopsIcons.ArrowsZoom,
+                icon = OopsIcons.ZoomOutMap,
                 label = stringResource(R.string.feature_browser_impl_menu_zoom),
-                index = 1,
-                count = 4,
+                index = 0,
+                count = 3,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.zoomLevel != 100,
@@ -222,13 +175,13 @@ internal fun PageOptionsActionGrid(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ZoomControlIconButton(
-                            icon = OopsIcons.Minus,
+                            icon = OopsIcons.Remove,
                             contentDescription = stringResource(R.string.feature_browser_impl_zoom_out),
                             enabled = hasActivePage && session.zoomLevel > 30,
                             onClick = onZoomOut,
                         )
                         ZoomControlIconButton(
-                            icon = OopsIcons.Plus,
+                            icon = OopsIcons.Add,
                             contentDescription = stringResource(R.string.feature_browser_impl_zoom_in),
                             enabled = hasActivePage && session.zoomLevel < 300,
                             onClick = onZoomIn,
@@ -238,10 +191,10 @@ internal fun PageOptionsActionGrid(
                 onClick = onResetZoom,
             )
             SegmentedShortcutRow(
-                icon = OopsIcons.StudioDisplay,
+                icon = OopsIcons.DesktopMac,
                 label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
-                index = 2,
-                count = 4,
+                index = 1,
+                count = 3,
                 colors = rowItemColors,
                 enabled = hasActivePage,
                 selected = session.isDesktopMode,
@@ -253,7 +206,7 @@ internal fun PageOptionsActionGrid(
                         thumbContent = {
                             Icon(
                                 painter = painterResource(
-                                    if (session.isDesktopMode) OopsIcons.Checkmark else OopsIcons.Cross,
+                                    if (session.isDesktopMode) OopsIcons.Check else OopsIcons.Close,
                                 ),
                                 contentDescription = null,
                                 tint = if (session.isDesktopMode) {
@@ -269,14 +222,14 @@ internal fun PageOptionsActionGrid(
                 onClick = onToggleDesktopMode,
             )
             SegmentedShortcutRow(
-                icon = OopsIcons.DownloadFilled,
-                label = stringResource(R.string.feature_browser_impl_menu_downloads),
-                index = 3,
-                count = 4,
+                icon = OopsIcons.Tune,
+                label = stringResource(R.string.feature_browser_impl_menu_site_settings),
+                index = 2,
+                count = 3,
                 colors = rowItemColors,
                 enabled = true,
                 selected = false,
-                onClick = onOpenDownloads,
+                onClick = onOpenSiteSettings,
             )
         }
     }

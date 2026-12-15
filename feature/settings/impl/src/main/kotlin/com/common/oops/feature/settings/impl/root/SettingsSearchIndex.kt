@@ -21,6 +21,7 @@ import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.oops.feature.settings.api.CookieBannerSettingsNavKey
+import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.oops.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicensesNavKey
@@ -42,6 +43,7 @@ internal enum class SettingsRootSection(
     ADDRESS_BAR(R.string.feature_settings_impl_root_address_bar_title),
     APPEARANCE_BEHAVIOR(R.string.feature_settings_impl_root_appearance_title),
     PRIVACY(R.string.feature_settings_impl_root_privacy_title),
+    GLOBAL_SITE_SETTINGS(R.string.feature_settings_impl_root_global_site_settings_title),
     SECURE_CONNECTIONS(R.string.feature_settings_impl_root_connections_title),
     TABS_LINKS(R.string.feature_settings_impl_root_tabs_title),
     ABOUT_SUPPORT(R.string.feature_settings_impl_help_and_settings),
@@ -356,6 +358,38 @@ internal object SettingsSearchIndex {
                 section = SettingsRootSection.PRIVACY,
                 keywords = listOf("clear", "delete", "browsing", "data", "cache", "cookies", "history"),
                 action = SettingsSearchAction.Navigate(ClearBrowsingDataSettingsNavKey),
+            ),
+        )
+
+        // Global Site Settings
+        add(
+            SettingsSearchEntry(
+                id = "global_site_settings.root",
+                titleRes = R.string.feature_settings_impl_root_global_site_settings_title,
+                subtitleRes = R.string.feature_settings_impl_root_global_site_settings_subtitle,
+                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
+                keywords = listOf("site", "settings", "ads", "ublock", "dark", "theme"),
+                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "global_site_settings.block_ads",
+                titleRes = R.string.feature_settings_impl_global_site_settings_block_ads_title,
+                subtitleRes = R.string.feature_settings_impl_global_site_settings_block_ads_subtitle,
+                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
+                keywords = listOf("block", "ads", "trackers", "ublock", "origin"),
+                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "global_site_settings.force_dark_theme",
+                titleRes = R.string.feature_settings_impl_global_site_settings_force_dark_title,
+                subtitleRes = R.string.feature_settings_impl_global_site_settings_force_dark_subtitle,
+                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
+                keywords = listOf("force", "dark", "theme", "websites", "night"),
+                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
             ),
         )
 

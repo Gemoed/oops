@@ -53,5 +53,8 @@ class ApplyOnboardingProtectionPreferenceUseCase @Inject constructor(
                 privateMode = targetBannerMode,
             )
         }
+        if (current.adBlockEnabled != blockAdsEnabled) {
+            userDataRepository.setAdBlockEnabled(blockAdsEnabled)
+        }
     }
 }

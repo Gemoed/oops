@@ -94,14 +94,25 @@ internal object ContextElementMapper {
 
     fun extractManifestIconUrl(manifest: JSONObject, baseUrl: String): String? {
         val icons = manifest.optJSONArray("icons") ?: return null
+        var maskableFallback: String? = null
         for (i in 0 until icons.length()) {
-            val src = icons.optJSONObject(i)?.optString("src").orEmpty().trim()
+            val iconObj = icons.optJSONObject(i) ?: continue
+            val src = iconObj.optString("src").trim()
             if (src.isEmpty()) continue
             val resolved = runCatching {
                 if (baseUrl.isNotBlank()) URI(baseUrl).resolve(src).toString() else src
-            }.getOrNull()
-            if (!resolved.isNullOrBlank()) return resolved
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
+
+            val purposes = iconObj.optString("purpose")
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+            val isMaskableOnly = purposes.isNotEmpty() && purposes.all { it == "maskable" }
+            if (!isMaskableOnly) return resolved
+            if (maskableFallback == null) {
+                maskableFallback = resolved
+            }
         }
-        return null
+        return maskableFallback
     }
 }

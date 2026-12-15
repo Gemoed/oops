@@ -20,6 +20,7 @@ import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.database.dao.HistoryDao
 import com.common.oops.core.database.model.asEntity
 import com.common.oops.core.database.model.asExternalModel
+import com.common.oops.core.database.util.SqlLikePatternEscaper
 import com.common.oops.core.model.browser.HistoryEntry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -52,7 +53,7 @@ internal class OfflineFirstHistoryRepository internal constructor(
         query: String,
         limit: Int,
     ): Flow<List<HistoryEntry>> {
-        val escapedQuery = escapeLikePattern(query.trim())
+        val escapedQuery = SqlLikePatternEscaper.escape(query.trim())
         return historyDao.observeHistory(escapedQuery, limit).map { entities ->
             entities.map { it.asExternalModel() }
         }
@@ -99,10 +100,5 @@ internal class OfflineFirstHistoryRepository internal constructor(
 
     private companion object {
         fun epochDayFor(epochMs: Long, zoneId: ZoneId): Long = Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate().toEpochDay()
-
-        fun escapeLikePattern(raw: String): String = raw
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
     }
 }

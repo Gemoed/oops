@@ -192,6 +192,11 @@ class MainActivity : ComponentActivity() {
         tabSessionSynchronizer.onAppBackgrounded()
     }
 
+    override fun onDestroy() {
+        unregisterScreenCaptureCallbackSafely()
+        super.onDestroy()
+    }
+
     private fun updatePrivateScreenshotProtection() {
         if (isPrivateSecurityActive) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -202,10 +207,32 @@ class MainActivity : ComponentActivity() {
             val callback = screenCaptureCallback ?: return
             val shouldRegister = isPrivateSecurityActive && isActivityStarted
             if (shouldRegister && !isScreenCaptureCallbackRegistered) {
-                registerScreenCaptureCallback(mainExecutor, callback)
-                isScreenCaptureCallbackRegistered = true
+                try {
+                    registerScreenCaptureCallback(mainExecutor, callback)
+                    isScreenCaptureCallbackRegistered = true
+                } catch (_: SecurityException) {
+                    isScreenCaptureCallbackRegistered = false
+                } catch (_: IllegalStateException) {
+                    isScreenCaptureCallbackRegistered = false
+                }
             } else if (!shouldRegister && isScreenCaptureCallbackRegistered) {
+                unregisterScreenCaptureCallbackSafely()
+            }
+        }
+    }
+
+    private fun unregisterScreenCaptureCallbackSafely() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            isScreenCaptureCallbackRegistered
+        ) {
+            val callback = screenCaptureCallback ?: return
+            try {
                 unregisterScreenCaptureCallback(callback)
+            } catch (_: SecurityException) {
+                // Ignore if permission state changed or platform rejected unregistration.
+            } catch (_: IllegalStateException) {
+                // Ignore if callback was already unregistered or window is tearing down.
+            } finally {
                 isScreenCaptureCallbackRegistered = false
             }
         }

@@ -16,8 +16,6 @@
 package com.common.oops.feature.onboarding.impl.components.steps
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +84,7 @@ import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.DevicePreviews
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.R
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
@@ -94,11 +93,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val WelcomeIntroEasing = CubicBezierEasing(0.18f, 0.88f, 0.24f, 1.0f)
-private val WelcomeButtonEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
-private const val WELCOME_INTRO_DURATION_MS = 500
-private const val WELCOME_BUTTON_DELAY_MS = 80L
-private const val WELCOME_BUTTON_DURATION_MS = 360
+private const val WELCOME_BUTTON_DELAY_MS = 60L
 private const val WELCOME_EMBLEM_START_SCALE = 2.65f
 private const val WELCOME_EMBLEM_UNMASKED_SCALE = 1.38f
 private const val WELCOME_EMBLEM_START_TILT_DEGREES = 0f
@@ -143,6 +138,9 @@ internal fun WelcomeStepContent(
         Animatable(if (skipToSettled) 1f else 0f)
     }
 
+    val introEffectsSpec = OopsMotion.expressive.slowEffectsSpec<Float>()
+    val buttonEffectsSpec = OopsMotion.expressive.defaultEffectsSpec<Float>()
+
     LaunchedEffect(skipToSettled) {
         if (skipToSettled) {
             introProgress.snapTo(1f)
@@ -153,20 +151,14 @@ internal fun WelcomeStepContent(
             launch {
                 introProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = WELCOME_INTRO_DURATION_MS,
-                        easing = WelcomeIntroEasing,
-                    ),
+                    animationSpec = introEffectsSpec,
                 )
             }
             launch {
                 delay(WELCOME_BUTTON_DELAY_MS)
                 buttonProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = WELCOME_BUTTON_DURATION_MS,
-                        easing = WelcomeButtonEasing,
-                    ),
+                    animationSpec = buttonEffectsSpec,
                 )
             }
         }

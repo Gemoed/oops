@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.datastore
 
+import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
@@ -218,6 +219,18 @@ internal fun UserPreferences.toUserData(): UserData = UserData(
         false
     },
     defaultBrowserPromptAttempts = this.defaultBrowserPromptAttempts,
+    adBlockEnabled = if (this.hasAdBlockEnabled()) this.adBlockEnabled else true,
+    forceDarkThemeEnabled = if (this.hasForceDarkThemeEnabled()) this.forceDarkThemeEnabled else false,
+    adBlockAllowlistedHosts = this.adBlockAllowlistedHostsList
+        .asSequence()
+        .map(AdBlockerPolicy::normalizeHost)
+        .filter { it.isNotBlank() }
+        .toSet(),
+    adBlockEnabledHosts = this.adBlockEnabledHostsList
+        .asSequence()
+        .map(AdBlockerPolicy::normalizeHost)
+        .filter { it.isNotBlank() }
+        .toSet(),
 )
 
 internal fun CookieBannerModeProto?.toDomain(): CookieBannerMode = when (this) {

@@ -16,29 +16,15 @@
 package com.common.oops.feature.tabs.impl
 
 import app.cash.turbine.test
-import com.common.oops.core.browser.BrowserSurfaceHost
-import com.common.oops.core.browser.testing.FakeBrowserController
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
 import com.common.oops.core.domain.TabLifecyclePolicy
-import com.common.oops.core.model.browser.ActiveTabNavigationState
-import com.common.oops.core.model.browser.ActiveTabProgressState
-import com.common.oops.core.model.browser.BrowserExternalUriEvent
-import com.common.oops.core.model.browser.BrowserInteractionRequest
+import com.common.oops.core.domain.port.TabControlPort
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
-import com.common.oops.core.model.browser.PersistedTab
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.model.browser.VisitedPageEvent
 import com.common.oops.core.model.data.AutoArchiveDuration
-import com.common.oops.core.model.data.BrowsingDataCategory
-import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.core.testing.domain.FakeTabControlPort
 import com.common.oops.core.testing.util.TestDispatcherRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,13 +41,13 @@ class TabsViewModelTest {
     @get:Rule
     val dispatcherRule = TestDispatcherRule()
 
-    private lateinit var controller: FakeBrowserController
+    private lateinit var controller: FakeTabControlPort
     private lateinit var userDataRepository: TestUserDataRepository
     private lateinit var viewModel: TabsViewModel
 
     @Before
     fun setup() {
-        controller = FakeBrowserController()
+        controller = FakeTabControlPort()
         userDataRepository = TestUserDataRepository()
         viewModel = TabsViewModel(
             controller = controller,
@@ -257,5 +243,63 @@ class TabsViewModelTest {
         userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.HOURS_12)
         val updated = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
         assertEquals(listOf("active"), updated.tabs.map { it.id })
+    }
+
+    @Test
+    fun `initial AutoArchiveDuration seeds from cachedUserData and mode-boundary close selects remaining open tab`() = runTest {
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.HOURS_12)
+        val now = System.currentTimeMillis()
+        var clearUndoCalls = 0
+        val delegatePort = object : TabControlPort by controller {
+            override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean {
+                val removed = controller.mutableTabsState.value.tabs.firstOrNull { it.id == tabId } ?: return false
+                val remaining = controller.mutableTabsState.value.tabs.filterNot { it.id == tabId }
+                // Simulate MultiTabStateStore mode-boundary behavior leaving selectedTabId null when mode empties.
+                val sameModeSelected = remaining.lastOrNull { it.isPrivate == removed.isPrivate }?.id
+                controller.mutableTabsState.value = BrowserTabsSnapshot(
+                    tabs = remaining,
+                    selectedTabId = sameModeSelected,
+                )
+                return true
+            }
+
+            override fun clearUndoSnapshot() {
+                clearUndoCalls++
+                controller.clearUndoSnapshot()
+            }
+        }
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(id = "n1", url = "https://normal.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                TabSummary(id = "p1", url = "https://priv.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now, isPrivate = true),
+                TabSummary(
+                    id = "stale15h",
+                    url = "https://stale.test",
+                    createdAtEpochMs = now - 15L * 3_600_000L,
+                    lastAccessedAtEpochMs = now - 15L * 3_600_000L,
+                ),
+            ),
+            selectedTabId = "p1",
+        )
+
+        val seededVm = TabsViewModel(
+            controller = delegatePort,
+            getPartitionedTabs = GetPartitionedTabsUseCase(),
+            userDataRepository = userDataRepository,
+        )
+
+        // Initial value (before uiState collection) uses cachedUserData HOURS_12 and excludes stale15h.
+        val initialReady = assertIs<TabsUiState.Ready>(seededVm.uiState.value)
+        assertEquals(listOf("n1", "p1"), initialReady.tabs.map { it.id })
+
+        // Closing the last private tab when normal tab n1 remains must fall back to n1 rather than null selection.
+        seededVm.onCloseTab("p1")
+        assertEquals(listOf("n1"), controller.selectedTabCalls)
+
+        // Dismissing undo snackbar triggers clearUndoSnapshot(), as does onClearAllTabs().
+        seededVm.onUndoDismissed()
+        assertEquals(1, clearUndoCalls)
+        seededVm.onClearAllTabs()
+        assertEquals(2, clearUndoCalls)
     }
 }

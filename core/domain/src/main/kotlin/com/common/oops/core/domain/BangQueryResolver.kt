@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.domain
 
+import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.model.data.ActiveBangSelection
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangCatalogSource
@@ -115,25 +116,20 @@ object BangQueryResolver {
             return extractOriginUrl(shortcut.templateUrl)
         }
         val encoded = URLEncoder.encode(trimmedQuery, Charsets.UTF_8.name()).replace("+", "%20")
-        return when {
-            shortcut.templateUrl.contains("{{{s}}}") ->
-                shortcut.templateUrl.replace("{{{s}}}", encoded)
-
-            shortcut.templateUrl.contains("{searchTerms}") ->
-                shortcut.templateUrl.replace("{searchTerms}", encoded)
-
-            shortcut.templateUrl.contains("%s") ->
-                shortcut.templateUrl.replace("%s", encoded)
-
-            else -> shortcut.templateUrl
-        }
+        return OopsUrlUtils.substituteSearchTemplate(
+            templateUrl = shortcut.templateUrl,
+            replacement = encoded,
+            firstMatchOnly = true,
+        )
     }
 
-    @Volatile
-    private var cachedIndexCatalog: BangCatalogSnapshot? = null
+    private class BangPrefixCache(
+        val catalog: BangCatalogSnapshot,
+        val index: BangPrefixIndex,
+    )
 
     @Volatile
-    private var cachedPrefixIndex: BangPrefixIndex? = null
+    private var bangPrefixCache: BangPrefixCache? = null
 
     private class BangPrefixIndex(shortcuts: List<BangShortcut>) {
         private val byOneChar: Map<Char, List<BangShortcut>>
@@ -191,14 +187,12 @@ object BangQueryResolver {
     }
 
     private fun indexFor(catalog: BangCatalogSnapshot): BangPrefixIndex {
-        val existingCatalog = cachedIndexCatalog
-        val existingIndex = cachedPrefixIndex
-        if (existingCatalog === catalog && existingIndex != null) {
-            return existingIndex
+        val existing = bangPrefixCache
+        if (existing != null && existing.catalog === catalog) {
+            return existing.index
         }
         val built = BangPrefixIndex(catalog.shortcuts)
-        cachedIndexCatalog = catalog
-        cachedPrefixIndex = built
+        bangPrefixCache = BangPrefixCache(catalog = catalog, index = built)
         return built
     }
 
@@ -356,10 +350,7 @@ object BangQueryResolver {
     }
 
     private fun extractOriginUrl(templateUrl: String): String {
-        val probe = templateUrl
-            .replace("{{{s}}}", "x")
-            .replace("{searchTerms}", "x")
-            .replace("%s", "x")
+        val probe = OopsUrlUtils.substituteSearchTemplate(templateUrl, replacement = "x")
         val uri = runCatching { URI(probe) }.getOrNull()
         if (uri != null && !uri.scheme.isNullOrBlank() && !uri.authority.isNullOrBlank()) {
             return "${uri.scheme}://${uri.authority}/"

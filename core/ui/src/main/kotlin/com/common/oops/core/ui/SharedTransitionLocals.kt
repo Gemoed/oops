@@ -21,12 +21,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -64,46 +62,19 @@ sealed interface BrowserSharedElementKey {
     data class ActiveTabViewport(val tabId: String) : BrowserSharedElementKey
 }
 
-/** Smooth continuous standard ease-out curve for browser <-> tab switcher transitions. */
-val BrowserStandardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-
-/** Decelerate exit curve for collapsing bottom bar elements smoothly off-screen. */
-val BrowserExitEasing = CubicBezierEasing(0.3f, 0.0f, 0.2f, 1.0f)
-
-/** Accelerate curve for flinging dismissed tab cards cleanly off the top edge. */
-val BrowserAccelerateEasing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
-
-/** Standard ease-out curve for spatial browser <-> tab switcher bounds transitions. */
-val BrowserSpatialEaseOut = BrowserStandardEasing
-
-/** Smooth decelerate alias used by quick interactive surface movements. */
-val BrowserSnappyEaseOut = BrowserStandardEasing
-
-const val BROWSER_SPATIAL_TRANSITION_DURATION_MS: Int = 155
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-val BrowserSpatialBoundsTransform = BoundsTransform { _, _ ->
-    spring(
-        dampingRatio = 0.95f,
-        stiffness = 1100f,
-    )
-}
-
 /**
  * Attaches `sharedBounds` for [BrowserSharedElementKey.ActiveTabViewport] when both
  * [LocalBrowserSharedTransitionScope] and [LocalBrowserNavAnimatedVisibilityScope] are present.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Modifier.sharedTabViewportBounds(
     tabId: String?,
     cornerRadius: Dp = 0.dp,
     zIndexInOverlay: Float = 0f,
-    boundsTransform: BoundsTransform = BrowserSpatialBoundsTransform,
-    enter: EnterTransition = fadeIn(tween(durationMillis = 110, easing = BrowserStandardEasing)),
-    exit: ExitTransition = fadeOut(
-        tween(durationMillis = 110, delayMillis = 25, easing = BrowserStandardEasing),
-    ),
+    boundsTransform: BoundsTransform? = null,
+    enter: EnterTransition? = null,
+    exit: ExitTransition? = null,
 ): Modifier {
     val suppressSharedTransition = LocalSuppressBrowserSharedTransition.current
     val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
@@ -111,15 +82,19 @@ fun Modifier.sharedTabViewportBounds(
     if (suppressSharedTransition || tabId.isNullOrBlank() || sharedTransitionScope == null || animatedVisibilityScope == null) {
         return this
     }
+    val motionScheme = OopsMotion.expressive
+    val resolvedBoundsTransform = boundsTransform ?: OopsMotion.sharedBoundsTransform(motionScheme)
+    val resolvedEnter = enter ?: fadeIn(motionScheme.fastEffectsSpec())
+    val resolvedExit = exit ?: fadeOut(motionScheme.fastEffectsSpec())
     return with(sharedTransitionScope) {
         this@sharedTabViewportBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(
                 key = BrowserSharedElementKey.ActiveTabViewport(tabId = tabId),
             ),
             animatedVisibilityScope = animatedVisibilityScope,
-            enter = enter,
-            exit = exit,
-            boundsTransform = boundsTransform,
+            enter = resolvedEnter,
+            exit = resolvedExit,
+            boundsTransform = resolvedBoundsTransform,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
                 contentScale = ContentScale.FillWidth,
                 alignment = Alignment.TopCenter,

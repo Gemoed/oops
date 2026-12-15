@@ -15,13 +15,12 @@
  */
 package com.common.oops.feature.tabs.impl.components
 
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +30,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,19 +46,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImagePainter
-import coil.compose.rememberAsyncImagePainter
+import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.BrowserStandardEasing
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.tabs.impl.R
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TabPreviewCardHeader(
     tab: TabSummary,
@@ -65,21 +66,20 @@ internal fun TabPreviewCardHeader(
     navVisibilityScope: AnimatedVisibilityScope?,
     alphaProvider: () -> Float,
     modifier: Modifier = Modifier,
+    context: Context = LocalContext.current,
+    density: Density = LocalDensity.current,
+    motionScheme: MotionScheme = OopsMotion.expressive,
 ) {
     val headerSlideModifier = if (navVisibilityScope != null) {
         with(navVisibilityScope) {
             Modifier.animateEnterExit(
                 enter = slideInVertically(
-                    animationSpec = tween(durationMillis = 130, easing = BrowserStandardEasing),
+                    animationSpec = motionScheme.fastSpatialSpec(),
                 ) { -it / 2 } + fadeIn(
-                    animationSpec = tween(
-                        durationMillis = 110,
-                        delayMillis = 20,
-                        easing = BrowserStandardEasing,
-                    ),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                 ),
                 exit = fadeOut(
-                    animationSpec = tween(durationMillis = 80, easing = BrowserStandardEasing),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                 ),
             )
         }
@@ -101,6 +101,8 @@ internal fun TabPreviewCardHeader(
             host = host,
             isPrivate = tab.isPrivate,
             size = 22.dp,
+            context = context,
+            density = density,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -122,31 +124,29 @@ internal fun TabFaviconBadge(
     isPrivate: Boolean,
     size: Dp,
     modifier: Modifier = Modifier,
+    context: Context = LocalContext.current,
+    density: Density = LocalDensity.current,
 ) {
     val cs = MaterialTheme.colorScheme
     val letter = host.firstOrNull()?.uppercase() ?: if (isPrivate) "P" else "•"
     val letterColor = if (isPrivate) cs.tertiary else cs.primary
 
     if (!faviconUrl.isNullOrBlank()) {
-        val context = LocalContext.current
-        val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
-        val request = remember(faviconUrl, sizePx) {
+        val sizePx = with(density) { size.roundToPx().coerceAtLeast(1) }
+        val request = remember(context, faviconUrl, sizePx) {
             ImageRequest.Builder(context)
                 .data(faviconUrl)
                 .size(sizePx)
                 .crossfade(true)
                 .build()
         }
-        val painter = rememberAsyncImagePainter(model = request)
         Box(
             modifier = modifier.size(size),
             contentAlignment = Alignment.Center,
         ) {
-            if (painter.state !is AsyncImagePainter.State.Success) {
-                FaviconInitialText(letter = letter, size = size, color = letterColor)
-            }
-            Image(
-                painter = painter,
+            FaviconInitialText(letter = letter, size = size, color = letterColor)
+            AsyncImage(
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(size),

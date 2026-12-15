@@ -15,25 +15,12 @@
  */
 package com.common.oops.core.ui
 
-import android.animation.ValueAnimator
 import android.content.Context
-import android.provider.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalInspectionMode
+import com.common.oops.core.designsystem.theme.isSystemReducedMotionEnabled
+import com.common.oops.core.designsystem.theme.rememberSystemAnimationsEnabled
 
 @Composable
-fun rememberAreAnimationsEnabled(): Boolean {
-    val isInspectionMode = LocalInspectionMode.current
-    return remember(isInspectionMode) {
-        if (isInspectionMode) {
-            false
-        } else {
-            runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
-        }
-    }
-}
+fun rememberAreAnimationsEnabled(): Boolean = rememberSystemAnimationsEnabled()
 
-fun Context.isReducedMotionEnabled(): Boolean = runCatching {
-    Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-}.getOrDefault(false)
+fun Context.isReducedMotionEnabled(): Boolean = isSystemReducedMotionEnabled()

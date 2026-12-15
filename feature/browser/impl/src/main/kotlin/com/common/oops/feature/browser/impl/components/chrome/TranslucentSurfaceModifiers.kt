@@ -15,15 +15,15 @@
  */
 package com.common.oops.feature.browser.impl.components.chrome
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import com.common.oops.core.ui.OopsMotion
 
 /**
  * Shared floating sheet scrim tokens.
@@ -35,6 +35,7 @@ internal object TranslucentSurfaceTokens {
 /**
  * Applies a subtle Phase-2/3 tactile press scale to floating controls.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Modifier.translucentPressScale(
     interactionSource: MutableInteractionSource,
@@ -44,10 +45,7 @@ internal fun Modifier.translucentPressScale(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (enabled && isPressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMediumLow * 1.75f,
-        ),
+        animationSpec = OopsMotion.expressive.fastSpatialSpec(),
         label = "FloatingControlPressScale",
     )
     return graphicsLayer {

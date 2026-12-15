@@ -15,14 +15,8 @@
  */
 package com.common.oops.feature.tabs.impl
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import com.common.oops.core.designsystem.theme.OopsTheme
-import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.DevicePreviews
-import com.common.oops.feature.tabs.impl.components.TabGatherGestureState
 
 internal class TabsUiStatePreviewParameterProvider : PreviewParameterProvider<TabsUiState> {
     private val now = 1_700_000_000_000L
@@ -80,53 +74,4 @@ internal class TabsUiStatePreviewParameterProvider : PreviewParameterProvider<Ta
             selectedTabId = null,
         ),
     )
-}
-
-@ThemePreviews
-@Composable
-private fun TabsSheetScreenPreview(
-    @PreviewParameter(TabsUiStatePreviewParameterProvider::class)
-    uiState: TabsUiState,
-) {
-    OopsTheme {
-        TabsSheetScreen(
-            uiState = uiState,
-            onDismiss = {},
-            onTabClick = {},
-            onCloseTab = {},
-            onClearAllTabs = {},
-        )
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun TabsSheetScreenGatheredPreview() {
-    val sampleState = TabsUiStatePreviewParameterProvider().values.first() as TabsUiState.Ready
-    OopsTheme {
-        TabsSheetScreen(
-            uiState = sampleState,
-            onDismiss = {},
-            onTabClick = {},
-            onCloseTab = {},
-            onClearAllTabs = {},
-            initialGatherState = TabGatherGestureState.Gathered(
-                anchorTabId = sampleState.selectedTabId.orEmpty(),
-            ),
-        )
-    }
-}
-
-@DevicePreviews
-@Composable
-private fun TabsSheetScreenDevicePreview() {
-    OopsTheme {
-        TabsSheetScreen(
-            uiState = TabsUiStatePreviewParameterProvider().values.first(),
-            onDismiss = {},
-            onTabClick = {},
-            onCloseTab = {},
-            onClearAllTabs = {},
-        )
-    }
 }

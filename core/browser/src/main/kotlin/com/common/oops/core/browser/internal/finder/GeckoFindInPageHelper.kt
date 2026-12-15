@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.finder
 
+import com.common.oops.core.browser.FindInPageController
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.model.browser.BrowserSessionState
 import org.mozilla.geckoview.GeckoSession
@@ -26,7 +27,10 @@ internal class GeckoFindInPageHelper(
     private val runOnMainThread: (() -> Unit) -> Unit,
     private val updateTabSessionState: (String, (BrowserSessionState) -> BrowserSessionState) -> Unit,
     private val activeFinderInfo: () -> Triple<String, GeckoSession?, String>?,
-) {
+    private val selectedTabIdProvider: () -> String? = { activeFinderInfo()?.first },
+) : FindInPageController {
+    override fun startFindInPage() = startFindInPage(selectedTabIdProvider())
+
     fun startFindInPage(selectedTabId: String?) {
         val tabId = selectedTabId ?: return
         updateTabSessionState(tabId) { state ->
@@ -34,7 +38,7 @@ internal class GeckoFindInPageHelper(
         }
     }
 
-    fun findInPage(query: String) {
+    override fun findInPage(query: String) {
         val (selectedId, session, _) = activeFinderInfo() ?: return
         updateTabSessionState(selectedId) { state -> state.copy(findInPage = FindInPageMapper.startSearch(query)) }
         val activeSession = session ?: return
@@ -45,7 +49,7 @@ internal class GeckoFindInPageHelper(
         runFind(selectedId = selectedId, session = activeSession, query = query, flags = 0, expectedQuery = query)
     }
 
-    fun findNextInPage(forward: Boolean) {
+    override fun findNextInPage(forward: Boolean) {
         val (selectedId, session, currentQuery) = activeFinderInfo() ?: return
         if (currentQuery.isEmpty()) return
         val activeSession = session ?: return
@@ -53,7 +57,7 @@ internal class GeckoFindInPageHelper(
         runFind(selectedId = selectedId, session = activeSession, query = null, flags = flags, expectedQuery = null)
     }
 
-    fun clearFindInPage() {
+    override fun clearFindInPage() {
         val (selectedId, session, _) = activeFinderInfo() ?: return
         updateTabSessionState(selectedId) { state ->
             state.copy(findInPage = FindInPageMapper.cleared())

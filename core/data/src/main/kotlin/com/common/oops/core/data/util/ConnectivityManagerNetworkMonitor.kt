@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 internal class ConnectivityManagerNetworkMonitor @Inject constructor(
@@ -48,7 +49,7 @@ internal class ConnectivityManagerNetworkMonitor @Inject constructor(
             }
 
             val callback = object : NetworkCallback() {
-                private val networks = mutableSetOf<Network>()
+                private val networks = ConcurrentHashMap.newKeySet<Network>()
 
                 override fun onAvailable(network: Network) {
                     networks += network

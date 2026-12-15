@@ -15,9 +15,14 @@
  */
 package com.common.oops.feature.archive.impl.components
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,29 +30,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -60,144 +56,178 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.archive.impl.R
 
-private val ArchivedSegmentedContentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
-
 /**
- * Archived tab row rendered as a segmented list item with swipe-to-delete and explicit delete action.
+ * Archived tab row rendered as a selectable segmented list item.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun ArchiveListItem(
     tab: TabSummary,
     index: Int,
     count: Int,
-    colors: ListItemColors,
+    isSelectedProvider: () -> Boolean,
     onClick: () -> Unit,
-    onDelete: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isSelected = isSelectedProvider()
     val domain = remember(tab.url) { OopsUrlUtils.extractDisplayHost(tab.url) }
     val title = tab.title.ifBlank {
         domain.ifBlank {
             stringResource(R.string.feature_archive_impl_untitled)
         }
     }
-    val shapes = ListItemDefaults.segmentedShapes(
+    val segmentedShapes = ListItemDefaults.segmentedShapes(
         index = index,
         count = count,
     )
-    val dismissState = rememberSwipeToDismissBoxState()
-    val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val dismissColor = MaterialTheme.colorScheme.errorContainer
-
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = false,
-        onDismiss = { onDelete() },
-        modifier = modifier.fillMaxWidth(),
-        backgroundContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(shapes.shape)
-                    .drawBehind {
-                        if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                            drawRect(
-                                lerp(
-                                    restColor,
-                                    dismissColor,
-                                    dismissState.progress,
-                                ),
-                            )
-                        }
-                    }
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    painter = painterResource(OopsIcons.TrashCan),
-                    contentDescription = stringResource(R.string.feature_archive_impl_delete),
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.graphicsLayer {
-                        val active = dismissState.dismissDirection != SwipeToDismissBoxValue.Settled
-                        val p = if (active) dismissState.progress.coerceIn(0f, 1f) else 0f
-                        val scale = 0.8f + 0.2f * p
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = if (active) (0.4f + 0.6f * p).coerceIn(0f, 1f) else 0f
-                    },
-                )
-            }
+    val itemShape = if (isSelected) segmentedShapes.selectedShape else segmentedShapes.shape
+    val colorEffectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
         },
+        animationSpec = colorEffectsSpec,
+        label = "archive_item_container_color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = colorEffectsSpec,
+        label = "archive_item_content_color",
+    )
+    val supportingColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorEffectsSpec,
+        label = "archive_item_supporting_color",
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = itemShape,
+        color = containerColor,
+        contentColor = contentColor,
     ) {
-        SegmentedListItem(
-            onClick = onClick,
-            shapes = shapes,
-            colors = colors,
-            contentPadding = ArchivedSegmentedContentPadding,
-            leadingContent = {
-                ArchivedTabFavicon(faviconUrl = tab.faviconUrl)
-            },
-            supportingContent = if (domain.isNotBlank()) {
-                {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onLongClickLabel = stringResource(R.string.feature_archive_impl_select_item_hint),
+                )
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ArchivedTabFavicon(
+                faviconUrl = tab.faviconUrl,
+                isSelected = isSelected,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (domain.isNotBlank()) {
                     Text(
                         text = domain,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = supportingColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            } else {
-                null
-            },
-            trailingContent = {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        painter = painterResource(OopsIcons.TrashCan),
-                        contentDescription = stringResource(R.string.feature_archive_impl_delete),
-                    )
-                }
-            },
-        ) {
-            Text(
-                text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ArchivedTabFavicon(
     faviconUrl: String?,
+    isSelected: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val effectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = effectsSpec,
+        label = "archive_badge_container_color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = effectsSpec,
+        label = "archive_badge_content_color",
+    )
+
     Surface(
         modifier = modifier.size(40.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = containerColor,
+        contentColor = contentColor,
     ) {
-        if (!faviconUrl.isNullOrBlank()) {
-            val basePainter = painterResource(OopsIcons.Window)
-            val tint = LocalContentColor.current
-            val fallbackPainter = remember(basePainter, tint) {
-                TintedPainter(delegate = basePainter, tint = tint)
+        Crossfade(
+            targetState = isSelected,
+            animationSpec = OopsMotion.standard.fastEffectsSpec(),
+            label = "archive_badge_icon_crossfade",
+        ) { selected ->
+            if (selected) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Check),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else if (!faviconUrl.isNullOrBlank()) {
+                val basePainter = painterResource(OopsIcons.Globe)
+                val tint = LocalContentColor.current
+                val fallbackPainter = remember(basePainter, tint) {
+                    TintedPainter(delegate = basePainter, tint = tint)
+                }
+                AsyncImage(
+                    model = faviconUrl,
+                    contentDescription = null,
+                    placeholder = fallbackPainter,
+                    error = fallbackPainter,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
+                )
+            } else {
+                ArchivedTabFallbackIcon()
             }
-            AsyncImage(
-                model = faviconUrl,
-                contentDescription = null,
-                placeholder = fallbackPainter,
-                error = fallbackPainter,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-            )
-        } else {
-            ArchivedTabFallbackIcon()
         }
     }
 }
@@ -209,7 +239,7 @@ private fun ArchivedTabFallbackIcon() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(OopsIcons.Window),
+            painter = painterResource(OopsIcons.Globe),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
         )
@@ -229,7 +259,6 @@ private class TintedPainter(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @ThemePreviews
 @Composable
 private fun ArchiveListItemPreview() {
@@ -244,11 +273,30 @@ private fun ArchiveListItemPreview() {
             ),
             index = 0,
             count = 1,
-            colors = ListItemDefaults.segmentedColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
+            isSelectedProvider = { false },
             onClick = {},
-            onDelete = {},
+            onLongClick = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ArchiveListItemSelectedPreview() {
+    OopsTheme {
+        ArchiveListItem(
+            tab = TabSummary(
+                id = "1",
+                url = "https://developer.android.com/jetpack/compose",
+                title = "Jetpack Compose Documentation",
+                createdAtEpochMs = 1L,
+                lastAccessedAtEpochMs = 1L,
+            ),
+            index = 0,
+            count = 1,
+            isSelectedProvider = { true },
+            onClick = {},
+            onLongClick = {},
         )
     }
 }

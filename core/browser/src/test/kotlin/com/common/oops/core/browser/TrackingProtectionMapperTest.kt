@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 class TrackingProtectionMapperTest {
 
     @Test
-    fun `standard level uses strict ETP level while scoping tracking protection to private tabs`() {
+    fun `standard level enables strict ETP level and tracking protection for normal and private tabs`() {
         val spec = TrackingProtectionMapper.specFor(TrackingProtectionLevel.STANDARD)
 
         assertEquals(ContentBlocking.EtpLevel.STRICT, spec.etpLevel)
@@ -40,8 +40,8 @@ class TrackingProtectionMapperTest {
         )
         assertTrue(spec.cookiePurging)
         assertFalse(spec.strictSocialTrackingProtection)
-        assertFalse(spec.useTrackingProtection)
-        assertFalse(TrackingProtectionMapper.useTrackingProtectionForSession(TrackingProtectionLevel.STANDARD, isPrivate = false))
+        assertTrue(spec.useTrackingProtection)
+        assertTrue(TrackingProtectionMapper.useTrackingProtectionForSession(TrackingProtectionLevel.STANDARD, isPrivate = false))
         assertTrue(TrackingProtectionMapper.useTrackingProtectionForSession(TrackingProtectionLevel.STANDARD, isPrivate = true))
         assertTrue(TrackingProtectionMapper.useTrackingProtectionForSession(TrackingProtectionLevel.STRICT, isPrivate = false))
         assertTrue(TrackingProtectionMapper.useTrackingProtectionForSession(TrackingProtectionLevel.STRICT, isPrivate = true))

@@ -15,8 +15,6 @@
  */
 package com.common.oops.core.ui
 
-import android.content.Context
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -27,11 +25,13 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -78,6 +78,10 @@ class InteractiveOopsEmblemState(
     val scale = Animatable(EMBLEM_REST_SCALE)
     val rotationDeg = Animatable(0f)
     var lastDetentAngle by mutableFloatStateOf(0f)
+    internal var isDragging by mutableStateOf(false)
+    internal var dragOffsetX by mutableFloatStateOf(0f)
+    internal var dragOffsetY by mutableFloatStateOf(0f)
+    internal var dragRotationDeg by mutableFloatStateOf(0f)
     internal var activeReturnJob: Job? = null
     internal var activeScaleJob: Job? = null
 
@@ -105,11 +109,12 @@ fun rememberInteractiveOopsEmblemState(
  * Interactive physics-driven Oops foreground emblem:
  * - Single-finger tap / press-and-hold smoothly enlarges to `1.40x` and springs back on release.
  * - Single-finger drag moves 1:1 freely across the viewport (unbounded) with `VelocityTracker`
- *   momentum handoff into an underdamped center-return spring (`dampingRatio = 0.58f`).
+ *   momentum handoff into a snappy center-return spring (`dampingRatio = 0.72f`, `stiffness = 240f`).
  * - Two-finger twist rotates continuously (`360°+`) in place or simultaneously while dragging,
- *   emitting gentle haptic detent ticks every `18°` and springing upright (`0°`) on release.
+ *   emitting gentle haptic detent ticks every `15°` and springing upright (`0°`) on release.
  * - Re-grabbing mid-spring interrupts active springs seamlessly from the current visual state.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InteractiveOopsEmblem(
     emblemSize: Dp,
@@ -146,6 +151,7 @@ fun InteractiveOopsEmblem(
 
     val emblemSizePx = with(density) { emblemSize.toPx() }
     val minTouchRadiusPx = with(density) { 56.dp.toPx() }
+    val scalePressSpatialSpec = OopsMotion.expressive.fastSpatialSpec<Float>()
 
     LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, reducedMotion, fluidController) {
         if (animateLogoEntry) {
@@ -161,9 +167,9 @@ fun InteractiveOopsEmblem(
                 resolvedState.offsetY.animateTo(
                     targetValue = 0f,
                     animationSpec = if (reducedMotion) {
-                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
+                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
                     } else {
-                        spring(dampingRatio = 0.72f, stiffness = 360f)
+                        spring(dampingRatio = 0.74f, stiffness = 520f)
                     },
                 ) {
                     val dy = value - prevEntryY
@@ -216,13 +222,14 @@ fun InteractiveOopsEmblem(
                     var trackedY = resolvedState.offsetY.value + buoyancyYPx
                     var trackedRotation = resolvedState.rotationDeg.value + buoyancySample.rotationDeg
                     resolvedState.lastDetentAngle = trackedRotation
+                    resolvedState.dragOffsetX = trackedX
+                    resolvedState.dragOffsetY = trackedY
+                    resolvedState.dragRotationDeg = trackedRotation
+                    resolvedState.isDragging = true
                     fluidController?.consumeBuoyancyIntoGrab()
 
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        resolvedState.offsetX.snapTo(trackedX)
-                        resolvedState.offsetY.snapTo(trackedY)
                         resolvedState.scale.stop()
-                        resolvedState.rotationDeg.snapTo(trackedRotation)
                     }
 
                     emblemHaptics.onEmblemGrab(down.uptimeMillis)
@@ -235,10 +242,11 @@ fun InteractiveOopsEmblem(
                     resolvedState.activeScaleJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         resolvedState.scale.animateTo(
                             targetValue = targetPressScale,
-                            animationSpec = spring(
-                                dampingRatio = if (reducedMotion) Spring.DampingRatioNoBouncy else 0.82f,
-                                stiffness = 650f,
-                            ),
+                            animationSpec = if (reducedMotion) {
+                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
+                            } else {
+                                scalePressSpatialSpec
+                            },
                         )
                     }
 
@@ -248,19 +256,29 @@ fun InteractiveOopsEmblem(
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
-                            val pressedChanges = event.changes.filter { it.pressed }
-                            if (pressedChanges.isEmpty()) {
+                            var pressedCount = 0
+                            var latestUptime = 0L
+                            val changes = event.changes
+                            for (i in changes.indices) {
+                                val change = changes[i]
+                                if (change.pressed) {
+                                    pressedCount++
+                                    if (change.uptimeMillis > latestUptime) {
+                                        latestUptime = change.uptimeMillis
+                                    }
+                                }
+                            }
+                            if (pressedCount == 0) {
                                 break
                             }
 
                             val pan = event.calculatePan()
-                            val rotationDelta = if (pressedChanges.size >= 2) {
+                            val rotationDelta = if (pressedCount >= 2) {
                                 event.calculateRotation()
                             } else {
                                 0f
                             }
 
-                            val latestUptime = pressedChanges.maxOf { it.uptimeMillis }
                             if (pan != Offset.Zero || rotationDelta != 0f) {
                                 trackedX += pan.x
                                 trackedY += pan.y
@@ -299,12 +317,10 @@ fun InteractiveOopsEmblem(
                                     )
                                 }
 
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    resolvedState.offsetX.snapTo(trackedX)
-                                    resolvedState.offsetY.snapTo(trackedY)
-                                    if (rotationDelta != 0f) {
-                                        resolvedState.rotationDeg.snapTo(trackedRotation)
-                                    }
+                                resolvedState.dragOffsetX = trackedX
+                                resolvedState.dragOffsetY = trackedY
+                                if (rotationDelta != 0f) {
+                                    resolvedState.dragRotationDeg = trackedRotation
                                 }
                             }
 
@@ -320,9 +336,15 @@ fun InteractiveOopsEmblem(
                             }
 
                             velocityTracker.addPosition(latestUptime, Offset(trackedX, trackedY))
-                            pressedChanges.forEach { it.consume() }
+                            for (i in changes.indices) {
+                                val change = changes[i]
+                                if (change.pressed) {
+                                    change.consume()
+                                }
+                            }
                         }
                     } finally {
+                        resolvedState.isDragging = false
                         fluidController?.setEmblemGrabbed(false)
                     }
 
@@ -346,24 +368,27 @@ fun InteractiveOopsEmblem(
                     )
 
                     val positionSpring = if (reducedMotion) {
-                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
+                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
                     } else {
-                        spring(dampingRatio = 0.84f, stiffness = 95f)
+                        spring(dampingRatio = 0.72f, stiffness = 240f)
                     }
                     val scaleSpring = if (reducedMotion) {
-                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
+                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
                     } else {
-                        spring(dampingRatio = 0.72f, stiffness = 520f)
+                        scalePressSpatialSpec
                     }
                     val rotationSpring = if (reducedMotion) {
-                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)
+                        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
                     } else {
-                        spring(dampingRatio = 0.80f, stiffness = 130f)
+                        spring(dampingRatio = 0.72f, stiffness = 320f)
                     }
 
                     var prevReturnX = trackedX
                     var prevReturnY = trackedY
-                    resolvedState.activeReturnJob = scope.launch {
+                    resolvedState.activeReturnJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        resolvedState.offsetX.snapTo(trackedX)
+                        resolvedState.offsetY.snapTo(trackedY)
+                        resolvedState.rotationDeg.snapTo(trackedRotation)
                         launch {
                             resolvedState.offsetX.animateTo(
                                 targetValue = 0f,
@@ -425,11 +450,14 @@ fun InteractiveOopsEmblem(
             modifier = Modifier
                 .size(emblemSize)
                 .graphicsLayer {
+                    val activeX = if (resolvedState.isDragging) resolvedState.dragOffsetX else resolvedState.offsetX.value
+                    val activeY = if (resolvedState.isDragging) resolvedState.dragOffsetY else resolvedState.offsetY.value
+                    val activeRot = if (resolvedState.isDragging) resolvedState.dragRotationDeg else resolvedState.rotationDeg.value
                     effectHolder.applyToGraphicsLayer(
                         scope = this,
-                        baseTranslationX = resolvedState.offsetX.value,
-                        baseTranslationY = resolvedState.offsetY.value,
-                        baseRotationZ = resolvedState.rotationDeg.value,
+                        baseTranslationX = activeX,
+                        baseTranslationY = activeY,
+                        baseRotationZ = activeRot,
                         buoyancyState = fluidController?.buoyancyState,
                         reducedMotion = reducedMotion,
                     )

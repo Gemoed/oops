@@ -25,8 +25,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookmarkDao {
-    @Query("SELECT * FROM bookmarks ORDER BY created_at_epoch_ms DESC")
-    fun observeBookmarks(): Flow<List<BookmarkEntity>>
+    @Query("SELECT * FROM bookmarks ORDER BY created_at_epoch_ms DESC LIMIT :limit")
+    fun observeBookmarks(limit: Int = DEFAULT_BOOKMARK_LIMIT): Flow<List<BookmarkEntity>>
+
+    @Query("SELECT * FROM bookmarks ORDER BY created_at_epoch_ms DESC LIMIT :limit")
+    fun observePinnedBookmarks(limit: Int = DEFAULT_PINNED_LIMIT): Flow<List<BookmarkEntity>>
 
     @Query(
         """
@@ -43,6 +46,8 @@ interface BookmarkDao {
     ): Flow<List<BookmarkEntity>>
 
     private companion object {
+        const val DEFAULT_BOOKMARK_LIMIT = 500
+        const val DEFAULT_PINNED_LIMIT = 10
         const val DEFAULT_SEARCH_LIMIT = 20
     }
 

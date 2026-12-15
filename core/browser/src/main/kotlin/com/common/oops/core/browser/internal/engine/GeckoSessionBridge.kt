@@ -80,7 +80,7 @@ internal class GeckoSessionBridge(
     ): GeckoSession = GeckoSession(
         GeckoSessionSettings.Builder()
             .usePrivateMode(isPrivate)
-            .suspendMediaWhenInactive(true)
+            .suspendMediaWhenInactive(false)
             .userAgentMode(
                 if (isDesktopMode) {
                     GeckoSessionSettings.USER_AGENT_MODE_DESKTOP

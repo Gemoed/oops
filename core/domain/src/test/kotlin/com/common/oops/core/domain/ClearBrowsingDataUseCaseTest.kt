@@ -15,12 +15,15 @@
  */
 package com.common.oops.core.domain
 
-import com.common.oops.core.data.test.browser.TestBrowsingDataCleanupPort
+import com.common.oops.core.data.repository.HistoryRepository
 import com.common.oops.core.data.test.repository.TestHistoryRepository
 import com.common.oops.core.model.data.BrowsingDataCategory
+import com.common.oops.core.testing.domain.TestBrowsingDataCleanupPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ClearBrowsingDataUseCaseTest {
@@ -96,5 +99,18 @@ class ClearBrowsingDataUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals(1, cleanupPort.closeAllOpenTabsCallCount)
         assertTrue(cleanupPort.clearedBatches.isEmpty())
+    }
+
+    @Test
+    fun `clear history cancellation propagates instead of returning Result failure`() = runTest {
+        val delegate = TestHistoryRepository()
+        val historyRepository = object : HistoryRepository by delegate {
+            override suspend fun clearAll(): Unit = throw CancellationException("cancelled")
+        }
+        val useCase = ClearBrowsingDataUseCase(historyRepository, TestBrowsingDataCleanupPort())
+
+        assertFailsWith<CancellationException> {
+            useCase(setOf(BrowsingDataCategory.HISTORY))
+        }
     }
 }

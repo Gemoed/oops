@@ -86,25 +86,25 @@ private data class HighlightFeatureRow(
 
 private val HighlightRows = listOf(
     HighlightFeatureRow(
-        icon = OopsIcons.Hand4Finger,
+        icon = OopsIcons.BackHand,
         titleRes = R.string.feature_onboarding_impl_highlight_privacy_title,
         descRes = R.string.feature_onboarding_impl_highlight_privacy_desc,
         badgeContainerColor = OnboardingTokens.BadgePrivacyRose,
     ),
     HighlightFeatureRow(
-        icon = OopsIcons.BroomSparkle,
+        icon = OopsIcons.Mop,
         titleRes = R.string.feature_onboarding_impl_highlight_archive_title,
         descRes = R.string.feature_onboarding_impl_highlight_archive_desc,
         badgeContainerColor = OnboardingTokens.BadgeExtensionsPlum,
     ),
     HighlightFeatureRow(
-        icon = OopsIcons.SearchIntelligence,
+        icon = OopsIcons.Bolt,
         titleRes = R.string.feature_onboarding_impl_highlight_bangs_title,
         descRes = R.string.feature_onboarding_impl_highlight_bangs_desc,
         badgeContainerColor = OnboardingTokens.BadgeBangsCobalt,
     ),
     HighlightFeatureRow(
-        icon = OopsIcons.Pinch,
+        icon = OopsIcons.SwipeVertical,
         titleRes = R.string.feature_onboarding_impl_highlight_navigate_title,
         descRes = R.string.feature_onboarding_impl_highlight_navigate_desc,
         badgeContainerColor = OnboardingTokens.BadgeNavigateCerulean,

@@ -24,6 +24,7 @@ import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.oops.feature.settings.api.CookieBannerSettingsNavKey
+import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.oops.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicenseDetailNavKey
@@ -51,6 +52,7 @@ import com.common.oops.feature.settings.impl.privacy.TrackingProtectionSettingsR
 import com.common.oops.feature.settings.impl.root.SettingsRoute
 import com.common.oops.feature.settings.impl.search.SearchEngineSettingsRoute
 import com.common.oops.feature.settings.impl.search.SearchSettingsRoute
+import com.common.oops.feature.settings.impl.sitesettings.GlobalSiteSettingsRoute
 import com.common.oops.feature.settings.impl.tabslinks.OpenLinksInAppsSettingsRoute
 import com.common.oops.feature.settings.impl.tabslinks.TabsAndLinksSettingsRoute
 
@@ -69,6 +71,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         SettingsRoute(
             onNavigateTo = onNavigateTo,
             onNavigateBack = onNavigateBack,
+            onShowSnackbar = onShowSnackbar,
         )
     }
 
@@ -103,6 +106,12 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onOpenTrackingProtection = { onNavigateTo(TrackingProtectionSettingsNavKey) },
             onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
             onOpenClearBrowsingData = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
+        )
+    }
+
+    entry<GlobalSiteSettingsNavKey> {
+        GlobalSiteSettingsRoute(
+            onNavigateBack = onNavigateBack,
         )
     }
 

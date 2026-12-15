@@ -139,7 +139,7 @@ private fun PinnedSiteSegmentedItem(
         ) {
             FaviconLeadingIcon(
                 faviconUrl = faviconUrl,
-                fallbackIcon = OopsIcons.Window,
+                fallbackIcon = OopsIcons.Globe,
                 fallbackTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 iconSize = 24.dp,
             )

@@ -298,7 +298,7 @@ internal fun DockedCenterPlusButton(
         ),
     ) {
         Icon(
-            painter = painterResource(OopsIcons.Plus),
+            painter = painterResource(OopsIcons.Add),
             contentDescription = null,
             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
         )
