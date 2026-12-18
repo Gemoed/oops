@@ -42,131 +42,136 @@ internal fun LazyListScope.blankQuerySuggestionItems(
 ) {
     var hasPreviousSection = false
 
-    contentState.clipboardLink?.let { copied ->
-        item(key = "clipboard-link", contentType = "clipboard") {
-            SearchSheetListItem(
-                title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
-                subtitle = copied.url,
-                index = 0,
-                count = 1,
-                leadingContent = {
-                    LeadingDrawableIcon(
-                        icon = OopsIcons.Link2,
-                        tint = MaterialTheme.colorScheme.primary,
+    blankQuerySectionPlan(contentState).forEach { section ->
+        when (section) {
+            BlankQueryLocalSection.CLIPBOARD -> {
+                val copied = contentState.clipboardLink ?: return@forEach
+                item(key = "clipboard-link", contentType = "clipboard") {
+                    SearchSheetListItem(
+                        title = stringResource(R.string.feature_browser_impl_clipboard_link_title),
+                        subtitle = copied.url,
+                        index = 0,
+                        count = 1,
+                        leadingContent = {
+                            LeadingDrawableIcon(
+                                icon = OopsIcons.Link2,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        onClick = { onOpenClipboardLink(copied.url) },
+                        isPrivate = contentState.isPrivate,
+                        modifier = Modifier.animateItem(),
                     )
-                },
-                onClick = { onOpenClipboardLink(copied.url) },
-                isPrivate = contentState.isPrivate,
-                modifier = Modifier.animateItem(),
-            )
-        }
-        hasPreviousSection = true
-    }
-
-    if (contentState.pinnedSites.isNotEmpty()) {
-        val topGap = if (hasPreviousSection) 12.dp else 0.dp
-        item(key = "pinned-sites-header", contentType = "header") {
-            Text(
-                text = stringResource(R.string.feature_browser_impl_pinned_header),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = 8.dp,
-                    end = 8.dp,
-                    top = topGap + 2.dp,
-                    bottom = 4.dp,
-                ),
-            )
-        }
-        item(key = "pinned-sites-row", contentType = "pinned-sites") {
-            PinnedSitesRow(
-                pinnedSites = contentState.pinnedSites,
-                isPrivate = contentState.isPrivate,
-                onPinnedSiteClick = onBookmarkClick,
-                modifier = Modifier.animateItem(),
-            )
-        }
-        hasPreviousSection = true
-    }
-
-    if (contentState.recentSearches.isNotEmpty()) {
-        val topGap = if (hasPreviousSection) 12.dp else 0.dp
-        item(key = "recent-searches-header", contentType = "header") {
-            Text(
-                text = stringResource(R.string.feature_browser_impl_recent_searches_header),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = 8.dp,
-                    end = 8.dp,
-                    top = topGap + 2.dp,
-                    bottom = 4.dp,
-                ),
-            )
-        }
-        itemsIndexed(
-            items = contentState.recentSearches,
-            key = { _, recent -> "recent:${recent.query}" },
-            contentType = { _, _ -> "recent-search" },
-        ) { index, recent ->
-            SwipeableSearchSheetListItem(
-                title = recent.query,
-                subtitle = null,
-                index = index,
-                count = contentState.recentSearches.size,
-                leadingContent = {
-                    RecentSearchLeadingIcon(recent = recent)
-                },
-                onClick = { onSelectSearchSuggestion(recent.query) },
-                onDelete = { onDeleteRecentSearch(recent.query) },
-                isPrivate = contentState.isPrivate,
-                modifier = Modifier.animateItem(),
-            )
-        }
-        hasPreviousSection = true
-    }
-
-    if (contentState.historyItems.isNotEmpty()) {
-        val topGap = if (hasPreviousSection) 12.dp else 0.dp
-        item(key = "recent-history-header", contentType = "header") {
-            Text(
-                text = stringResource(R.string.feature_browser_impl_recent_history_header),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = 8.dp,
-                    end = 8.dp,
-                    top = topGap + 2.dp,
-                    bottom = 4.dp,
-                ),
-            )
-        }
-        itemsIndexed(
-            items = contentState.historyItems,
-            key = { _, entry -> entry.id },
-            contentType = { _, _ -> "history" },
-        ) { index, entry ->
-            val faviconUrl = remember(entry.url) {
-                OopsUrlUtils.deriveDefaultFaviconUrl(entry.url)
+                }
+                hasPreviousSection = true
             }
-            SwipeableSearchSheetListItem(
-                title = entry.title.ifBlank {
-                    stringResource(R.string.feature_browser_impl_untitled_page)
-                },
-                subtitle = entry.url,
-                index = index,
-                count = contentState.historyItems.size,
-                leadingContent = {
-                    FaviconLeadingIcon(
-                        faviconUrl = faviconUrl,
-                        fallbackIcon = OopsIcons.History,
+
+            BlankQueryLocalSection.PINNED -> {
+                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                item(key = "pinned-sites-header", contentType = "header") {
+                    Text(
+                        text = stringResource(R.string.feature_browser_impl_pinned_header),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = topGap + 2.dp,
+                            bottom = 4.dp,
+                        ),
                     )
-                },
-                onClick = { onHistoryItemClick(entry) },
-                onDelete = { onDeleteHistoryItem(entry) },
-                isPrivate = contentState.isPrivate,
-                modifier = Modifier.animateItem(),
-            )
+                }
+                item(key = "pinned-sites-row", contentType = "pinned-sites") {
+                    PinnedSitesRow(
+                        pinnedSites = contentState.pinnedSites,
+                        isPrivate = contentState.isPrivate,
+                        onPinnedSiteClick = onBookmarkClick,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+                hasPreviousSection = true
+            }
+
+            BlankQueryLocalSection.RECENT_SEARCHES -> {
+                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                item(key = "recent-searches-header", contentType = "header") {
+                    Text(
+                        text = stringResource(R.string.feature_browser_impl_recent_searches_header),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = topGap + 2.dp,
+                            bottom = 4.dp,
+                        ),
+                    )
+                }
+                itemsIndexed(
+                    items = contentState.recentSearches,
+                    key = { _, recent -> "recent:${recent.query}" },
+                    contentType = { _, _ -> "recent-search" },
+                ) { index, recent ->
+                    SwipeableSearchSheetListItem(
+                        title = recent.query,
+                        subtitle = null,
+                        index = index,
+                        count = contentState.recentSearches.size,
+                        leadingContent = {
+                            RecentSearchLeadingIcon(recent = recent)
+                        },
+                        onClick = { onSelectSearchSuggestion(recent.query) },
+                        onDelete = { onDeleteRecentSearch(recent.query) },
+                        isPrivate = contentState.isPrivate,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+                hasPreviousSection = true
+            }
+
+            BlankQueryLocalSection.RECENT_HISTORY -> {
+                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                item(key = "recent-history-header", contentType = "header") {
+                    Text(
+                        text = stringResource(R.string.feature_browser_impl_recent_history_header),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = topGap + 2.dp,
+                            bottom = 4.dp,
+                        ),
+                    )
+                }
+                itemsIndexed(
+                    items = contentState.historyItems,
+                    key = { _, entry -> entry.id },
+                    contentType = { _, _ -> "history" },
+                ) { index, entry ->
+                    val faviconUrl = remember(entry.url) {
+                        OopsUrlUtils.deriveDefaultFaviconUrl(entry.url)
+                    }
+                    SwipeableSearchSheetListItem(
+                        title = entry.title.ifBlank {
+                            stringResource(R.string.feature_browser_impl_untitled_page)
+                        },
+                        subtitle = entry.url,
+                        index = index,
+                        count = contentState.historyItems.size,
+                        leadingContent = {
+                            FaviconLeadingIcon(
+                                faviconUrl = faviconUrl,
+                                fallbackIcon = OopsIcons.History,
+                            )
+                        },
+                        onClick = { onHistoryItemClick(entry) },
+                        onDelete = { onDeleteHistoryItem(entry) },
+                        isPrivate = contentState.isPrivate,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
         }
     }
 }

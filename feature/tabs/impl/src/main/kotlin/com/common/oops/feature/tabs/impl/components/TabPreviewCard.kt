@@ -96,8 +96,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Minimal overview preview card for an open tab:
- * - Header: site favicon and single-line truncated title (no close `X` button) with brisk
- *   ease-out slide-in on entry and fade-out when held in gather mode.
+ * - Header: site favicon, single-line truncated title, and an accessible trailing close button
+ *   with brisk ease-out slide-in on entry and fade-out when held in gather mode.
  * - Surface: display-proportional rounded preview card participating in `sharedBounds` viewport
  *   transitions. Private tabs render a solid black surface with centered [OopsIcons.DominoMaskFilled].
  * - Gestures: tap to select, upward swipe to close single tab, or press-and-hold to gather all
@@ -307,6 +307,7 @@ internal fun TabPreviewCard(
                 host = host,
                 navVisibilityScope = activeNavVisibilityScope,
                 alphaProvider = headerAlpha,
+                onClose = onClose,
                 context = context,
                 density = density,
                 motionScheme = motionScheme,

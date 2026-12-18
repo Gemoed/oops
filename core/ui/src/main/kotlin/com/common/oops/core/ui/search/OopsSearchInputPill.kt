@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -68,6 +69,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -116,6 +118,8 @@ fun OopsSearchInputPill(
     containerColorOverride: Color? = null,
     trailingActionAlphaProvider: () -> Float = { 1f },
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
+    completionInput: String = "",
+    completionSuffix: String = "",
 ) {
     val rawContainerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceContainerHighest
@@ -172,6 +176,25 @@ fun OopsSearchInputPill(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val completionSuffixColor = MaterialTheme.colorScheme.outline
+    val completionOutputTransformation = remember(completionInput, completionSuffix, completionSuffixColor) {
+        if (completionSuffix.isEmpty()) {
+            null
+        } else {
+            OutputTransformation {
+                val bufferText = asCharSequence().toString()
+                if (
+                    completionInput.isNotEmpty() &&
+                    bufferText == completionInput &&
+                    length == completionInput.length
+                ) {
+                    val suffixStart = length
+                    append(completionSuffix)
+                    addStyle(SpanStyle(color = completionSuffixColor), suffixStart, length)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(showPageActions, pageActions) {
         if (showPageActions) {
@@ -236,11 +259,18 @@ fun OopsSearchInputPill(
         else -> null
     }
 
-    Box(
-        modifier = modifier
+    val pillContainerModifier = if (isEditing) {
+        modifier
+            .fillMaxWidth()
+            .background(pillContainerColor, CircleShape)
+    } else {
+        modifier
             .fillMaxWidth()
             .clip(CircleShape)
-            .background(pillContainerColor),
+            .background(pillContainerColor)
+    }
+    Box(
+        modifier = pillContainerModifier,
         contentAlignment = Alignment.CenterStart,
     ) {
         SearchPillLoadingGlowEffect(
@@ -433,6 +463,7 @@ fun OopsSearchInputPill(
             ),
             onKeyboardAction = { onSubmit() },
             lineLimits = TextFieldLineLimits.SingleLine,
+            outputTransformation = completionOutputTransformation,
             interactionSource = interactionSource,
             shape = CircleShape,
             colors = colors,

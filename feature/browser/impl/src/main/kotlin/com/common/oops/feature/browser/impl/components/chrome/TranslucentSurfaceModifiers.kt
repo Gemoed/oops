@@ -28,7 +28,6 @@ import com.common.oops.core.ui.OopsMotion
 /**
  * Applies a subtle Phase-2/3 tactile press scale to floating controls.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Modifier.translucentPressScale(
     interactionSource: MutableInteractionSource,

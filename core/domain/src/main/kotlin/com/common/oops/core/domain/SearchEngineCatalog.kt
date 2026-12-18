@@ -32,49 +32,6 @@ data class ParsedSearchUrl(
 )
 
 /**
- * Validation outcome for a user-supplied custom search engine URL template.
- */
-sealed interface CustomSearchValidationResult {
-    data class Valid(val normalizedTemplate: String) : CustomSearchValidationResult
-    data object BlankOrMalformed : CustomSearchValidationResult
-    data object InvalidScheme : CustomSearchValidationResult
-    data object MissingPlaceholder : CustomSearchValidationResult
-}
-
-/**
- * Validates custom `%s` search URL templates.
- */
-object SearchEngineValidator {
-    const val QUERY_PLACEHOLDER = "%s"
-
-    fun validateCustomTemplate(rawTemplate: String): CustomSearchValidationResult {
-        val trimmed = rawTemplate.trim()
-        if (trimmed.isEmpty()) {
-            return CustomSearchValidationResult.BlankOrMalformed
-        }
-        val schemeSplit = trimmed.indexOf("://")
-        if (schemeSplit <= 0) {
-            return CustomSearchValidationResult.InvalidScheme
-        }
-        val scheme = trimmed.substring(0, schemeSplit).lowercase()
-        if (scheme != "http" && scheme != "https") {
-            return CustomSearchValidationResult.InvalidScheme
-        }
-        if (!trimmed.contains(QUERY_PLACEHOLDER)) {
-            return CustomSearchValidationResult.MissingPlaceholder
-        }
-        val probe = trimmed.replace(QUERY_PLACEHOLDER, "test")
-        val uri = runCatching { URI(probe) }.getOrNull()
-            ?: return CustomSearchValidationResult.BlankOrMalformed
-        if (uri.host.isNullOrBlank()) {
-            return CustomSearchValidationResult.BlankOrMalformed
-        }
-        val normalized = scheme + trimmed.substring(schemeSplit)
-        return CustomSearchValidationResult.Valid(normalized)
-    }
-}
-
-/**
  * Built-in search engine URL templates and query URL builder.
  */
 object SearchEngineCatalog {

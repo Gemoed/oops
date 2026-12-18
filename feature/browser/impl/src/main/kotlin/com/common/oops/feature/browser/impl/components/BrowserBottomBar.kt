@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -32,12 +33,16 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +56,8 @@ import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
+import com.common.oops.feature.browser.impl.components.chrome.PillGestureDecision
+import com.common.oops.feature.browser.impl.components.chrome.PillGesturePolicy
 import com.common.oops.feature.browser.impl.components.chrome.StackedTabPreviewsButton
 import kotlinx.coroutines.flow.StateFlow
 
@@ -127,6 +134,7 @@ internal fun BrowserBottomBar(
         onOpenTabs = onOpenTabs,
         onOpenNewTabSearch = onOpenNewTabSearch,
         onOpenPageOptions = onOpenPageOptions,
+        onSwipeToAdjacentTab = onSwipeToAdjacentTab,
         scrollBehavior = scrollBehavior,
         progressStateFlow = progressStateFlow,
         modifier = modifier,
@@ -153,6 +161,7 @@ internal fun DockedBrowserBottomBar(
     onOpenPageOptions: () -> Unit,
     modifier: Modifier = Modifier,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
+    onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     controlsEnabled: Boolean = true,
     showCenterPlusButton: Boolean = true,
     stackedCardsScaleProvider: () -> Float = { 1f },
@@ -218,6 +227,8 @@ internal fun DockedBrowserBottomBar(
                 DockedCenterPlusButton(
                     onClick = onOpenNewTabSearch,
                     enabled = controlsEnabled,
+                    onOpenPageOptions = onOpenPageOptions,
+                    onSwipeToAdjacentTab = onSwipeToAdjacentTab,
                 )
             } else {
                 Spacer(
@@ -274,9 +285,19 @@ internal fun DockedCenterPlusButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onOpenPageOptions: (() -> Unit)? = null,
+    onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
 ) {
     val chromeHaptics = rememberOopsChromeHaptics()
     val newTabDescription = stringResource(R.string.feature_browser_impl_new_tab_search_button)
+    val density = LocalDensity.current
+    val viewConfiguration = LocalViewConfiguration.current
+    val thresholds = remember(density, viewConfiguration.touchSlop) {
+        PillGesturePolicy.thresholds(
+            density = density,
+            touchSlopPx = viewConfiguration.touchSlop,
+        )
+    }
 
     FilledTonalIconButton(
         onClick = {
@@ -286,6 +307,46 @@ internal fun DockedCenterPlusButton(
         enabled = enabled,
         modifier = modifier
             .size(width = DockedPlusButtonWidth, height = DockedPlusButtonHeight)
+            .pointerInput(enabled, onOpenPageOptions, onSwipeToAdjacentTab, thresholds) {
+                if (!enabled) return@pointerInput
+                var totalDx = 0f
+                var totalDy = 0f
+                var triggered = false
+                detectDragGestures(
+                    onDragStart = {
+                        totalDx = 0f
+                        totalDy = 0f
+                        triggered = false
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDx += dragAmount.x
+                        totalDy += dragAmount.y
+                        if (!triggered) {
+                            when (
+                                val decision = PillGesturePolicy.decide(
+                                    totalDxPx = totalDx,
+                                    totalDyPx = totalDy,
+                                    thresholds = thresholds,
+                                    swipeToAdjacentTabEnabled = onSwipeToAdjacentTab != null,
+                                )
+                            ) {
+                                is PillGestureDecision.SwipeToAdjacentTab -> {
+                                    triggered = true
+                                    onSwipeToAdjacentTab?.invoke(decision.next)
+                                }
+
+                                PillGestureDecision.OpenPageOptions -> {
+                                    triggered = true
+                                    onOpenPageOptions?.invoke()
+                                }
+
+                                PillGestureDecision.None -> Unit
+                            }
+                        }
+                    },
+                )
+            }
             .semantics { contentDescription = newTabDescription },
         shape = IconButtonDefaults.mediumRoundShape,
         colors = IconButtonDefaults.filledTonalIconButtonColors(

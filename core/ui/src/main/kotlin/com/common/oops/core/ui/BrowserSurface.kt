@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.viewinterop.AndroidView
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -42,8 +44,9 @@ fun BrowserSurface(
     dynamicToolbarMaxHeightPx: Int = 0,
     scrollOnlyMode: Boolean = false,
 ) {
+    val nestedScrollInteropConnection = rememberNestedScrollInteropConnection()
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(nestedScrollInteropConnection),
         factory = { context ->
             callbacks.createSurfaceView(context).apply {
                 stateHolder.bindView(this, callbacks)

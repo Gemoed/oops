@@ -151,7 +151,7 @@ internal class GeckoBrowserController private constructor(
 
     internal fun onPageStopped(tabId: String, success: Boolean, hasRealPage: Boolean, progressStop: Int) = graph.navigationCoordinator.onPageStopped(tabId, success, hasRealPage, progressStop)
 
-    internal fun onLoadError(tabId: String, uri: String?, errorType: BrowserErrorType, detail: String) = graph.navigationCoordinator.onLoadError(tabId, uri, errorType, detail)
+    internal fun onLoadError(tabId: String, uri: String?, errorType: BrowserErrorType) = graph.navigationCoordinator.onLoadError(tabId, uri, errorType)
 
     internal fun markFirstFramePainted(tabId: String) = graph.navigationCoordinator.markFirstFramePainted(tabId)
 

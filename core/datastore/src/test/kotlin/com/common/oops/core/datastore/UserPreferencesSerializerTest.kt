@@ -16,6 +16,8 @@
 package com.common.oops.core.datastore
 
 import androidx.datastore.core.CorruptionException
+import com.common.oops.core.model.data.CustomSearchEngine
+import com.common.oops.core.model.data.SearchEngineId
 import com.google.protobuf.CodedOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -59,6 +61,87 @@ class UserPreferencesSerializerTest {
     @Test(expected = CorruptionException::class)
     fun readingInvalidUserPreferences_throwsCorruptionException() = runTest {
         userPreferencesSerializer.readFrom(ByteArrayInputStream(byteArrayOf(0)))
+    }
+
+    @Test
+    fun customSearchEnginesAndSelectedIdRoundTripThroughWireFormat() = runTest {
+        val expected = UserPreferences.newBuilder()
+            .setSearchEngineId(SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM)
+            .setCustomSearchEngineUrl("https://second.example/search?q=%s")
+            .setCustomSearchEngineName("Second")
+            .addCustomSearchEngines(
+                CustomSearchEngineProto.newBuilder()
+                    .setId("first-id")
+                    .setName("First")
+                    .setUrlTemplate("https://first.example/search?q=%s"),
+            )
+            .addCustomSearchEngines(
+                CustomSearchEngineProto.newBuilder()
+                    .setId("second-id")
+                    .setName("Second")
+                    .setUrlTemplate("https://second.example/search?q=%s"),
+            )
+            .setSelectedCustomSearchEngineId("second-id")
+            .build()
+
+        val outputStream = ByteArrayOutputStream()
+        userPreferencesSerializer.writeTo(expected, outputStream)
+        val actual = userPreferencesSerializer.readFrom(
+            ByteArrayInputStream(outputStream.toByteArray()),
+        )
+
+        assertEquals(expected, actual)
+        val domain = actual.toUserData()
+        assertEquals(
+            listOf("first-id", "second-id"),
+            domain.customSearchEngines.map { it.id },
+        )
+        assertEquals("second-id", domain.selectedCustomSearchEngineId)
+        assertEquals("Second", domain.customSearchEngineName)
+        assertEquals("https://second.example/search?q=%s", domain.customSearchEngineUrl)
+    }
+
+    @Test
+    fun legacyCustomTagsDeserializeAndMigrateToCustomEngineEntry() = runTest {
+        val output = ByteArrayOutputStream()
+        val coded = CodedOutputStream.newInstance(output)
+        coded.writeEnum(5, SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM.number)
+        coded.writeString(6, "https://legacy.example/search?q=%s")
+        coded.writeString(8, "Legacy")
+        coded.flush()
+
+        val parsed = userPreferencesSerializer.readFrom(ByteArrayInputStream(output.toByteArray()))
+        val domain = parsed.toUserData()
+
+        assertEquals(SearchEngineId.CUSTOM, domain.searchEngineId)
+        assertEquals(
+            listOf(
+                CustomSearchEngine(
+                    id = "legacy-custom",
+                    name = "Legacy",
+                    urlTemplate = "https://legacy.example/search?q=%s",
+                ),
+            ),
+            domain.customSearchEngines,
+        )
+        assertEquals("legacy-custom", domain.selectedCustomSearchEngineId)
+    }
+
+    @Test
+    fun unknownFutureTagsAreToleratedWithoutCrashing() = runTest {
+        val output = ByteArrayOutputStream()
+        val coded = CodedOutputStream.newInstance(output)
+        coded.writeBool(3, true)
+        coded.writeString(60, "future-value")
+        coded.writeInt32(61, 42)
+        coded.flush()
+
+        val parsed = userPreferencesSerializer.readFrom(ByteArrayInputStream(output.toByteArray()))
+        val domain = parsed.toUserData()
+
+        assertTrue(domain.useDynamicColor)
+        assertEquals(SearchEngineId.GOOGLE, domain.searchEngineId)
+        assertTrue(domain.customSearchEngines.isEmpty())
     }
 
     @Test

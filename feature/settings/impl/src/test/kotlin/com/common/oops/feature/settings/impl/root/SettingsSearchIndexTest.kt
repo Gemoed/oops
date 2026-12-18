@@ -50,13 +50,11 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_auto_open_keyboard to "Auto-open keyboard",
         R.string.feature_settings_impl_auto_open_keyboard_subtitle to "Open the address bar and keyboard when Oops starts",
         R.string.feature_settings_impl_root_appearance_title to "Appearance & behavior",
-        R.string.feature_settings_impl_root_appearance_subtitle to "Theme, app icon, gestures, toolbar",
+        R.string.feature_settings_impl_root_appearance_subtitle to "Theme, gestures, toolbar",
         R.string.feature_settings_impl_theme_mode to "Theme",
         R.string.feature_settings_impl_theme_system_subtitle to "Follow your device's dark theme setting",
         R.string.feature_settings_impl_dynamic_color to "Dynamic colors",
         R.string.feature_settings_impl_dynamic_color_subtitle to "Use colors based on your wallpaper",
-        R.string.feature_settings_impl_app_icon to "App icon",
-        R.string.feature_settings_impl_app_icon_subtitle to "Customize the app icon",
         R.string.feature_settings_impl_pull_to_refresh to "Pull to refresh",
         R.string.feature_settings_impl_pull_to_refresh_subtitle to "Pull down from the top of a page to reload",
         R.string.feature_settings_impl_scroll_to_hide_toolbar to "Scroll to hide toolbar",
@@ -82,11 +80,9 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_global_site_settings_force_dark_title to "Force Dark Theme",
         R.string.feature_settings_impl_global_site_settings_force_dark_subtitle to "Apply dark theme to websites that do not natively support dark mode",
         R.string.feature_settings_impl_root_connections_title to "Secure connections",
-        R.string.feature_settings_impl_root_connections_subtitle to "HTTPS-Only Mode, DNS over HTTPS",
+        R.string.feature_settings_impl_root_connections_subtitle to "HTTPS-Only Mode",
         R.string.feature_settings_impl_https_only_mode to "HTTPS-Only Mode",
         R.string.feature_settings_impl_https_only_mode_subtitle to "Try HTTPS before using an unencrypted connection",
-        R.string.feature_settings_impl_doh to "DNS over HTTPS",
-        R.string.feature_settings_impl_doh_subtitle to "Encrypt DNS queries with HTTPS",
         R.string.feature_settings_impl_root_websites_title to "Websites",
         R.string.feature_settings_impl_root_websites_subtitle to "Permissions, autoplay, page translation",
         R.string.feature_settings_impl_translations_offer_popup to "Offer to translate pages",
@@ -96,9 +92,7 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_translations_never_sites_title to "Never translate these sites",
         R.string.feature_settings_impl_translations_never_sites_subtitle to "Manage sites excluded from translation",
         R.string.feature_settings_impl_root_tabs_title to "Tabs & links",
-        R.string.feature_settings_impl_root_tabs_subtitle to "Auto-archive policy, open links in apps",
-        R.string.feature_settings_impl_auto_archive to "Archive inactive tabs",
-        R.string.feature_settings_impl_auto_archive_toggle_subtitle to "Automatically move inactive tabs to the archive",
+        R.string.feature_settings_impl_root_tabs_subtitle to "Open links in apps",
         R.string.feature_settings_impl_open_links_in_apps to "Open links in apps",
         R.string.feature_settings_impl_open_links_subtitle to "Choose how links for installed apps are handled",
         R.string.feature_settings_impl_root_advanced_title to "Advanced",
@@ -107,7 +101,7 @@ class SettingsSearchIndexTest {
         R.string.feature_settings_impl_help_and_settings to "About & support",
         R.string.feature_settings_impl_help_and_settings_subtitle to "Feedback, legal information, app details",
         R.string.feature_settings_impl_help_contact_team to "Send feedback",
-        R.string.feature_settings_impl_help_contact_team_subtitle to "Send feedback or report an issue by email",
+        R.string.feature_settings_impl_help_contact_team_subtitle to "Open your email app to send feedback or report an issue",
         R.string.feature_settings_impl_help_terms_privacy to "Terms and privacy policy",
         R.string.feature_settings_impl_help_terms_privacy_subtitle to "Read our terms of service and privacy policy",
         R.string.feature_settings_impl_help_open_source_licenses to "Open source licenses",
@@ -172,6 +166,49 @@ class SettingsSearchIndexTest {
         val context = SettingsAvailabilityContext(supportsDynamicColor = true)
         assertThat(SettingsSearchIndex.search("zzzz", context, resolver))
             .isEqualTo(SettingsSearchUiState.NoResults)
+    }
+
+    @Test
+    fun removedCapabilitiesReturnNoResultsWhileHttpsStillFindsHttpsOnly() {
+        val context = SettingsAvailabilityContext(supportsDynamicColor = true)
+
+        listOf("DNS", "DoH", "app icon", "auto-archive", "archive policy").forEach { query ->
+            assertThat(SettingsSearchIndex.search(query, context, resolver))
+                .isEqualTo(SettingsSearchUiState.NoResults)
+        }
+
+        val httpsState = SettingsSearchIndex.search("HTTPS", context, resolver)
+        assertThat(httpsState).isInstanceOf(SettingsSearchUiState.Results::class.java)
+        val httpsItems = (httpsState as SettingsSearchUiState.Results).groups.flatMap { it.items }
+        assertThat(httpsItems.map { it.id }).contains("connections.https_only")
+        assertThat(httpsItems.map { it.id }).containsAtLeast(
+            "connections.root",
+            "connections.https_only",
+        )
+    }
+
+    @Test
+    fun settingsSubtitleCopyDoesNotAdvertiseRemovedControls() {
+        val advertisedCopyResIds = listOf(
+            R.string.feature_settings_impl_root_appearance_subtitle,
+            R.string.feature_settings_impl_root_connections_subtitle,
+            R.string.feature_settings_impl_connections_page_subtitle,
+            R.string.feature_settings_impl_root_tabs_subtitle,
+            R.string.feature_settings_impl_tabs_links_page_subtitle,
+            R.string.feature_settings_impl_help_contact_team_subtitle,
+        )
+        val combinedCopy = advertisedCopyResIds
+            .map { resolver(it) }
+            .joinToString(separator = " ")
+            .lowercase()
+
+        assertThat(combinedCopy).doesNotContain("dns")
+        assertThat(combinedCopy).doesNotContain("doh")
+        assertThat(combinedCopy).doesNotContain("app icon")
+        assertThat(combinedCopy).doesNotContain("archive")
+        assertThat(combinedCopy).contains("https-only mode")
+        assertThat(resolver(R.string.feature_settings_impl_help_contact_team_subtitle))
+            .contains("email app")
     }
 
     @Test

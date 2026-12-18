@@ -115,17 +115,28 @@ internal fun SearchSheetSuggestionsContent(
         }
     }
 
-    LaunchedEffect(state.query.isBlank(), state.target) {
-        userScrolledAway = false
-        listState.scrollToItem(0)
+    val scrollState = SuggestionScrollState(
+        isBlankQuery = state.query.isBlank() && state.activeBang == null,
+        target = state.target,
+    )
+    var previousScrollState by remember { mutableStateOf<SuggestionScrollState?>(null) }
+    LaunchedEffect(scrollState) {
+        if (shouldResetSuggestionScroll(previousScrollState, scrollState)) {
+            userScrolledAway = false
+            listState.scrollToItem(0)
+        }
+        previousScrollState = scrollState
     }
 
     LaunchedEffect(
         state.query,
         state.activeBang,
+        state.target,
+        state.isPrivate,
         state.bangSuggestions,
         state.directNavigationUrl,
         state.pinnedSites,
+        state.clipboardLink,
         state.recentSearches,
         state.searchSuggestions,
         state.bookmarkMatches,

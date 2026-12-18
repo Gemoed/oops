@@ -25,6 +25,7 @@ import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.oops.core.domain.ResolveNavigationInputUseCase
 import com.common.oops.core.model.data.BangCategory
+import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.model.data.UserData
 import com.common.oops.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.delay
@@ -129,6 +130,87 @@ class SearchSheetStateBuilderTest {
             assertEquals("", cleared.first?.query)
             assertTrue(cleared.second.searchSuggestions.isEmpty())
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `clearing to blank or whitespace drops retained and delayed remote suggestions while keeping local recents`() = runTest {
+        val userDataRepo = TestUserDataRepository()
+        userDataRepo.setShowSearchSuggestions(true)
+        userDataRepo.setShowRecentSearches(true)
+        val recentSearchRepo = TestRecentSearchRepository().apply {
+            recordSearch(
+                query = "the browser company",
+                isPrivate = false,
+                searchEngineId = SearchEngineId.GOOGLE,
+                faviconUrl = null,
+                timestampMs = 1_000L,
+            )
+        }
+        val searchDraft = MutableStateFlow<SearchDraft?>(
+            SearchDraft(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "the",
+                isPrivate = false,
+            ),
+        )
+        val useCase = GetAddressBarSuggestionsUseCase(
+            recentSearchRepository = recentSearchRepo,
+            historyRepository = TestHistoryRepository(),
+            domainAutocompleteRepository = DomainAutocompleteRepository(),
+            bookmarkRepository = TestBookmarkRepository(),
+            fetchRemoteSuggestions = { query, _ ->
+                delay(400L)
+                listOf("stale remote $query")
+            },
+        )
+
+        buildSearchSuggestionsFlow(
+            searchDraft = searchDraft,
+            userDataRepository = userDataRepo,
+            latestUserDataProvider = { userDataRepo.cachedUserData ?: UserData() },
+            getAddressBarSuggestions = useCase,
+        ).test {
+            val nonBlankLocal = awaitItem()
+            assertEquals("the", nonBlankLocal.first?.query)
+            assertTrue(nonBlankLocal.second.searchSuggestions.isEmpty())
+
+            // Clear while the prior remote fetch is still delayed/in-flight.
+            searchDraft.value = SearchDraft(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "",
+                previousQuery = "the",
+                isPrivate = false,
+            )
+            val cleared = awaitItem()
+            assertEquals("", cleared.first?.query)
+            assertTrue(cleared.second.searchSuggestions.isEmpty())
+            assertEquals(
+                listOf("the browser company"),
+                cleared.second.recentSearches.map { it.query },
+            )
+
+            testScheduler.advanceTimeBy(600L)
+            expectNoEvents()
+
+            // Whitespace-only queries behave like blank: local recents stay, remote stays empty.
+            searchDraft.value = SearchDraft(
+                target = SearchSheetTarget.NEW_TAB,
+                query = "   ",
+                previousQuery = "",
+                isPrivate = false,
+            )
+            val whitespace = awaitItem()
+            assertEquals("   ", whitespace.first?.query)
+            assertTrue(whitespace.second.searchSuggestions.isEmpty())
+            assertEquals(
+                listOf("the browser company"),
+                whitespace.second.recentSearches.map { it.query },
+            )
+
+            testScheduler.advanceTimeBy(600L)
+            expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
     }

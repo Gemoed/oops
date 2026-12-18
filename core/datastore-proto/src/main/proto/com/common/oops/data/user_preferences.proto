@@ -17,6 +17,12 @@ import "com/common/oops/data/tracking_protection_level.proto";
 option java_package = "com.common.oops.core.datastore";
 option java_multiple_files = true;
 
+message CustomSearchEngineProto {
+  string id = 1;
+  string name = 2;
+  string url_template = 3;
+}
+
 message UserPreferences {
   ThemeBrandProto theme_brand = 1;
   DarkThemeConfigProto dark_theme_config = 2;
@@ -65,6 +71,8 @@ message UserPreferences {
   optional bool force_dark_theme_enabled = 46;
   repeated string ad_block_allowlisted_hosts = 47;
   repeated string ad_block_enabled_hosts = 48;
+  repeated CustomSearchEngineProto custom_search_engines = 49;
+  optional string selected_custom_search_engine_id = 50;
 
-  // NEXT AVAILABLE ID: 49
+  // NEXT AVAILABLE ID: 51
 }

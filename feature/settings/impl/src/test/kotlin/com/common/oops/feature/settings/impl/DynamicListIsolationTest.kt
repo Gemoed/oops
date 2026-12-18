@@ -18,6 +18,7 @@ package com.common.oops.feature.settings.impl
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -50,15 +51,34 @@ class DynamicListIsolationTest {
     fun clearBrowsingData_togglingSingleCategory_updatesOnlyThatCategoryAndDeleteButtonState() {
         val context = RuntimeEnvironment.getApplication()
         var confirmedCategories: Set<BrowsingDataCategory>? = null
+        var uiState by mutableStateOf(
+            ClearBrowsingDataUiState(openTabCount = 3, historyCount = 12),
+        )
 
         composeTestRule.setContent {
             OopsTheme {
                 ClearBrowsingDataSettingsScreen(
-                    uiState = ClearBrowsingDataUiState(openTabCount = 3, historyCount = 12),
+                    uiState = uiState,
                     onNavigateBack = {},
-                    onOpenClearDataDialog = {},
-                    onDismissClearDataDialog = {},
-                    onConfirmClearData = { confirmedCategories = it },
+                    onToggleCategory = { category ->
+                        val updated = uiState.selectedCategories.toMutableSet().apply {
+                            if (!add(category)) {
+                                remove(category)
+                            }
+                        }
+                        uiState = uiState.copy(selectedCategories = updated)
+                    },
+                    onOpenClearDataDialog = {
+                        if (uiState.selectedCategories.isNotEmpty()) {
+                            uiState = uiState.copy(isClearDataDialogOpen = true)
+                        }
+                    },
+                    onDismissClearDataDialog = {
+                        uiState = uiState.copy(isClearDataDialogOpen = false)
+                    },
+                    onConfirmClearData = {
+                        confirmedCategories = uiState.selectedCategories
+                    },
                 )
             }
         }
@@ -88,10 +108,26 @@ class DynamicListIsolationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(deleteAction).assertIsNotEnabled()
 
+        // Tapping disabled delete action must not open the dialog.
+        composeTestRule.onNodeWithText(deleteAction).performClick()
+        composeTestRule.waitForIdle()
+        assertThat(uiState.isClearDataDialogOpen).isFalse()
+
         // Re-check a single category; delete button re-enables.
         composeTestRule.onNodeWithText(cacheLabel).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(deleteAction).assertIsEnabled()
-        assertThat(confirmedCategories).isNull()
+        composeTestRule.onNodeWithText(deleteAction).performClick()
+        composeTestRule.waitForIdle()
+
+        assertThat(uiState.isClearDataDialogOpen).isTrue()
+        assertThat(uiState.selectedCategories).containsExactly(BrowsingDataCategory.CACHE)
+        composeTestRule.onNodeWithText(
+            "$cacheLabel · ${context.getString(R.string.feature_settings_impl_clear_cache_subtitle)}",
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_clear_action))
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertThat(confirmedCategories).containsExactly(BrowsingDataCategory.CACHE)
     }
 }

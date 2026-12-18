@@ -25,11 +25,16 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -38,8 +43,10 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -203,6 +210,13 @@ internal fun ArchiveScreen(
         onBackCompleted = { onSearchActiveChange(false) },
     )
 
+    val rootBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = rootBackState,
+        isBackEnabled = !isSelectionMode && !isSearchActive,
+        onBackCompleted = onNavigateBack,
+    )
+
     val currentSearchQuery by rememberUpdatedState(searchQuery)
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
@@ -228,14 +242,15 @@ internal fun ArchiveScreen(
         }
     }
 
+    val scaffoldModifier = if (isSelectionMode || isSearchActive) {
+        modifier.fillMaxSize()
+    } else {
+        modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+    }
     Scaffold(
-        modifier = if (isSelectionMode || isSearchActive) {
-            modifier.fillMaxSize()
-        } else {
-            modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-        },
+        modifier = scaffoldModifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.navigationBars),
@@ -338,21 +353,23 @@ internal fun ArchiveScreen(
 
             is ArchiveUiState.Ready -> {
                 if (!uiState.hasAnyArchivedTabs) {
-                    OopsEmptyStatePlaceholder(
-                        iconRes = OopsIcons.ArchiveFilled,
-                        title = stringResource(R.string.feature_archive_impl_empty_title),
-                        subtitle = stringResource(R.string.feature_archive_impl_empty_subtitle),
-                        badgeShape = OopsEmptyStateShape.Clover,
-                        modifier = Modifier.padding(padding),
-                    )
+                    ArchiveImeSafeEmptyState(modifier = Modifier.padding(padding)) {
+                        OopsEmptyStatePlaceholder(
+                            iconRes = OopsIcons.ArchiveFilled,
+                            title = stringResource(R.string.feature_archive_impl_empty_title),
+                            subtitle = stringResource(R.string.feature_archive_impl_empty_subtitle),
+                            badgeShape = OopsEmptyStateShape.Clover,
+                        )
+                    }
                 } else if (uiState.sections.isEmpty()) {
-                    OopsEmptyStatePlaceholder(
-                        iconRes = OopsIcons.SearchOff,
-                        title = stringResource(R.string.feature_archive_impl_empty_search_title),
-                        subtitle = stringResource(R.string.feature_archive_impl_empty_search_subtitle),
-                        badgeShape = OopsEmptyStateShape.Scalloped,
-                        modifier = Modifier.padding(padding),
-                    )
+                    ArchiveImeSafeEmptyState(modifier = Modifier.padding(padding)) {
+                        OopsEmptyStatePlaceholder(
+                            iconRes = OopsIcons.SearchOff,
+                            title = stringResource(R.string.feature_archive_impl_empty_search_title),
+                            subtitle = stringResource(R.string.feature_archive_impl_empty_search_subtitle),
+                            badgeShape = OopsEmptyStateShape.Scalloped,
+                        )
+                    }
                 } else {
                     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
@@ -499,6 +516,11 @@ internal fun ArchiveScreen(
                                                     onToggleSelection(tab.id)
                                                 }
                                             },
+                                            onDeleteClick = if (isSelectionMode) {
+                                                null
+                                            } else {
+                                                { onDeleteArchivedTab(tab) }
+                                            },
                                         )
                                     }
                                 }
@@ -518,6 +540,27 @@ internal fun ArchiveScreen(
             },
             onDismiss = { showClearConfirmDialog = false },
         )
+    }
+}
+
+@Composable
+private fun ArchiveImeSafeEmptyState(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            content()
+        }
     }
 }
 

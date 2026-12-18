@@ -20,6 +20,7 @@ import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.ConfigurableSitePermission
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.CustomSearchEngineOperationResult
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.DohProviderId
@@ -73,6 +74,42 @@ interface UserDataRepository {
         customUrlTemplate: String? = null,
         customName: String? = null,
     )
+
+    /**
+     * Selects a built-in search engine, or a custom engine when [searchEngineId] is
+     * [SearchEngineId.CUSTOM]. Selecting a built-in engine clears the selected custom ID and legacy
+     * custom fields without modifying the custom engine list.
+     */
+    suspend fun selectSearchEngine(
+        searchEngineId: SearchEngineId,
+        selectedCustomEngineId: String? = null,
+    ) {
+        setSearchEngine(searchEngineId)
+    }
+
+    /**
+     * Validates and appends a new custom search engine, then selects it atomically without
+     * overwriting existing entries.
+     */
+    suspend fun addCustomSearchEngine(
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult
+
+    /**
+     * Validates and replaces the custom search engine with [id] while preserving selection.
+     */
+    suspend fun updateCustomSearchEngine(
+        id: String,
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult
+
+    /**
+     * Removes the custom search engine with [id]. Deleting the active custom engine falls back to
+     * the Google built-in engine atomically.
+     */
+    suspend fun deleteCustomSearchEngine(id: String)
 
     /**
      * Sets the inactivity threshold for tab auto-archiving.

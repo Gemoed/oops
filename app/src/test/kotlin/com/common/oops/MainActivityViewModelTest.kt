@@ -173,4 +173,45 @@ class MainActivityViewModelTest {
         userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = false))
         assertFalse(vm.isPrivateScreenshotBlockingActive.value)
     }
+
+    @Test
+    fun `private screenshot blocking stays effective for private page and switcher and restores after toggling`() = runTest {
+        val browserController = FakeBrowserController()
+        val vm = MainActivityViewModel(
+            userDataRepository = userDataRepository,
+            tabSessionSynchronizer = tabSessionSynchronizer,
+            browserController = browserController,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.isPrivateScreenshotBlockingActive.collect()
+        }
+
+        userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = true))
+        browserController.mutableActiveNavigationState.value = ActiveTabNavigationState(isPrivate = true)
+        assertTrue(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Private tab switcher over a normal active tab remains blocked while private surface is visible.
+        browserController.mutableActiveNavigationState.value = ActiveTabNavigationState(isPrivate = false)
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
+        vm.setPrivateSurfaceRouteVisible(true)
+        assertTrue(vm.isPrivateScreenshotBlockingActive.value)
+
+        // Toggling off then on restores protection without weakening isolation.
+        userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = false))
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
+        userDataRepository.sendUserData(emptyUserData.copy(blockPrivateScreenshotsEnabled = true))
+        assertTrue(vm.isPrivateScreenshotBlockingActive.value)
+
+        // With route no longer visible and normal page active, blocking is off again.
+        vm.setPrivateSurfaceRouteVisible(false)
+        assertFalse(vm.isPrivateScreenshotBlockingActive.value)
+
+        assertTrue(
+            MainActivityViewModel.shouldBlockPrivateScreenshots(
+                blockEnabled = true,
+                isPrivateTabActive = false,
+                isPrivateRouteVisible = false,
+            ) == false,
+        )
+    }
 }

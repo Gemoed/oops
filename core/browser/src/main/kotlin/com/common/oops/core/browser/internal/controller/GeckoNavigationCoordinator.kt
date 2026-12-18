@@ -284,7 +284,6 @@ internal class GeckoNavigationCoordinator(
         tabId: String,
         uri: String?,
         errorType: BrowserErrorType,
-        detail: String,
     ) {
         stateHolder.progressPublisher.onLoadError(tabId) {
             synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
@@ -295,7 +294,6 @@ internal class GeckoNavigationCoordinator(
                 error = BrowserError(
                     failingUrl = failingUrl,
                     type = errorType,
-                    detail = detail,
                 ),
             )
         }

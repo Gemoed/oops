@@ -178,6 +178,7 @@ private fun PageOptionsBottomSheetPreview(
             onNewPrivateTab = {},
             onOpenHistory = {},
             onOpenBookmarks = {},
+            onOpenDownloads = {},
             onOpenSettings = {},
             editSheetState = data.editSheetState,
             isSiteSettingsOpen = data.siteSettingsState != null,

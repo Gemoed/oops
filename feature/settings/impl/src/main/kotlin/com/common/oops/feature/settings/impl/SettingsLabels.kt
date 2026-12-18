@@ -18,13 +18,9 @@ package com.common.oops.feature.settings.impl
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.common.oops.core.model.data.AppIconVariant
-import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.DarkThemeConfig
-import com.common.oops.core.model.data.DohProtectionLevel
-import com.common.oops.core.model.data.DohProviderId
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.OpenLinksInAppsMode
 import com.common.oops.core.model.data.SearchEngineId
@@ -73,15 +69,6 @@ internal fun TrackingProtectionLevel.descRes(): Int = when (this) {
 }
 
 @StringRes
-internal fun AutoArchiveDuration.labelRes(): Int = when (this) {
-    AutoArchiveDuration.HOURS_12 -> R.string.feature_settings_impl_archive_12h
-    AutoArchiveDuration.HOURS_24 -> R.string.feature_settings_impl_archive_24h
-    AutoArchiveDuration.DAYS_7 -> R.string.feature_settings_impl_archive_7d
-    AutoArchiveDuration.DAYS_30 -> R.string.feature_settings_impl_archive_30d
-    AutoArchiveDuration.NEVER -> R.string.feature_settings_impl_archive_never
-}
-
-@StringRes
 internal fun BrowsingDataCategory.labelRes(): Int = when (this) {
     BrowsingDataCategory.OPEN_TABS -> R.string.feature_settings_impl_clear_open_tabs
     BrowsingDataCategory.HISTORY -> R.string.feature_settings_impl_clear_history
@@ -98,14 +85,6 @@ internal fun CustomSearchUrlError.errorRes(): Int = when (this) {
 }
 
 @StringRes
-internal fun AppIconVariant.labelRes(): Int = when (this) {
-    AppIconVariant.DEFAULT -> R.string.feature_settings_impl_app_icon_default
-    AppIconVariant.LIGHT -> R.string.feature_settings_impl_app_icon_light
-    AppIconVariant.DARK -> R.string.feature_settings_impl_app_icon_dark
-    AppIconVariant.MONOCHROME -> R.string.feature_settings_impl_app_icon_monochrome
-}
-
-@StringRes
 internal fun HttpsOnlyMode.labelRes(): Int = when (this) {
     HttpsOnlyMode.OFF -> R.string.feature_settings_impl_https_only_off
     HttpsOnlyMode.ALL_TABS -> R.string.feature_settings_impl_https_only_all_tabs
@@ -117,29 +96,6 @@ internal fun HttpsOnlyMode.descRes(): Int = when (this) {
     HttpsOnlyMode.OFF -> R.string.feature_settings_impl_https_only_off_desc
     HttpsOnlyMode.ALL_TABS -> R.string.feature_settings_impl_https_only_all_tabs_desc
     HttpsOnlyMode.PRIVATE_TABS -> R.string.feature_settings_impl_https_only_private_tabs_desc
-}
-
-@StringRes
-internal fun DohProtectionLevel.labelRes(): Int = when (this) {
-    DohProtectionLevel.DEFAULT -> R.string.feature_settings_impl_doh_default
-    DohProtectionLevel.INCREASED -> R.string.feature_settings_impl_doh_increased
-    DohProtectionLevel.MAX -> R.string.feature_settings_impl_doh_max
-    DohProtectionLevel.OFF -> R.string.feature_settings_impl_doh_off
-}
-
-@StringRes
-internal fun DohProtectionLevel.descRes(): Int = when (this) {
-    DohProtectionLevel.DEFAULT -> R.string.feature_settings_impl_doh_default_desc
-    DohProtectionLevel.INCREASED -> R.string.feature_settings_impl_doh_increased_desc
-    DohProtectionLevel.MAX -> R.string.feature_settings_impl_doh_max_desc
-    DohProtectionLevel.OFF -> R.string.feature_settings_impl_doh_off_desc
-}
-
-@StringRes
-internal fun DohProviderId.labelRes(): Int = when (this) {
-    DohProviderId.CLOUDFLARE -> R.string.feature_settings_impl_doh_provider_cloudflare
-    DohProviderId.NEXTDNS -> R.string.feature_settings_impl_doh_provider_nextdns
-    DohProviderId.CUSTOM -> R.string.feature_settings_impl_doh_provider_custom
 }
 
 @StringRes

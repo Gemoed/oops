@@ -30,5 +30,4 @@ enum class BrowserErrorType {
 data class BrowserError(
     val failingUrl: String,
     val type: BrowserErrorType,
-    val detail: String = "",
 )

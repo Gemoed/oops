@@ -24,8 +24,8 @@ data class UserData(
     val useDynamicColor: Boolean = false,
     val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
     val searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
-    val customSearchEngineUrl: String = "",
-    val customSearchEngineName: String = "",
+    val customSearchEngines: List<CustomSearchEngine> = emptyList(),
+    val selectedCustomSearchEngineId: String? = null,
     val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
     val showSearchSuggestions: Boolean = true,
     val showRecentSearches: Boolean = true,
@@ -56,6 +56,27 @@ data class UserData(
     val adBlockAllowlistedHosts: Set<String> = emptySet(),
     val adBlockEnabledHosts: Set<String> = emptySet(),
 ) {
+    /**
+     * Selected custom search engine when [selectedCustomSearchEngineId] resolves to an entry.
+     * Falls back to the first valid custom engine only while [searchEngineId] is CUSTOM.
+     */
+    val selectedCustomSearchEngine: CustomSearchEngine?
+        get() = selectedCustomSearchEngineId
+            ?.let { id -> customSearchEngines.firstOrNull { it.id == id } }
+            ?: if (searchEngineId == SearchEngineId.CUSTOM) customSearchEngines.firstOrNull() else null
+
+    /**
+     * Compatibility accessor resolving the selected custom engine URL template, or empty.
+     */
+    val customSearchEngineUrl: String
+        get() = selectedCustomSearchEngine?.urlTemplate.orEmpty()
+
+    /**
+     * Compatibility accessor resolving the selected custom engine name, or empty.
+     */
+    val customSearchEngineName: String
+        get() = selectedCustomSearchEngine?.name.orEmpty()
+
     val adBlockerPolicy: AdBlockerPolicy
         get() = AdBlockerPolicy(
             globalEnabled = adBlockEnabled,

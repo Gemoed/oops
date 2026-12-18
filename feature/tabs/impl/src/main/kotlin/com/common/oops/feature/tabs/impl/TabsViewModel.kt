@@ -74,22 +74,26 @@ internal class TabsViewModel @Inject constructor(
             snapshot = snapshot,
             autoArchiveDuration = autoArchiveDuration,
         )
-        val archivedIds = partitioned.archivedTabs.mapTo(hashSetOf()) { it.id }
-        val openTabs = snapshot.tabs.filterNot {
-            it.id in archivedIds || it.id in partitioned.expiredTabIds
-        }
         val selectedId = partitioned.selectedTabId
-        val selectedTab = openTabs.firstOrNull { it.id == selectedId }
-        val orderedTabs = if (selectedTab != null) {
-            openTabs.filterNot { it.id == selectedTab.id } + selectedTab
+        val selectedTab = snapshot.tabs.firstOrNull { it.id == selectedId }
+        val isPrivateSession = selectedTab?.isPrivate == true
+        val visibleTabs = if (isPrivateSession) partitioned.privateTabs else partitioned.activeTabs
+        val orderedTabs = if (selectedTab != null && visibleTabs.any { it.id == selectedTab.id }) {
+            visibleTabs.filterNot { it.id == selectedTab.id } + selectedTab
         } else {
-            openTabs
+            visibleTabs
         }
         return TabsUiState.Ready(
             tabs = orderedTabs,
             selectedTabId = selectedId,
+            isPrivateSession = isPrivateSession,
         )
     }
+
+    private fun currentReadyState(): TabsUiState.Ready = buildTabsReadyState(
+        snapshot = controller.tabsState.value,
+        autoArchiveDuration = latestAutoArchiveDuration,
+    )
 
     init {
         viewModelScope.launch {
@@ -112,46 +116,37 @@ internal class TabsViewModel @Inject constructor(
     }
 
     fun onTabClick(tabId: String) {
+        val ready = currentReadyState()
+        val target = ready.tabs.firstOrNull { it.id == tabId } ?: return
+        if (target.isPrivate != ready.isPrivateSession) return
         controller.selectTab(tabId)
         _events.tryEmit(TabsEvent.DismissSheet)
     }
 
     fun onCloseTab(tabId: String) {
-        val snapshotBefore = controller.tabsState.value
-        val wasPrivate = snapshotBefore.tabs.firstOrNull { it.id == tabId }?.isPrivate == true
+        val ready = currentReadyState()
+        val target = ready.tabs.firstOrNull { it.id == tabId } ?: return
+        val isPrivateMode = ready.isPrivateSession
+        if (target.isPrivate != isPrivateMode) return
         if (!controller.archiveTab(tabId)) return
-        if (!wasPrivate) {
+        if (!target.isPrivate) {
             _events.tryEmit(TabsEvent.ShowUndoSnackbar)
         }
         val remaining = getPartitionedTabs(
             snapshot = controller.tabsState.value,
             autoArchiveDuration = latestAutoArchiveDuration,
         )
-        val openRemaining = remaining.activeTabs + remaining.privateTabs
-        if (openRemaining.isEmpty()) {
+        val sameModeRemaining = if (isPrivateMode) remaining.privateTabs else remaining.activeTabs
+        if (sameModeRemaining.isEmpty()) {
             _events.tryEmit(TabsEvent.DismissSheet)
         } else if (controller.tabsState.value.selectedTabId == null) {
-            val fallbackId = if (wasPrivate) {
-                remaining.activeTabs.lastOrNull()?.id ?: remaining.privateTabs.lastOrNull()?.id
-            } else {
-                remaining.privateTabs.lastOrNull()?.id ?: remaining.activeTabs.lastOrNull()?.id
-            }
-            if (fallbackId != null) {
-                controller.selectTab(fallbackId)
-            }
+            sameModeRemaining.lastOrNull()?.id?.let(controller::selectTab)
         }
     }
 
     fun onClearAllTabs() {
-        val currentTabs = (uiState.value as? TabsUiState.Ready)?.tabs
-            ?: run {
-                val partitioned = getPartitionedTabs(
-                    snapshot = controller.tabsState.value,
-                    autoArchiveDuration = latestAutoArchiveDuration,
-                )
-                partitioned.activeTabs + partitioned.privateTabs
-            }
-        val ids = currentTabs.mapTo(mutableSetOf()) { it.id }
+        val ready = currentReadyState()
+        val ids = ready.tabs.mapTo(mutableSetOf()) { it.id }
         if (ids.isNotEmpty()) {
             controller.archiveTabs(ids)
             controller.clearUndoSnapshot()

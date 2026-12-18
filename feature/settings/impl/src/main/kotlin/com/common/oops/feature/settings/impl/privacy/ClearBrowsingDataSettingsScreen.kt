@@ -34,11 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -101,6 +98,7 @@ internal fun ClearBrowsingDataSettingsRoute(
     ClearBrowsingDataSettingsScreen(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
+        onToggleCategory = viewModel::onToggleCategory,
         onOpenClearDataDialog = viewModel::onOpenClearDataDialog,
         onDismissClearDataDialog = viewModel::onDismissClearDataDialog,
         onConfirmClearData = viewModel::onConfirmClearData,
@@ -113,15 +111,12 @@ internal fun ClearBrowsingDataSettingsRoute(
 internal fun ClearBrowsingDataSettingsScreen(
     uiState: ClearBrowsingDataUiState,
     onNavigateBack: () -> Unit,
+    onToggleCategory: (BrowsingDataCategory) -> Unit,
     onOpenClearDataDialog: () -> Unit,
     onDismissClearDataDialog: () -> Unit,
-    onConfirmClearData: (Set<BrowsingDataCategory>) -> Unit,
+    onConfirmClearData: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedCategories by rememberSaveable {
-        mutableStateOf(BrowsingDataCategory.entries.toSet())
-    }
-
     SettingsSubPageScaffold(
         title = stringResource(R.string.feature_settings_impl_clear_browsing_data),
         subtitle = stringResource(R.string.feature_settings_impl_clear_browsing_data_page_subtitle),
@@ -131,13 +126,10 @@ internal fun ClearBrowsingDataSettingsScreen(
             BottomAppBar(
                 containerColor = Color.Unspecified,
             ) {
-                val hasSelection by remember {
-                    computedStateOf { selectedCategories.isNotEmpty() }
-                }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(
                     onClick = onOpenClearDataDialog,
-                    enabled = hasSelection && !uiState.isClearingData,
+                    enabled = uiState.selectedCategories.isNotEmpty() && !uiState.isClearingData,
                     modifier = Modifier.padding(end = 16.dp),
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_delete_data_action))
@@ -147,6 +139,7 @@ internal fun ClearBrowsingDataSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         val categories = BrowsingDataCategory.entries
+        val selectedCategories = uiState.selectedCategories
 
         LazyColumn(
             modifier = Modifier
@@ -164,17 +157,11 @@ internal fun ClearBrowsingDataSettingsScreen(
                     openTabCount = uiState.openTabCount,
                     historyCount = uiState.historyCount,
                 )
-                val isCheckedProvider = remember(category) {
+                val isCheckedProvider = remember(category, selectedCategories) {
                     { category in selectedCategories }
                 }
-                val onToggle = remember(category) {
-                    {
-                        selectedCategories = if (category in selectedCategories) {
-                            selectedCategories - category
-                        } else {
-                            selectedCategories + category
-                        }
-                    }
+                val onToggle = remember(category, onToggleCategory) {
+                    { onToggleCategory(category) }
                 }
                 ClearBrowsingDataRow(
                     category = category,
@@ -192,9 +179,15 @@ internal fun ClearBrowsingDataSettingsScreen(
         }
 
         if (uiState.isClearDataDialogOpen) {
+            val confirmation = rememberClearBrowsingDataConfirmation(
+                selectedCategories = selectedCategories,
+                openTabCount = uiState.openTabCount,
+                historyCount = uiState.historyCount,
+            )
             ClearBrowsingDataDialog(
+                confirmation = confirmation,
                 isClearing = uiState.isClearingData,
-                onConfirmClear = { onConfirmClearData(selectedCategories) },
+                onConfirmClear = onConfirmClearData,
                 onDismiss = onDismissClearDataDialog,
             )
         }
@@ -282,6 +275,7 @@ private fun ClearBrowsingDataSettingsScreenPreview() {
                     historyCount = 28,
                 ),
                 onNavigateBack = {},
+                onToggleCategory = {},
                 onOpenClearDataDialog = {},
                 onDismissClearDataDialog = {},
                 onConfirmClearData = {},

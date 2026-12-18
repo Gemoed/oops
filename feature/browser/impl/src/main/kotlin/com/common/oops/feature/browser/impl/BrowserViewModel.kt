@@ -278,7 +278,7 @@ class BrowserViewModel private constructor(
         siteSecurityCoordinator.closeSiteSettings()
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.EDIT_CURRENT_TAB,
-            query = resolveEditSeedQuery(session.url),
+            query = session.url,
             isPrivate = session.isPrivate,
         )
     }
@@ -287,18 +287,9 @@ class BrowserViewModel private constructor(
         val session = navigationController.activeNavigationState.value
         searchDraft.value = SearchDraft(
             target = SearchSheetTarget.EDIT_CURRENT_TAB,
-            query = resolveEditSeedQuery(session.url),
+            query = session.url,
             isPrivate = session.isPrivate,
         )
-    }
-
-    private fun resolveEditSeedQuery(url: String): String {
-        val parsed = SearchEngineCatalog.parseSearchUrl(
-            url = url,
-            searchEngineId = latestUserData.searchEngineId,
-            customSearchUrl = latestUserData.customSearchEngineUrl,
-        )
-        return parsed?.query ?: url
     }
 
     fun onDismissSearchSheet() {

@@ -22,9 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.common.oops.core.model.data.ActiveBangSelection
 import com.common.oops.core.ui.search.OopsPageOptionsPillActions
 import com.common.oops.core.ui.search.OopsSearchInputPill
+
+/**
+ * Horizontal clearance from screen/sheet edges for editable URL pill text so selection handles
+ * remain fully visible per `data-model.md` §6 (SRCH-02).
+ */
+internal val UrlEditSelectionHorizontalPadding = 36.dp
 
 /**
  * Navigation, copy, and reload actions displayed by [SearchInputPill] when resting inside
@@ -63,6 +70,8 @@ internal fun SearchInputPill(
     containerColorOverride: Color? = null,
     trailingActionAlphaProvider: () -> Float = { 1f },
     pageActionsRevealAlphaProvider: () -> Float = { 1f },
+    completionInput: String = "",
+    completionSuffix: String = "",
 ) {
     val mappedPageActions = remember(pageActions) {
         pageActions?.let {
@@ -96,5 +105,7 @@ internal fun SearchInputPill(
         containerColorOverride = containerColorOverride,
         trailingActionAlphaProvider = trailingActionAlphaProvider,
         pageActionsRevealAlphaProvider = pageActionsRevealAlphaProvider,
+        completionInput = completionInput,
+        completionSuffix = completionSuffix,
     )
 }

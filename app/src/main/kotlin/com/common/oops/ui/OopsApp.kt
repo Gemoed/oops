@@ -60,6 +60,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.common.oops.BuildConfig
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.component.fluid.rememberFluidBackdropController
 import com.common.oops.core.designsystem.theme.OopsBackground
@@ -85,6 +86,7 @@ import com.common.oops.feature.downloads.api.navigateToDownloads
 import com.common.oops.feature.downloads.impl.navigation.downloadsEntry
 import com.common.oops.feature.onboarding.api.OnboardingNavKey
 import com.common.oops.feature.onboarding.impl.navigation.onboardingEntry
+import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.api.SettingsDestinationNavKey
 import com.common.oops.feature.settings.api.navigateToSettings
 import com.common.oops.feature.settings.impl.navigation.settingsEntries
@@ -147,6 +149,12 @@ fun OopsApp(
     onOpenUrlInNewTab: (String) -> Unit = {},
 ) {
     ReportDrawnWhen { isStartupLoaded }
+    val appLinksConfig = remember {
+        AppLinksConfig(
+            termsPrivacyUrl = BuildConfig.TERMS_PRIVACY_URL,
+            contactTeamEmail = BuildConfig.CONTACT_TEAM_EMAIL,
+        )
+    }
     OopsBackground(modifier = modifier) {
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
@@ -182,17 +190,19 @@ fun OopsApp(
         }
         val currentKey = appState.navigationState.currentKey
         val isSettingsKey = currentKey is SettingsDestinationNavKey
-        val nonSettingsCurrentKey = appState.navigationState.currentSubStack
-            .lastOrNull { it !is SettingsDestinationNavKey }
+        val isArchiveKey = currentKey == ArchiveNavKey
+        val isOverlayKey = isSettingsKey || isArchiveKey
+        val nonOverlayCurrentKey = appState.navigationState.currentSubStack
+            .lastOrNull { it !is SettingsDestinationNavKey && it != ArchiveNavKey }
             ?: appState.navigationState.startKey
-        val isBrowserRoute = nonSettingsCurrentKey == BrowserNavKey
-        val isTabSwitcherRoute = nonSettingsCurrentKey == TabsNavKey
+        val isBrowserRoute = nonOverlayCurrentKey == BrowserNavKey
+        val isTabSwitcherRoute = nonOverlayCurrentKey == TabsNavKey
         val isFluidBackdropVisible = !isOnboardingVisible &&
             (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
-            !isSettingsKey &&
+            !isOverlayKey &&
             isLifecycleResumed
         val isPrivateVisible = !isOnboardingVisible &&
-            !isSettingsKey &&
+            !isOverlayKey &&
             (
                 (isBrowserRoute && (isPrivateSheetOpen || isActiveTabPrivate)) ||
                     (isTabSwitcherRoute && (isPrivateSheetOpen || hasPrivateTabs))
@@ -213,7 +223,7 @@ fun OopsApp(
             isBrowserRoute = isBrowserRoute,
             isFullscreen = isFullscreen,
             scrollToHideEnabled = scrollToHideEnabled,
-            isSettingsKey = isSettingsKey,
+            isOverlayKey = isOverlayKey,
             isFluidBackdropVisible = isFluidBackdropVisible,
             isPrivateVisible = isPrivateVisible,
             isOffline = isOffline,
@@ -241,7 +251,7 @@ fun OopsApp(
             contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
-                val bottomClearance = if ((isBrowserRoute || isTabSwitcherRoute) && !isSettingsKey && !isFullscreen) {
+                val bottomClearance = if ((isBrowserRoute || isTabSwitcherRoute) && !isOverlayKey && !isFullscreen) {
                     BROWSER_BOTTOM_BAR_HEIGHT_DP.dp
                 } else {
                     0.dp
@@ -288,6 +298,7 @@ fun OopsApp(
                                 isDirectLanding,
                                 chromeBridge,
                                 expressiveMotionScheme,
+                                standardMotionScheme,
                             ) {
                                 entryProvider<NavKey> {
                                     browserEntry(
@@ -349,9 +360,11 @@ fun OopsApp(
                                             appState.navigator.navigateToBrowser()
                                         },
                                         onShowSnackbar = showSnackbar,
+                                        motionScheme = standardMotionScheme,
                                     )
                                     settingsEntries(
                                         onNavigateTo = appState.navigator::navigate,
+                                        appLinksConfig = appLinksConfig,
                                         onNavigateBack = {
                                             if (appState.navigationState.currentKey != BrowserNavKey) {
                                                 appState.navigator.goBack()
@@ -379,7 +392,7 @@ fun OopsApp(
                             val baseEntries = remember(keyedEntries) {
                                 keyedEntries
                                     .filterNot { (key, _) ->
-                                        key is SettingsDestinationNavKey
+                                        key is SettingsDestinationNavKey || key == ArchiveNavKey
                                     }
                                     .map { it.second }
                                     .toMutableStateList()
@@ -388,6 +401,14 @@ fun OopsApp(
                                 keyedEntries
                                     .filter { (key, _) ->
                                         key is SettingsDestinationNavKey
+                                    }
+                                    .map { it.second }
+                                    .toMutableStateList()
+                            }
+                            val archiveEntries = remember(keyedEntries) {
+                                keyedEntries
+                                    .filter { (key, _) ->
+                                        key == ArchiveNavKey
                                     }
                                     .map { it.second }
                                     .toMutableStateList()
@@ -410,6 +431,24 @@ fun OopsApp(
                             } else {
                                 exitSettingsEntries
                             }
+                            val isArchiveOpen = archiveEntries.isNotEmpty()
+                            var exitArchiveEntries by remember {
+                                mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
+                            }
+                            var isArchiveExitAnimating by remember { mutableStateOf(false) }
+                            SideEffect {
+                                if (isArchiveOpen) {
+                                    exitArchiveEntries = archiveEntries.toList()
+                                    isArchiveExitAnimating = false
+                                } else if (exitArchiveEntries.isNotEmpty()) {
+                                    isArchiveExitAnimating = true
+                                }
+                            }
+                            val displayedArchiveEntries = if (isArchiveOpen) {
+                                archiveEntries
+                            } else {
+                                exitArchiveEntries
+                            }
 
                             Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -417,54 +456,23 @@ fun OopsApp(
                                 NavDisplay(
                                     entries = baseEntries,
                                     onBack = {
-                                        if (!isSettingsOpen && !isSettingsExitAnimating && appState.navigationState.currentKey != BrowserNavKey) {
+                                        if (!isSettingsOpen &&
+                                            !isSettingsExitAnimating &&
+                                            !isArchiveOpen &&
+                                            !isArchiveExitAnimating &&
+                                            appState.navigationState.currentKey != BrowserNavKey
+                                        ) {
                                             appState.navigator.goBack()
                                         }
                                     },
                                     transitionSpec = {
-                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
-                                            scene.entries.any { entry ->
-                                                entry.contentKey == ArchiveNavKey ||
-                                                    entry.contentKey == DownloadsNavKey ||
-                                                    entry.contentKey == ArchiveNavKey.toString() ||
-                                                    entry.contentKey == DownloadsNavKey.toString()
-                                            }
-                                        }
-                                        if (involvesArchiveOrDownloads) {
-                                            OopsMotion.horizontalPushTransitionSpec(standardMotionScheme)
-                                        } else {
-                                            EnterTransition.None togetherWith ExitTransition.None
-                                        }
+                                        EnterTransition.None togetherWith ExitTransition.None
                                     },
                                     popTransitionSpec = {
-                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
-                                            scene.entries.any { entry ->
-                                                entry.contentKey == ArchiveNavKey ||
-                                                    entry.contentKey == DownloadsNavKey ||
-                                                    entry.contentKey == ArchiveNavKey.toString() ||
-                                                    entry.contentKey == DownloadsNavKey.toString()
-                                            }
-                                        }
-                                        if (involvesArchiveOrDownloads) {
-                                            OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
-                                        } else {
-                                            EnterTransition.None togetherWith ExitTransition.None
-                                        }
+                                        EnterTransition.None togetherWith ExitTransition.None
                                     },
                                     predictivePopTransitionSpec = { _ ->
-                                        val involvesArchiveOrDownloads = listOf(initialState, targetState).any { scene ->
-                                            scene.entries.any { entry ->
-                                                entry.contentKey == ArchiveNavKey ||
-                                                    entry.contentKey == DownloadsNavKey ||
-                                                    entry.contentKey == ArchiveNavKey.toString() ||
-                                                    entry.contentKey == DownloadsNavKey.toString()
-                                            }
-                                        }
-                                        if (involvesArchiveOrDownloads) {
-                                            OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
-                                        } else {
-                                            EnterTransition.None togetherWith ExitTransition.None
-                                        }
+                                        EnterTransition.None togetherWith ExitTransition.None
                                     },
                                 )
                             }
@@ -490,6 +498,18 @@ fun OopsApp(
                                     appState.navigator.navigateToBrowser()
                                 },
                                 onShowSnackbar = { message -> showSnackbar(message, null) },
+                            )
+
+                            OopsArchiveOverlayHost(
+                                appState = appState,
+                                isArchiveOpen = isArchiveOpen,
+                                isArchiveExitAnimating = isArchiveExitAnimating,
+                                displayedArchiveEntries = displayedArchiveEntries,
+                                standardMotionScheme = standardMotionScheme,
+                                onArchiveExitSettled = {
+                                    isArchiveExitAnimating = false
+                                    exitArchiveEntries = emptyList()
+                                },
                             )
 
                             OopsSettingsOverlayHost(

@@ -87,6 +87,20 @@ class MultiTabStatePolicyTest {
     }
 
     @Test
+    fun `batch close never crosses private boundary and private tabs are non-undoable`() {
+        store.openNewTab(url = "https://normal.test", tabId = "normal")
+        currentTime += 100_000_000L
+        store.openNewTab(url = "https://private.test", tabId = "private", isPrivate = true)
+
+        store.closeTabs(setOf("private"))
+
+        assertNull(store.selectedTabId)
+        assertEquals(listOf("normal"), store.tabs.map { it.id })
+        assertTrue(store.undoCloseTabs().isEmpty())
+        assertNull(store.selectedTabId)
+    }
+
+    @Test
     fun `single and batch undo restore tabs at original indices and restore selection`() {
         store.openNewTab(url = "https://a.test", tabId = "a")
         store.openNewTab(url = "https://b.test", tabId = "b")

@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.CustomSearchValidationResult
 import com.common.oops.core.domain.SearchEngineValidator
+import com.common.oops.core.model.data.CustomSearchEngine
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,12 +45,23 @@ internal enum class CustomSearchUrlError {
 @Immutable
 internal data class SearchSettingsSlice(
     val searchEngineId: SearchEngineId = SearchEngineId.GOOGLE,
-    val customSearchEngineName: String = "",
-    val customSearchEngineUrl: String = "",
+    val customSearchEngines: List<CustomSearchEngine> = emptyList(),
+    val selectedCustomSearchEngineId: String? = null,
     val showSearchSuggestions: Boolean = true,
     val showRecentSearches: Boolean = true,
     val bangsEnabled: Boolean = true,
-)
+) {
+    val activeCustomSearchEngine: CustomSearchEngine?
+        get() = selectedCustomSearchEngineId
+            ?.let { id -> customSearchEngines.firstOrNull { it.id == id } }
+            ?: if (searchEngineId == SearchEngineId.CUSTOM) customSearchEngines.firstOrNull() else null
+
+    val customSearchEngineName: String
+        get() = activeCustomSearchEngine?.name.orEmpty()
+
+    val customSearchEngineUrl: String
+        get() = activeCustomSearchEngine?.urlTemplate.orEmpty()
+}
 
 @Immutable
 internal data class SearchSettingsUiState(
@@ -57,7 +69,11 @@ internal data class SearchSettingsUiState(
     val isAddSearchEngineDialogOpen: Boolean = false,
     val addSearchEngineNameError: Boolean = false,
     val addSearchEngineUrlError: CustomSearchUrlError? = null,
-)
+    val editingCustomEngineId: String? = null,
+) {
+    val isEditingCustomEngine: Boolean
+        get() = editingCustomEngineId != null
+}
 
 @HiltViewModel
 internal class SearchSettingsViewModel @Inject constructor(
@@ -66,6 +82,7 @@ internal class SearchSettingsViewModel @Inject constructor(
 
     private data class DialogState(
         val isOpen: Boolean = false,
+        val editingCustomEngineId: String? = null,
         val nameError: Boolean = false,
         val urlError: CustomSearchUrlError? = null,
     )
@@ -83,6 +100,7 @@ internal class SearchSettingsViewModel @Inject constructor(
             isAddSearchEngineDialogOpen = dialog.isOpen,
             addSearchEngineNameError = dialog.nameError,
             addSearchEngineUrlError = dialog.urlError,
+            editingCustomEngineId = dialog.editingCustomEngineId,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -90,9 +108,12 @@ internal class SearchSettingsViewModel @Inject constructor(
         initialValue = SearchSettingsUiState(slice = initialSlice),
     )
 
-    fun onSelectSearchEngine(searchEngineId: SearchEngineId) {
+    fun onSelectSearchEngine(
+        searchEngineId: SearchEngineId,
+        selectedCustomEngineId: String? = null,
+    ) {
         viewModelScope.launch {
-            userDataRepository.setSearchEngine(searchEngineId)
+            userDataRepository.selectSearchEngine(searchEngineId, selectedCustomEngineId)
         }
     }
 
@@ -118,6 +139,13 @@ internal class SearchSettingsViewModel @Inject constructor(
         dialogState.value = DialogState(isOpen = true)
     }
 
+    fun onOpenEditCustomEngineDialog(id: String) {
+        dialogState.value = DialogState(
+            isOpen = true,
+            editingCustomEngineId = id,
+        )
+    }
+
     fun onDismissAddSearchEngineDialog() {
         dialogState.value = DialogState(isOpen = false)
     }
@@ -133,6 +161,10 @@ internal class SearchSettingsViewModel @Inject constructor(
     }
 
     fun onAddCustomSearchEngine(name: String, url: String) {
+        onSaveCustomSearchEngine(name, url)
+    }
+
+    fun onSaveCustomSearchEngine(name: String, url: String) {
         val trimmedName = name.trim()
         val isNameBlank = trimmedName.isEmpty()
         val urlValidation = SearchEngineValidator.validateCustomTemplate(url)
@@ -149,20 +181,34 @@ internal class SearchSettingsViewModel @Inject constructor(
         }
 
         val normalizedTemplate = (urlValidation as CustomSearchValidationResult.Valid).normalizedTemplate
+        val editingId = dialogState.value.editingCustomEngineId
         dialogState.value = DialogState(isOpen = false)
         viewModelScope.launch {
-            userDataRepository.setSearchEngine(
-                searchEngineId = SearchEngineId.CUSTOM,
-                customUrlTemplate = normalizedTemplate,
-                customName = trimmedName,
-            )
+            if (editingId == null) {
+                userDataRepository.addCustomSearchEngine(
+                    name = trimmedName,
+                    urlTemplate = normalizedTemplate,
+                )
+            } else {
+                userDataRepository.updateCustomSearchEngine(
+                    id = editingId,
+                    name = trimmedName,
+                    urlTemplate = normalizedTemplate,
+                )
+            }
+        }
+    }
+
+    fun onDeleteCustomSearchEngine(id: String) {
+        viewModelScope.launch {
+            userDataRepository.deleteCustomSearchEngine(id)
         }
     }
 
     private fun UserData.toSlice(): SearchSettingsSlice = SearchSettingsSlice(
         searchEngineId = searchEngineId,
-        customSearchEngineName = customSearchEngineName,
-        customSearchEngineUrl = customSearchEngineUrl,
+        customSearchEngines = customSearchEngines,
+        selectedCustomSearchEngineId = selectedCustomSearchEngineId,
         showSearchSuggestions = showSearchSuggestions,
         showRecentSearches = showRecentSearches,
         bangsEnabled = bangsEnabled,

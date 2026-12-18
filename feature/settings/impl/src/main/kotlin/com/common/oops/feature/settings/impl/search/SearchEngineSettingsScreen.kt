@@ -15,19 +15,29 @@
  */
 package com.common.oops.feature.settings.impl.search
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,13 +46,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.data.CustomSearchEngine
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.feature.settings.impl.PRESET_ENGINES
 import com.common.oops.feature.settings.impl.R
@@ -55,8 +71,6 @@ import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
 import com.common.oops.feature.settings.impl.iconRes
 import com.common.oops.feature.settings.impl.isMultiColorLogo
 import com.common.oops.feature.settings.impl.presetLabelRes
-
-private val PRESET_AND_CUSTOM_ENGINES = PRESET_ENGINES + SearchEngineId.CUSTOM
 
 @Composable
 internal fun SearchEngineSettingsRoute(
@@ -71,8 +85,10 @@ internal fun SearchEngineSettingsRoute(
         onNavigateBack = onNavigateBack,
         onSelectSearchEngine = viewModel::onSelectSearchEngine,
         onOpenAddSearchEngineDialog = viewModel::onOpenAddSearchEngineDialog,
+        onOpenEditCustomEngineDialog = viewModel::onOpenEditCustomEngineDialog,
         onDismissAddSearchEngineDialog = viewModel::onDismissAddSearchEngineDialog,
-        onAddCustomSearchEngine = viewModel::onAddCustomSearchEngine,
+        onSaveCustomSearchEngine = viewModel::onSaveCustomSearchEngine,
+        onDeleteCustomSearchEngine = viewModel::onDeleteCustomSearchEngine,
         onClearSearchEngineErrors = viewModel::onClearAddSearchEngineErrors,
         modifier = modifier,
     )
@@ -83,11 +99,13 @@ internal fun SearchEngineSettingsRoute(
 internal fun SearchEngineSettingsScreen(
     uiState: SearchSettingsUiState,
     onNavigateBack: () -> Unit,
-    onSelectSearchEngine: (SearchEngineId) -> Unit,
+    onSelectSearchEngine: (SearchEngineId, String?) -> Unit,
     onOpenAddSearchEngineDialog: () -> Unit,
     onDismissAddSearchEngineDialog: () -> Unit,
-    onAddCustomSearchEngine: (name: String, url: String) -> Unit,
+    onSaveCustomSearchEngine: (name: String, url: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenEditCustomEngineDialog: (String) -> Unit = {},
+    onDeleteCustomSearchEngine: (String) -> Unit = {},
     onClearSearchEngineErrors: () -> Unit = {},
 ) {
     SettingsSubPageScaffold(
@@ -98,32 +116,21 @@ internal fun SearchEngineSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         val slice = uiState.slice
-        var editingCustomEngine by remember { mutableStateOf(false) }
-        val hasCustomEngine = slice.customSearchEngineUrl.isNotBlank()
-        val displayedEngines = if (hasCustomEngine) {
-            PRESET_AND_CUSTOM_ENGINES
-        } else {
-            PRESET_ENGINES
+        var menuEngineId by remember { mutableStateOf<String?>(null) }
+        val editingEngine = uiState.editingCustomEngineId?.let { id ->
+            slice.customSearchEngines.firstOrNull { it.id == id }
         }
 
         SettingsScrollableColumn(padding = padding) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                displayedEngines.forEachIndexed { index, engine ->
+                PRESET_ENGINES.forEachIndexed { index, engine ->
                     val selected = slice.searchEngineId == engine
-                    val label = if (engine == SearchEngineId.CUSTOM) {
-                        slice.customSearchEngineName.ifBlank {
-                            stringResource(R.string.feature_settings_impl_search_custom)
-                        }
-                    } else {
-                        stringResource(engine.presetLabelRes())
-                    }
-
                     SegmentedListItem(
                         selected = selected,
-                        onClick = { onSelectSearchEngine(engine) },
+                        onClick = { onSelectSearchEngine(engine, null) },
                         shapes = ListItemDefaults.segmentedShapes(
                             index = index,
-                            count = displayedEngines.size,
+                            count = PRESET_ENGINES.size,
                         ),
                         colors = itemColors,
                         contentPadding = SettingsSegmentedContentPadding,
@@ -140,28 +147,40 @@ internal fun SearchEngineSettingsScreen(
                         trailingContent = {
                             RadioButton(selected = selected, onClick = null)
                         },
-                        supportingContent = if (engine == SearchEngineId.CUSTOM) {
-                            {
-                                Text(
-                                    text = slice.customSearchEngineUrl,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        } else {
-                            null
-                        },
                     ) {
-                        Text(text = label)
+                        Text(text = stringResource(engine.presetLabelRes()))
+                    }
+                }
+            }
+
+            if (slice.customSearchEngines.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    slice.customSearchEngines.forEach { engine ->
+                        key(engine.id) {
+                            CustomSearchEngineRow(
+                                engine = engine,
+                                selected = slice.searchEngineId == SearchEngineId.CUSTOM &&
+                                    slice.selectedCustomSearchEngineId == engine.id,
+                                menuExpanded = menuEngineId == engine.id,
+                                onClick = { onSelectSearchEngine(SearchEngineId.CUSTOM, engine.id) },
+                                onLongClick = { menuEngineId = engine.id },
+                                onDismissMenu = { menuEngineId = null },
+                                onEdit = {
+                                    menuEngineId = null
+                                    onOpenEditCustomEngineDialog(engine.id)
+                                },
+                                onDelete = {
+                                    menuEngineId = null
+                                    onDeleteCustomSearchEngine(engine.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
 
             SegmentedListItem(
-                onClick = {
-                    editingCustomEngine = false
-                    onOpenAddSearchEngineDialog()
-                },
+                onClick = onOpenAddSearchEngineDialog,
                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                 colors = itemColors,
                 contentPadding = SettingsSegmentedContentPadding,
@@ -174,15 +193,112 @@ internal fun SearchEngineSettingsScreen(
         }
 
         if (uiState.isAddSearchEngineDialogOpen) {
-            AddSearchEngineDialog(
-                nameError = uiState.addSearchEngineNameError,
-                urlError = uiState.addSearchEngineUrlError,
-                initialName = if (editingCustomEngine) slice.customSearchEngineName else "",
-                initialUrl = if (editingCustomEngine) slice.customSearchEngineUrl else "",
-                isEditing = editingCustomEngine,
-                onClearErrors = onClearSearchEngineErrors,
-                onConfirmAdd = onAddCustomSearchEngine,
-                onDismiss = onDismissAddSearchEngineDialog,
+            key(uiState.editingCustomEngineId) {
+                AddSearchEngineDialog(
+                    nameError = uiState.addSearchEngineNameError,
+                    urlError = uiState.addSearchEngineUrlError,
+                    initialName = editingEngine?.name.orEmpty(),
+                    initialUrl = editingEngine?.urlTemplate.orEmpty(),
+                    isEditing = uiState.isEditingCustomEngine,
+                    onClearErrors = onClearSearchEngineErrors,
+                    onConfirmAdd = onSaveCustomSearchEngine,
+                    onDismiss = onDismissAddSearchEngineDialog,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomSearchEngineRow(
+    engine: CustomSearchEngine,
+    selected: Boolean,
+    menuExpanded: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val engineLabel = engine.name.ifBlank {
+        stringResource(R.string.feature_settings_impl_search_custom)
+    }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    role = Role.RadioButton,
+                )
+                .semantics { this.selected = selected },
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(SettingsSegmentedContentPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SettingsIconBadge(
+                    iconRes = OopsIcons.Globe,
+                    tint = LocalContentColor.current,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = engineLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = engine.urlTemplate,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Edit),
+                        contentDescription = stringResource(
+                            R.string.feature_settings_impl_search_engine_edit_for,
+                            engineLabel,
+                        ),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Delete),
+                        contentDescription = stringResource(
+                            R.string.feature_settings_impl_search_engine_delete_for,
+                            engineLabel,
+                        ),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                RadioButton(selected = selected, onClick = null)
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = onDismissMenu,
+        ) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.feature_settings_impl_search_engine_edit)) },
+                onClick = onEdit,
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.feature_settings_impl_search_engine_delete)) },
+                onClick = onDelete,
             )
         }
     }
@@ -197,15 +313,59 @@ private fun SearchEngineSettingsScreenPreview() {
                 uiState = SearchSettingsUiState(
                     slice = SearchSettingsSlice(
                         searchEngineId = SearchEngineId.CUSTOM,
-                        customSearchEngineName = "Startpage",
-                        customSearchEngineUrl = "https://www.startpage.com/sp/search?q=%s",
+                        customSearchEngines = listOf(
+                            CustomSearchEngine(
+                                id = "engine-1",
+                                name = "Startpage",
+                                urlTemplate = "https://www.startpage.com/sp/search?q=%s",
+                            ),
+                            CustomSearchEngine(
+                                id = "engine-2",
+                                name = "Ecosia",
+                                urlTemplate = "https://www.ecosia.org/search?q=%s",
+                            ),
+                        ),
+                        selectedCustomSearchEngineId = "engine-1",
                     ),
                 ),
                 onNavigateBack = {},
-                onSelectSearchEngine = {},
+                onSelectSearchEngine = { _, _ -> },
                 onOpenAddSearchEngineDialog = {},
                 onDismissAddSearchEngineDialog = {},
-                onAddCustomSearchEngine = { _, _ -> },
+                onSaveCustomSearchEngine = { _, _ -> },
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SearchEngineSettingsScreenEditDialogPreview() {
+    OopsTheme {
+        OopsBackground {
+            SearchEngineSettingsScreen(
+                uiState = SearchSettingsUiState(
+                    slice = SearchSettingsSlice(
+                        searchEngineId = SearchEngineId.CUSTOM,
+                        customSearchEngines = listOf(
+                            CustomSearchEngine(
+                                id = "engine-1",
+                                name = "Startpage",
+                                urlTemplate = "https://www.startpage.com/sp/search?q=%s",
+                            ),
+                        ),
+                        selectedCustomSearchEngineId = "engine-1",
+                    ),
+                    isAddSearchEngineDialogOpen = true,
+                    editingCustomEngineId = "engine-1",
+                    addSearchEngineNameError = true,
+                    addSearchEngineUrlError = CustomSearchUrlError.MISSING_PLACEHOLDER,
+                ),
+                onNavigateBack = {},
+                onSelectSearchEngine = { _, _ -> },
+                onOpenAddSearchEngineDialog = {},
+                onDismissAddSearchEngineDialog = {},
+                onSaveCustomSearchEngine = { _, _ -> },
             )
         }
     }

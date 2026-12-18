@@ -59,6 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
@@ -110,6 +113,19 @@ internal fun SettingsSearchBarWithOverlay(
             )
         }
     }
+
+    val isSearchExpanded = searchBarState.currentValue == SearchBarValue.Expanded
+    val searchBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = searchBackState,
+        isBackEnabled = isSearchExpanded,
+        onBackCompleted = {
+            textFieldState.clearText()
+            coroutineScope.launch {
+                searchBarState.animateToCollapsed()
+            }
+        },
+    )
 
     val inputField: @Composable () -> Unit = {
         val isExpanded = searchBarState.currentValue == SearchBarValue.Expanded
