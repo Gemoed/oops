@@ -18,3 +18,10 @@
 -keepclassmembers class **$$serializer {
     *** INSTANCE;
 }
+
+# Protobuf Lite generated messages resolve declared fields reflectively by
+# name in MessageSchema/GeneratedMessageLite; R8 must not rename/remove them.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}
+-keep class com.common.oops.core.datastore.** extends com.google.protobuf.GeneratedMessageLite { *; }
