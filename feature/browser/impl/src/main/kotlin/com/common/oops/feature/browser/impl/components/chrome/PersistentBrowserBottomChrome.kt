@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
  * Tab Preview Sheet (`TWO_BUTTON_OVERVIEW`), and No Open Tabs (`TWO_BUTTON_OVERVIEW`).
  *
  * Layers three elements inside a single scroll-aware container:
- * 1. Bottom layer: Overview Settings button sitting beneath the docked bar on the right.
+ * 1. Bottom layer: Overview Archive and Settings buttons sitting beneath the docked bar on the left and right.
  * 2. Middle layer: [DockedBrowserBottomBar] container with the stacked tab preview button and
  *    chevron-up page options button, sliding down cohesively (`0f -> 1f`) when entering overview
  *    while the stacked preview cards shrink and fade out on their axis.
@@ -101,6 +101,7 @@ internal fun PersistentBrowserBottomChrome(
     onOpenNewTabSearch: () -> Unit,
     onOpenPageOptions: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenArchivedTabs: () -> Unit = {},
     onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
@@ -185,10 +186,22 @@ internal fun PersistentBrowserBottomChrome(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            OverviewSettingsButtonSlot(
+            OverviewSideButtonSlot(
+                alignment = Alignment.CenterStart,
+                iconRes = OopsIcons.ArchiveFilled,
+                contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
                 isOverviewActive = isTwoButtonMode,
                 morphProgressProvider = { morphProgress.value },
-                onOpenSettings = onOpenSettings,
+                onClick = onOpenArchivedTabs,
+            )
+
+            OverviewSideButtonSlot(
+                alignment = Alignment.CenterEnd,
+                iconRes = OopsIcons.SettingsFilled,
+                contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
+                isOverviewActive = isTwoButtonMode,
+                morphProgressProvider = { morphProgress.value },
+                onClick = onOpenSettings,
             )
 
             DockedBrowserBottomBar(
@@ -236,13 +249,15 @@ internal fun PersistentBrowserBottomChrome(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun OverviewSettingsButtonSlot(
+private fun OverviewSideButtonSlot(
+    alignment: Alignment,
+    iconRes: Int,
+    contentDescription: String,
     isOverviewActive: Boolean,
     morphProgressProvider: () -> Float,
-    onOpenSettings: () -> Unit,
+    onClick: () -> Unit,
 ) {
     val chromeHaptics = rememberOopsChromeHaptics()
-    val settingsDescription = stringResource(R.string.feature_browser_impl_menu_settings)
 
     Box(
         modifier = Modifier
@@ -250,12 +265,12 @@ private fun OverviewSettingsButtonSlot(
             .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
             .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
             .padding(horizontal = DockedBarHorizontalPadding),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = alignment,
     ) {
         IconButton(
             onClick = {
                 chromeHaptics.performSecondaryActionClick()
-                onOpenSettings()
+                onClick()
             },
             enabled = isOverviewActive,
             modifier = Modifier
@@ -269,7 +284,7 @@ private fun OverviewSettingsButtonSlot(
                 }
                 .then(
                     if (isOverviewActive) {
-                        Modifier.semantics { contentDescription = settingsDescription }
+                        Modifier.semantics { this.contentDescription = contentDescription }
                     } else {
                         Modifier.clearAndSetSemantics {}
                     },
@@ -280,7 +295,7 @@ private fun OverviewSettingsButtonSlot(
             ),
         ) {
             Icon(
-                painter = painterResource(OopsIcons.SettingsFilled),
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )

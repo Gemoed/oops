@@ -140,6 +140,7 @@ internal fun TabPreviewCard(
     var cardCenterX by remember { mutableFloatStateOf(0f) }
     var cardBaseCenterY by remember { mutableFloatStateOf(0f) }
     var isActivelySingleDragging by remember(tab.id) { mutableStateOf(false) }
+    var isSingleSwipeInProgress by remember(tab.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val host = remember(tab.url) { OopsUrlUtils.extractDisplayHost(tab.url) }
     val closeTabLabel = stringResource(R.string.feature_tabs_impl_close_tab)
@@ -201,6 +202,8 @@ internal fun TabPreviewCard(
                         rawSingleDragY = liveY
                         lastEmittedSingleY = liveY
                         isActivelySingleDragging = true
+                    } else {
+                        isSingleSwipeInProgress = false
                     }
                     liveY
                 },
@@ -209,6 +212,7 @@ internal fun TabPreviewCard(
                     cardBaseCenterY = baseCenterY
                 },
                 onSingleSwipeStart = {
+                    isSingleSwipeInProgress = true
                     isActivelySingleDragging = true
                 },
                 onSingleSwipeDrag = { dragY ->
@@ -225,6 +229,7 @@ internal fun TabPreviewCard(
                 },
                 onSingleSwipeRelease = { releaseOffsetY, velocityY, shouldDismiss ->
                     activeSwipeJob?.cancel()
+                    isSingleSwipeInProgress = true
                     activeSwipeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         singleDragOffsetY.snapTo(releaseOffsetY)
                         lastEmittedSingleY = releaseOffsetY
@@ -276,6 +281,7 @@ internal fun TabPreviewCard(
                                     isDismissing = false,
                                 )
                             }
+                            isSingleSwipeInProgress = false
                         }
                     }
                 },
@@ -327,7 +333,12 @@ internal fun TabPreviewCard(
                 null
             }
             var isCardVisibleInViewport by remember(tab.id) { mutableStateOf(isSelected) }
-            val sharedBoundsModifier = if (isSelected && !suppressSharedTransition && isCardVisibleInViewport) {
+            val sharedBoundsModifier = if (
+                isSelected &&
+                !suppressSharedTransition &&
+                !isSingleSwipeInProgress &&
+                isCardVisibleInViewport
+            ) {
                 Modifier.sharedTabViewportBounds(
                     tabId = tab.id,
                     cornerRadius = animatedCornerRadius,

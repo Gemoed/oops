@@ -132,6 +132,18 @@ class OopsNavigationDelegateTest {
     }
 
     @Test
+    fun `initial about blank location changes are ignored until a real location arrives`() {
+        assertTrue(OopsNavigationDelegate.shouldIgnoreInitialLocationChange(isInitialLoad = true, url = "about:blank"))
+        assertFalse(OopsNavigationDelegate.shouldIgnoreInitialLocationChange(isInitialLoad = false, url = "about:blank"))
+        assertFalse(
+            OopsNavigationDelegate.shouldIgnoreInitialLocationChange(
+                isInitialLoad = true,
+                url = "https://www.theverge.com/",
+            ),
+        )
+    }
+
+    @Test
     fun `all 28 WebRequestError constants map to semantic BrowserErrorType and label`() {
         val codes = listOf(
             WebRequestError.ERROR_OFFLINE to BrowserErrorType.OFFLINE,

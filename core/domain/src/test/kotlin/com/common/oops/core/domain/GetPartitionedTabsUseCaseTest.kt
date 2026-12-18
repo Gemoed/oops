@@ -192,11 +192,40 @@ class GetPartitionedTabsUseCaseTest {
         assertEquals(emptyList(), neverArchived.archivedTabs)
     }
 
+    @Test
+    fun `manually archived tabs appear in archivedTabs even when recent or autoArchiveDuration is NEVER`() {
+        val recentArchived = tab(
+            id = "manual-archived",
+            createdAtEpochMs = now - 1_000L,
+            lastAccessedAtEpochMs = now - 1_000L,
+            isArchived = true,
+        )
+        val activeTab = tab(
+            id = "active",
+            createdAtEpochMs = now - 1_000L,
+            lastAccessedAtEpochMs = now - 1_000L,
+        )
+
+        val result = useCase(
+            snapshot = BrowserTabsSnapshot(
+                tabs = listOf(recentArchived, activeTab),
+                selectedTabId = "active",
+            ),
+            autoArchiveDuration = AutoArchiveDuration.NEVER,
+            nowEpochMs = now,
+        )
+
+        assertEquals(listOf(activeTab), result.activeTabs)
+        assertEquals(listOf(recentArchived), result.archivedTabs)
+        assertEquals(emptySet(), result.expiredTabIds)
+    }
+
     private fun tab(
         id: String,
         createdAtEpochMs: Long,
         lastAccessedAtEpochMs: Long,
         isPrivate: Boolean = false,
+        isArchived: Boolean = false,
     ): TabSummary = TabSummary(
         id = id,
         url = "https://example.org/$id",
@@ -204,5 +233,6 @@ class GetPartitionedTabsUseCaseTest {
         createdAtEpochMs = createdAtEpochMs,
         lastAccessedAtEpochMs = lastAccessedAtEpochMs,
         isPrivate = isPrivate,
+        isArchived = isArchived,
     )
 }

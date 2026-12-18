@@ -35,7 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsMotion
+import com.common.oops.core.ui.search.CircularizeSquareFaviconTransformation
 import com.common.oops.feature.tabs.impl.R
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -137,18 +141,25 @@ internal fun TabFaviconBadge(
             ImageRequest.Builder(context)
                 .data(faviconUrl)
                 .size(sizePx)
+                .transformations(CircularizeSquareFaviconTransformation)
                 .crossfade(true)
                 .build()
         }
+        var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
         Box(
             modifier = modifier.size(size),
             contentAlignment = Alignment.Center,
         ) {
-            FaviconInitialText(letter = letter, size = size, color = letterColor)
+            if (!isLoaded) {
+                FaviconInitialText(letter = letter, size = size, color = letterColor)
+            }
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                onLoading = { isLoaded = false },
+                onSuccess = { isLoaded = true },
+                onError = { isLoaded = false },
                 modifier = Modifier.size(size),
             )
         }

@@ -29,6 +29,7 @@ internal data class TabRecord(
     val serializedSessionState: String? = null,
     val isEngineSessionLive: Boolean = false,
     val isPrivate: Boolean = false,
+    val isArchived: Boolean = false,
     val isCrashed: Boolean = false,
     val containsFormData: Boolean = false,
     val sessionState: BrowserSessionState = BrowserSessionState(),
@@ -43,6 +44,7 @@ internal data class TabRecord(
         thumbnailPath = thumbnailPath,
         isEngineSessionLive = isEngineSessionLive,
         isPrivate = isPrivate,
+        isArchived = isArchived,
     ),
 ) {
     fun toTabSummary(): TabSummary = cachedSummary
@@ -59,7 +61,8 @@ internal data class TabRecord(
             prevSummary.faviconUrl == faviconUrl &&
             prevSummary.thumbnailPath == thumbnailPath &&
             prevSummary.isEngineSessionLive == isEngineSessionLive &&
-            prevSummary.isPrivate == isPrivate
+            prevSummary.isPrivate == isPrivate &&
+            prevSummary.isArchived == isArchived
         if (summaryMatches) {
             return if (cachedSummary === prevSummary) this else copy(cachedSummary = prevSummary)
         }
@@ -75,6 +78,7 @@ internal data class TabRecord(
                 thumbnailPath = thumbnailPath,
                 isEngineSessionLive = isEngineSessionLive,
                 isPrivate = isPrivate,
+                isArchived = isArchived,
             ),
         )
     }
@@ -91,5 +95,6 @@ internal data class TabRecord(
         thumbnailPath = thumbnailPath,
         serializedSessionState = serializedSessionState,
         isSelected = id == selectedTabId,
+        isArchived = isArchived,
     )
 }

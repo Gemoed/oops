@@ -84,6 +84,7 @@ class OopsDatabaseMigrationTest {
                 OopsDatabaseMigrations.MIGRATION_4_5,
                 OopsDatabaseMigrations.MIGRATION_5_6,
                 OopsDatabaseMigrations.MIGRATION_6_7,
+                OopsDatabaseMigrations.MIGRATION_7_8,
             )
             .allowMainThreadQueries()
             .build()
@@ -94,6 +95,7 @@ class OopsDatabaseMigrationTest {
             assertEquals("tab-1", preservedTabs.single().id)
             assertEquals("https://example.org", preservedTabs.single().url)
             assertTrue(preservedTabs.single().isSelected)
+            assertEquals(false, preservedTabs.single().isArchived)
 
             migratedDb.historyDao().upsertDailyVisit(
                 id = "hist-1",

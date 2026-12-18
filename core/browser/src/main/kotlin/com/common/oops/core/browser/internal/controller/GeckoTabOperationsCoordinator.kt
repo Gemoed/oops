@@ -96,7 +96,7 @@ internal class GeckoTabOperationsCoordinator(
             )
             val isSelected = select || previousSelectedId == null
             stateHolder.sessionHolders.getOrPut(record.id) {
-                GeckoSessionHolder(isInitialLoad = url.isNullOrBlank())
+                GeckoSessionHolder()
             }
             if (isSelected) {
                 stateHolder.progressPublisher.onTabSelected(
@@ -272,6 +272,108 @@ internal class GeckoTabOperationsCoordinator(
         return removed.size
     }
 
+    override fun archiveTab(tabId: String, selectParentIfExists: Boolean): Boolean {
+        var emission: GeckoTabStateHolder.SnapshotEmission? = null
+        val result = synchronized(stateHolder.stateLock) {
+            val hadPrivate = stateHolder.stateStore.hasPrivateTabs()
+            val archived = stateHolder.stateStore.archiveTab(tabId, selectParentIfExists) ?: return false
+            val holder = stateHolder.sessionHolders.remove(tabId)
+            stateHolder.lifecycleCoordinator.removeTab(tabId)
+            val evictPreviousUndo = deferredUndoThumbnailIds.toList()
+            deferredUndoThumbnailIds.clear()
+            val immediateDeletes = if (archived.isPrivate) {
+                evictPreviousUndo + archived.id
+            } else {
+                deferredUndoThumbnailIds += archived.id
+                evictPreviousUndo
+            }
+            val nextId = stateHolder.stateStore.selectedTabId
+            val nextHasPainted = nextId?.let { stateHolder.stateStore.getTab(it)?.sessionState?.hasPaintedFirstFrame } ?: true
+            stateHolder.progressPublisher.removeTabs(
+                tabIds = listOf(tabId),
+                nextSelectedTabId = nextId,
+                nextDefaultHasPaintedFirstFrame = nextHasPainted,
+            )
+            emission = stateHolder.prepareSnapshotEmissionLocked()
+            CloseTabResult(
+                removed = archived,
+                session = holder?.session,
+                privateSessionEnded = hadPrivate && !stateHolder.stateStore.hasPrivateTabs(),
+                nextSelectedId = nextId,
+                immediateThumbnailDeletes = immediateDeletes,
+            )
+        }
+        val (removed, sessionToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
+        emission?.let(stateHolder::publishSnapshotEmission)
+        stateHolder.interactionQueue.cancelForTab(removed.id)
+        sessionToClose?.let { sessionFactory.closeAndDetachSessions(listOf(it)) }
+        privacyCoordinator.onTabClosed(removed.id)
+        if (immediateThumbnailDeletes.isNotEmpty()) {
+            deleteThumbnailFiles(immediateThumbnailDeletes)
+        }
+        if (privateSessionEnded) {
+            privacyCoordinator.onPrivateSessionEnded()
+            stateHolder.privateSessionEndedEventsFlow.tryEmit(Unit)
+        }
+        nextSelectedId?.let { stateHolder.lifecycleCoordinator.onTabActivated(it, null) }
+        sessionCoordinator.syncAttachedView(nextSelectedId)
+        return true
+    }
+
+    override fun archiveTabs(tabIds: Set<String>): Int {
+        var emission: GeckoTabStateHolder.SnapshotEmission? = null
+        val result = synchronized(stateHolder.stateLock) {
+            val hadPrivate = stateHolder.stateStore.hasPrivateTabs()
+            val archivedList = stateHolder.stateStore.archiveTabs(tabIds)
+            if (archivedList.isEmpty()) return 0
+            val sessions = archivedList.mapNotNull { stateHolder.sessionHolders.remove(it.id)?.session }
+            archivedList.forEach { stateHolder.lifecycleCoordinator.removeTab(it.id) }
+            val evictPreviousUndo = deferredUndoThumbnailIds.toList()
+            deferredUndoThumbnailIds.clear()
+            val privateClosedIds = mutableListOf<String>()
+            for (record in archivedList) {
+                if (record.isPrivate) {
+                    privateClosedIds += record.id
+                } else {
+                    deferredUndoThumbnailIds += record.id
+                }
+            }
+            val immediateDeletes = evictPreviousUndo + privateClosedIds
+            val nextId = stateHolder.stateStore.selectedTabId
+            val nextHasPainted = nextId?.let { stateHolder.stateStore.getTab(it)?.sessionState?.hasPaintedFirstFrame } ?: true
+            stateHolder.progressPublisher.removeTabs(
+                tabIds = archivedList.map { it.id },
+                nextSelectedTabId = nextId,
+                nextDefaultHasPaintedFirstFrame = nextHasPainted,
+            )
+            emission = stateHolder.prepareSnapshotEmissionLocked()
+            CloseTabsResult(
+                removed = archivedList,
+                sessions = sessions,
+                privateSessionEnded = hadPrivate && !stateHolder.stateStore.hasPrivateTabs(),
+                nextSelectedId = nextId,
+                immediateThumbnailDeletes = immediateDeletes,
+            )
+        }
+        val (removed, sessionsToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
+        emission?.let(stateHolder::publishSnapshotEmission)
+        removed.forEach {
+            stateHolder.interactionQueue.cancelForTab(it.id)
+            privacyCoordinator.onTabClosed(it.id)
+        }
+        sessionFactory.closeAndDetachSessions(sessionsToClose)
+        if (immediateThumbnailDeletes.isNotEmpty()) {
+            deleteThumbnailFiles(immediateThumbnailDeletes)
+        }
+        if (privateSessionEnded) {
+            privacyCoordinator.onPrivateSessionEnded()
+            stateHolder.privateSessionEndedEventsFlow.tryEmit(Unit)
+        }
+        nextSelectedId?.let { stateHolder.lifecycleCoordinator.onTabActivated(it, null) }
+        sessionCoordinator.syncAttachedView(nextSelectedId)
+        return removed.size
+    }
+
     override fun undoCloseTabs(): Boolean {
         var emission: GeckoTabStateHolder.SnapshotEmission? = null
         val (restored, previousSelectedId, selectedId) = synchronized(stateHolder.stateLock) {
@@ -281,7 +383,6 @@ internal class GeckoTabOperationsCoordinator(
             for (item in items) {
                 deferredUndoThumbnailIds.remove(item.id)
                 stateHolder.sessionHolders[item.id] = GeckoSessionHolder(
-                    isInitialLoad = item.sessionState.currentUrl.isBlank(),
                     lastKnownSessionState = item.serializedSessionState,
                 )
             }

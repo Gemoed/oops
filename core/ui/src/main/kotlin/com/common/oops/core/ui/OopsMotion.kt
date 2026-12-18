@@ -29,6 +29,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -123,8 +124,10 @@ object OopsMotion {
         pagerState: PagerState,
         snapPositionalThreshold: Float = 0.30f,
         motionScheme: MotionScheme = expressive,
+        pagerSnapDistance: PagerSnapDistance = PagerSnapDistance.atMost(1),
     ): TargetedFlingBehavior = PagerDefaults.flingBehavior(
         state = pagerState,
+        pagerSnapDistance = pagerSnapDistance,
         snapAnimationSpec = motionScheme.defaultSpatialSpec(),
         snapPositionalThreshold = snapPositionalThreshold,
     )

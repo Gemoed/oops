@@ -83,6 +83,24 @@ class GeckoTabOperationsCoordinatorTest {
         )
 
         assertEquals(listOf("acquire:tab-a", "sync:tab-a"), events)
+        assertTrue(harness.stateHolder.sessionHolders["tab-a"]?.isInitialLoad == true)
+    }
+
+    @Test
+    fun `openNewTab with url keeps holder in initial load until real navigation arrives`() {
+        val harness = createHarness(
+            acquireSessionForTab = {},
+            syncAttachedViewForTab = {},
+        )
+
+        val tabId = harness.coordinator.openNewTab(
+            url = "https://example.test",
+            parentTabId = null,
+            select = true,
+            isPrivate = false,
+        )
+
+        assertTrue(harness.stateHolder.sessionHolders[tabId]?.isInitialLoad == true)
     }
 
     @Test
@@ -119,6 +137,7 @@ class GeckoTabOperationsCoordinatorTest {
         assertTrue(deletedThumbnails.isEmpty())
         assertNotNull(harness.stateHolder.sessionHolders["norm-1"])
         assertEquals("{\"norm\":true}", harness.stateHolder.sessionHolders["norm-1"]?.lastKnownSessionState)
+        assertTrue(harness.stateHolder.sessionHolders["norm-1"]?.isInitialLoad == true)
         assertTrue(events.contains("acquire:norm-1"))
 
         // Closing again and dismissing undo snapshot deletes deferred thumbnail.

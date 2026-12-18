@@ -43,6 +43,8 @@ data class TabEntity(
     val serializedSessionState: String?,
     @ColumnInfo(name = "is_selected")
     val isSelected: Boolean,
+    @ColumnInfo(name = "is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
 )
 
 /**
@@ -69,6 +71,8 @@ data class TabMetadataTuple(
     val thumbnailPath: String?,
     @ColumnInfo(name = "is_selected")
     val isSelected: Boolean,
+    @ColumnInfo(name = "is_archived", defaultValue = "0")
+    val isArchived: Boolean = false,
 )
 
 fun TabMetadataTuple.toPersistedTab() = com.common.oops.core.model.browser.PersistedTab(
@@ -83,6 +87,7 @@ fun TabMetadataTuple.toPersistedTab() = com.common.oops.core.model.browser.Persi
     thumbnailPath = thumbnailPath,
     serializedSessionState = null,
     isSelected = isSelected,
+    isArchived = isArchived,
 )
 
 fun TabEntity.toMetadataTuple() = TabMetadataTuple(
@@ -96,6 +101,7 @@ fun TabEntity.toMetadataTuple() = TabMetadataTuple(
     faviconUrl = faviconUrl,
     thumbnailPath = thumbnailPath,
     isSelected = isSelected,
+    isArchived = isArchived,
 )
 
 fun TabEntity.toPersistedTab() = com.common.oops.core.model.browser.PersistedTab(
@@ -110,6 +116,7 @@ fun TabEntity.toPersistedTab() = com.common.oops.core.model.browser.PersistedTab
     thumbnailPath = thumbnailPath,
     serializedSessionState = serializedSessionState,
     isSelected = isSelected,
+    isArchived = isArchived,
 )
 
 fun com.common.oops.core.model.browser.PersistedTab.toEntity(orderIndex: Int, isSelected: Boolean) = TabEntity(
@@ -124,4 +131,5 @@ fun com.common.oops.core.model.browser.PersistedTab.toEntity(orderIndex: Int, is
     thumbnailPath = thumbnailPath,
     serializedSessionState = serializedSessionState,
     isSelected = isSelected,
+    isArchived = isArchived,
 )

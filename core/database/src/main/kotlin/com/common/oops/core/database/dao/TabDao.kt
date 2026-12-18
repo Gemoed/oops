@@ -31,7 +31,7 @@ interface TabDao {
     @Query(
         """
         SELECT id, order_index, url, title, created_at_epoch_ms, last_accessed_epoch_ms,
-               parent_tab_id, favicon_url, thumbnail_path, is_selected
+               parent_tab_id, favicon_url, thumbnail_path, is_selected, is_archived
         FROM tabs
         ORDER BY order_index ASC, created_at_epoch_ms ASC
         """,

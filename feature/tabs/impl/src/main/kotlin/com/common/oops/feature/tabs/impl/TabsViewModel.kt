@@ -119,7 +119,7 @@ internal class TabsViewModel @Inject constructor(
     fun onCloseTab(tabId: String) {
         val snapshotBefore = controller.tabsState.value
         val wasPrivate = snapshotBefore.tabs.firstOrNull { it.id == tabId }?.isPrivate == true
-        if (!controller.closeTab(tabId)) return
+        if (!controller.archiveTab(tabId)) return
         if (!wasPrivate) {
             _events.tryEmit(TabsEvent.ShowUndoSnackbar)
         }
@@ -153,7 +153,7 @@ internal class TabsViewModel @Inject constructor(
             }
         val ids = currentTabs.mapTo(mutableSetOf()) { it.id }
         if (ids.isNotEmpty()) {
-            controller.closeTabs(ids)
+            controller.archiveTabs(ids)
             controller.clearUndoSnapshot()
         }
         _events.tryEmit(TabsEvent.DismissSheet)

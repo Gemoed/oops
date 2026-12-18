@@ -57,7 +57,7 @@ internal class MultiTabStateStore(
             id = tabId,
             createdAtEpochMs = now,
             lastAccessedAtEpochMs = now,
-            parentTabId = parentTabId?.takeIf { pid -> _tabs.any { it.id == pid } },
+            parentTabId = parentTabId?.takeIf { pid -> _tabs.any { it.id == pid && !it.isArchived } },
             isPrivate = isPrivate,
             sessionState = BrowserSessionState(
                 currentUrl = normalizedUrl,
@@ -82,7 +82,10 @@ internal class MultiTabStateStore(
         if (index < 0) return false
         val now = clock()
         val previous = _tabs[index]
-        _tabs[index] = previous.copy(lastAccessedAtEpochMs = now).withSyncedSummary(previous)
+        _tabs[index] = previous.copy(
+            lastAccessedAtEpochMs = now,
+            isArchived = false,
+        ).withSyncedSummary(previous)
         selectedTabId = tabId
         return true
     }
@@ -171,6 +174,109 @@ internal class MultiTabStateStore(
         return removedRecords
     }
 
+    fun archiveTab(tabId: String, selectParentIfExists: Boolean = true): TabRecord? {
+        val index = _tabs.indexOfFirst { it.id == tabId }
+        if (index < 0) return null
+        val target = _tabs[index]
+        if (target.isArchived) return null
+
+        val previousSelected = selectedTabId
+        val preArchive = target.copy(isEngineSessionLive = false)
+        undoSnapshot = if (target.isPrivate) {
+            null
+        } else {
+            UndoCloseSnapshot(
+                removedTabs = listOf(IndexedRemovedTab(index = index, record = preArchive)),
+                previousSelectedTabId = if (target.id == previousSelected) previousSelected else null,
+                expiresAtEpochMs = clock() + undoWindowMs,
+            )
+        }
+
+        if (shouldArchiveOnClear(target)) {
+            _tabs[index] = target.copy(
+                isArchived = true,
+                isEngineSessionLive = false,
+                lastAccessedAtEpochMs = clock(),
+            ).withSyncedSummary(target)
+        } else {
+            _tabs.removeAt(index)
+        }
+
+        relinkChildren(closedId = target.id, fallbackParentId = target.parentTabId)
+
+        if (previousSelected == target.id) {
+            selectedTabId = findNewSelectedTabId(
+                remaining = _tabs,
+                closedIndex = index,
+                closedIsPrivate = target.isPrivate,
+                parentTabId = target.parentTabId,
+                selectParentIfExists = selectParentIfExists,
+            )
+        }
+        return preArchive
+    }
+
+    fun archiveTabs(tabIds: Set<String>): List<TabRecord> {
+        if (tabIds.isEmpty()) return emptyList()
+        val previousSelected = selectedTabId
+        val affectedIndexed = mutableListOf<IndexedRemovedTab>()
+        val affectedRecords = mutableListOf<TabRecord>()
+        val idsToRemove = mutableSetOf<String>()
+        val now = clock()
+
+        for (index in _tabs.indices) {
+            val record = _tabs[index]
+            if (record.id in tabIds && !record.isArchived) {
+                val preArchive = record.copy(isEngineSessionLive = false)
+                affectedIndexed += IndexedRemovedTab(index = index, record = preArchive)
+                affectedRecords += preArchive
+                if (shouldArchiveOnClear(record)) {
+                    _tabs[index] = record.copy(
+                        isArchived = true,
+                        isEngineSessionLive = false,
+                        lastAccessedAtEpochMs = now,
+                    ).withSyncedSummary(record)
+                } else {
+                    idsToRemove += record.id
+                }
+            }
+        }
+        if (affectedIndexed.isEmpty()) return emptyList()
+
+        val firstAffectedIndex = affectedIndexed.first().index
+        val closedSelectedParent = affectedRecords.firstOrNull { it.id == previousSelected }?.parentTabId
+
+        if (idsToRemove.isNotEmpty()) {
+            _tabs.removeAll { it.id in idsToRemove }
+        }
+        relinkChildrenBatch(affectedRecords)
+
+        val undoableAffected = affectedIndexed.filterNot { it.record.isPrivate }
+        undoSnapshot = if (undoableAffected.isEmpty()) {
+            null
+        } else {
+            UndoCloseSnapshot(
+                removedTabs = undoableAffected,
+                previousSelectedTabId = previousSelected?.takeIf { sel ->
+                    undoableAffected.any { it.record.id == sel }
+                },
+                expiresAtEpochMs = clock() + undoWindowMs,
+            )
+        }
+
+        if (previousSelected != null && affectedRecords.any { it.id == previousSelected }) {
+            val closedSelectedIsPrivate = affectedRecords.firstOrNull { it.id == previousSelected }?.isPrivate ?: false
+            selectedTabId = findNewSelectedTabId(
+                remaining = _tabs,
+                closedIndex = firstAffectedIndex,
+                closedIsPrivate = closedSelectedIsPrivate,
+                parentTabId = closedSelectedParent,
+                selectParentIfExists = true,
+            )
+        }
+        return affectedRecords
+    }
+
     fun undoCloseTabs(): List<TabRecord> {
         val snapshot = undoSnapshot ?: return emptyList()
         undoSnapshot = null
@@ -178,15 +284,14 @@ internal class MultiTabStateStore(
 
         val restored = mutableListOf<TabRecord>()
         for ((index, record) in snapshot.removedTabs.sortedBy { it.index }) {
-            if (_tabs.none { it.id == record.id }) {
-                val safeIndex = index.coerceIn(0, _tabs.size)
-                val updatedRecord = record.copy(isEngineSessionLive = false)
-                _tabs.add(safeIndex, updatedRecord)
-                restored += updatedRecord
-            }
+            _tabs.removeAll { it.id == record.id }
+            val safeIndex = index.coerceIn(0, _tabs.size)
+            val updatedRecord = record.copy(isEngineSessionLive = false)
+            _tabs.add(safeIndex, updatedRecord)
+            restored += updatedRecord
         }
         val targetSelected = snapshot.previousSelectedTabId
-        if (targetSelected != null && _tabs.any { it.id == targetSelected }) {
+        if (targetSelected != null && _tabs.any { it.id == targetSelected && !it.isArchived }) {
             selectedTabId = targetSelected
         }
         return restored
@@ -222,6 +327,7 @@ internal class MultiTabStateStore(
                 thumbnailPath = tab.thumbnailPath,
                 serializedSessionState = tab.serializedSessionState,
                 isEngineSessionLive = false,
+                isArchived = tab.isArchived,
                 sessionState = BrowserSessionState(
                     currentUrl = tab.url,
                     title = tab.title,
@@ -229,8 +335,8 @@ internal class MultiTabStateStore(
                 ),
             )
         }
-        val selectedFromPersistence = sorted.firstOrNull { it.isSelected }?.id
-        selectedTabId = selectedFromPersistence?.takeIf { id -> _tabs.any { it.id == id } }
+        val selectedFromPersistence = sorted.firstOrNull { it.isSelected && !it.isArchived }?.id
+        selectedTabId = selectedFromPersistence?.takeIf { id -> _tabs.any { it.id == id && !it.isArchived } }
     }
 
     fun selectTabIdsToSuspend(minActiveTabs: Int = MIN_ACTIVE_TABS): List<String> = selectTabIdsToSuspend(tabs = _tabs, selectedTabId = selectedTabId, minActiveTabs = minActiveTabs)
@@ -319,6 +425,13 @@ internal class MultiTabStateStore(
     internal companion object {
         const val DEFAULT_UNDO_WINDOW_MS = 15_000L
         const val MIN_ACTIVE_TABS = 3
+        private const val ABOUT_BLANK = "about:blank"
+
+        private fun shouldArchiveOnClear(record: TabRecord): Boolean {
+            if (record.isPrivate) return false
+            val url = record.sessionState.currentUrl.trim()
+            return url.isNotEmpty() && !url.equals(ABOUT_BLANK, ignoreCase = true)
+        }
 
         fun findNewSelectedTabId(
             remaining: List<TabRecord>,
@@ -328,7 +441,7 @@ internal class MultiTabStateStore(
             selectParentIfExists: Boolean,
         ): String? {
             if (remaining.isEmpty()) return null
-            val predicate: (TabRecord) -> Boolean = { it.isPrivate == closedIsPrivate }
+            val predicate: (TabRecord) -> Boolean = { !it.isArchived && it.isPrivate == closedIsPrivate }
 
             if (selectParentIfExists && parentTabId != null) {
                 val parent = remaining.firstOrNull { it.id == parentTabId && predicate(it) }

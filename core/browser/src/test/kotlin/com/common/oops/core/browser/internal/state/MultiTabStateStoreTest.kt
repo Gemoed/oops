@@ -75,4 +75,42 @@ class MultiTabStateStoreTest {
         now += MultiTabStateStore.DEFAULT_UNDO_WINDOW_MS + 1L
         assertTrue(store.undoCloseTabs().isEmpty())
     }
+
+    @Test
+    fun `archiveTab archives normal webpage tabs with undo and unarchives on selectTab`() {
+        store.openNewTab(url = "", tabId = "blank")
+        store.openNewTab(url = "https://one.test", tabId = "t1")
+        store.openNewTab(url = "https://two.test", tabId = "t2")
+        store.openNewTab(url = "https://priv.test", isPrivate = true, tabId = "p1")
+        store.selectTab("t2")
+
+        // Archiving selected normal webpage tab t2 marks it archived and selects t1 (nearest same-mode active tab).
+        store.archiveTab("t2")
+        val archivedT2 = store.getTab("t2")
+        assertEquals(true, archivedT2?.isArchived)
+        assertEquals("t1", store.selectedTabId)
+
+        // Undo restores t2 back to non-archived and restores selection.
+        val undone = store.undoCloseTabs()
+        assertEquals(listOf("t2"), undone.map { it.id })
+        assertEquals(false, store.getTab("t2")?.isArchived)
+        assertEquals("t2", store.selectedTabId)
+
+        // Archiving blank and private tabs removes them instead of archiving.
+        store.archiveTab("blank")
+        store.archiveTab("p1")
+        assertNull(store.getTab("blank"))
+        assertNull(store.getTab("p1"))
+
+        // Batch archiveTabs archives remaining normal webpage tabs.
+        store.archiveTabs(setOf("t1", "t2"))
+        assertEquals(true, store.getTab("t1")?.isArchived)
+        assertEquals(true, store.getTab("t2")?.isArchived)
+        assertNull(store.selectedTabId)
+
+        // Selecting an archived tab restores it to active non-archived state.
+        assertTrue(store.selectTab("t1"))
+        assertEquals(false, store.getTab("t1")?.isArchived)
+        assertEquals("t1", store.selectedTabId)
+    }
 }

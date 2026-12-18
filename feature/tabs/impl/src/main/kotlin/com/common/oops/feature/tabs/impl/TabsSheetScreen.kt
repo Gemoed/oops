@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
@@ -80,8 +82,11 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.component.OopsAtmosphericBackdrop
 import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.AtmosphericSystemBarsEffect
+import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.oops.core.ui.LocalTabThumbnailCache
@@ -90,7 +95,6 @@ import com.common.oops.core.ui.OopsNoOpenTabsStage
 import com.common.oops.core.ui.calculateOverviewTabCardMetrics
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberOopsChromeHaptics
-import com.common.oops.feature.tabs.impl.components.ArchivedTabsPill
 import com.common.oops.feature.tabs.impl.components.TAB_GATHER_ANCHOR_SCALE
 import com.common.oops.feature.tabs.impl.components.TabCardGestureThresholds
 import com.common.oops.feature.tabs.impl.components.TabGatherGestureState
@@ -106,13 +110,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.absoluteValue
 
 private val SwitcherBottomChromeClearance = 64.dp
 
 @Composable
 internal fun TabsRoute(
-    onOpenArchivedTabs: () -> Unit,
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
     modifier: Modifier = Modifier,
@@ -154,7 +156,6 @@ internal fun TabsRoute(
 
     TabsSheetScreen(
         uiState = uiState,
-        onOpenArchivedTabs = onOpenArchivedTabs,
         onDismiss = latestOnDismiss,
         onTabClick = viewModel::onTabClick,
         onCloseTab = viewModel::onCloseTab,
@@ -173,7 +174,6 @@ internal fun TabsSheetScreen(
     onCloseTab: (String) -> Unit,
     onClearAllTabs: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenArchivedTabs: () -> Unit = {},
     activeLoadingTabId: StateFlow<String?> = remember { MutableStateFlow(null) },
     initialGatherState: TabGatherGestureState = TabGatherGestureState.Resting,
 ) {
@@ -386,6 +386,7 @@ internal fun TabsSheetScreen(
                         flingBehavior = OopsMotion.pagerFlingBehavior(
                             pagerState = pagerState,
                             snapPositionalThreshold = TabCardGestureThresholds.DEFAULT_PAGER_SNAP_POSITIONAL_THRESHOLD,
+                            pagerSnapDistance = PagerSnapDistance.atMost(displayTabs.size.coerceAtLeast(1)),
                         ),
                         modifier = Modifier.fillMaxSize(),
                         key = { displayTabs[it].id },
@@ -496,18 +497,13 @@ internal fun TabsSheetScreen(
                                     val resolvedAnchorPage = explicitAnchorPage ?: pagerState.currentPage
                                     val relativePage = page - resolvedAnchorPage
                                     val resolvedDistance = abs(relativePage).coerceAtLeast(1)
-                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                                        .absoluteValue
-                                        .coerceIn(0f, 1f)
-                                    val restingScale = 1f - 0.05f * pageOffset
-                                    val restingAlpha = 1f - 0.18f * pageOffset
                                     val reflowShift = if (reflowFromLeft || page >= reflowStartPage) {
                                         closingReflowOffsetX.value
                                     } else {
                                         0f
                                     }
                                     if (isVisuallyGathered && page == resolvedAnchorPage) {
-                                        val s = lerp(restingScale, TAB_GATHER_ANCHOR_SCALE, gp)
+                                        val s = lerp(1f, TAB_GATHER_ANCHOR_SCALE, gp)
                                         scaleX = s
                                         scaleY = s
                                         translationX = reflowShift
@@ -515,7 +511,7 @@ internal fun TabsSheetScreen(
                                         alpha = 1f
                                     } else {
                                         val s = lerp(
-                                            restingScale,
+                                            1f,
                                             (0.93f - 0.03f * resolvedDistance).coerceAtLeast(0.74f),
                                             gp,
                                         )
@@ -525,7 +521,7 @@ internal fun TabsSheetScreen(
                                             relativePage * slotStridePx * gp
                                         translationY = dragY * (1f - 0.04f * resolvedDistance).coerceAtLeast(0.85f)
                                         alpha = lerp(
-                                            restingAlpha,
+                                            1f,
                                             (0.85f - 0.18f * resolvedDistance).coerceAtLeast(0f),
                                             gp,
                                         )
@@ -580,15 +576,54 @@ internal fun TabsSheetScreen(
                 Spacer(modifier = Modifier.height(SwitcherBottomChromeClearance))
             }
         }
+    }
+}
 
-        if (gatherState is TabGatherGestureState.Resting && !hideEmptyStageForClosing) {
-            ArchivedTabsPill(
-                onClick = onOpenArchivedTabs,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, end = 16.dp),
-            )
-        }
+@ThemePreviews
+@Composable
+private fun TabsSheetScreenPreview(
+    @PreviewParameter(TabsUiStatePreviewParameterProvider::class)
+    uiState: TabsUiState,
+) {
+    OopsTheme {
+        TabsSheetScreen(
+            uiState = uiState,
+            onDismiss = {},
+            onTabClick = {},
+            onCloseTab = {},
+            onClearAllTabs = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun TabsSheetScreenGatheredPreview() {
+    val sampleState = TabsUiStatePreviewParameterProvider().values.first() as TabsUiState.Ready
+    OopsTheme {
+        TabsSheetScreen(
+            uiState = sampleState,
+            onDismiss = {},
+            onTabClick = {},
+            onCloseTab = {},
+            onClearAllTabs = {},
+            initialGatherState = TabGatherGestureState.Gathered(
+                anchorTabId = sampleState.selectedTabId.orEmpty(),
+            ),
+        )
+    }
+}
+
+@DevicePreviews
+@Composable
+private fun TabsSheetScreenDevicePreview() {
+    OopsTheme {
+        TabsSheetScreen(
+            uiState = TabsUiStatePreviewParameterProvider().values.first(),
+            onDismiss = {},
+            onTabClick = {},
+            onCloseTab = {},
+            onClearAllTabs = {},
+        )
     }
 }

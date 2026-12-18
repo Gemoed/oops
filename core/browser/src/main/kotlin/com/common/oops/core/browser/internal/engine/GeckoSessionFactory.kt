@@ -170,9 +170,10 @@ internal class GeckoSessionFactory(
             } else {
                 holder.session = created
                 holder.awaitingExternalOpen = false
-                if (!plan.serializedState.isNullOrBlank() || plan.fallbackUrl.isNotBlank()) {
-                    holder.isInitialLoad = false
-                }
+                // A newly opened GeckoSession always starts with an initial about:blank load.
+                // Keep it marked as an initial load until Gecko reports a real location/load so
+                // restored tab metadata is not clobbered before restoreState/loadUri runs.
+                holder.isInitialLoad = true
                 stateHolder.lifecycleCoordinator.registerSession(
                     tabId = tabId,
                     isPrivate = record.isPrivate,
@@ -237,7 +238,6 @@ internal class GeckoSessionFactory(
                 tabId = newTabId,
             )
             val holder = GeckoSessionHolder(
-                isInitialLoad = initialUrl.isBlank(),
                 awaitingExternalOpen = true,
                 session = createdSession,
             )

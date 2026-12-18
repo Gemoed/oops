@@ -51,6 +51,7 @@ internal class OopsGeckoView @JvmOverloads constructor(
     private var gestureCanReachParent: Boolean = true
     private var initialDownY: Float = 0f
     private var nestedOffsetY: Int = 0
+    private var gestureTriggeredToolbarRevealFallback: Boolean = false
     private var velocityTracker: VelocityTracker? = null
     private var lastDynamicToolbarMaxHeightPx: Int = 0
     private var lastVerticalClippingPx: Int = 0
@@ -183,8 +184,9 @@ internal class OopsGeckoView @JvmOverloads constructor(
                 scrollConsumed[0] = 0
                 scrollConsumed[1] = 0
                 velocityTracker?.addMovement(event)
+                val shouldPin = shouldPinOnScreen()
                 val allowScroll = GeckoTouchScrollPolicy.canDispatchNestedScroll(
-                    shouldPinOnScreen = shouldPinOnScreen(),
+                    shouldPinOnScreen = shouldPin,
                     state = touchScrollState,
                 )
                 var deltaY = lastY - eventY
@@ -200,7 +202,7 @@ internal class OopsGeckoView @JvmOverloads constructor(
 
                 val split = GeckoTouchScrollPolicy.splitVerticalDelta(
                     deltaY = deltaY,
-                    shouldPinOnScreen = shouldPinOnScreen(),
+                    shouldPinOnScreen = shouldPin,
                     state = touchScrollState,
                 )
                 scrollOffset[0] = 0
@@ -214,6 +216,16 @@ internal class OopsGeckoView @JvmOverloads constructor(
                     nestedOffsetY += scrollOffset[1]
                 }
 
+                val fallbackRevealDelta = GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                    deltaY = deltaY,
+                    shouldPinOnScreen = shouldPin,
+                    consumedDeltaY = if (allowScroll) split.dyConsumed else 0,
+                )
+                if (fallbackRevealDelta != 0) {
+                    gestureTriggeredToolbarRevealFallback = true
+                    dispatchNestedScroll(0, fallbackRevealDelta, 0, 0, null)
+                }
+
                 val hasDragGestureStarted = event.y != initialDownY
                 if (gestureCanReachParent && hasDragGestureStarted) {
                     updateInputResult(event)
@@ -224,6 +236,7 @@ internal class OopsGeckoView @JvmOverloads constructor(
 
             MotionEvent.ACTION_DOWN -> {
                 touchScrollState = GeckoTouchScrollState()
+                gestureTriggeredToolbarRevealFallback = false
                 parent?.requestDisallowInterceptTouchEvent(true)
                 recycleVelocityTracker()
                 velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
@@ -241,13 +254,15 @@ internal class OopsGeckoView @JvmOverloads constructor(
                     tracker.addMovement(event)
                     tracker.computeCurrentVelocity(1000)
                     val velocityY = (-tracker.yVelocity).roundToInt().toFloat()
-                    if (GeckoTouchScrollPolicy.canDispatchNestedScroll(shouldPinOnScreen(), touchScrollState) &&
-                        !dispatchNestedPreFling(0f, velocityY)
-                    ) {
+                    val shouldDispatchToolbarFling =
+                        GeckoTouchScrollPolicy.canDispatchNestedScroll(shouldPinOnScreen(), touchScrollState) ||
+                            gestureTriggeredToolbarRevealFallback
+                    if (shouldDispatchToolbarFling && !dispatchNestedPreFling(0f, velocityY)) {
                         dispatchNestedFling(0f, velocityY, false)
                     }
                 }
                 touchScrollState = GeckoTouchScrollState()
+                gestureTriggeredToolbarRevealFallback = false
                 recycleVelocityTracker()
                 stopNestedScroll()
                 parent?.requestDisallowInterceptTouchEvent(false)
@@ -256,6 +271,7 @@ internal class OopsGeckoView @JvmOverloads constructor(
 
             MotionEvent.ACTION_CANCEL -> {
                 touchScrollState = GeckoTouchScrollState()
+                gestureTriggeredToolbarRevealFallback = false
                 recycleVelocityTracker()
                 stopNestedScroll()
                 parent?.requestDisallowInterceptTouchEvent(false)

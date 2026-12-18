@@ -238,9 +238,68 @@ class FakeBrowserController @Inject constructor(
     override fun selectTab(tabId: String) {
         selectedTabCalls += tabId
         val current = mutableTabsState.value
-        if (current.tabs.any { it.id == tabId }) {
-            mutableTabsState.value = current.copy(selectedTabId = tabId)
+        val index = current.tabs.indexOfFirst { it.id == tabId }
+        if (index >= 0) {
+            val updated = current.tabs.toMutableList()
+            val target = updated[index]
+            if (target.isArchived) {
+                updated[index] = target.copy(isArchived = false)
+            }
+            mutableTabsState.value = current.copy(tabs = updated, selectedTabId = tabId)
         }
+    }
+
+    override fun archiveTab(tabId: String, selectParentIfExists: Boolean): Boolean {
+        val current = mutableTabsState.value
+        val index = current.tabs.indexOfFirst { it.id == tabId }
+        if (index < 0) return false
+        val target = current.tabs[index]
+        if (target.isArchived) return false
+        closedTabIds += tabId
+        undoPreviousSelectedId = current.selectedTabId
+        undoRemovedTabs = if (target.isPrivate) emptyList() else listOf(target)
+        val shouldArchive = !target.isPrivate &&
+            target.url.isNotBlank() &&
+            !target.url.equals("about:blank", ignoreCase = true)
+        val remaining = current.tabs.toMutableList()
+        if (shouldArchive) {
+            remaining[index] = target.copy(isArchived = true)
+        } else {
+            remaining.removeAt(index)
+        }
+        val nextSelected = if (current.selectedTabId == tabId) {
+            remaining.firstOrNull { !it.isArchived && it.isPrivate == target.isPrivate }?.id
+        } else {
+            current.selectedTabId
+        }
+        mutableTabsState.value = BrowserTabsSnapshot(tabs = remaining, selectedTabId = nextSelected)
+        return true
+    }
+
+    override fun archiveTabs(tabIds: Set<String>): Int {
+        if (tabIds.isEmpty()) return 0
+        val current = mutableTabsState.value
+        val affected = current.tabs.filter { it.id in tabIds && !it.isArchived }
+        if (affected.isEmpty()) return 0
+        closedBatchHistory += tabIds
+        undoPreviousSelectedId = current.selectedTabId
+        undoRemovedTabs = affected.filterNot { it.isPrivate }
+        val remaining = current.tabs.mapNotNull { tab ->
+            if (tab.id !in tabIds || tab.isArchived) {
+                tab
+            } else if (!tab.isPrivate && tab.url.isNotBlank() && !tab.url.equals("about:blank", ignoreCase = true)) {
+                tab.copy(isArchived = true)
+            } else {
+                null
+            }
+        }
+        val nextSelected = if (current.selectedTabId in tabIds) {
+            remaining.firstOrNull { !it.isArchived }?.id
+        } else {
+            current.selectedTabId
+        }
+        mutableTabsState.value = BrowserTabsSnapshot(tabs = remaining, selectedTabId = nextSelected)
+        return affected.size
     }
 
     override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean {
