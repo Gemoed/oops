@@ -400,7 +400,7 @@ internal object SettingsSearchIndex {
                 titleRes = R.string.feature_settings_impl_root_connections_title,
                 subtitleRes = R.string.feature_settings_impl_root_connections_subtitle,
                 section = SettingsRootSection.SECURE_CONNECTIONS,
-                keywords = listOf("secure", "connections", "https", "dns", "doh"),
+                keywords = listOf("secure", "connections", "https"),
                 action = SettingsSearchAction.Navigate(SecureConnectionsSettingsNavKey),
             ),
         )

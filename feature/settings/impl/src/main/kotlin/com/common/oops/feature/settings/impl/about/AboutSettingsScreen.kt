@@ -40,6 +40,8 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.ui.ClipboardFeedbackPolicy
+import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.SettingsIconBadge
 import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
@@ -51,9 +53,6 @@ import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val CONTACT_TEAM_EMAIL = "contact@example.com"
-private const val TERMS_AND_PRIVACY_URL = "https://example.com"
 
 private data class AppVersionInfo(
     val versionName: String,
@@ -76,22 +75,32 @@ private fun resolveAppVersionInfo(context: Context): AppVersionInfo = runCatchin
     )
 }.getOrDefault(AppVersionInfo(versionName = "0.1.0", versionCode = 1L))
 
-private fun createContactTeamEmailIntent(
+internal fun createContactTeamEmailIntent(
+    contactTeamEmail: String,
     subject: String,
     body: String,
 ): Intent = Intent(Intent.ACTION_SENDTO).apply {
-    data = "mailto:$CONTACT_TEAM_EMAIL".toUri()
+    data = "mailto:$contactTeamEmail".toUri()
     putExtra(Intent.EXTRA_SUBJECT, subject)
     putExtra(Intent.EXTRA_TEXT, body)
 }
 
+/**
+ * About & support route. Uses the validated [AppLinksConfig.termsPrivacyUrl] and
+ * [AppLinksConfig.contactTeamEmail] injected from the app shell; no placeholder links or emails
+ * are defined in this feature module.
+ */
 @Composable
 internal fun AboutSettingsRoute(
+    appLinksConfig: AppLinksConfig,
     onNavigateBack: () -> Unit,
     onOpenTermsAndPrivacy: (String) -> Unit,
     onOpenLicenses: () -> Unit,
     onShowSnackbar: suspend (String, String?) -> Boolean,
     modifier: Modifier = Modifier,
+    launchEmailIntent: (Context, Intent) -> Unit = { context, intent ->
+        context.startActivity(intent)
+    },
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -121,8 +130,10 @@ internal fun AboutSettingsRoute(
         onNavigateBack = onNavigateBack,
         onContactTeam = {
             try {
-                context.startActivity(
+                launchEmailIntent(
+                    context,
                     createContactTeamEmailIntent(
+                        contactTeamEmail = appLinksConfig.contactTeamEmail,
                         subject = emailSubject,
                         body = emailBody,
                     ),
@@ -131,9 +142,13 @@ internal fun AboutSettingsRoute(
                 coroutineScope.launch {
                     onShowSnackbar(noEmailAppMessage, null)
                 }
+            } catch (_: SecurityException) {
+                coroutineScope.launch {
+                    onShowSnackbar(noEmailAppMessage, null)
+                }
             }
         },
-        onOpenTermsAndPrivacy = { onOpenTermsAndPrivacy(TERMS_AND_PRIVACY_URL) },
+        onOpenTermsAndPrivacy = { onOpenTermsAndPrivacy(appLinksConfig.termsPrivacyUrl) },
         onOpenLicenses = onOpenLicenses,
         onCopyVersionInfo = {
             coroutineScope.launch {
@@ -141,7 +156,9 @@ internal fun AboutSettingsRoute(
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     clipboard?.setPrimaryClip(ClipData.newPlainText("Oops version", versionLabel))
                 }
-                onShowSnackbar(copiedMessage, null)
+                if (ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
+                    onShowSnackbar(copiedMessage, null)
+                }
             }
         },
         modifier = modifier,

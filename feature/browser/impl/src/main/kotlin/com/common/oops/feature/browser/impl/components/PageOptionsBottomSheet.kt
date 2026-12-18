@@ -97,6 +97,7 @@ internal fun PageOptionsBottomSheet(
     onNewPrivateTab: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     isSiteSettingsOpen: Boolean = false,
@@ -136,6 +137,7 @@ internal fun PageOptionsBottomSheet(
     }
     val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT && lastEditSheetState != null)
     val activeEditSheet = editSheetState ?: lastEditSheetState
+    val pillHorizontalPadding = if (isEditing) UrlEditSelectionHorizontalPadding else 16.dp
     val displayUrl = remember(hasActivePage, session.url) {
         if (hasActivePage) OopsUrlUtils.extractDisplayHost(session.url) else ""
     }
@@ -281,12 +283,14 @@ internal fun PageOptionsBottomSheet(
                         onClearQuery = inputController::clear,
                         onTogglePrivateMode = onTogglePrivateMode,
                         onSubmit = {
-                            val raw = inputController.textFieldState.text.toString()
+                            val raw = inputController.submissionText()
                             if (raw.isNotBlank() || activeEditSheet?.activeBang != null) {
                                 dispatchCommit { onSubmitUrlOrSearch(raw) }
                             }
                         },
                         isEditing = isEditing,
+                        completionInput = inputController.completionInput,
+                        completionSuffix = inputController.completionSuffix,
                         activeBang = if (isEditing) activeEditSheet?.activeBang else null,
                         onClearActiveBang = onClearActiveBang,
                         pageActions = PageOptionsPillActions(
@@ -302,7 +306,12 @@ internal fun PageOptionsBottomSheet(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp)
+                            .padding(
+                                start = pillHorizontalPadding,
+                                top = 16.dp,
+                                end = pillHorizontalPadding,
+                                bottom = 10.dp,
+                            )
                             .graphicsLayer {
                                 scaleX = pillPinScale.value
                                 scaleY = pillPinScale.value
@@ -312,10 +321,11 @@ internal fun PageOptionsBottomSheet(
                     if (isEditing && resolvedSheetState != null) {
                         SearchSheetSuggestionsContent(
                             state = resolvedSheetState,
-                            textFieldTextProvider = { inputController.textFieldState.text.toString() },
+                            textFieldTextProvider = { inputController.displayText },
                             onSubmit = { raw ->
-                                if (raw.isNotBlank() || resolvedSheetState.activeBang != null) {
-                                    dispatchCommit { onSubmitUrlOrSearch(raw) }
+                                val resolved = inputController.submissionText(raw)
+                                if (resolved.isNotBlank() || resolvedSheetState.activeBang != null) {
+                                    dispatchCommit { onSubmitUrlOrSearch(resolved) }
                                 }
                             },
                             onHistoryItemClick = { entry ->
@@ -364,6 +374,7 @@ internal fun PageOptionsBottomSheet(
                                 onResetZoom = onResetZoom,
                                 onToggleDesktopMode = onToggleDesktopMode,
                                 onOpenSiteSettings = onOpenSiteSettings,
+                                onOpenDownloads = onOpenDownloads,
                             )
                         }
                     }
@@ -402,6 +413,7 @@ private fun PageOptionsBottomSheetPreview() {
             onFindInPage = {},
             onShareLink = {},
             onToggleDesktopMode = {},
+            onOpenDownloads = {},
         )
     }
 }

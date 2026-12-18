@@ -36,29 +36,101 @@ class ClearBrowsingDataViewModelTest {
     @get:Rule
     val dispatcherRule = TestDispatcherRule()
 
-    @Test
-    fun `clear browsing data clears selected categories and emits result event`() = runTest {
+    private class Fixture {
         val historyRepository = TestHistoryRepository()
         val cleanupPort = TestBrowsingDataCleanupPort()
         val viewModel = ClearBrowsingDataViewModel(
             clearBrowsingData = ClearBrowsingDataUseCase(historyRepository, cleanupPort),
         )
+    }
 
+    @Test
+    fun `initial selection includes all categories and toggling updates live state`() = runTest {
+        val fixture = Fixture()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect()
+            fixture.viewModel.uiState.collect()
         }
 
-        viewModel.events.test {
-            viewModel.onOpenClearDataDialog()
-            assertTrue(viewModel.uiState.value.isClearDataDialogOpen)
+        assertEquals(
+            BrowsingDataCategory.entries.toSet(),
+            fixture.viewModel.uiState.value.selectedCategories,
+        )
 
-            viewModel.onConfirmClearData(
-                setOf(BrowsingDataCategory.HISTORY, BrowsingDataCategory.CACHE),
-            )
+        fixture.viewModel.onToggleCategory(BrowsingDataCategory.CACHE)
+        assertFalse(
+            BrowsingDataCategory.CACHE in fixture.viewModel.uiState.value.selectedCategories,
+        )
+
+        fixture.viewModel.onToggleCategory(BrowsingDataCategory.CACHE)
+        assertTrue(
+            BrowsingDataCategory.CACHE in fixture.viewModel.uiState.value.selectedCategories,
+        )
+    }
+
+    @Test
+    fun `zero selection blocks opening dialog and confirming clear`() = runTest {
+        val fixture = Fixture()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.viewModel.uiState.collect()
+        }
+
+        BrowsingDataCategory.entries.forEach(fixture.viewModel::onToggleCategory)
+        assertTrue(fixture.viewModel.uiState.value.selectedCategories.isEmpty())
+
+        fixture.viewModel.onOpenClearDataDialog()
+        assertFalse(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+
+        fixture.viewModel.onConfirmClearData()
+        assertFalse(fixture.viewModel.uiState.value.isClearingData)
+        assertFalse(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+        assertEquals(0, fixture.historyRepository.clearAllCallCount)
+        assertTrue(fixture.cleanupPort.clearedBatches.isEmpty())
+    }
+
+    @Test
+    fun `clear browsing data clears only selected categories and emits result event`() = runTest {
+        val fixture = Fixture()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.viewModel.uiState.collect()
+        }
+
+        fixture.viewModel.events.test {
+            BrowsingDataCategory.entries
+                .filterNot { it == BrowsingDataCategory.HISTORY || it == BrowsingDataCategory.CACHE }
+                .forEach(fixture.viewModel::onToggleCategory)
+
+            fixture.viewModel.onOpenClearDataDialog()
+            assertTrue(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+
+            fixture.viewModel.onConfirmClearData()
             assertEquals(ClearBrowsingDataEvent.ShowClearDataResult(success = true), awaitItem())
-            assertFalse(viewModel.uiState.value.isClearDataDialogOpen)
-            assertEquals(1, historyRepository.clearAllCallCount)
-            assertEquals(listOf(setOf(BrowsingDataCategory.CACHE)), cleanupPort.clearedBatches)
+            assertFalse(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+            assertEquals(
+                setOf(BrowsingDataCategory.HISTORY, BrowsingDataCategory.CACHE),
+                fixture.viewModel.uiState.value.selectedCategories,
+            )
+            assertEquals(1, fixture.historyRepository.clearAllCallCount)
+            assertEquals(listOf(setOf(BrowsingDataCategory.CACHE)), fixture.cleanupPort.clearedBatches)
         }
+    }
+
+    @Test
+    fun `dismissing dialog leaves selection and data unchanged`() = runTest {
+        val fixture = Fixture()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.viewModel.uiState.collect()
+        }
+
+        fixture.viewModel.onToggleCategory(BrowsingDataCategory.OPEN_TABS)
+        val selectionBeforeDismiss = fixture.viewModel.uiState.value.selectedCategories
+
+        fixture.viewModel.onOpenClearDataDialog()
+        assertTrue(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+
+        fixture.viewModel.onDismissClearDataDialog()
+        assertFalse(fixture.viewModel.uiState.value.isClearDataDialogOpen)
+        assertEquals(selectionBeforeDismiss, fixture.viewModel.uiState.value.selectedCategories)
+        assertEquals(0, fixture.historyRepository.clearAllCallCount)
+        assertTrue(fixture.cleanupPort.clearedBatches.isEmpty())
     }
 }

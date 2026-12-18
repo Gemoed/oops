@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.common.oops.core.ui.ClipboardFeedbackPolicy
 import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.browser.impl.BrowserUiState
 import com.common.oops.feature.browser.impl.BrowserViewModel
@@ -253,7 +255,9 @@ fun BrowserPersistentChromeHost(
             onGoForward = viewModel::onGoForward,
             onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
             onCopyLink = {
-                if (viewModel.onCopyCurrentUrl()) {
+                if (viewModel.onCopyCurrentUrl() &&
+                    ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)
+                ) {
                     scope.launch { onShowSnackbar(copiedUrlMessage) }
                 }
             },
@@ -276,6 +280,10 @@ fun BrowserPersistentChromeHost(
             onOpenBookmarks = {
                 viewModel.onDismissPageOptions()
                 onOpenBookmarks()
+            },
+            onOpenDownloads = {
+                viewModel.onDismissPageOptions()
+                onOpenDownloads()
             },
             onOpenSettings = {
                 viewModel.onDismissPageOptions()
@@ -328,7 +336,9 @@ fun BrowserPersistentChromeHost(
 
                         is WebContextMenuAction.CopyLink -> {
                             viewModel.contextMenuCoordinator.copyCleanUrl(action.url)
-                            scope.launch { onShowSnackbar(copiedUrlMessage) }
+                            if (ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
+                                scope.launch { onShowSnackbar(copiedUrlMessage) }
+                            }
                         }
 
                         is WebContextMenuAction.ShareLink -> {
@@ -346,7 +356,9 @@ fun BrowserPersistentChromeHost(
 
                         is WebContextMenuAction.CopyImage -> {
                             viewModel.contextMenuCoordinator.copyRawUrl(action.imageUrl, label = "Image URL")
-                            scope.launch { onShowSnackbar(copiedImageMessage) }
+                            if (ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
+                                scope.launch { onShowSnackbar(copiedImageMessage) }
+                            }
                         }
 
                         is WebContextMenuAction.SaveImage ->
@@ -367,7 +379,9 @@ fun BrowserPersistentChromeHost(
 
                         is WebContextMenuAction.CopyEmailAddress -> {
                             viewModel.contextMenuCoordinator.copyRawUrl(action.email, label = "Email")
-                            scope.launch { onShowSnackbar(copiedEmailMessage) }
+                            if (ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
+                                scope.launch { onShowSnackbar(copiedEmailMessage) }
+                            }
                         }
 
                         is WebContextMenuAction.OpenInExternalApp -> {

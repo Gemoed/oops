@@ -21,6 +21,7 @@ plugins {
 
 android {
     namespace = "com.common.oops.feature.browser.impl"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -37,6 +38,8 @@ dependencies {
     testImplementation(projects.core.browserTest)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit4)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)

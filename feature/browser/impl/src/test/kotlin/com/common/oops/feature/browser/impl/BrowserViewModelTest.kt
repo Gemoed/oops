@@ -460,7 +460,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun `search results url displays query and search engine metadata and seeds edit with query`() = runTest {
+    fun `search results url keeps query in resting address bar and seeds edit with full page url`() = runTest {
         val now = System.currentTimeMillis()
         controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
@@ -491,7 +491,20 @@ class BrowserViewModelTest {
 
         viewModel.onEditCurrentUrl()
         val editSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
-        assertEquals("hg full form", editSheet.query)
+        assertEquals("https://www.google.com/search?q=hg+full+form", editSheet.query)
+
+        // Inline Page Options URL edit also seeds the actual page URL, not the parsed query.
+        viewModel.onOpenPageOptions()
+        viewModel.onStartPageOptionsUrlEdit()
+        val inlineEditSheet = assertNotNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
+        assertEquals("https://www.google.com/search?q=hg+full+form", inlineEditSheet.query)
+
+        // Resting address-bar display still shows the parsed query.
+        viewModel.onDismissPageOptions()
+        val resting = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
+        assertEquals("hg full form", resting.addressBarDisplayText)
+        assertTrue(resting.isAddressBarSearchQuery)
+        assertEquals(SearchEngineId.GOOGLE, resting.addressBarSearchEngineId)
     }
 
     @Test

@@ -40,6 +40,7 @@ internal data class ClearBrowsingDataUiState(
     val historyCount: Int = 0,
     val isClearingData: Boolean = false,
     val isClearDataDialogOpen: Boolean = false,
+    val selectedCategories: Set<BrowsingDataCategory> = BrowsingDataCategory.entries.toSet(),
 )
 
 internal sealed interface ClearBrowsingDataEvent {
@@ -51,25 +52,27 @@ internal class ClearBrowsingDataViewModel @Inject constructor(
     private val clearBrowsingData: ClearBrowsingDataUseCase,
 ) : ViewModel() {
 
-    private data class DialogState(
+    private data class ClearDataSelectionState(
+        val selectedCategories: Set<BrowsingDataCategory> = BrowsingDataCategory.entries.toSet(),
         val isClearingData: Boolean = false,
         val isDialogOpen: Boolean = false,
     )
 
-    private val dialogState = MutableStateFlow(DialogState())
+    private val selectionState = MutableStateFlow(ClearDataSelectionState())
     private val _events = MutableSharedFlow<ClearBrowsingDataEvent>(extraBufferCapacity = 8)
     val events: Flow<ClearBrowsingDataEvent> = _events.asSharedFlow()
 
     val uiState: StateFlow<ClearBrowsingDataUiState> = combine(
         clearBrowsingData.observeOpenTabCount().onStart { emit(0) },
         clearBrowsingData.observeHistoryCount().onStart { emit(0) },
-        dialogState,
-    ) { openTabCount, historyCount, dialog ->
+        selectionState,
+    ) { openTabCount, historyCount, selection ->
         ClearBrowsingDataUiState(
             openTabCount = openTabCount,
             historyCount = historyCount,
-            isClearingData = dialog.isClearingData,
-            isClearDataDialogOpen = dialog.isDialogOpen,
+            isClearingData = selection.isClearingData,
+            isClearDataDialogOpen = selection.isDialogOpen,
+            selectedCategories = selection.selectedCategories,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -77,21 +80,46 @@ internal class ClearBrowsingDataViewModel @Inject constructor(
         initialValue = ClearBrowsingDataUiState(),
     )
 
+    fun onToggleCategory(category: BrowsingDataCategory) {
+        selectionState.update { current ->
+            if (current.isClearingData) return@update current
+            val updatedCategories = current.selectedCategories.toMutableSet().apply {
+                if (!add(category)) {
+                    remove(category)
+                }
+            }
+            current.copy(selectedCategories = updatedCategories)
+        }
+    }
+
     fun onOpenClearDataDialog() {
-        dialogState.update { it.copy(isDialogOpen = true) }
+        selectionState.update { current ->
+            if (current.isClearingData || current.selectedCategories.isEmpty()) {
+                current
+            } else {
+                current.copy(isDialogOpen = true)
+            }
+        }
     }
 
     fun onDismissClearDataDialog() {
-        if (dialogState.value.isClearingData) return
-        dialogState.update { it.copy(isDialogOpen = false) }
+        selectionState.update { current ->
+            if (current.isClearingData) current else current.copy(isDialogOpen = false)
+        }
     }
 
-    fun onConfirmClearData(categories: Set<BrowsingDataCategory>) {
-        if (categories.isEmpty() || dialogState.value.isClearingData) return
-        dialogState.update { it.copy(isClearingData = true) }
+    fun onConfirmClearData() {
+        val snapshot = selectionState.value
+        val categories = snapshot.selectedCategories
+        if (categories.isEmpty() || snapshot.isClearingData) return
+        selectionState.update { it.copy(isClearingData = true) }
         viewModelScope.launch {
             val result = clearBrowsingData(categories)
-            dialogState.value = DialogState(isClearingData = false, isDialogOpen = false)
+            selectionState.value = ClearDataSelectionState(
+                selectedCategories = categories,
+                isClearingData = false,
+                isDialogOpen = false,
+            )
             _events.tryEmit(ClearBrowsingDataEvent.ShowClearDataResult(success = result.isSuccess))
         }
     }

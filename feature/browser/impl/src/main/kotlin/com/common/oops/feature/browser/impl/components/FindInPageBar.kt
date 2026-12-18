@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -59,6 +60,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -125,11 +130,12 @@ internal fun FindInPageBar(
         }
     }
 
+    val currentQuery by rememberUpdatedState(state.query)
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }
             .distinctUntilChanged()
             .collect { query ->
-                if (query != state.query) {
+                if (query != currentQuery) {
                     onQueryChanged(query)
                 }
             }
@@ -137,6 +143,32 @@ internal fun FindInPageBar(
 
     val contentColor = MaterialTheme.colorScheme.onSurface
     val subtleContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val status = FindInPageStatusFormatter.format(state)
+    val statusText = when (status) {
+        FindInPageStatus.None -> null
+
+        FindInPageStatus.NoMatches -> stringResource(R.string.feature_browser_impl_find_no_matches)
+
+        is FindInPageStatus.Matches -> stringResource(
+            R.string.feature_browser_impl_find_match_count,
+            status.current,
+            status.total,
+        )
+    }
+    val statusDescription = when (status) {
+        FindInPageStatus.None -> null
+
+        FindInPageStatus.NoMatches -> stringResource(
+            R.string.feature_browser_impl_find_no_matches_description,
+        )
+
+        is FindInPageStatus.Matches -> stringResource(
+            R.string.feature_browser_impl_find_match_count_description,
+            status.current,
+            status.total,
+        )
+    }
+    val isMatchNavigationEnabled = status is FindInPageStatus.Matches
 
     Row(
         modifier = modifier
@@ -184,16 +216,29 @@ internal fun FindInPageBar(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (statusText != null && statusDescription != null) {
+                            Text(
+                                text = statusText,
+                                modifier = Modifier.clearAndSetSemantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = statusDescription
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = subtleContentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                         FindNavigationIconButton(
                             icon = OopsIcons.ChevronUp,
                             contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
-                            enabled = state.totalMatches > 0,
+                            enabled = isMatchNavigationEnabled,
                             onClick = onFindPrevious,
                         )
                         FindNavigationIconButton(
                             icon = OopsIcons.ChevronDown,
                             contentDescription = stringResource(R.string.feature_browser_impl_find_next),
-                            enabled = state.totalMatches > 0,
+                            enabled = isMatchNavigationEnabled,
                             onClick = onFindNext,
                         )
                     }
@@ -284,6 +329,33 @@ private fun FindInPageBarPreview(
         ) {
             FindInPageBar(
                 state = state,
+                onQueryChanged = {},
+                onFindPrevious = {},
+                onFindNext = {},
+                onClose = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun FindInPageBarBlankQueryPreview() {
+    OopsTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF3E6B89),
+                            Color(0xFF9C6B43),
+                        ),
+                    ),
+                ),
+        ) {
+            FindInPageBar(
+                state = FindInPageState(isActive = true, query = ""),
                 onQueryChanged = {},
                 onFindPrevious = {},
                 onFindNext = {},

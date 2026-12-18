@@ -31,35 +31,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsMotion
-import com.common.oops.core.ui.search.CircularizeSquareFaviconTransformation
+import com.common.oops.core.ui.search.SiteFaviconBadge
 import com.common.oops.feature.tabs.impl.R
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,6 +66,7 @@ internal fun TabPreviewCardHeader(
     navVisibilityScope: AnimatedVisibilityScope?,
     alphaProvider: () -> Float,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
     context: Context = LocalContext.current,
     density: Density = LocalDensity.current,
     motionScheme: MotionScheme = OopsMotion.expressive,
@@ -91,33 +88,54 @@ internal fun TabPreviewCardHeader(
         Modifier
     }
 
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .then(headerSlideModifier)
-            .graphicsLayer { alpha = alphaProvider() }
-            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .graphicsLayer { alpha = alphaProvider() },
     ) {
-        TabFaviconBadge(
-            faviconUrl = tab.faviconUrl,
-            host = host,
-            isPrivate = tab.isPrivate,
-            size = 22.dp,
-            context = context,
-            density = density,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = tab.displayTitleOrNull()
-                ?: stringResource(R.string.feature_tabs_impl_untitled_tab),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-            color = Color.White.copy(alpha = 0.92f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.CenterStart)
+                .padding(start = 8.dp, end = if (onClose != null) 56.dp else 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TabFaviconBadge(
+                faviconUrl = tab.faviconUrl,
+                host = host,
+                isPrivate = tab.isPrivate,
+                size = 22.dp,
+                context = context,
+                density = density,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = tab.displayTitleOrNull()
+                    ?: stringResource(R.string.feature_tabs_impl_untitled_tab),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                color = Color.White.copy(alpha = 0.92f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (onClose != null) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(48.dp),
+            ) {
+                Icon(
+                    painter = painterResource(OopsIcons.Close),
+                    contentDescription = stringResource(R.string.feature_tabs_impl_close_tab),
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
     }
 }
 
@@ -131,59 +149,14 @@ internal fun TabFaviconBadge(
     context: Context = LocalContext.current,
     density: Density = LocalDensity.current,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val letter = host.firstOrNull()?.uppercase() ?: if (isPrivate) "P" else "•"
-    val letterColor = if (isPrivate) cs.tertiary else cs.primary
-
-    if (!faviconUrl.isNullOrBlank()) {
-        val sizePx = with(density) { size.roundToPx().coerceAtLeast(1) }
-        val request = remember(context, faviconUrl, sizePx) {
-            ImageRequest.Builder(context)
-                .data(faviconUrl)
-                .size(sizePx)
-                .transformations(CircularizeSquareFaviconTransformation)
-                .crossfade(true)
-                .build()
-        }
-        var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
-        Box(
-            modifier = modifier.size(size),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!isLoaded) {
-                FaviconInitialText(letter = letter, size = size, color = letterColor)
-            }
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                onLoading = { isLoaded = false },
-                onSuccess = { isLoaded = true },
-                onError = { isLoaded = false },
-                modifier = Modifier.size(size),
-            )
-        }
-    } else {
-        Box(
-            modifier = modifier.size(size),
-            contentAlignment = Alignment.Center,
-        ) {
-            FaviconInitialText(letter = letter, size = size, color = letterColor)
-        }
-    }
-}
-
-@Composable
-private fun FaviconInitialText(
-    letter: String,
-    size: Dp,
-    color: Color,
-) {
-    Text(
-        text = letter,
-        color = color,
-        fontWeight = FontWeight.Bold,
-        fontSize = (size.value * 0.42f).sp,
+    SiteFaviconBadge(
+        faviconUrl = faviconUrl,
+        host = host,
+        isPrivate = isPrivate,
+        size = size,
+        modifier = modifier,
+        context = context,
+        density = density,
     )
 }
 
@@ -203,6 +176,7 @@ private fun TabPreviewCardHeaderPreview() {
                 host = "kotlinlang.org",
                 navVisibilityScope = null,
                 alphaProvider = { 1f },
+                onClose = {},
             )
         }
     }

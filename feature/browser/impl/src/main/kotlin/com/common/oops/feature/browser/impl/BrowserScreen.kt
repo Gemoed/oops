@@ -51,6 +51,7 @@ import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.OpenLinksInAppsMode
+import com.common.oops.core.ui.ClipboardFeedbackPolicy
 import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import com.common.oops.feature.browser.impl.components.ActiveBrowserViewport
@@ -146,7 +147,7 @@ internal fun BrowserRoute(
             }
         },
         onCopyLink = {
-            if (viewModel.onCopyCurrentUrl()) {
+            if (viewModel.onCopyCurrentUrl() && ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
                 scope.launch { onShowSnackbar(copiedUrlMessage) }
             }
         },

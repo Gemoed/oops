@@ -22,6 +22,7 @@ import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.ConfigurableSitePermission
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.CustomSearchEngineOperationResult
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.DohProviderId
@@ -87,6 +88,28 @@ internal class OfflineFirstUserDataRepository @Inject constructor(
         customName: String?,
     ) {
         oopsPreferencesDataSource.setSearchEngine(searchEngineId, customUrlTemplate, customName)
+    }
+
+    override suspend fun selectSearchEngine(
+        searchEngineId: SearchEngineId,
+        selectedCustomEngineId: String?,
+    ) {
+        oopsPreferencesDataSource.selectSearchEngine(searchEngineId, selectedCustomEngineId)
+    }
+
+    override suspend fun addCustomSearchEngine(
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult = oopsPreferencesDataSource.addCustomSearchEngine(name, urlTemplate)
+
+    override suspend fun updateCustomSearchEngine(
+        id: String,
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult = oopsPreferencesDataSource.updateCustomSearchEngine(id, name, urlTemplate)
+
+    override suspend fun deleteCustomSearchEngine(id: String) {
+        oopsPreferencesDataSource.deleteCustomSearchEngine(id)
     }
 
     override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {

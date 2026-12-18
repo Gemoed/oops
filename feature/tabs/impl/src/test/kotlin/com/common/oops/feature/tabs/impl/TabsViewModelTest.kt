@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TabsViewModelTest {
@@ -57,7 +58,7 @@ class TabsViewModelTest {
     }
 
     @Test
-    fun `uiState combines normal and private tabs with active tab rightmost and purges 30 day expired tabs`() = runTest {
+    fun `uiState partitions normal session excluding private tabs with active tab rightmost and purges 30 day expired tabs`() = runTest {
         val now = System.currentTimeMillis()
         controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
@@ -102,8 +103,9 @@ class TabsViewModelTest {
 
         assertEquals(listOf(setOf("expired")), controller.purgedBatches)
         val ready = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
-        assertEquals(listOf("p1", "n2", "n1"), ready.tabs.map { it.id })
+        assertEquals(listOf("n2", "n1"), ready.tabs.map { it.id })
         assertEquals("n1", ready.selectedTabId)
+        assertEquals(false, ready.isPrivateSession)
 
         // Updating an unrelated display setting or re-collecting uiState must not re-purge the same batch
         userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.DAYS_7)
@@ -136,7 +138,38 @@ class TabsViewModelTest {
     }
 
     @Test
-    fun `onTabClick selects tab and dismisses sheet`() = runTest {
+    fun `private session partitions only private tabs with selected private tab rightmost`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(id = "n1", url = "https://normal.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                TabSummary(id = "p1", url = "https://priv1.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now, isPrivate = true),
+                TabSummary(id = "p2", url = "https://priv2.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now, isPrivate = true),
+            ),
+            selectedTabId = "p1",
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        val ready = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
+        assertEquals(listOf("p2", "p1"), ready.tabs.map { it.id })
+        assertTrue(ready.tabs.all { it.isPrivate })
+        assertEquals("p1", ready.selectedTabId)
+        assertTrue(ready.isPrivateSession)
+    }
+
+    @Test
+    fun `onTabClick selects visible same-mode tab and dismisses sheet`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(id = "t1", url = "https://one.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                TabSummary(id = "t2", url = "https://two.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+            ),
+            selectedTabId = "t1",
+        )
         viewModel.events.test {
             viewModel.onTabClick("t2")
             assertEquals(listOf("t2"), controller.selectedTabCalls)
@@ -145,13 +178,37 @@ class TabsViewModelTest {
     }
 
     @Test
-    fun `onCloseTab emits Undo for normal tab and dismisses sheet when last open tab is closed`() = runTest {
+    fun `onTabClick rejects cross-mode and unknown tab ids without dismissing`() = runTest {
+        val now = System.currentTimeMillis()
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(id = "p1", url = "https://priv.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now, isPrivate = true),
+                TabSummary(id = "n1", url = "https://normal.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+            ),
+            selectedTabId = "p1",
+        )
+        viewModel.events.test {
+            viewModel.onTabClick("n1")
+            viewModel.onTabClick("missing")
+            expectNoEvents()
+            assertTrue(controller.selectedTabCalls.isEmpty())
+        }
+    }
+
+    @Test
+    fun `onCloseTab emits Undo for normal tab, selects same-mode fallback, and private close never crosses boundary`() = runTest {
         val now = System.currentTimeMillis()
         controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "t1",
                     url = "https://one.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "t2",
+                    url = "https://two.test",
                     createdAtEpochMs = now,
                     lastAccessedAtEpochMs = now,
                 ),
@@ -169,21 +226,33 @@ class TabsViewModelTest {
         viewModel.events.test {
             viewModel.onCloseTab("t1")
             assertIs<TabsEvent.ShowUndoSnackbar>(awaitItem())
+            assertEquals("t2", controller.tabsState.value.selectedTabId)
+            assertEquals(listOf("t2", "p1"), controller.tabsState.value.tabs.filterNot { it.isArchived }.map { it.id })
             expectNoEvents()
 
+            // Switch to private mode, close the only private tab: non-undoable, dismisses, no normal selection.
+            controller.mutableTabsState.value = controller.tabsState.value.copy(selectedTabId = "p1")
             viewModel.onCloseTab("p1")
             assertEquals(TabsEvent.DismissSheet, awaitItem())
+            assertNull(controller.tabsState.value.selectedTabId)
+            assertTrue(controller.selectedTabCalls.isEmpty())
         }
     }
 
     @Test
-    fun `onClearAllTabs closes all open normal and private tabs atomically and dismisses sheet`() = runTest {
+    fun `onClearAllTabs clears only tabs in the visible session partition and dismisses sheet`() = runTest {
         val now = System.currentTimeMillis()
         controller.mutableTabsState.value = BrowserTabsSnapshot(
             tabs = listOf(
                 TabSummary(
                     id = "n1",
                     url = "https://one.test",
+                    createdAtEpochMs = now,
+                    lastAccessedAtEpochMs = now,
+                ),
+                TabSummary(
+                    id = "n2",
+                    url = "https://two.test",
                     createdAtEpochMs = now,
                     lastAccessedAtEpochMs = now,
                 ),
@@ -208,6 +277,9 @@ class TabsViewModelTest {
         }
         val ready = assertIs<TabsUiState.Ready>(viewModel.uiState.value)
         assertTrue(ready.tabs.isEmpty())
+        // Normal clear must not archive/remove the private tab.
+        assertEquals(setOf("n1", "n2"), controller.archivedBatchHistory.last())
+        assertTrue(controller.tabsState.value.tabs.any { it.id == "p1" && !it.isArchived })
     }
 
     @Test
@@ -288,13 +360,15 @@ class TabsViewModelTest {
             userDataRepository = userDataRepository,
         )
 
-        // Initial value (before uiState collection) uses cachedUserData HOURS_12 and excludes stale15h.
+        // Initial value (before uiState collection) uses cachedUserData HOURS_12, excludes stale15h,
+        // and partitions to the private session (selected tab p1 is private).
         val initialReady = assertIs<TabsUiState.Ready>(seededVm.uiState.value)
-        assertEquals(listOf("n1", "p1"), initialReady.tabs.map { it.id })
+        assertEquals(listOf("p1"), initialReady.tabs.map { it.id })
+        assertTrue(initialReady.isPrivateSession)
 
-        // Closing the last private tab when normal tab n1 remains must fall back to n1 rather than null selection.
+        // Closing the last private tab when normal tab n1 remains must NOT select across the private boundary.
         seededVm.onCloseTab("p1")
-        assertEquals(listOf("n1"), controller.selectedTabCalls)
+        assertTrue(controller.selectedTabCalls.isEmpty())
 
         // Dismissing undo snackbar triggers clearUndoSnapshot(), as does onClearAllTabs().
         seededVm.onUndoDismissed()
@@ -320,10 +394,16 @@ class TabsViewModelTest {
             viewModel.uiState.collect()
         }
 
-        // Clearing n1 archives it while excluding it from open carousel tabs.
+        // Normal session carousel shows only normal tabs; private tab is never co-mingled.
+        assertEquals(
+            listOf("n1", "n2"),
+            assertIs<TabsUiState.Ready>(viewModel.uiState.value).tabs.map { it.id },
+        )
+
+        // Closing n1 archives it while excluding it from open carousel tabs.
         viewModel.onCloseTab("n1")
         assertEquals(
-            listOf("p1", "n2"),
+            listOf("n2"),
             assertIs<TabsUiState.Ready>(viewModel.uiState.value).tabs.map { it.id },
         )
         assertTrue(controller.tabsState.value.tabs.first { it.id == "n1" }.isArchived)
@@ -332,14 +412,15 @@ class TabsViewModelTest {
         viewModel.onUndoClose()
         assertEquals(false, controller.tabsState.value.tabs.first { it.id == "n1" }.isArchived)
         assertEquals(
-            listOf("p1", "n1", "n2"),
+            listOf("n1", "n2"),
             assertIs<TabsUiState.Ready>(viewModel.uiState.value).tabs.map { it.id },
         )
 
-        // Clearing all tabs archives normal webpage tabs and removes private tabs.
+        // Clearing all normal tabs archives normal webpage tabs and leaves private tab untouched.
         viewModel.onClearAllTabs()
         val finalTabs = controller.tabsState.value.tabs
-        assertEquals(setOf("n1", "n2"), finalTabs.map { it.id }.toSet())
-        assertTrue(finalTabs.all { it.isArchived })
+        assertEquals(setOf("n1", "n2", "p1"), finalTabs.map { it.id }.toSet())
+        assertTrue(finalTabs.filter { !it.isPrivate }.all { it.isArchived })
+        assertTrue(finalTabs.first { it.id == "p1" }.let { !it.isArchived })
     }
 }

@@ -241,7 +241,11 @@ internal fun PersistentBrowserBottomChrome(
                     .padding(horizontal = DockedBarHorizontalPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                DockedCenterPlusButton(onClick = onOpenNewTabSearch)
+                DockedCenterPlusButton(
+                    onClick = onOpenNewTabSearch,
+                    onOpenPageOptions = if (isTwoButtonMode) null else onOpenPageOptions,
+                    onSwipeToAdjacentTab = if (isTwoButtonMode) null else onSwipeToAdjacentTab,
+                )
             }
         }
     }

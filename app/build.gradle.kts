@@ -15,6 +15,10 @@
  */
 
 import com.common.oops.OopsBuildType
+import java.net.URI
+import java.util.Locale
+import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     alias(libs.plugins.oops.android.application)
@@ -24,8 +28,134 @@ plugins {
     alias(libs.plugins.aboutlibraries.android)
 }
 
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.isFile) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun resolveOfficialConfigValue(
+    propertyName: String,
+    localProperties: Properties,
+    gradleValue: String?,
+    envValue: String?,
+): String = gradleValue
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: envValue
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    ?: localProperties.getProperty(propertyName).orEmpty().trim()
+
+fun isPlaceholderOrLoopbackHost(host: String): Boolean {
+    val normalized = host.trimStart('[').trimEnd(']').trimEnd('.').lowercase(Locale.ROOT)
+    if (normalized == "localhost" || normalized.endsWith(".localhost")) return true
+    if (normalized == "example.com" || normalized.endsWith(".example.com")) return true
+    if (normalized == "example.org" || normalized.endsWith(".example.org")) return true
+    if (normalized == "example.net" || normalized.endsWith(".example.net")) return true
+    if (normalized == "0.0.0.0" || normalized.startsWith("127.")) return true
+    if (normalized == "::1" || normalized == "0:0:0:0:0:0:0:1") return true
+    return false
+}
+
+fun validateTermsPrivacyUrl(rawValue: String): String {
+    val value = rawValue.trim()
+    if (value.isEmpty()) {
+        throw GradleException(
+            "Missing required Gradle property 'oops.termsPrivacyUrl'. Set the official Oops-hosted " +
+                "Terms & Privacy https URL via -Poops.termsPrivacyUrl=..., ~/.gradle/gradle.properties, " +
+                "local.properties (local dev), or OOPS_TERMS_PRIVACY_URL.",
+        )
+    }
+    val uri = runCatching { URI(value) }.getOrNull()
+        ?: throw GradleException(
+            "Invalid 'oops.termsPrivacyUrl' value '$value': expected an absolute https URL.",
+        )
+    if (!uri.isAbsolute || !uri.scheme.equals("https", ignoreCase = true)) {
+        throw GradleException(
+            "Invalid 'oops.termsPrivacyUrl' value '$value': expected an absolute https URL.",
+        )
+    }
+    val host = uri.host
+        ?.trim()
+        ?.trimStart('[')
+        ?.trimEnd(']')
+        ?.trimEnd('.')
+        ?.lowercase(Locale.ROOT)
+    if (host.isNullOrBlank()) {
+        throw GradleException(
+            "Invalid 'oops.termsPrivacyUrl' value '$value': expected an absolute https URL with a host.",
+        )
+    }
+    if (isPlaceholderOrLoopbackHost(host)) {
+        throw GradleException(
+            "Invalid 'oops.termsPrivacyUrl' value '$value': placeholder and loopback hosts are not allowed. " +
+                "Set the official Oops-hosted Terms & Privacy URL.",
+        )
+    }
+    return value
+}
+
+fun validateContactTeamEmail(rawValue: String): String {
+    val value = rawValue.trim()
+    if (value.isEmpty()) {
+        throw GradleException(
+            "Missing required Gradle property 'oops.contactTeamEmail'. Set the official Oops team " +
+                "contact email via -Poops.contactTeamEmail=..., ~/.gradle/gradle.properties, " +
+                "local.properties (local dev), or OOPS_CONTACT_TEAM_EMAIL.",
+        )
+    }
+    val emailRegex = Regex(
+        "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@" +
+            "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?" +
+            "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+    )
+    val localPart = value.substringBefore('@')
+    val validLocalPart = !localPart.startsWith(".") &&
+        !localPart.endsWith(".") &&
+        !localPart.contains("..")
+    if (!emailRegex.matches(value) || !validLocalPart) {
+        throw GradleException(
+            "Invalid 'oops.contactTeamEmail' value '$value': expected a syntactically valid email address.",
+        )
+    }
+    val domain = value.substringAfter('@').lowercase(Locale.ROOT)
+    if (isPlaceholderOrLoopbackHost(domain)) {
+        throw GradleException(
+            "Invalid 'oops.contactTeamEmail' value '$value': placeholder and loopback domains are not allowed. " +
+                "Set the official Oops team contact email.",
+        )
+    }
+    return value
+}
+
+val officialTermsPrivacyUrl = validateTermsPrivacyUrl(
+    resolveOfficialConfigValue(
+        propertyName = "oops.termsPrivacyUrl",
+        localProperties = localProperties,
+        gradleValue = providers.gradleProperty("oops.termsPrivacyUrl").getOrNull(),
+        envValue = providers.environmentVariable("OOPS_TERMS_PRIVACY_URL").getOrNull(),
+    ),
+)
+val officialContactTeamEmail = validateContactTeamEmail(
+    resolveOfficialConfigValue(
+        propertyName = "oops.contactTeamEmail",
+        localProperties = localProperties,
+        gradleValue = providers.gradleProperty("oops.contactTeamEmail").getOrNull(),
+        envValue = providers.environmentVariable("OOPS_CONTACT_TEAM_EMAIL").getOrNull(),
+    ),
+)
+
+fun escapeForBuildConfig(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.common.oops"
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "com.common.oops"
@@ -33,6 +163,17 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "com.common.oops.core.testing.OopsTestRunner"
+
+        buildConfigField(
+            "String",
+            "TERMS_PRIVACY_URL",
+            "\"${escapeForBuildConfig(officialTermsPrivacyUrl)}\"",
+        )
+        buildConfigField(
+            "String",
+            "CONTACT_TEAM_EMAIL",
+            "\"${escapeForBuildConfig(officialContactTeamEmail)}\"",
+        )
     }
 
     buildTypes {

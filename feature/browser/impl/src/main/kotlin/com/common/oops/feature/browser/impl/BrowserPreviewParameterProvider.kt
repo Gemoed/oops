@@ -158,7 +158,6 @@ internal object BrowserPreviewData {
     val sampleError = BrowserError(
         failingUrl = "https://example.org",
         type = BrowserErrorType.OFFLINE,
-        detail = "The device appears to be offline.",
     )
 
     val errorState = BrowserUiState.Active(

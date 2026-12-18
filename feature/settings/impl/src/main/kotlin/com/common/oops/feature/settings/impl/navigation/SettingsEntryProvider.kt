@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.NavKey
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
 import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
+import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.oops.feature.settings.api.CookieBannerSettingsNavKey
@@ -63,6 +64,7 @@ import com.common.oops.feature.settings.impl.tabslinks.TabsAndLinksSettingsRoute
 fun EntryProviderScope<NavKey>.settingsEntries(
     onNavigateTo: (NavKey) -> Unit,
     onNavigateBack: () -> Unit,
+    appLinksConfig: AppLinksConfig,
     onOpenUrlInNewTab: (String) -> Unit = {},
     @RawRes aboutLibrariesResId: Int = 0,
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
@@ -174,6 +176,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
 
     entry<AboutSettingsNavKey> {
         AboutSettingsRoute(
+            appLinksConfig = appLinksConfig,
             onNavigateBack = onNavigateBack,
             onOpenTermsAndPrivacy = onOpenUrlInNewTab,
             onOpenLicenses = { onNavigateTo(OpenSourceLicensesNavKey) },

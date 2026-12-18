@@ -41,8 +41,7 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.AddressBarSuggestion
-import com.common.oops.feature.browser.impl.components.chrome.searchBarFallbackIcon
-import com.common.oops.feature.browser.impl.components.chrome.searchBarFallbackTint
+import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.ui.search.FaviconLeadingIcon as CoreFaviconLeadingIcon
 import com.common.oops.core.ui.search.LeadingDrawableIcon as CoreLeadingDrawableIcon
 
@@ -100,6 +99,37 @@ internal fun LeadingDrawableIcon(
         tint = tint,
         iconSize = iconSize,
     )
+}
+
+@DrawableRes
+internal fun searchBarFallbackIcon(
+    searchEngineId: SearchEngineId?,
+    isSearchQuery: Boolean,
+): Int = when (searchEngineId) {
+    SearchEngineId.GOOGLE -> OopsIcons.LogoGoogle
+    SearchEngineId.DUCKDUCKGO -> OopsIcons.LogoDuckDuckGo
+    SearchEngineId.KAGI -> OopsIcons.LogoKagi
+    SearchEngineId.BRAVE -> OopsIcons.LogoBrave
+    SearchEngineId.PERPLEXITY -> OopsIcons.LogoPerplexity
+    SearchEngineId.CUSTOM -> OopsIcons.Search
+    null -> if (isSearchQuery) OopsIcons.Search else OopsIcons.Globe
+}
+
+@Composable
+internal fun searchBarFallbackTint(
+    searchEngineId: SearchEngineId?,
+    isPrivate: Boolean = false,
+): Color = when (searchEngineId) {
+    SearchEngineId.GOOGLE,
+    SearchEngineId.DUCKDUCKGO,
+    SearchEngineId.KAGI,
+    SearchEngineId.BRAVE,
+    SearchEngineId.PERPLEXITY,
+    -> Color.Unspecified
+
+    SearchEngineId.CUSTOM,
+    null,
+    -> MaterialTheme.colorScheme.onSurface
 }
 
 @ThemePreviews

@@ -266,8 +266,14 @@ internal fun executeSearchDraftNavigation(
     draft: SearchDraft,
     resolvedUrl: String,
 ) {
+    val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
     when (draft.target) {
         SearchSheetTarget.NEW_TAB -> {
+            closePrivateSessionTabsIfLeavingPrivateMode(
+                tabController = tabController,
+                activeIsPrivate = activeIsPrivate,
+                targetIsPrivate = draft.isPrivate,
+            )
             tabController.openNewTab(
                 url = resolvedUrl,
                 parentTabId = null,
@@ -278,8 +284,12 @@ internal fun executeSearchDraftNavigation(
 
         SearchSheetTarget.EDIT_CURRENT_TAB -> {
             tabController.clearSpeculativeSession()
-            val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
             if (draft.isPrivate != activeIsPrivate) {
+                closePrivateSessionTabsIfLeavingPrivateMode(
+                    tabController = tabController,
+                    activeIsPrivate = activeIsPrivate,
+                    targetIsPrivate = draft.isPrivate,
+                )
                 tabController.openNewTab(
                     url = resolvedUrl,
                     parentTabId = null,
@@ -290,6 +300,20 @@ internal fun executeSearchDraftNavigation(
                 navigationController.openUrlInActiveOrNewTab(resolvedUrl)
             }
         }
+    }
+}
+
+private fun closePrivateSessionTabsIfLeavingPrivateMode(
+    tabController: BrowserTabController,
+    activeIsPrivate: Boolean,
+    targetIsPrivate: Boolean,
+) {
+    if (!activeIsPrivate || targetIsPrivate) return
+    val privateTabIds = tabController.tabsState.value.tabs
+        .filter { it.isPrivate && !it.isArchived }
+        .mapTo(mutableSetOf()) { it.id }
+    if (privateTabIds.isNotEmpty()) {
+        tabController.closeTabs(privateTabIds)
     }
 }
 
@@ -314,6 +338,9 @@ internal fun buildSearchSuggestionsFlow(
             }
 
             draft.query.isBlank() && draft.activeBang == null -> {
+                // Blank query never carries remote suggestions (data-model.md §6): clear retained
+                // non-blank results before emitting local-only results, and defensively strip any
+                // remote entries that could arrive from an in-flight prior request.
                 retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
                 getAddressBarSuggestions(
                     query = draft.query,
@@ -321,12 +348,24 @@ internal fun buildSearchSuggestionsFlow(
                     userData = userData,
                     previousQuery = draft.previousQuery,
                     activeBang = null,
-                ).map { suggestions -> draft to suggestions }
+                ).map { suggestions ->
+                    draft to if (suggestions.searchSuggestions.isEmpty()) {
+                        suggestions
+                    } else {
+                        suggestions.copy(searchSuggestions = emptyList())
+                    }
+                }
                     .distinctUntilChanged()
             }
 
             else -> {
-                val priorSuggestions = retainedNonBlankSuggestions.get()
+                val trimmedBlank = draft.query.isBlank()
+                val priorSuggestions = if (trimmedBlank) {
+                    retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
+                    AddressBarSuggestionsResult()
+                } else {
+                    retainedNonBlankSuggestions.get()
+                }
                 getAddressBarSuggestions(
                     query = draft.query,
                     isPrivate = draft.isPrivate,
@@ -339,8 +378,18 @@ internal fun buildSearchSuggestionsFlow(
                     },
                     activeBang = draft.activeBang,
                 )
-                    .onEach { retainedNonBlankSuggestions.set(it) }
-                    .map { suggestions -> draft to suggestions }
+                    .onEach { suggestions ->
+                        if (!trimmedBlank) {
+                            retainedNonBlankSuggestions.set(suggestions)
+                        }
+                    }
+                    .map { suggestions ->
+                        draft to if (trimmedBlank) {
+                            suggestions.copy(searchSuggestions = emptyList())
+                        } else {
+                            suggestions
+                        }
+                    }
                     .distinctUntilChanged()
             }
         }

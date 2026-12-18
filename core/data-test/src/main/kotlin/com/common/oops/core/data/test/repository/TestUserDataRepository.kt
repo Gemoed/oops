@@ -16,11 +16,15 @@
 package com.common.oops.core.data.test.repository
 
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.domain.CustomSearchValidationResult
+import com.common.oops.core.domain.SearchEngineValidator
 import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.ConfigurableSitePermission
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.CustomSearchEngine
+import com.common.oops.core.model.data.CustomSearchEngineOperationResult
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.DohProviderId
@@ -35,6 +39,7 @@ import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -84,13 +89,188 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         customUrlTemplate: String?,
         customName: String?,
     ) {
-        _userData.tryEmit(
-            currentUserData.copy(
-                searchEngineId = searchEngineId,
-                customSearchEngineUrl = customUrlTemplate ?: currentUserData.customSearchEngineUrl,
-                customSearchEngineName = customName ?: currentUserData.customSearchEngineName,
-            ),
+        val current = currentUserData
+        when {
+            searchEngineId != SearchEngineId.CUSTOM -> _userData.tryEmit(
+                current.withEngineSelection(
+                    engines = current.customSearchEngines,
+                    searchEngineId = searchEngineId,
+                    selectedCustomId = null,
+                ),
+            )
+
+            customUrlTemplate != null || customName != null -> {
+                val existing = current.customSearchEngines.firstOrNull {
+                    it.id == current.selectedCustomSearchEngineId
+                } ?: current.customSearchEngines.firstOrNull { it.id == "legacy-custom" }
+                val validation = customUrlTemplate?.let(SearchEngineValidator::validateCustomTemplate)
+                val normalizedUrl = when {
+                    customUrlTemplate == null -> existing?.urlTemplate.orEmpty()
+                    validation is CustomSearchValidationResult.Valid -> validation.normalizedTemplate
+                    else -> existing?.urlTemplate.orEmpty()
+                }
+                val engineName = customName?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: existing?.name?.takeIf { it.isNotBlank() }
+                    ?: "Custom"
+                if (normalizedUrl.isBlank()) {
+                    emitSelection(current, current.customSearchEngines, SearchEngineId.CUSTOM, current.selectedCustomSearchEngineId)
+                } else {
+                    val updated = CustomSearchEngine(
+                        id = existing?.id ?: "legacy-custom",
+                        name = engineName,
+                        urlTemplate = normalizedUrl,
+                    )
+                    val engines = if (existing != null) {
+                        current.customSearchEngines.map { if (it.id == existing.id) updated else it }
+                    } else {
+                        current.customSearchEngines + updated
+                    }
+                    emitSelection(current, engines, SearchEngineId.CUSTOM, updated.id)
+                }
+            }
+
+            else -> emitSelection(
+                current,
+                current.customSearchEngines,
+                SearchEngineId.CUSTOM,
+                current.selectedCustomSearchEngineId,
+            )
+        }
+    }
+
+    override suspend fun selectSearchEngine(
+        searchEngineId: SearchEngineId,
+        selectedCustomEngineId: String?,
+    ) {
+        val current = currentUserData
+        if (searchEngineId == SearchEngineId.CUSTOM) {
+            val resolvedId = selectedCustomEngineId
+                ?.takeIf { id -> current.customSearchEngines.any { it.id == id } }
+                ?: current.selectedCustomSearchEngineId
+                    ?.takeIf { id -> current.customSearchEngines.any { it.id == id } }
+                ?: current.customSearchEngines.firstOrNull()?.id
+            emitSelection(
+                current = current,
+                engines = current.customSearchEngines,
+                searchEngineId = if (resolvedId == null) SearchEngineId.GOOGLE else SearchEngineId.CUSTOM,
+                selectedCustomId = resolvedId,
+            )
+        } else {
+            emitSelection(current, current.customSearchEngines, searchEngineId, null)
+        }
+    }
+
+    override suspend fun addCustomSearchEngine(
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult {
+        val current = currentUserData
+        val trimmedName = name.trim()
+        val validation = SearchEngineValidator.validateCustomTemplate(urlTemplate)
+        val validationError = validation.toOperationError(trimmedName)
+        if (validationError != null) return validationError
+        val normalized = (validation as CustomSearchValidationResult.Valid).normalizedTemplate
+        val existingIds = current.customSearchEngines.map { it.id }.toSet()
+        var newId = UUID.randomUUID().toString()
+        while (newId in existingIds) {
+            newId = UUID.randomUUID().toString()
+        }
+        val engine = CustomSearchEngine(id = newId, name = trimmedName, urlTemplate = normalized)
+        emitSelection(
+            current = current,
+            engines = current.customSearchEngines + engine,
+            searchEngineId = SearchEngineId.CUSTOM,
+            selectedCustomId = engine.id,
         )
+        return CustomSearchEngineOperationResult.Success(engine)
+    }
+
+    override suspend fun updateCustomSearchEngine(
+        id: String,
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult {
+        val current = currentUserData
+        val trimmedName = name.trim()
+        val validation = SearchEngineValidator.validateCustomTemplate(urlTemplate)
+        val validationError = validation.toOperationError(trimmedName)
+        if (validationError != null) return validationError
+        val existing = current.customSearchEngines.firstOrNull { it.id == id }
+            ?: return CustomSearchEngineOperationResult.NotFound
+        val normalized = (validation as CustomSearchValidationResult.Valid).normalizedTemplate
+        val updated = existing.copy(name = trimmedName, urlTemplate = normalized)
+        emitSelection(
+            current = current,
+            engines = current.customSearchEngines.map { if (it.id == id) updated else it },
+            searchEngineId = current.searchEngineId,
+            selectedCustomId = current.selectedCustomSearchEngineId,
+        )
+        return CustomSearchEngineOperationResult.Success(updated)
+    }
+
+    override suspend fun deleteCustomSearchEngine(id: String) {
+        val current = currentUserData
+        if (current.customSearchEngines.none { it.id == id }) return
+        val remaining = current.customSearchEngines.filterNot { it.id == id }
+        val activeCustomDeleted = current.searchEngineId == SearchEngineId.CUSTOM &&
+            (
+                current.selectedCustomSearchEngineId == id ||
+                    remaining.none { it.id == current.selectedCustomSearchEngineId }
+                )
+        if (activeCustomDeleted) {
+            emitSelection(current, remaining, SearchEngineId.GOOGLE, null)
+        } else {
+            emitSelection(
+                current = current,
+                engines = remaining,
+                searchEngineId = current.searchEngineId,
+                selectedCustomId = current.selectedCustomSearchEngineId
+                    ?.takeIf { selectedId -> remaining.any { it.id == selectedId } },
+            )
+        }
+    }
+
+    private fun emitSelection(
+        current: UserData,
+        engines: List<CustomSearchEngine>,
+        searchEngineId: SearchEngineId,
+        selectedCustomId: String?,
+    ) {
+        _userData.tryEmit(
+            current.withEngineSelection(engines, searchEngineId, selectedCustomId),
+        )
+    }
+
+    private fun UserData.withEngineSelection(
+        engines: List<CustomSearchEngine>,
+        searchEngineId: SearchEngineId,
+        selectedCustomId: String?,
+    ): UserData {
+        val resolvedSelectedId = when (searchEngineId) {
+            SearchEngineId.CUSTOM -> {
+                selectedCustomId?.takeIf { id -> engines.any { it.id == id } }
+                    ?: engines.firstOrNull()?.id
+            }
+
+            else -> selectedCustomId?.takeIf { id -> engines.any { it.id == id } }
+        }
+        return copy(
+            searchEngineId = searchEngineId,
+            customSearchEngines = engines,
+            selectedCustomSearchEngineId = resolvedSelectedId,
+        )
+    }
+
+    private fun CustomSearchValidationResult.toOperationError(
+        trimmedName: String,
+    ): CustomSearchEngineOperationResult.ValidationError? {
+        val nameBlank = trimmedName.isEmpty()
+        val urlError = takeUnless { it is CustomSearchValidationResult.Valid }
+        return if (nameBlank || urlError != null) {
+            CustomSearchEngineOperationResult.ValidationError(nameBlank = nameBlank, urlError = urlError)
+        } else {
+            null
+        }
     }
 
     override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) {

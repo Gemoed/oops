@@ -15,7 +15,9 @@
  */
 package com.common.oops.feature.settings.impl.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +40,11 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.feature.settings.impl.R
+import com.common.oops.feature.settings.impl.privacy.ClearBrowsingDataConfirmation
+import com.common.oops.feature.settings.impl.privacy.ClearBrowsingDataConfirmationItem
+import com.common.oops.feature.settings.impl.privacy.rememberClearBrowsingDataConfirmation
 
 /**
  * Confirmation dialog for clearing the selected browsing data categories.
@@ -46,10 +52,12 @@ import com.common.oops.feature.settings.impl.R
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ClearBrowsingDataDialog(
+    confirmation: ClearBrowsingDataConfirmation,
     isClearing: Boolean,
     onConfirmClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val hasSelection = confirmation.items.isNotEmpty()
     AlertDialog(
         onDismissRequest = { if (!isClearing) onDismiss() },
         icon = {
@@ -72,12 +80,30 @@ internal fun ClearBrowsingDataDialog(
             Text(text = stringResource(R.string.feature_settings_impl_clear_dialog_title))
         },
         text = {
-            Text(text = stringResource(R.string.feature_settings_impl_clear_browsing_data_subtitle))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasSelection) {
+                    Text(
+                        text = stringResource(R.string.feature_settings_impl_clear_dialog_summary_header),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    confirmation.items.forEach { item ->
+                        Text(
+                            text = item.summaryLine(),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.feature_settings_impl_clear_dialog_empty_selection),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
         },
         confirmButton = {
             Button(
                 onClick = onConfirmClear,
-                enabled = !isClearing,
+                enabled = !isClearing && hasSelection,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
@@ -104,11 +130,21 @@ internal fun ClearBrowsingDataDialog(
     )
 }
 
+private fun ClearBrowsingDataConfirmationItem.summaryLine(): String = if (countText.isNullOrBlank()) label else "$label · $countText"
+
 @ThemePreviews
 @Composable
 private fun ClearBrowsingDataDialogPreview() {
     OopsTheme {
         ClearBrowsingDataDialog(
+            confirmation = rememberClearBrowsingDataConfirmation(
+                selectedCategories = setOf(
+                    BrowsingDataCategory.OPEN_TABS,
+                    BrowsingDataCategory.HISTORY,
+                ),
+                openTabCount = 4,
+                historyCount = 28,
+            ),
             isClearing = false,
             onConfirmClear = {},
             onDismiss = {},
@@ -121,6 +157,11 @@ private fun ClearBrowsingDataDialogPreview() {
 private fun ClearBrowsingDataDialogClearingPreview() {
     OopsTheme {
         ClearBrowsingDataDialog(
+            confirmation = rememberClearBrowsingDataConfirmation(
+                selectedCategories = BrowsingDataCategory.entries.toSet(),
+                openTabCount = 4,
+                historyCount = 28,
+            ),
             isClearing = true,
             onConfirmClear = {},
             onDismiss = {},

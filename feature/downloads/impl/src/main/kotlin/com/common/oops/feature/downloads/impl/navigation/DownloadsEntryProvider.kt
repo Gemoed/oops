@@ -15,8 +15,13 @@
  */
 package com.common.oops.feature.downloads.impl.navigation
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.material3.MotionScheme
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.ui.NavDisplay
+import com.common.oops.core.designsystem.theme.OopsStandardMotionScheme
+import com.common.oops.core.ui.OopsMotion
 import com.common.oops.feature.downloads.api.DownloadsNavKey
 import com.common.oops.feature.downloads.impl.DownloadsRoute
 
@@ -27,8 +32,19 @@ fun EntryProviderScope<NavKey>.downloadsEntry(
     onNavigateBack: () -> Unit,
     onOpenSourcePage: (String) -> Unit = {},
     onShowSnackbar: suspend (String, String?) -> Boolean = { _, _ -> false },
+    motionScheme: MotionScheme = OopsStandardMotionScheme,
 ) {
-    entry<DownloadsNavKey> {
+    val popSpec: () -> ContentTransform = {
+        OopsMotion.horizontalPopTransitionSpec(motionScheme)
+    }
+    val pushSpec: () -> ContentTransform = {
+        OopsMotion.horizontalPushTransitionSpec(motionScheme)
+    }
+    entry<DownloadsNavKey>(
+        metadata = NavDisplay.transitionSpec { pushSpec() } +
+            NavDisplay.popTransitionSpec { popSpec() } +
+            NavDisplay.predictivePopTransitionSpec { _ -> popSpec() },
+    ) {
         DownloadsRoute(
             onNavigateBack = onNavigateBack,
             onOpenSourcePage = onOpenSourcePage,

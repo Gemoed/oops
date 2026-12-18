@@ -234,6 +234,9 @@ class DefaultTabSessionSynchronizerTest {
                 override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) = Unit
                 override suspend fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = Unit
                 override suspend fun setSearchEngine(searchEngineId: SearchEngineId, customUrlTemplate: String?, customName: String?) = Unit
+                override suspend fun addCustomSearchEngine(name: String, urlTemplate: String) = com.common.oops.core.model.data.CustomSearchEngineOperationResult.NotFound
+                override suspend fun updateCustomSearchEngine(id: String, name: String, urlTemplate: String) = com.common.oops.core.model.data.CustomSearchEngineOperationResult.NotFound
+                override suspend fun deleteCustomSearchEngine(id: String) = Unit
                 override suspend fun setAutoArchiveDuration(duration: AutoArchiveDuration) = Unit
                 override suspend fun setShowSearchSuggestions(enabled: Boolean) = Unit
                 override suspend fun setShowRecentSearches(enabled: Boolean) = Unit

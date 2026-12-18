@@ -21,6 +21,7 @@ internal sealed interface TabsUiState {
     data class Ready(
         val tabs: List<TabSummary> = emptyList(),
         val selectedTabId: String? = null,
+        val isPrivateSession: Boolean = false,
     ) : TabsUiState
 }
 

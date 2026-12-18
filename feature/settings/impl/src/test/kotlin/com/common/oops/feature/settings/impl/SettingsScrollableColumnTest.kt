@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -98,6 +99,8 @@ class SettingsScrollableColumnTest {
         composeTestRule.onNode(hasScrollAction()).assertExists()
         val swipeLabel = context.getString(R.string.feature_settings_impl_swipe_address_bar)
         composeTestRule.onNodeWithText(swipeLabel).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNode(hasText("app icon", substring = true, ignoreCase = true))
+            .assertDoesNotExist()
     }
 
     @Test
@@ -143,6 +146,10 @@ class SettingsScrollableColumnTest {
         composeTestRule.onNode(hasScrollAction()).assertExists()
         composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_https_only_mode))
             .assertIsDisplayed()
+        composeTestRule.onNode(hasText("DNS", substring = true, ignoreCase = true))
+            .assertDoesNotExist()
+        composeTestRule.onNode(hasText("DoH", substring = true, ignoreCase = true))
+            .assertDoesNotExist()
     }
 
     @Test
@@ -173,6 +180,8 @@ class SettingsScrollableColumnTest {
         }
         composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_open_links_in_apps))
             .assertIsDisplayed()
+        composeTestRule.onNode(hasText("archive", substring = true, ignoreCase = true))
+            .assertDoesNotExist()
     }
 
     @Test

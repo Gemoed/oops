@@ -16,6 +16,7 @@
 package com.common.oops.core.browser.internal.delegates
 
 import com.common.oops.core.browser.internal.delegates.OopsNavigationDelegate
+import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserErrorType
 import org.junit.Test
 import org.mozilla.geckoview.WebRequestError
@@ -144,7 +145,7 @@ class OopsNavigationDelegateTest {
     }
 
     @Test
-    fun `all 28 WebRequestError constants map to semantic BrowserErrorType and label`() {
+    fun `all 28 WebRequestError constants map exhaustively to semantic BrowserErrorType`() {
         val codes = listOf(
             WebRequestError.ERROR_OFFLINE to BrowserErrorType.OFFLINE,
             WebRequestError.ERROR_UNKNOWN_HOST to BrowserErrorType.UNKNOWN_HOST,
@@ -178,7 +179,27 @@ class OopsNavigationDelegateTest {
         assertEquals(28, codes.size)
         for ((code, expected) in codes) {
             assertEquals(expected, WebRequestErrorMapper.mapErrorType(code))
-            assertTrue(WebRequestErrorMapper.errorCodeLabel(code).startsWith("ERROR_"))
         }
+        assertEquals(
+            BrowserErrorType.entries.toSet(),
+            codes.map { (code, _) -> WebRequestErrorMapper.mapErrorType(code) }.toSet(),
+        )
+        assertEquals(BrowserErrorType.UNKNOWN, WebRequestErrorMapper.mapErrorType(Int.MAX_VALUE))
+        assertEquals(BrowserErrorType.UNKNOWN, WebRequestErrorMapper.mapErrorType(-1))
+    }
+
+    @Test
+    fun `BrowserError carries only failing url and type with no raw detail or code field`() {
+        val fieldNames = BrowserError::class.java.declaredFields.map { it.name }.toSet()
+        assertTrue(fieldNames.containsAll(setOf("failingUrl", "type")))
+        assertFalse(fieldNames.any { it.contains("detail", ignoreCase = true) })
+        assertFalse(fieldNames.any { it.contains("code", ignoreCase = true) })
+
+        val error = BrowserError(
+            failingUrl = "https://example.org/missing",
+            type = BrowserErrorType.UNKNOWN_HOST,
+        )
+        assertEquals("https://example.org/missing", error.failingUrl)
+        assertEquals(BrowserErrorType.UNKNOWN_HOST, error.type)
     }
 }

@@ -68,17 +68,12 @@
     <string name="feature_settings_impl_etp_block_fingerprinters_desc">Blocks scripts that use your device and browser settings to identify you.</string>
     <string name="feature_settings_impl_etp_block_redirects">Redirect trackers</string>
     <string name="feature_settings_impl_etp_block_redirects_desc">Clears cookies from sites that redirect you through tracking domains.</string>
-    <string name="feature_settings_impl_auto_archive">Archive inactive tabs</string>
-    <string name="feature_settings_impl_auto_archive_toggle_subtitle">Automatically move inactive tabs to the archive</string>
-    <string name="feature_settings_impl_archive_12h">12 hours</string>
-    <string name="feature_settings_impl_archive_24h">24 hours</string>
-    <string name="feature_settings_impl_archive_7d">7 days</string>
-    <string name="feature_settings_impl_archive_30d">30 days</string>
-    <string name="feature_settings_impl_archive_never">Never</string>
     <string name="feature_settings_impl_clear_browsing_data">Clear browsing data</string>
     <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, and site data</string>
     <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Choose what to delete</string>
     <string name="feature_settings_impl_clear_dialog_title">Clear browsing data</string>
+    <string name="feature_settings_impl_clear_dialog_summary_header">This will delete:</string>
+    <string name="feature_settings_impl_clear_dialog_empty_selection">Select at least one item to delete.</string>
     <string name="feature_settings_impl_clear_open_tabs">Open tabs</string>
     <string name="feature_settings_impl_clear_history">Browsing history</string>
     <string name="feature_settings_impl_clear_cookies">Cookies and site data</string>
@@ -130,12 +125,6 @@
     <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Oops starts</string>
 
     <!-- Customize -->
-    <string name="feature_settings_impl_app_icon">App icon</string>
-    <string name="feature_settings_impl_app_icon_subtitle">Customize the app icon</string>
-    <string name="feature_settings_impl_app_icon_default">Default</string>
-    <string name="feature_settings_impl_app_icon_light">Light</string>
-    <string name="feature_settings_impl_app_icon_dark">Dark</string>
-    <string name="feature_settings_impl_app_icon_monochrome">Monochrome</string>
     <string name="feature_settings_impl_pull_to_refresh">Pull to refresh</string>
     <string name="feature_settings_impl_pull_to_refresh_subtitle">Pull down from the top of a page to reload</string>
     <string name="feature_settings_impl_scroll_to_hide_toolbar">Scroll to hide toolbar</string>
@@ -153,20 +142,6 @@
     <string name="feature_settings_impl_https_only_all_tabs_desc">Try HTTPS first in all tabs</string>
     <string name="feature_settings_impl_https_only_private_tabs">Enable only in private tabs</string>
     <string name="feature_settings_impl_https_only_private_tabs_desc">Try HTTPS first in private tabs only</string>
-
-    <string name="feature_settings_impl_doh">DNS over HTTPS</string>
-    <string name="feature_settings_impl_doh_subtitle">Encrypt DNS queries with HTTPS</string>
-    <string name="feature_settings_impl_doh_default">Default Protection</string>
-    <string name="feature_settings_impl_doh_default_desc">Let Oops decide when to use secure DNS</string>
-    <string name="feature_settings_impl_doh_increased">Increased Protection</string>
-    <string name="feature_settings_impl_doh_increased_desc">Use secure DNS when available, with system DNS as a fallback</string>
-    <string name="feature_settings_impl_doh_max">Max Protection</string>
-    <string name="feature_settings_impl_doh_max_desc">Always use secure DNS without falling back to system DNS</string>
-    <string name="feature_settings_impl_doh_off">Off</string>
-    <string name="feature_settings_impl_doh_off_desc">Use your default system DNS resolver</string>
-    <string name="feature_settings_impl_doh_provider_cloudflare">Cloudflare</string>
-    <string name="feature_settings_impl_doh_provider_nextdns">NextDNS</string>
-    <string name="feature_settings_impl_doh_provider_custom">Custom</string>
 
     <string name="feature_settings_impl_gpc_title">Ask websites not to sell or share your data</string>
     <string name="feature_settings_impl_gpc_subtitle">Send a Global Privacy Control signal to websites</string>
@@ -233,13 +208,13 @@
     <string name="feature_settings_impl_root_address_bar_subtitle">History, bookmarks, clipboard, URL autocomplete</string>
     <string name="feature_settings_impl_address_bar_page_subtitle">Suggestions, URL typing, and startup behavior</string>
     <string name="feature_settings_impl_root_appearance_title">Appearance &amp; behavior</string>
-    <string name="feature_settings_impl_root_appearance_subtitle">Theme, app icon, gestures, toolbar</string>
+    <string name="feature_settings_impl_root_appearance_subtitle">Theme, gestures, toolbar</string>
     <string name="feature_settings_impl_root_privacy_title">Privacy</string>
     <string name="feature_settings_impl_root_privacy_subtitle">Tracking protection, cookies, browsing data</string>
     <string name="feature_settings_impl_privacy_page_subtitle">Tracking protection, privacy signals, and browsing data</string>
     <string name="feature_settings_impl_root_connections_title">Secure connections</string>
-    <string name="feature_settings_impl_root_connections_subtitle">HTTPS-Only Mode, DNS over HTTPS</string>
-    <string name="feature_settings_impl_connections_page_subtitle">Encrypted connections and private DNS</string>
+    <string name="feature_settings_impl_root_connections_subtitle">HTTPS-Only Mode</string>
+    <string name="feature_settings_impl_connections_page_subtitle">Require HTTPS connections before loading pages</string>
     <string name="feature_settings_impl_https_only_page_subtitle">Require encrypted HTTPS connections before loading pages</string>
     <string name="feature_settings_impl_root_websites_title">Websites</string>
     <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, page translation</string>
@@ -251,8 +226,8 @@
     <string name="feature_settings_impl_global_site_settings_force_dark_title">Force Dark Theme</string>
     <string name="feature_settings_impl_global_site_settings_force_dark_subtitle">Apply dark theme to websites that do not natively support dark mode</string>
     <string name="feature_settings_impl_root_tabs_title">Tabs &amp; links</string>
-    <string name="feature_settings_impl_root_tabs_subtitle">Auto-archive policy, open links in apps</string>
-    <string name="feature_settings_impl_tabs_links_page_subtitle">Tab archiving policy and opening links in apps</string>
+    <string name="feature_settings_impl_root_tabs_subtitle">Open links in apps</string>
+    <string name="feature_settings_impl_tabs_links_page_subtitle">Choose how links for installed apps are handled</string>
     <string name="feature_settings_impl_root_advanced_title">Advanced</string>
     <string name="feature_settings_impl_search_subsection_engine">Search engine</string>
     <string name="feature_settings_impl_search_subsection_suggestions">Search suggestions</string>
@@ -271,9 +246,13 @@
     <string name="feature_settings_impl_about_app_info_copied">Version details copied</string>
     <string name="feature_settings_impl_search_engine_edit_title">Edit search engine</string>
     <string name="feature_settings_impl_search_engine_save_confirm">Save</string>
+    <string name="feature_settings_impl_search_engine_edit">Edit</string>
+    <string name="feature_settings_impl_search_engine_delete">Delete</string>
+    <string name="feature_settings_impl_search_engine_edit_for">Edit %1$s</string>
+    <string name="feature_settings_impl_search_engine_delete_for">Delete %1$s</string>
     <string name="feature_settings_impl_autoplay_block_audio_only">Block audio only</string>
     <string name="feature_settings_impl_help_contact_team">Send feedback</string>
-    <string name="feature_settings_impl_help_contact_team_subtitle">Send feedback or report an issue by email</string>
+    <string name="feature_settings_impl_help_contact_team_subtitle">Open your email app to send feedback or report an issue</string>
     <string name="feature_settings_impl_help_contact_email_subject">Oops Browser Feedback (%1$s)</string>
     <string name="feature_settings_impl_help_contact_email_body">Tell us what happened or what we can improve:\n\n\n---\nApp version: %1$s\nDevice: %2$s\nAndroid: %3$s</string>
     <string name="feature_settings_impl_help_contact_no_email_app">No email app found on this device</string>

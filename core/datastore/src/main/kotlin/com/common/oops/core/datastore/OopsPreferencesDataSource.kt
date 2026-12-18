@@ -16,12 +16,16 @@
 package com.common.oops.core.datastore
 
 import androidx.datastore.core.DataStore
+import com.common.oops.core.domain.CustomSearchValidationResult
+import com.common.oops.core.domain.SearchEngineValidator
 import com.common.oops.core.model.data.AdBlockerPolicy
 import com.common.oops.core.model.data.AppIconVariant
 import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.ConfigurableSitePermission
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.CustomSearchEngine
+import com.common.oops.core.model.data.CustomSearchEngineOperationResult
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.DohProviderId
@@ -34,6 +38,7 @@ import com.common.oops.core.model.data.ThemeBrand
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.core.model.data.UserData
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 import javax.inject.Inject
 
 class OopsPreferencesDataSource @Inject constructor(
@@ -86,26 +91,197 @@ class OopsPreferencesDataSource @Inject constructor(
         }
     }
 
+    /**
+     * Legacy-compatible selection entry point. Built-in selection clears the selected custom ID and
+     * legacy custom fields without modifying the custom engine list. When custom parameters are
+     * supplied with [SearchEngineId.CUSTOM], the selected/legacy custom entry is created or updated
+     * in place and selected.
+     */
     suspend fun setSearchEngine(
         searchEngineId: SearchEngineId,
         customUrlTemplate: String? = null,
         customName: String? = null,
     ) {
-        userPreferences.updateData {
-            it.copy {
-                this.searchEngineId = when (searchEngineId) {
-                    SearchEngineId.GOOGLE -> SearchEngineIdProto.SEARCH_ENGINE_ID_GOOGLE
-                    SearchEngineId.DUCKDUCKGO -> SearchEngineIdProto.SEARCH_ENGINE_ID_DUCKDUCKGO
-                    SearchEngineId.KAGI -> SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI
-                    SearchEngineId.BRAVE -> SearchEngineIdProto.SEARCH_ENGINE_ID_BRAVE
-                    SearchEngineId.PERPLEXITY -> SearchEngineIdProto.SEARCH_ENGINE_ID_PERPLEXITY
-                    SearchEngineId.CUSTOM -> SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM
+        userPreferences.updateData { prefs ->
+            val current = prefs.toUserData()
+            when {
+                searchEngineId != SearchEngineId.CUSTOM -> prefs.withSelection(
+                    engines = current.customSearchEngines,
+                    searchEngineId = searchEngineId,
+                    selectedCustomId = null,
+                )
+
+                customUrlTemplate != null || customName != null -> {
+                    val existing = current.customSearchEngines.firstOrNull {
+                        it.id == current.selectedCustomSearchEngineId
+                    } ?: current.customSearchEngines.firstOrNull {
+                        it.id == LEGACY_CUSTOM_SEARCH_ENGINE_ID
+                    }
+                    val urlValidation = if (customUrlTemplate != null) {
+                        SearchEngineValidator.validateCustomTemplate(customUrlTemplate)
+                    } else {
+                        null
+                    }
+                    val normalizedUrl = when {
+                        customUrlTemplate == null -> existing?.urlTemplate.orEmpty()
+                        urlValidation is CustomSearchValidationResult.Valid -> urlValidation.normalizedTemplate
+                        else -> existing?.urlTemplate.orEmpty()
+                    }
+                    val resolvedName = customName?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: existing?.name?.takeIf { it.isNotBlank() }
+                        ?: "Custom"
+                    if (normalizedUrl.isBlank()) {
+                        prefs.withSelection(
+                            engines = current.customSearchEngines,
+                            searchEngineId = SearchEngineId.CUSTOM,
+                            selectedCustomId = current.selectedCustomSearchEngineId,
+                        )
+                    } else {
+                        val updatedEngine = CustomSearchEngine(
+                            id = existing?.id ?: LEGACY_CUSTOM_SEARCH_ENGINE_ID,
+                            name = resolvedName,
+                            urlTemplate = normalizedUrl,
+                        )
+                        val engines = if (existing != null) {
+                            current.customSearchEngines.map { if (it.id == existing.id) updatedEngine else it }
+                        } else {
+                            current.customSearchEngines + updatedEngine
+                        }
+                        prefs.withSelection(
+                            engines = engines,
+                            searchEngineId = SearchEngineId.CUSTOM,
+                            selectedCustomId = updatedEngine.id,
+                        )
+                    }
                 }
-                if (customUrlTemplate != null) {
-                    this.customSearchEngineUrl = customUrlTemplate
-                }
-                if (customName != null) {
-                    this.customSearchEngineName = customName
+
+                else -> prefs.withSelection(
+                    engines = current.customSearchEngines,
+                    searchEngineId = SearchEngineId.CUSTOM,
+                    selectedCustomId = current.selectedCustomSearchEngineId,
+                )
+            }
+        }
+    }
+
+    suspend fun selectSearchEngine(
+        searchEngineId: SearchEngineId,
+        selectedCustomEngineId: String? = null,
+    ) {
+        userPreferences.updateData { prefs ->
+            val current = prefs.toUserData()
+            if (searchEngineId == SearchEngineId.CUSTOM) {
+                val resolvedId = selectedCustomEngineId
+                    ?.takeIf { id -> current.customSearchEngines.any { it.id == id } }
+                    ?: current.selectedCustomSearchEngineId
+                        ?.takeIf { id -> current.customSearchEngines.any { it.id == id } }
+                    ?: current.customSearchEngines.firstOrNull()?.id
+                prefs.withSelection(
+                    engines = current.customSearchEngines,
+                    searchEngineId = if (resolvedId == null) SearchEngineId.GOOGLE else SearchEngineId.CUSTOM,
+                    selectedCustomId = resolvedId,
+                )
+            } else {
+                prefs.withSelection(
+                    engines = current.customSearchEngines,
+                    searchEngineId = searchEngineId,
+                    selectedCustomId = null,
+                )
+            }
+        }
+    }
+
+    suspend fun addCustomSearchEngine(
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult {
+        val trimmedName = name.trim()
+        val urlValidation = SearchEngineValidator.validateCustomTemplate(urlTemplate)
+        val validationError = validateCustomSearchEngineInput(trimmedName, urlValidation)
+        if (validationError != null) return validationError
+        val normalizedTemplate = (urlValidation as CustomSearchValidationResult.Valid).normalizedTemplate
+        var createdEngine: CustomSearchEngine? = null
+        userPreferences.updateData { prefs ->
+            val current = prefs.toUserData()
+            val existingIds = current.customSearchEngines.map { it.id }.toSet()
+            var newId = UUID.randomUUID().toString()
+            while (newId in existingIds) {
+                newId = UUID.randomUUID().toString()
+            }
+            val engine = CustomSearchEngine(
+                id = newId,
+                name = trimmedName,
+                urlTemplate = normalizedTemplate,
+            )
+            createdEngine = engine
+            prefs.withSelection(
+                engines = current.customSearchEngines + engine,
+                searchEngineId = SearchEngineId.CUSTOM,
+                selectedCustomId = engine.id,
+            )
+        }
+        return CustomSearchEngineOperationResult.Success(checkNotNull(createdEngine))
+    }
+
+    suspend fun updateCustomSearchEngine(
+        id: String,
+        name: String,
+        urlTemplate: String,
+    ): CustomSearchEngineOperationResult {
+        val trimmedName = name.trim()
+        val urlValidation = SearchEngineValidator.validateCustomTemplate(urlTemplate)
+        val validationError = validateCustomSearchEngineInput(trimmedName, urlValidation)
+        if (validationError != null) return validationError
+        val normalizedTemplate = (urlValidation as CustomSearchValidationResult.Valid).normalizedTemplate
+        var result: CustomSearchEngineOperationResult? = null
+        userPreferences.updateData { prefs ->
+            val current = prefs.toUserData()
+            val existing = current.customSearchEngines.firstOrNull { it.id == id }
+            if (existing == null) {
+                result = CustomSearchEngineOperationResult.NotFound
+                prefs
+            } else {
+                val updated = existing.copy(
+                    name = trimmedName,
+                    urlTemplate = normalizedTemplate,
+                )
+                val engines = current.customSearchEngines.map { if (it.id == id) updated else it }
+                result = CustomSearchEngineOperationResult.Success(updated)
+                prefs.withSelection(
+                    engines = engines,
+                    searchEngineId = current.searchEngineId,
+                    selectedCustomId = current.selectedCustomSearchEngineId,
+                )
+            }
+        }
+        return checkNotNull(result)
+    }
+
+    suspend fun deleteCustomSearchEngine(id: String) {
+        userPreferences.updateData { prefs ->
+            val current = prefs.toUserData()
+            if (current.customSearchEngines.none { it.id == id }) {
+                prefs
+            } else {
+                val remaining = current.customSearchEngines.filterNot { it.id == id }
+                val activeCustomDeleted = current.searchEngineId == SearchEngineId.CUSTOM &&
+                    (
+                        current.selectedCustomSearchEngineId == id ||
+                            remaining.none { it.id == current.selectedCustomSearchEngineId }
+                        )
+                if (activeCustomDeleted) {
+                    prefs.withSelection(
+                        engines = remaining,
+                        searchEngineId = SearchEngineId.GOOGLE,
+                        selectedCustomId = null,
+                    )
+                } else {
+                    prefs.withSelection(
+                        engines = remaining,
+                        searchEngineId = current.searchEngineId,
+                        selectedCustomId = current.selectedCustomSearchEngineId
+                            ?.takeIf { selectedId -> remaining.any { it.id == selectedId } },
+                    )
                 }
             }
         }
@@ -350,6 +526,61 @@ class OopsPreferencesDataSource @Inject constructor(
                 adBlockEnabledHosts.clear()
                 adBlockEnabledHosts.addAll(nextPolicy.enabledOverrideHosts.sorted())
             }
+        }
+    }
+
+    private fun validateCustomSearchEngineInput(
+        trimmedName: String,
+        urlValidation: CustomSearchValidationResult,
+    ): CustomSearchEngineOperationResult.ValidationError? {
+        val nameBlank = trimmedName.isEmpty()
+        val urlError = urlValidation.takeUnless { it is CustomSearchValidationResult.Valid }
+        return if (nameBlank || urlError != null) {
+            CustomSearchEngineOperationResult.ValidationError(
+                nameBlank = nameBlank,
+                urlError = urlError,
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun UserPreferences.withSelection(
+        engines: List<CustomSearchEngine>,
+        searchEngineId: SearchEngineId,
+        selectedCustomId: String?,
+    ): UserPreferences {
+        val resolvedSelectedId = when (searchEngineId) {
+            SearchEngineId.CUSTOM -> {
+                selectedCustomId?.takeIf { id -> engines.any { it.id == id } }
+                    ?: engines.firstOrNull()?.id
+            }
+
+            else -> selectedCustomId?.takeIf { id -> engines.any { it.id == id } }
+        }
+        val activeCustomEngine = if (searchEngineId == SearchEngineId.CUSTOM) {
+            engines.firstOrNull { it.id == resolvedSelectedId } ?: engines.firstOrNull()
+        } else {
+            null
+        }
+        return copy {
+            this.searchEngineId = when (searchEngineId) {
+                SearchEngineId.GOOGLE -> SearchEngineIdProto.SEARCH_ENGINE_ID_GOOGLE
+                SearchEngineId.DUCKDUCKGO -> SearchEngineIdProto.SEARCH_ENGINE_ID_DUCKDUCKGO
+                SearchEngineId.KAGI -> SearchEngineIdProto.SEARCH_ENGINE_ID_KAGI
+                SearchEngineId.BRAVE -> SearchEngineIdProto.SEARCH_ENGINE_ID_BRAVE
+                SearchEngineId.PERPLEXITY -> SearchEngineIdProto.SEARCH_ENGINE_ID_PERPLEXITY
+                SearchEngineId.CUSTOM -> SearchEngineIdProto.SEARCH_ENGINE_ID_CUSTOM
+            }
+            customSearchEngines.clear()
+            customSearchEngines.addAll(engines.map { it.toProto() })
+            if (resolvedSelectedId != null) {
+                selectedCustomSearchEngineId = resolvedSelectedId
+            } else {
+                clearSelectedCustomSearchEngineId()
+            }
+            customSearchEngineUrl = activeCustomEngine?.urlTemplate.orEmpty()
+            customSearchEngineName = activeCustomEngine?.name.orEmpty()
         }
     }
 }

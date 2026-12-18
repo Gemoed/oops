@@ -192,7 +192,7 @@ internal class OopsNavigationDelegate(
         error: WebRequestError,
     ): GeckoResult<String> {
         val errorType = WebRequestErrorMapper.mapErrorType(error.code)
-        controller.onLoadError(tabId, uri, errorType, WebRequestErrorMapper.errorCodeLabel(error.code))
+        controller.onLoadError(tabId, uri, errorType)
         return GeckoResult.fromValue(null)
     }
 

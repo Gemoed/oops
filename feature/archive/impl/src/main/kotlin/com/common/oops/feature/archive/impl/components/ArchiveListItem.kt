@@ -23,15 +23,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,23 +38,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsMotion
+import com.common.oops.core.ui.search.SiteFaviconBadge
 import com.common.oops.feature.archive.impl.R
 
 /**
@@ -72,6 +65,7 @@ internal fun ArchiveListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeleteClick: (() -> Unit)? = null,
 ) {
     val isSelected = isSelectedProvider()
     val domain = remember(tab.url) { OopsUrlUtils.extractDisplayHost(tab.url) }
@@ -128,14 +122,40 @@ internal fun ArchiveListItem(
                     onLongClick = onLongClick,
                     onLongClickLabel = stringResource(R.string.feature_archive_impl_select_item_hint),
                 )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(
+                    start = 20.dp,
+                    top = 14.dp,
+                    bottom = 14.dp,
+                    end = if (onDeleteClick != null) 8.dp else 20.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ArchivedTabFavicon(
-                faviconUrl = tab.faviconUrl,
-                isSelected = isSelected,
-            )
+            Crossfade(
+                targetState = isSelected,
+                animationSpec = OopsMotion.standard.fastEffectsSpec(),
+                label = "archive_item_leading_crossfade",
+            ) { selected ->
+                if (selected) {
+                    Box(
+                        modifier = Modifier.size(ArchiveFaviconSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(OopsIcons.Check),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    SiteFaviconBadge(
+                        faviconUrl = tab.faviconUrl,
+                        host = domain,
+                        isPrivate = tab.isPrivate,
+                        size = ArchiveFaviconSize,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -156,108 +176,23 @@ internal fun ArchiveListItem(
                     )
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ArchivedTabFavicon(
-    faviconUrl: String?,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val effectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = effectsSpec,
-        label = "archive_badge_container_color",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = effectsSpec,
-        label = "archive_badge_content_color",
-    )
-
-    Surface(
-        modifier = modifier.size(40.dp),
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
-        Crossfade(
-            targetState = isSelected,
-            animationSpec = OopsMotion.standard.fastEffectsSpec(),
-            label = "archive_badge_icon_crossfade",
-        ) { selected ->
-            if (selected) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+            if (onDeleteClick != null) {
+                IconButton(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        painter = painterResource(OopsIcons.Check),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        painter = painterResource(OopsIcons.Delete),
+                        contentDescription = stringResource(R.string.feature_archive_impl_delete),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-            } else if (!faviconUrl.isNullOrBlank()) {
-                val basePainter = painterResource(OopsIcons.Globe)
-                val tint = LocalContentColor.current
-                val fallbackPainter = remember(basePainter, tint) {
-                    TintedPainter(delegate = basePainter, tint = tint)
-                }
-                AsyncImage(
-                    model = faviconUrl,
-                    contentDescription = null,
-                    placeholder = fallbackPainter,
-                    error = fallbackPainter,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp),
-                )
-            } else {
-                ArchivedTabFallbackIcon()
             }
         }
     }
 }
 
-@Composable
-private fun ArchivedTabFallbackIcon() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(OopsIcons.Globe),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-private class TintedPainter(
-    private val delegate: Painter,
-    private val tint: Color,
-) : Painter() {
-    override val intrinsicSize: Size get() = delegate.intrinsicSize
-
-    override fun DrawScope.onDraw() {
-        with(delegate) {
-            draw(size = size, colorFilter = ColorFilter.tint(tint))
-        }
-    }
-}
+private val ArchiveFaviconSize = 24.dp
 
 @ThemePreviews
 @Composable
@@ -276,6 +211,7 @@ private fun ArchiveListItemPreview() {
             isSelectedProvider = { false },
             onClick = {},
             onLongClick = {},
+            onDeleteClick = {},
         )
     }
 }

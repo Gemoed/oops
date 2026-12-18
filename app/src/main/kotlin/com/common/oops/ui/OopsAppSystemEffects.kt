@@ -52,7 +52,7 @@ internal fun OopsAppSystemEffects(
     isBrowserRoute: Boolean,
     isFullscreen: Boolean,
     scrollToHideEnabled: Boolean,
-    isSettingsKey: Boolean,
+    isOverlayKey: Boolean,
     isFluidBackdropVisible: Boolean,
     isPrivateVisible: Boolean,
     isOffline: Boolean,
@@ -126,7 +126,7 @@ internal fun OopsAppSystemEffects(
         fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
     }
 
-    LaunchedEffect(scrollToHideEnabled, isBrowserRoute, isFullscreen, isSettingsKey) {
+    LaunchedEffect(scrollToHideEnabled, isBrowserRoute, isFullscreen, isOverlayKey) {
         if (!scrollToHideEnabled || !isBrowserRoute || isFullscreen) {
             bottomBarExitScrollBehavior.state.heightOffset = 0f
         }

@@ -74,6 +74,11 @@ internal fun NewTabSearchBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val pillHorizontalPadding = if (state.target == SearchSheetTarget.EDIT_CURRENT_TAB) {
+        UrlEditSelectionHorizontalPadding
+    } else {
+        16.dp
+    }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val isInspectionMode = LocalInspectionMode.current
@@ -125,24 +130,32 @@ internal fun NewTabSearchBottomSheet(
             onClearQuery = inputController::clear,
             onTogglePrivateMode = onTogglePrivateMode,
             onSubmit = {
-                val raw = inputController.textFieldState.text.toString()
+                val raw = inputController.submissionText()
                 if (raw.isNotBlank() || state.activeBang != null) {
                     dispatchCommit { onSubmit(raw) }
                 }
             },
             enabled = exitMode == null,
+            completionInput = inputController.completionInput,
+            completionSuffix = inputController.completionSuffix,
             activeBang = state.activeBang,
             onClearActiveBang = onClearActiveBang,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 10.dp),
+                .padding(
+                    start = pillHorizontalPadding,
+                    top = 16.dp,
+                    end = pillHorizontalPadding,
+                    bottom = 10.dp,
+                ),
         )
         SearchSheetSuggestionsContent(
             state = state,
-            textFieldTextProvider = { inputController.textFieldState.text.toString() },
+            textFieldTextProvider = { inputController.displayText },
             onSubmit = { raw ->
-                if (raw.isNotBlank() || state.activeBang != null) {
-                    dispatchCommit { onSubmit(raw) }
+                val resolved = inputController.submissionText(raw)
+                if (resolved.isNotBlank() || state.activeBang != null) {
+                    dispatchCommit { onSubmit(resolved) }
                 }
             },
             onHistoryItemClick = { entry ->

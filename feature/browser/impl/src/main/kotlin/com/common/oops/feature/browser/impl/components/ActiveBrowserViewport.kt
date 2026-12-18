@@ -151,23 +151,24 @@ internal fun ActiveBrowserViewport(
         progressFlow,
     ) {
         if (!isUserPullRefreshing) return@LaunchedEffect
-        if (session.error != null) {
+        if (ActiveBrowserViewportRefreshState.shouldClearOnError(session.error != null)) {
             isUserPullRefreshing = false
             return@LaunchedEffect
         }
         var sawLoadingSincePullRefresh = false
         val timeoutJob = launch {
-            delay(3_000L)
-            if (!sawLoadingSincePullRefresh) {
-                isUserPullRefreshing = false
-            }
+            delay(ActiveBrowserViewportRefreshState.REFRESH_TIMEOUT_MS)
+            isUserPullRefreshing = false
         }
         try {
             progressFlow.collect { progressState ->
-                if (progressState.isLoading && progressState.progress < 100) {
-                    sawLoadingSincePullRefresh = true
-                    timeoutJob.cancel()
-                } else if (sawLoadingSincePullRefresh && (!progressState.isLoading || progressState.progress >= 100)) {
+                val decision = ActiveBrowserViewportRefreshState.evaluateProgress(
+                    sawLoading = sawLoadingSincePullRefresh,
+                    isLoading = progressState.isLoading,
+                    progress = progressState.progress,
+                )
+                sawLoadingSincePullRefresh = decision.sawLoading
+                if (decision.shouldClearRefreshing) {
                     isUserPullRefreshing = false
                 }
             }

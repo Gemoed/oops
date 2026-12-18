@@ -29,6 +29,8 @@ dependencies {
     implementation(projects.core.model)
     implementation(projects.feature.downloads.api)
 
+    implementation(libs.androidx.navigation3.ui)
+
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)
