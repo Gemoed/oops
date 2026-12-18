@@ -47,6 +47,7 @@
     <string name="feature_browser_impl_action_find">Find</string>
     <string name="feature_browser_impl_action_share">Share</string>
     <string name="feature_browser_impl_menu_settings">Settings</string>
+    <string name="feature_browser_impl_archived_tabs">Archived tabs</string>
     <string name="feature_browser_impl_copied_url">Address copied</string>
     <string name="feature_browser_impl_find_placeholder">Find on page…</string>
     <string name="feature_browser_impl_find_previous">Previous match</string>

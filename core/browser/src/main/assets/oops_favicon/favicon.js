@@ -13,20 +13,25 @@
     const rel = (link.getAttribute("rel") || "").toLowerCase();
     const tokens = rel.split(/\s+/);
     let baseScore = 0;
-    if (tokens.includes("apple-touch-icon")) {
+    if (tokens.includes("icon")) {
       baseScore = 300;
-    } else if (tokens.includes("icon")) {
-      baseScore = 200;
     } else if (tokens.includes("shortcut")) {
+      baseScore = 200;
+    } else if (
+      tokens.includes("apple-touch-icon") ||
+      tokens.includes("apple-touch-icon-precomposed")
+    ) {
       baseScore = 100;
     } else {
       return -1;
     }
 
+    const type = (link.getAttribute("type") || "").toLowerCase();
+    const href = (link.getAttribute("href") || "").toLowerCase();
     const sizes = (link.getAttribute("sizes") || "").toLowerCase();
     let sizeBonus = 0;
-    if (sizes === "any") {
-      sizeBonus = 64;
+    if (sizes === "any" || type === "image/svg+xml" || href.endsWith(".svg")) {
+      sizeBonus = 192;
     } else {
       const match = sizes.match(/(\d+)x(\d+)/);
       if (match) {

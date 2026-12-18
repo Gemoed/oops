@@ -64,11 +64,20 @@ internal class OopsContentDelegate(
     }
 
     override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
+        val currentUrl = controller.currentUrlForTab(tabId)
         val iconSrc = ContextElementMapper.extractManifestIconUrl(
             manifest = manifest,
-            baseUrl = controller.currentUrlForTab(tabId),
+            baseUrl = currentUrl,
         ) ?: return
-        controller.updateTabRecord(tabId) { it.copy(faviconUrl = iconSrc) }
+        val defaultFavicon = OopsNavigationDelegate.deriveDefaultFaviconUrl(currentUrl)
+        controller.updateTabRecord(tabId) { record ->
+            val currentFavicon = record.faviconUrl
+            if (currentFavicon.isNullOrBlank() || currentFavicon == defaultFavicon) {
+                record.copy(faviconUrl = iconSrc)
+            } else {
+                record
+            }
+        }
     }
 
     override fun onCrash(session: GeckoSession) {

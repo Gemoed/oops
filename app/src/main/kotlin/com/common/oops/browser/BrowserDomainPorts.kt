@@ -84,6 +84,10 @@ internal class BrowserTabControlPort @Inject constructor(
 
     override fun closeTabs(tabIds: Set<String>): Int = tabController.closeTabs(tabIds)
 
+    override fun archiveTab(tabId: String, selectParentIfExists: Boolean): Boolean = tabController.archiveTab(tabId, selectParentIfExists)
+
+    override fun archiveTabs(tabIds: Set<String>): Int = tabController.archiveTabs(tabIds)
+
     override fun undoCloseTabs(): Boolean = tabController.undoCloseTabs()
 
     override fun clearUndoSnapshot() = tabController.clearUndoSnapshot()

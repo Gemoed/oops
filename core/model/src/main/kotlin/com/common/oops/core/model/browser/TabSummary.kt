@@ -30,6 +30,7 @@ data class TabSummary(
 
     val isEngineSessionLive: Boolean = false,
     val isPrivate: Boolean = false,
+    val isArchived: Boolean = false,
 ) {
     /**
      * Returns the page title when present, else the trimmed URL, or `null` when untitled & blank.

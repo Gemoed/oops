@@ -47,7 +47,7 @@ internal class OopsNavigationDelegate(
         hasUserGesture: Boolean,
     ) {
         if (url == null) return
-        if (controller.isInitialLoad(tabId) && url == ABOUT_BLANK) return
+        if (shouldIgnoreInitialLocationChange(controller.isInitialLoad(tabId), url)) return
 
         val pendingRedirect = appRedirectUrl
         if (pendingRedirect.isNotEmpty() && url == pendingRedirect) {
@@ -116,9 +116,6 @@ internal class OopsNavigationDelegate(
         if (decision == RequestDecision.ALLOW) {
             appRedirectUrl = ""
             lastLoadRequestUri = request.uri
-            if (request.uri != ABOUT_BLANK) {
-                controller.markNonInitialLoad(tabId)
-            }
             return GeckoResult.allow()
         }
         if (decision == RequestDecision.EXTERNAL_APP) {
@@ -199,13 +196,7 @@ internal class OopsNavigationDelegate(
         return GeckoResult.fromValue(null)
     }
 
-    private fun deriveDefaultFaviconUrl(url: String): String? {
-        val parsed = Uri.parse(url)
-        val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        val authority = parsed.encodedAuthority ?: return null
-        return "$scheme://$authority/favicon.ico"
-    }
+    private fun deriveDefaultFaviconUrl(url: String): String? = Companion.deriveDefaultFaviconUrl(url)
 
     internal enum class RequestDecision {
         ALLOW,
@@ -231,6 +222,21 @@ internal class OopsNavigationDelegate(
         )
 
         fun isExtensionUrl(url: String?): Boolean = url?.startsWith(MOZ_EXTENSION_SCHEME, ignoreCase = true) == true
+
+        /**
+         * Matches Firefox `GeckoEngineSession.initialLoad`: a freshly opened Gecko session emits an
+         * initial `about:blank` location change that must be ignored so it cannot overwrite the
+         * URL, title, or favicon of restored tabs while their session state is being restored.
+         */
+        fun shouldIgnoreInitialLocationChange(isInitialLoad: Boolean, url: String): Boolean = isInitialLoad && url == ABOUT_BLANK
+
+        fun deriveDefaultFaviconUrl(url: String): String? {
+            val parsed = Uri.parse(url)
+            val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return null
+            if (scheme != "http" && scheme != "https") return null
+            val authority = parsed.encodedAuthority ?: return null
+            return "$scheme://$authority/favicon.ico"
+        }
 
         fun evaluateLoadRequest(
             uri: String,

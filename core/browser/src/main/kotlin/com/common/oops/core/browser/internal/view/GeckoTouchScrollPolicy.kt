@@ -41,6 +41,24 @@ internal object GeckoTouchScrollPolicy {
 
     fun canTriggerTopPullToRefresh(state: GeckoTouchScrollState): Boolean = state.inputResult == PanZoomController.INPUT_RESULT_HANDLED && canOverscrollTop(state)
 
+    /**
+     * Returns the downward drag delta that should still be dispatched as toolbar-consuming scroll
+     * when Gecko does not report browser-handled scrolling for the gesture (for example, a paywall
+     * modal that locks page scroll or consumes touch events in JavaScript). Without this fallback
+     * the bottom chrome can become permanently hidden because no real page scroll ever reaches the
+     * nested scroll parent to reveal it again.
+     */
+    fun toolbarRevealFallbackDelta(
+        deltaY: Int,
+        shouldPinOnScreen: Boolean,
+        consumedDeltaY: Int,
+    ): Int {
+        if (shouldPinOnScreen) return 0
+        if (deltaY >= 0) return 0
+        if (consumedDeltaY < 0) return 0
+        return deltaY
+    }
+
     fun splitVerticalDelta(
         deltaY: Int,
         shouldPinOnScreen: Boolean,

@@ -38,7 +38,7 @@ import com.common.oops.core.database.model.TabEntity
         RecentSearchEntity::class,
         DownloadEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 internal abstract class OopsDatabase : RoomDatabase() {
@@ -159,6 +159,12 @@ internal object OopsDatabaseMigrations {
     val MIGRATION_6_7: Migration = object : Migration(6, 7) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("DROP TABLE IF EXISTS `extension_update_attempts`")
+        }
+    }
+
+    val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tabs` ADD COLUMN `is_archived` INTEGER NOT NULL DEFAULT 0")
         }
     }
 }

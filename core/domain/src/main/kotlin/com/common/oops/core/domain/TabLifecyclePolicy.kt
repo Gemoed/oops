@@ -49,6 +49,7 @@ object TabLifecyclePolicy {
         selectedTabId = selectedTabId,
         nowEpochMs = nowEpochMs,
         archiveInactivityMs = archiveInactivityMs,
+        isArchived = tab.isArchived,
     )
 
     fun classify(
@@ -58,9 +59,17 @@ object TabLifecyclePolicy {
         selectedTabId: String?,
         nowEpochMs: Long,
         archiveInactivityMs: Long? = ARCHIVE_INACTIVITY_MS,
+        isArchived: Boolean = false,
     ): TabLifecycleCategory {
         if (tabId == selectedTabId) return TabLifecycleCategory.ACTIVE
         val elapsedMs = nowEpochMs - lastActiveTime(createdAtEpochMs, lastAccessedAtEpochMs)
+        if (isArchived) {
+            return if (elapsedMs > ARCHIVED_EXPIRATION_MS) {
+                TabLifecycleCategory.EXPIRED
+            } else {
+                TabLifecycleCategory.ARCHIVED
+            }
+        }
         return when {
             elapsedMs > ARCHIVED_EXPIRATION_MS -> TabLifecycleCategory.EXPIRED
             archiveInactivityMs != null && elapsedMs > archiveInactivityMs -> TabLifecycleCategory.ARCHIVED

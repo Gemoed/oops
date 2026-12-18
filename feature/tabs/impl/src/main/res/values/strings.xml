@@ -21,5 +21,4 @@
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>
     <string name="feature_tabs_impl_oops_emblem_description">Oops logo</string>
     <string name="feature_tabs_impl_swipe_up_clear_all">Swipe up to clear all tabs</string>
-    <string name="feature_tabs_impl_archived_tabs">Archived tabs</string>
 </resources>

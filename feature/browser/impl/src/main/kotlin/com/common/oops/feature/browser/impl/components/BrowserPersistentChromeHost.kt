@@ -73,6 +73,7 @@ fun BrowserPersistentChromeHost(
     scrollBehavior: BottomAppBarScrollBehavior?,
     onOpenTabs: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenArchivedTabs: () -> Unit,
     onDismissTabSwitcherIfOpen: () -> Unit,
     onSearchCommitActiveChanged: (Boolean) -> Unit = {},
     onOpenHistory: () -> Unit = {},
@@ -158,6 +159,7 @@ fun BrowserPersistentChromeHost(
             onOpenNewTabSearch = viewModel::onOpenNewTabSearch,
             onOpenPageOptions = viewModel::onOpenPageOptions,
             onOpenSettings = onOpenSettings,
+            onOpenArchivedTabs = onOpenArchivedTabs,
             onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
                 viewModel::onSwitchToAdjacentTab
             } else {

@@ -38,7 +38,6 @@ import com.common.oops.feature.tabs.impl.TabsRoute
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun EntryProviderScope<NavKey>.tabsEntry(
-    onOpenArchivedTabs: () -> Unit,
     onDismiss: () -> Unit,
     onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
     shouldSkipPopTransition: () -> Boolean = { false },
@@ -80,7 +79,6 @@ fun EntryProviderScope<NavKey>.tabsEntry(
             LocalBrowserNavAnimatedVisibilityScope provides LocalNavAnimatedContentScope.current,
         ) {
             TabsRoute(
-                onOpenArchivedTabs = onOpenArchivedTabs,
                 onDismiss = onDismiss,
                 onShowUndoSnackbar = onShowUndoSnackbar,
             )

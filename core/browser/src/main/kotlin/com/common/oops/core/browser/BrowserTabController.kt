@@ -38,6 +38,10 @@ interface BrowserTabController {
 
     fun closeTabs(tabIds: Set<String>): Int
 
+    fun archiveTab(tabId: String, selectParentIfExists: Boolean = true): Boolean = closeTab(tabId, selectParentIfExists)
+
+    fun archiveTabs(tabIds: Set<String>): Int = closeTabs(tabIds)
+
     fun undoCloseTabs(): Boolean
 
     fun clearUndoSnapshot() = Unit

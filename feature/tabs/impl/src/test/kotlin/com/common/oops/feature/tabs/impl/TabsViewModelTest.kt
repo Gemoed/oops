@@ -251,11 +251,11 @@ class TabsViewModelTest {
         val now = System.currentTimeMillis()
         var clearUndoCalls = 0
         val delegatePort = object : TabControlPort by controller {
-            override fun closeTab(tabId: String, selectParentIfExists: Boolean): Boolean {
+            override fun archiveTab(tabId: String, selectParentIfExists: Boolean): Boolean {
                 val removed = controller.mutableTabsState.value.tabs.firstOrNull { it.id == tabId } ?: return false
                 val remaining = controller.mutableTabsState.value.tabs.filterNot { it.id == tabId }
                 // Simulate MultiTabStateStore mode-boundary behavior leaving selectedTabId null when mode empties.
-                val sameModeSelected = remaining.lastOrNull { it.isPrivate == removed.isPrivate }?.id
+                val sameModeSelected = remaining.lastOrNull { !it.isArchived && it.isPrivate == removed.isPrivate }?.id
                 controller.mutableTabsState.value = BrowserTabsSnapshot(
                     tabs = remaining,
                     selectedTabId = sameModeSelected,
@@ -301,5 +301,45 @@ class TabsViewModelTest {
         assertEquals(1, clearUndoCalls)
         seededVm.onClearAllTabs()
         assertEquals(2, clearUndoCalls)
+    }
+
+    @Test
+    fun `cleared single and batch tabs move into archive and undo unarchives single tab`() = runTest {
+        userDataRepository.setAutoArchiveDuration(AutoArchiveDuration.NEVER)
+        val now = System.currentTimeMillis()
+        controller.mutableTabsState.value = BrowserTabsSnapshot(
+            tabs = listOf(
+                TabSummary(id = "n1", url = "https://one.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                TabSummary(id = "n2", url = "https://two.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now),
+                TabSummary(id = "p1", url = "https://priv.test", createdAtEpochMs = now, lastAccessedAtEpochMs = now, isPrivate = true),
+            ),
+            selectedTabId = "n2",
+        )
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect()
+        }
+
+        // Clearing n1 archives it while excluding it from open carousel tabs.
+        viewModel.onCloseTab("n1")
+        assertEquals(
+            listOf("p1", "n2"),
+            assertIs<TabsUiState.Ready>(viewModel.uiState.value).tabs.map { it.id },
+        )
+        assertTrue(controller.tabsState.value.tabs.first { it.id == "n1" }.isArchived)
+
+        // Undo restores n1 back to active tabs.
+        viewModel.onUndoClose()
+        assertEquals(false, controller.tabsState.value.tabs.first { it.id == "n1" }.isArchived)
+        assertEquals(
+            listOf("p1", "n1", "n2"),
+            assertIs<TabsUiState.Ready>(viewModel.uiState.value).tabs.map { it.id },
+        )
+
+        // Clearing all tabs archives normal webpage tabs and removes private tabs.
+        viewModel.onClearAllTabs()
+        val finalTabs = controller.tabsState.value.tabs
+        assertEquals(setOf("n1", "n2"), finalTabs.map { it.id }.toSet())
+        assertTrue(finalTabs.all { it.isArchived })
     }
 }

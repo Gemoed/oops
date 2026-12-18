@@ -68,8 +68,7 @@ internal class GeckoNavigationCoordinator(
             val isNewTab = stateHolder.stateStore.selectedTabId == null
             val id = stateHolder.stateStore.selectedTabId
                 ?: stateHolder.stateStore.openNewTab(url = url, select = true).id
-            val holder = stateHolder.sessionHolders.getOrPut(id) { GeckoSessionHolder() }
-            holder.isInitialLoad = false
+            stateHolder.sessionHolders.getOrPut(id) { GeckoSessionHolder() }
             val tabRecord = stateHolder.stateStore.getTab(id)
             val hadError = tabRecord?.sessionState?.error != null
             val wasCrashed = tabRecord?.isCrashed == true

@@ -30,4 +30,5 @@ data class PersistedTab(
     val thumbnailPath: String? = null,
     val serializedSessionState: String? = null,
     val isSelected: Boolean = false,
+    val isArchived: Boolean = false,
 )

@@ -309,7 +309,6 @@ fun OopsApp(
                                         chromeBridge = chromeBridge,
                                     )
                                     tabsEntry(
-                                        onOpenArchivedTabs = { appState.navigator.navigateToArchive() },
                                         onDismiss = {
                                             if (appState.navigationState.currentKey == TabsNavKey) {
                                                 appState.navigator.goBack()
@@ -478,6 +477,7 @@ fun OopsApp(
                                 scrollBehavior = bottomBarScrollBehavior,
                                 onOpenTabs = { appState.navigator.navigateToTabs() },
                                 onOpenSettings = { appState.navigator.navigateToSettings() },
+                                onOpenArchivedTabs = { appState.navigator.navigateToArchive() },
                                 onDismissTabSwitcherIfOpen = {
                                     if (appState.navigationState.currentKey == TabsNavKey) {
                                         appState.navigator.goBack()

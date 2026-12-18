@@ -115,6 +115,59 @@ class GeckoTouchScrollPolicyTest {
     }
 
     @Test
+    fun `downward drag reveals toolbar even when website handles touch or page scroll is locked`() {
+        val contentHandled = GeckoTouchScrollState(
+            inputResult = PanZoomController.INPUT_RESULT_HANDLED_CONTENT,
+            scrollableDirections = PanZoomController.SCROLLABLE_FLAG_NONE,
+        )
+        assertFalse(GeckoTouchScrollPolicy.canDispatchNestedScroll(shouldPinOnScreen = false, state = contentHandled))
+        // No browser-consumed scroll delta is available, so the fallback forwards the downward drag.
+        assertEquals(
+            -48,
+            GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                deltaY = -48,
+                shouldPinOnScreen = false,
+                consumedDeltaY = 0,
+            ),
+        )
+        // Locked pages whose top-overscroll path emits zero consumed delta also use the fallback.
+        assertEquals(
+            -36,
+            GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                deltaY = -36,
+                shouldPinOnScreen = false,
+                consumedDeltaY = 0,
+            ),
+        )
+        // Normal upward-content scrolling already consumes the delta, so do not duplicate it.
+        assertEquals(
+            0,
+            GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                deltaY = -48,
+                shouldPinOnScreen = false,
+                consumedDeltaY = -48,
+            ),
+        )
+        // Upward drags and pinned views never synthesize hidden-chrome deltas.
+        assertEquals(
+            0,
+            GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                deltaY = 48,
+                shouldPinOnScreen = false,
+                consumedDeltaY = 0,
+            ),
+        )
+        assertEquals(
+            0,
+            GeckoTouchScrollPolicy.toolbarRevealFallbackDelta(
+                deltaY = -48,
+                shouldPinOnScreen = true,
+                consumedDeltaY = 0,
+            ),
+        )
+    }
+
+    @Test
     fun `scroll-only touch slop rejects taps and activates on vertical or horizontal drag`() {
         assertFalse(
             ScrollOnlyTouchPolicy.hasCrossedTouchSlop(
