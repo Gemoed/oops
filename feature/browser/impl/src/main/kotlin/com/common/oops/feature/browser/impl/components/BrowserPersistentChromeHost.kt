@@ -60,7 +60,9 @@ import com.common.oops.feature.browser.impl.components.chrome.PersistentBrowserB
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuAction
 import com.common.oops.feature.browser.impl.components.contextmenu.WebContextMenuPopup
 import com.common.oops.feature.browser.impl.components.contextmenu.resolvedDisplayLink
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Root-level persistent bottom chrome, [SearchCommitTransitionVeil], [NewTabSearchBottomSheet],
@@ -86,10 +88,9 @@ fun BrowserPersistentChromeHost(
     isColdLaunchSearchGlowActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val activeState = uiState as? BrowserUiState.Active ?: return
-    val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !activeState.session.isFullscreen
-    val isFindInPageVisible = isBrowserRoute && !activeState.session.isFullscreen && activeState.session.findInPage.isActive
+    val coreState by viewModel.coreUiState.collectAsStateWithLifecycle()
+    val isChromeVisible = (isBrowserRoute || isTabSwitcherOpen) && !coreState.session.isFullscreen
+    val isFindInPageVisible = isBrowserRoute && !coreState.session.isFullscreen && coreState.session.findInPage.isActive
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
@@ -116,8 +117,8 @@ fun BrowserPersistentChromeHost(
     }
     SearchCommitTransitionEffect(
         coordinator = commitCoordinator,
-        selectedTabId = activeState.selectedTabId,
-        session = activeState.session,
+        selectedTabId = coreState.selectedTabId,
+        session = coreState.session,
         progressStateFlow = viewModel.activeProgressState,
     )
 
@@ -133,16 +134,16 @@ fun BrowserPersistentChromeHost(
         PersistentBrowserBottomChrome(
             state = BrowserChromeVisibilityState(
                 isVisible = isChromeVisible,
-                hasOpenTabs = activeState.hasOpenTabs,
+                hasOpenTabs = coreState.hasOpenTabs,
                 isTabSwitcherOpen = isTabSwitcherOpen,
-                isPrivate = activeState.session.isPrivate,
-                activeTabCount = activeState.activeTabCount,
-                tabPreviews = activeState.tabPreviews,
-                currentUrl = activeState.session.url,
-                addressBarDisplayText = activeState.addressBarDisplayText,
-                addressBarFaviconUrl = activeState.addressBarFaviconUrl,
-                addressBarSearchEngineId = activeState.addressBarSearchEngineId,
-                isAddressBarSearchQuery = activeState.isAddressBarSearchQuery,
+                isPrivate = coreState.session.isPrivate,
+                activeTabCount = coreState.activeTabCount,
+                tabPreviews = coreState.tabPreviews,
+                currentUrl = coreState.session.url,
+                addressBarDisplayText = coreState.addressBarDisplayText,
+                addressBarFaviconUrl = coreState.addressBarFaviconUrl,
+                addressBarSearchEngineId = coreState.addressBarSearchEngineId,
+                isAddressBarSearchQuery = coreState.isAddressBarSearchQuery,
             ),
             onEditCurrentUrl = viewModel::onEditCurrentUrl,
             onOpenTabs = {
@@ -162,7 +163,7 @@ fun BrowserPersistentChromeHost(
             onOpenPageOptions = viewModel::onOpenPageOptions,
             onOpenSettings = onOpenSettings,
             onOpenArchivedTabs = onOpenArchivedTabs,
-            onSwipeToAdjacentTab = if (activeState.swipeAddressBarToSwitchTabsEnabled) {
+            onSwipeToAdjacentTab = if (coreState.swipeAddressBarToSwitchTabsEnabled) {
                 viewModel::onSwitchToAdjacentTab
             } else {
                 null
@@ -198,7 +199,7 @@ fun BrowserPersistentChromeHost(
                 ),
         ) {
             FindInPageBar(
-                state = activeState.session.findInPage,
+                state = coreState.session.findInPage,
                 onQueryChanged = viewModel::onFindInPageQueryChanged,
                 onFindPrevious = { viewModel.onFindNextInPage(forward = false) },
                 onFindNext = { viewModel.onFindNextInPage(forward = true) },
@@ -206,105 +207,25 @@ fun BrowserPersistentChromeHost(
             )
         }
 
-        SearchCommitOverlayLayer(
-            activeState = activeState,
-            progressStateFlow = viewModel.activeProgressState,
+        BrowserChromeOverlayLayerSlot(
+            viewModel = viewModel,
             commitCoordinator = commitCoordinator,
-            onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
+            onSearchCommitActiveChanged = onSearchCommitActiveChanged,
             scrimColor = if (isColdLaunchSearchGlowActive) {
                 Color.Black.copy(alpha = 0.24f)
             } else {
                 BottomSheetDefaults.ScrimColor
             },
-            onDismissSearchSheet = viewModel::onDismissSearchSheet,
-            onSearchQueryChanged = viewModel::onSearchQueryChanged,
-            onClearSearchQuery = viewModel::onClearSearchQuery,
-            onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
-            onSubmitSearchInput = { rawInput ->
-                if (rawInput.isNotBlank()) {
-                    onDismissTabSwitcherIfOpen()
-                }
-                viewModel.onSubmitSearchInput(rawInput)
-            },
-            onOpenHistoryItemFromSheet = { entry ->
-                onDismissTabSwitcherIfOpen()
-                viewModel.onOpenHistoryItemFromSheet(entry)
-            },
-            onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
-            onOpenBookmarkFromSheet = { bookmark ->
-                onDismissTabSwitcherIfOpen()
-                viewModel.onOpenBookmarkFromSheet(bookmark)
-            },
-            onSelectSearchSuggestion = { query ->
-                if (query.isNotBlank()) {
-                    onDismissTabSwitcherIfOpen()
-                }
-                viewModel.onSelectSearchSuggestion(query)
-            },
-            onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
-            onOpenClipboardLink = { url ->
-                if (url.isNotBlank()) {
-                    onDismissTabSwitcherIfOpen()
-                }
-                viewModel.onOpenClipboardLink(url)
-            },
-            onSelectBangSuggestion = viewModel::onSelectBangSuggestion,
-            onClearActiveBang = viewModel::onClearActiveBang,
-            onDismissPageOptions = viewModel::onDismissPageOptions,
-            onGoBack = viewModel::onGoBack,
-            onGoForward = viewModel::onGoForward,
-            onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
-            onCopyLink = {
-                if (viewModel.onCopyCurrentUrl() &&
-                    ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)
-                ) {
-                    scope.launch { onShowSnackbar(copiedUrlMessage) }
-                }
-            },
-            onReloadOrStop = viewModel::onReloadOrStop,
-            onToggleBookmark = viewModel::onToggleBookmark,
-            onFindInPage = viewModel::onStartFindInPage,
-            onShareLink = {
-                viewModel.onDismissPageOptions()
-                val session = activeState.session
-                if (session.url.isNotBlank()) {
-                    sharePageLink(context, session.title, session.url)
-                }
-            },
-            onToggleDesktopMode = viewModel::onToggleDesktopMode,
-            onNewPrivateTab = viewModel::onNewPrivateTab,
-            onOpenHistory = {
-                viewModel.onDismissPageOptions()
-                onOpenHistory()
-            },
-            onOpenBookmarks = {
-                viewModel.onDismissPageOptions()
-                onOpenBookmarks()
-            },
-            onOpenDownloads = {
-                viewModel.onDismissPageOptions()
-                onOpenDownloads()
-            },
-            onOpenSettings = {
-                viewModel.onDismissPageOptions()
-                onOpenSettings()
-            },
+            onDismissTabSwitcherIfOpen = onDismissTabSwitcherIfOpen,
+            copiedUrlMessage = copiedUrlMessage,
+            siteDataClearedMessage = siteDataClearedMessage,
+            onOpenHistory = onOpenHistory,
+            onOpenBookmarks = onOpenBookmarks,
+            onOpenDownloads = onOpenDownloads,
+            onOpenSettings = onOpenSettings,
             isSiteSettingsOpen = isSiteSettingsOpen,
             siteSettingsState = siteSettingsState,
-            onOpenSiteSettings = viewModel.siteSecurityCoordinator::openSiteSettings,
-            onCloseSiteSettings = viewModel.siteSecurityCoordinator::closeSiteSettings,
-            onToggleTrackingProtection = viewModel.siteSecurityCoordinator::toggleTrackingProtection,
-            onToggleCookieBannerException = viewModel.siteSecurityCoordinator::toggleCookieBannerException,
-            onToggleBlockAds = viewModel.siteSecurityCoordinator::toggleBlockAds,
-            onToggleForceDarkTheme = viewModel.siteSecurityCoordinator::toggleForceDarkTheme,
-            onClearSiteData = {
-                viewModel.siteSecurityCoordinator.clearSiteData {
-                    scope.launch { onShowSnackbar(siteDataClearedMessage) }
-                }
-            },
-            onZoomIn = viewModel::onZoomIn,
-            onZoomOut = viewModel::onZoomOut,
-            onResetZoom = viewModel::onResetZoom,
+            onShowSnackbar = onShowSnackbar,
         )
 
         contextMenuTarget?.let { target ->
@@ -317,7 +238,9 @@ fun BrowserPersistentChromeHost(
                 key2 = candidate,
             ) {
                 value = if (candidate.isNotBlank()) {
-                    ExternalAppLinkHandler.resolveTargetAppLabel(context, candidate) != null
+                    withContext(Dispatchers.IO) {
+                        ExternalAppLinkHandler.resolveTargetAppLabel(context, candidate) != null
+                    }
                 } else {
                     false
                 }
@@ -393,4 +316,123 @@ fun BrowserPersistentChromeHost(
             )
         }
     }
+}
+
+@Composable
+private fun BrowserChromeOverlayLayerSlot(
+    viewModel: BrowserViewModel,
+    commitCoordinator: SearchCommitTransitionCoordinator,
+    onSearchCommitActiveChanged: (Boolean) -> Unit,
+    scrimColor: Color,
+    onDismissTabSwitcherIfOpen: () -> Unit,
+    copiedUrlMessage: String,
+    siteDataClearedMessage: String,
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit,
+    isSiteSettingsOpen: Boolean,
+    siteSettingsState: com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState?,
+    onShowSnackbar: suspend (String) -> Unit,
+) {
+    val activeState = viewModel.uiState.collectAsStateWithLifecycle().value as? BrowserUiState.Active ?: return
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    SearchCommitOverlayLayer(
+        activeState = activeState,
+        progressStateFlow = viewModel.activeProgressState,
+        commitCoordinator = commitCoordinator,
+        onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
+        scrimColor = scrimColor,
+        onDismissSearchSheet = viewModel::onDismissSearchSheet,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onClearSearchQuery = viewModel::onClearSearchQuery,
+        onToggleSearchPrivateMode = viewModel::onToggleSearchPrivateMode,
+        onSubmitSearchInput = { rawInput ->
+            if (rawInput.isNotBlank()) {
+                onDismissTabSwitcherIfOpen()
+            }
+            viewModel.onSubmitSearchInput(rawInput)
+        },
+        onOpenHistoryItemFromSheet = { entry ->
+            onDismissTabSwitcherIfOpen()
+            viewModel.onOpenHistoryItemFromSheet(entry)
+        },
+        onDeleteHistoryItemFromSheet = viewModel::onDeleteHistoryItemFromSheet,
+        onOpenBookmarkFromSheet = { bookmark ->
+            onDismissTabSwitcherIfOpen()
+            viewModel.onOpenBookmarkFromSheet(bookmark)
+        },
+        onSelectSearchSuggestion = { query ->
+            if (query.isNotBlank()) {
+                onDismissTabSwitcherIfOpen()
+            }
+            viewModel.onSelectSearchSuggestion(query)
+        },
+        onDeleteRecentSearch = viewModel::onDeleteRecentSearch,
+        onOpenClipboardLink = { url ->
+            if (url.isNotBlank()) {
+                onDismissTabSwitcherIfOpen()
+            }
+            viewModel.onOpenClipboardLink(url)
+        },
+        onSelectBangSuggestion = viewModel::onSelectBangSuggestion,
+        onClearActiveBang = viewModel::onClearActiveBang,
+        onDismissPageOptions = viewModel::onDismissPageOptions,
+        onGoBack = viewModel::onGoBack,
+        onGoForward = viewModel::onGoForward,
+        onEditCurrentUrl = viewModel::onStartPageOptionsUrlEdit,
+        onCopyLink = {
+            if (viewModel.onCopyCurrentUrl() &&
+                ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)
+            ) {
+                scope.launch { onShowSnackbar(copiedUrlMessage) }
+            }
+        },
+        onReloadOrStop = viewModel::onReloadOrStop,
+        onToggleBookmark = viewModel::onToggleBookmark,
+        onFindInPage = viewModel::onStartFindInPage,
+        onShareLink = {
+            viewModel.onDismissPageOptions()
+            val session = activeState.session
+            if (session.url.isNotBlank()) {
+                sharePageLink(context, session.title, session.url)
+            }
+        },
+        onToggleDesktopMode = viewModel::onToggleDesktopMode,
+        onNewPrivateTab = viewModel::onNewPrivateTab,
+        onOpenHistory = {
+            viewModel.onDismissPageOptions()
+            onOpenHistory()
+        },
+        onOpenBookmarks = {
+            viewModel.onDismissPageOptions()
+            onOpenBookmarks()
+        },
+        onOpenDownloads = {
+            viewModel.onDismissPageOptions()
+            onOpenDownloads()
+        },
+        onOpenSettings = {
+            viewModel.onDismissPageOptions()
+            onOpenSettings()
+        },
+        isSiteSettingsOpen = isSiteSettingsOpen,
+        siteSettingsState = siteSettingsState,
+        onOpenSiteSettings = viewModel.siteSecurityCoordinator::openSiteSettings,
+        onCloseSiteSettings = viewModel.siteSecurityCoordinator::closeSiteSettings,
+        onToggleTrackingProtection = viewModel.siteSecurityCoordinator::toggleTrackingProtection,
+        onToggleCookieBannerException = viewModel.siteSecurityCoordinator::toggleCookieBannerException,
+        onToggleBlockAds = viewModel.siteSecurityCoordinator::toggleBlockAds,
+        onToggleForceDarkTheme = viewModel.siteSecurityCoordinator::toggleForceDarkTheme,
+        onClearSiteData = {
+            viewModel.siteSecurityCoordinator.clearSiteData {
+                scope.launch { onShowSnackbar(siteDataClearedMessage) }
+            }
+        },
+        onZoomIn = viewModel::onZoomIn,
+        onZoomOut = viewModel::onZoomOut,
+        onResetZoom = viewModel::onResetZoom,
+    )
 }

@@ -24,8 +24,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -102,10 +106,20 @@ fun OopsAtmosphericBackdrop(
             fluidController != null &&
             fluidController.isFluidEnabled
 
-        if (renderFluid) {
+        var isFluidSurfaceReady by remember(renderFluid) { mutableStateOf(false) }
+        LaunchedEffect(renderFluid) {
+            if (renderFluid) {
+                withFrameNanos { }
+                isFluidSurfaceReady = true
+            } else {
+                isFluidSurfaceReady = false
+            }
+        }
+
+        if (renderFluid && isFluidSurfaceReady) {
             val activeController = fluidController
 
-            SideEffect {
+            LaunchedEffect(activeController, isPrivateTintActive) {
                 activeController.setPrivateTintActive(isPrivateTintActive)
             }
 
@@ -115,9 +129,7 @@ fun OopsAtmosphericBackdrop(
                         activeController.attachTextureView(tv)
                     }
                 },
-                update = { tv ->
-                    activeController.attachTextureView(tv)
-                },
+                update = { },
                 onRelease = { tv ->
                     activeController.detachTextureView(tv)
                 },

@@ -45,14 +45,22 @@ class ArchiveBenchmark {
             openTabSwitcher()
         },
     ) {
-        device.wait(Until.findObject(By.text("Archived tabs")), UI_TIMEOUT_MS)?.click()
+        val archiveButton = device.wait(Until.findObject(By.desc("Archived tabs")), UI_TIMEOUT_MS)
+            ?: device.findObject(By.text("Archived tabs"))
+        archiveButton?.click()
         device.wait(Until.hasObject(By.text("Archived tabs")), UI_TIMEOUT_MS)
-        device.findObject(By.scrollable(true))?.let { list ->
-            list.fling(Direction.DOWN)
+        device.waitForIdle()
+        device.findObject(By.scrollable(true))?.let {
+            it.setGestureMargin(device.displayWidth / 5)
+            it.fling(Direction.DOWN)
             device.waitForIdle()
-            list.fling(Direction.UP)
+        }
+        device.findObject(By.scrollable(true))?.let {
+            it.setGestureMargin(device.displayWidth / 5)
+            it.fling(Direction.UP)
             device.waitForIdle()
         }
         device.pressBack()
+        device.waitForIdle()
     }
 }

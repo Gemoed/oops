@@ -85,6 +85,7 @@ class OopsDatabaseMigrationTest {
                 OopsDatabaseMigrations.MIGRATION_5_6,
                 OopsDatabaseMigrations.MIGRATION_6_7,
                 OopsDatabaseMigrations.MIGRATION_7_8,
+                OopsDatabaseMigrations.MIGRATION_8_9,
             )
             .allowMainThreadQueries()
             .build()
@@ -96,6 +97,20 @@ class OopsDatabaseMigrationTest {
             assertEquals("https://example.org", preservedTabs.single().url)
             assertTrue(preservedTabs.single().isSelected)
             assertEquals(false, preservedTabs.single().isArchived)
+
+            val indexNames = buildSet {
+                migratedDb.openHelper.writableDatabase.query("PRAGMA index_list(`tabs`)").use { cursor ->
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIndex >= 0) {
+                            add(cursor.getString(nameIndex))
+                        }
+                    }
+                }
+            }
+            assertTrue("index_tabs_order_index" in indexNames)
+            assertTrue("index_tabs_is_archived" in indexNames)
+            assertTrue("index_tabs_last_accessed_epoch_ms" in indexNames)
 
             migratedDb.historyDao().upsertDailyVisit(
                 id = "hist-1",

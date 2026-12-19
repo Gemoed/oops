@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.thumbnails
 
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -39,7 +40,7 @@ import javax.inject.Singleton
  */
 @Singleton
 internal class LruTabThumbnailCache internal constructor(
-    maxMemoryKb: Int,
+    private val maxMemoryKb: Int,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BrowserThumbnailCache {
 
@@ -134,6 +135,42 @@ internal class LruTabThumbnailCache internal constructor(
         slot.bitmapFlow.value = stored
     }
 
+    @Suppress("DEPRECATION")
+    override fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> evictAll()
+
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                synchronized(lock) {
+                    cache.trimToSize((maxMemoryKb / 2).coerceAtLeast(1))
+                    pruneUnsubscribedEmptySlotsLocked()
+                }
+            }
+        }
+    }
+
+    override fun evictAll() {
+        synchronized(lock) {
+            cache.evictAll()
+            pruneUnsubscribedEmptySlotsLocked()
+        }
+    }
+
+    private fun pruneUnsubscribedEmptySlotsLocked() {
+        val iterator = slots.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.value.bitmapFlow.value == null &&
+                entry.value.bitmapFlow.subscriptionCount.value == 0
+            ) {
+                iterator.remove()
+            }
+        }
+    }
+
     internal fun activeSlotCount(): Int = slots.size
 
     private fun decodeSampledBitmap(path: String): Bitmap? = runCatching {
@@ -148,7 +185,11 @@ internal class LruTabThumbnailCache internal constructor(
         )
         val decodeOptions = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredConfig = if (path.endsWith(".png", ignoreCase = true)) {
+                Bitmap.Config.ARGB_8888
+            } else {
+                Bitmap.Config.RGB_565
+            }
         }
         BitmapFactory.decodeFile(file.absolutePath, decodeOptions)?.also { decoded ->
             decoded.prepareToDraw()

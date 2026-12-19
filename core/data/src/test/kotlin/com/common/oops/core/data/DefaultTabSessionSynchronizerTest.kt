@@ -98,63 +98,71 @@ class DefaultTabSessionSynchronizerTest {
     }
 
     @Test
-    fun `ensureRestored prewarms top two bottom-bar preview tabs concurrently with snapshot restoration`() = runTest {
+    fun `ensureRestored marks restored before prewarming top two bottom-bar preview tabs`() = runTest {
         val now = 10_000_000_000L
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = FakeTabRepository(
-            initial = listOf(
-                PersistedTab(
-                    id = "older-bg",
-                    orderIndex = 0,
-                    url = "https://older.test",
-                    thumbnailPath = "/tmp/older.jpg",
-                    createdAtEpochMs = now - 20_000L,
-                    lastAccessedAtEpochMs = now - 20_000L,
-                    isSelected = false,
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val repository = FakeTabRepository(
+                initial = listOf(
+                    PersistedTab(
+                        id = "older-bg",
+                        orderIndex = 0,
+                        url = "https://older.test",
+                        thumbnailPath = "/tmp/older.jpg",
+                        createdAtEpochMs = now - 20_000L,
+                        lastAccessedAtEpochMs = now - 20_000L,
+                        isSelected = false,
+                    ),
+                    PersistedTab(
+                        id = "bg",
+                        orderIndex = 1,
+                        url = "https://bg.test",
+                        thumbnailPath = "/tmp/bg.jpg",
+                        createdAtEpochMs = now - 5_000L,
+                        lastAccessedAtEpochMs = now - 5_000L,
+                        isSelected = false,
+                    ),
+                    PersistedTab(
+                        id = "sel",
+                        orderIndex = 2,
+                        url = "https://sel.test",
+                        thumbnailPath = "/tmp/sel.jpg",
+                        createdAtEpochMs = now - 1_000L,
+                        lastAccessedAtEpochMs = now - 1_000L,
+                        isSelected = true,
+                    ),
                 ),
-                PersistedTab(
-                    id = "bg",
-                    orderIndex = 1,
-                    url = "https://bg.test",
-                    thumbnailPath = "/tmp/bg.jpg",
-                    createdAtEpochMs = now - 5_000L,
-                    lastAccessedAtEpochMs = now - 5_000L,
-                    isSelected = false,
-                ),
-                PersistedTab(
-                    id = "sel",
-                    orderIndex = 2,
-                    url = "https://sel.test",
-                    thumbnailPath = "/tmp/sel.jpg",
-                    createdAtEpochMs = now - 1_000L,
-                    lastAccessedAtEpochMs = now - 1_000L,
-                    isSelected = true,
-                ),
-            ),
-        )
-        val controller = FakeBrowserController()
-        val prewarmed = mutableListOf<Pair<String, String?>>()
-        val synchronizer = DefaultTabSessionSynchronizer(
-            browserController = controller,
-            tabRepository = repository,
-            userDataRepository = null,
-            historyRepository = null,
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            autoSaveDebounceMs = 500L,
-            clock = { now },
-            prewarmThumbnail = { tabId, path -> prewarmed += tabId to path },
-        )
+            )
+            val controller = FakeBrowserController()
+            val prewarmed = mutableListOf<Pair<String, String?>>()
+            val synchronizer = DefaultTabSessionSynchronizer(
+                browserController = controller,
+                tabRepository = repository,
+                userDataRepository = null,
+                historyRepository = null,
+                appScope = scope,
+                ioDispatcher = dispatcher,
+                autoSaveDebounceMs = 500L,
+                clock = { now },
+                prewarmThumbnail = { tabId, path -> prewarmed += tabId to path },
+            )
 
-        synchronizer.ensureRestored()
+            synchronizer.ensureRestored()
 
-        assertTrue(synchronizer.isRestored.value)
-        assertEquals(
-            setOf("sel" to "/tmp/sel.jpg", "bg" to "/tmp/bg.jpg"),
-            prewarmed.toSet(),
-        )
-        assertEquals(2, prewarmed.size)
-        assertEquals(listOf("older-bg", "bg", "sel"), controller.restoredTabs.map { it.id })
+            assertTrue(synchronizer.isRestored.value)
+            assertEquals(listOf("older-bg", "bg", "sel"), controller.restoredTabs.map { it.id })
+            assertTrue(prewarmed.isEmpty())
+
+            advanceUntilIdle()
+            assertEquals(
+                setOf("sel" to "/tmp/sel.jpg", "bg" to "/tmp/bg.jpg"),
+                prewarmed.toSet(),
+            )
+            assertEquals(2, prewarmed.size)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

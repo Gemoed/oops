@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,16 +73,22 @@ internal fun TabPreviewCardHeader(
     motionScheme: MotionScheme = OopsMotion.expressive,
 ) {
     val headerSlideModifier = if (navVisibilityScope != null) {
+        val enterSpec = remember(motionScheme) {
+            slideInVertically(
+                animationSpec = motionScheme.fastSpatialSpec(),
+            ) { -it / 2 } + fadeIn(
+                animationSpec = motionScheme.fastEffectsSpec(),
+            )
+        }
+        val exitSpec = remember(motionScheme) {
+            fadeOut(
+                animationSpec = motionScheme.fastEffectsSpec(),
+            )
+        }
         with(navVisibilityScope) {
             Modifier.animateEnterExit(
-                enter = slideInVertically(
-                    animationSpec = motionScheme.fastSpatialSpec(),
-                ) { -it / 2 } + fadeIn(
-                    animationSpec = motionScheme.fastEffectsSpec(),
-                ),
-                exit = fadeOut(
-                    animationSpec = motionScheme.fastEffectsSpec(),
-                ),
+                enter = enterSpec,
+                exit = exitSpec,
             )
         }
     } else {

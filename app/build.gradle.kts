@@ -196,9 +196,40 @@ android {
         }
     }
 
+    androidResources {
+        // GeckoView packages internal JS/chrome in omni.ja; compressing it forces a costly
+        // decompression pass before the engine can initialize on cold start.
+        noCompress += "ja"
+
+        // Preserve WebExtension _locales/ directories (e.g., ublock_origin/_locales, darkreader/_locales)
+        // which aapt2's default <dir>_* pattern otherwise strips, while keeping standard VCS/OS ignores.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            val abiTarget = providers.gradleProperty("oops.abiTarget").orNull?.trim()
+            when {
+                abiTarget.equals("x86_64", ignoreCase = true) -> include("x86_64")
+                abiTarget.equals("all", ignoreCase = true) -> include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+                else -> include("arm64-v8a")
+            }
+            isUniversalApk = false
+        }
+    }
+
+    val compressNativeLibs = providers.gradleProperty("oops.compressNativeLibs")
+        .map { it.equals("true", ignoreCase = true) }
+        .getOrElse(true)
+
     packaging {
         resources {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
+        }
+        jniLibs {
+            useLegacyPackaging = compressNativeLibs
         }
     }
 

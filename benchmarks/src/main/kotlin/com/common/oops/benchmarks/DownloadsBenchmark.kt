@@ -42,15 +42,18 @@ class DownloadsBenchmark {
         compilationMode = CompilationMode.Partial(),
         setupBlock = {
             startActivityAndWait()
-            openSettingsRoot()
+            ensureActiveTab()
         },
     ) {
-        scrollToAndClickText("Downloads")
-        device.wait(Until.hasObject(By.text("Downloads")), UI_TIMEOUT_MS)
-        device.findObject(By.scrollable(true))?.let { list ->
-            list.fling(Direction.DOWN)
+        openDownloadsScreen()
+        device.findObject(By.scrollable(true))?.let {
+            it.setGestureMargin(device.displayWidth / 5)
+            it.fling(Direction.DOWN)
             device.waitForIdle()
-            list.fling(Direction.UP)
+        }
+        device.findObject(By.scrollable(true))?.let {
+            it.setGestureMargin(device.displayWidth / 5)
+            it.fling(Direction.UP)
             device.waitForIdle()
         }
         device.pressBack()

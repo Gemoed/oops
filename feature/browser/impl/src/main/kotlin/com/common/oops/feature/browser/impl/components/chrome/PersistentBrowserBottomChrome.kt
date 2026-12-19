@@ -44,9 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -147,19 +145,19 @@ internal fun PersistentBrowserBottomChrome(
         val fallbackBarHeightPx = with(LocalDensity.current) {
             (BottomAppBarDefaults.FlexibleBottomAppBarHeight + navBottomPadding).toPx()
         }
-        var measuredBarHeightPx by remember { mutableIntStateOf(0) }
-        val effectiveBarHeightPx = if (measuredBarHeightPx > 0) {
-            measuredBarHeightPx.toFloat()
-        } else {
-            fallbackBarHeightPx
-        }
+        val measuredBarHeight = remember { BarHeightHolder() }
         val activeScrollBehavior = if (isTwoButtonMode) null else scrollBehavior
         val morphProgress = remember {
             Animatable(if (isTwoButtonMode) 1f else 0f)
         }
 
         SideEffect {
-            activeScrollBehavior?.state?.heightOffsetLimit = -effectiveBarHeightPx
+            val effectiveH = if (measuredBarHeight.px > 0) {
+                measuredBarHeight.px.toFloat()
+            } else {
+                fallbackBarHeightPx
+            }
+            activeScrollBehavior?.state?.heightOffsetLimit = -effectiveH
         }
 
         LaunchedEffect(isTwoButtonMode, animationsEnabled) {
@@ -178,7 +176,12 @@ internal fun PersistentBrowserBottomChrome(
             modifier = Modifier
                 .fillMaxWidth()
                 .clipToBounds()
-                .onSizeChanged { measuredBarHeightPx = it.height }
+                .onSizeChanged { size ->
+                    measuredBarHeight.px = size.height
+                    if (size.height > 0) {
+                        activeScrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
+                    }
+                }
                 .graphicsLayer {
                     translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
                         .roundToInt()
@@ -222,7 +225,12 @@ internal fun PersistentBrowserBottomChrome(
                 progressStateFlow = progressStateFlow,
                 modifier = Modifier
                     .graphicsLayer {
-                        translationY = effectiveBarHeightPx * morphProgress.value
+                        val effectiveH = if (measuredBarHeight.px > 0) {
+                            measuredBarHeight.px.toFloat()
+                        } else {
+                            fallbackBarHeightPx
+                        }
+                        translationY = effectiveH * morphProgress.value
                     }
                     .then(
                         if (isTwoButtonMode) {
@@ -306,6 +314,8 @@ private fun OverviewSideButtonSlot(
         }
     }
 }
+
+private class BarHeightHolder(var px: Int = 0)
 
 private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f

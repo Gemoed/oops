@@ -19,8 +19,6 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy.Builder
@@ -29,12 +27,13 @@ import androidx.core.content.getSystemService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.common.oops.core.browser.BrowserController
+import com.common.oops.core.browser.BrowserThumbnailCache
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.data.browser.TabSessionSynchronizer
-import com.common.oops.core.data.repository.TabRepository
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.ui.trimAdaptiveIconBitmapCache
 import com.common.oops.util.ProfileVerifierLogger
 import com.common.oops.util.VisualCompletenessQueue
 import dagger.hilt.EntryPoint
@@ -64,11 +63,11 @@ class OopsApplication :
     @InstallIn(SingletonComponent::class)
     internal interface MainProcessEntryPoint {
         fun imageLoader(): dagger.Lazy<ImageLoader>
-        fun profileVerifierLogger(): ProfileVerifierLogger
-        fun tabSessionSynchronizer(): TabSessionSynchronizer
-        fun browserController(): BrowserController
-        fun userDataRepository(): UserDataRepository
-        fun tabRepository(): TabRepository
+        fun browserThumbnailCache(): dagger.Lazy<BrowserThumbnailCache>
+        fun profileVerifierLogger(): dagger.Lazy<ProfileVerifierLogger>
+        fun tabSessionSynchronizer(): dagger.Lazy<TabSessionSynchronizer>
+        fun browserController(): dagger.Lazy<BrowserController>
+        fun userDataRepository(): dagger.Lazy<UserDataRepository>
 
         @ApplicationScope
         fun appScope(): CoroutineScope
@@ -93,26 +92,27 @@ class OopsApplication :
     @VisibleForTesting
     internal fun initializeMainProcess(entryPoint: MainProcessEntryPoint) {
         setStrictModePolicy()
-        entryPoint.tabSessionSynchronizer().startObserving()
-        val mainHandler = Handler(Looper.getMainLooper())
+        val synchronizer = entryPoint.tabSessionSynchronizer().get()
+        synchronizer.startObserving()
         val visualCompletenessQueue = entryPoint.visualCompletenessQueue()
         val profileVerifierLogger = entryPoint.profileVerifierLogger()
         visualCompletenessQueue.runIfReadyOrQueue {
-            profileVerifierLogger()
+            profileVerifierLogger.get().invoke()
         }
         entryPoint.appScope().launch(entryPoint.ioDispatcher()) {
-            val userData = entryPoint.userDataRepository().userData.first()
+            val userData = entryPoint.userDataRepository().get().userData.first()
             val hasOpenTabs = if (userData.hasCompletedOnboarding) {
-                entryPoint.tabRepository().tabs.first().isNotEmpty()
+                synchronizer.isRestored.first { it }
+                entryPoint.browserController().get().tabsState.value.tabs.isNotEmpty()
             } else {
                 false
             }
             if (!userData.hasCompletedOnboarding || !hasOpenTabs) {
                 visualCompletenessQueue.runIfReadyOrQueue {
-                    mainHandler.post { entryPoint.browserController().warmUp() }
+                    entryPoint.browserController().get().warmUp()
                 }
             } else {
-                mainHandler.post { entryPoint.browserController().warmUp() }
+                entryPoint.browserController().get().warmUp()
             }
         }
         entryPoint.appScope().launch {
@@ -124,7 +124,10 @@ class OopsApplication :
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (isMainProcess()) {
-            resolveMainProcessEntryPoint().tabSessionSynchronizer().onTrimMemory(level)
+            val entryPoint = resolveMainProcessEntryPoint()
+            entryPoint.tabSessionSynchronizer().get().onTrimMemory(level)
+            entryPoint.browserThumbnailCache().get().trimMemory(level)
+            trimAdaptiveIconBitmapCache(level)
         }
     }
 

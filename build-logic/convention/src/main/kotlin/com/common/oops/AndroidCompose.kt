@@ -41,5 +41,13 @@ internal fun Project.configureAndroidCompose(
         stabilityConfigurationFiles.add(
             isolated.rootProject.projectDirectory.file("compose_compiler_config.conf"),
         )
+        val enableComposeReports = providers.gradleProperty("oops.composeCompilerReports")
+            .map { it.equals("true", ignoreCase = true) }
+            .getOrElse(false)
+        if (enableComposeReports) {
+            val outputDir = layout.buildDirectory.dir("compose_compiler")
+            metricsDestination.set(outputDir)
+            reportsDestination.set(outputDir)
+        }
     }
 }

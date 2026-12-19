@@ -17,7 +17,7 @@ package com.common.oops.feature.downloads.impl.components
 
 import android.content.Context
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -42,16 +42,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -96,6 +99,7 @@ internal fun DownloadListItem(
     isSelectedProvider: () -> Boolean,
     isSelectionModeProvider: () -> Boolean,
     progressFlow: StateFlow<Map<String, DownloadProgress>> = EmptyDownloadItemProgressFlow,
+    progressProvider: (() -> DownloadProgress?)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMenuClick: () -> Unit,
@@ -108,10 +112,17 @@ internal fun DownloadListItem(
     val isSelectionMode = isSelectionModeProvider()
     val isLiveTransfer = record.status == DownloadStatus.DOWNLOADING ||
         record.status == DownloadStatus.QUEUED
-    val slicedProgress by if (isLiveTransfer) {
-        progressFlow.collectSliceWithLifecycle(key = record.id) { it[record.id] }
-    } else {
-        remember(record.id) { androidx.compose.runtime.mutableStateOf<DownloadProgress?>(null) }
+    val resolvedProgressProvider: () -> DownloadProgress? = when {
+        progressProvider != null -> progressProvider
+
+        isLiveTransfer -> {
+            val slicedProgressState = progressFlow.collectSliceWithLifecycle(key = record.id) { it[record.id] }
+            remember(slicedProgressState) { { slicedProgressState.value } }
+        }
+
+        else -> {
+            { null }
+        }
     }
     val host = remember(record.url) { OopsUrlUtils.extractDisplayHost(record.url) }
     val timeLabel = remember(record.status, record.updatedAtEpochMs, record.createdAtEpochMs) {
@@ -125,44 +136,45 @@ internal fun DownloadListItem(
 
     val segmentedShapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val itemShape = if (isSelected) segmentedShapes.selectedShape else segmentedShapes.shape
-    val colorEffectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = colorEffectsSpec,
-        label = "download_item_container_color",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = colorEffectsSpec,
-        label = "download_item_content_color",
-    )
-    val supportingColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = colorEffectsSpec,
-        label = "download_item_supporting_color",
-    )
+    val colorScheme = MaterialTheme.colorScheme
+    val unselectedContainerColor = colorScheme.surfaceContainerHigh
+    val selectedContainerColor = colorScheme.secondaryContainer
+    val contentColor = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurface
+    val supportingColor = if (isSelected) {
+        colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+    } else {
+        colorScheme.onSurfaceVariant
+    }
+    val selectionEffectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+    val selectionProgress = remember { Animatable(if (isSelected) 1f else 0f) }
+    LaunchedEffect(isSelected) {
+        val target = if (isSelected) 1f else 0f
+        if (selectionProgress.value != target) {
+            selectionProgress.animateTo(
+                targetValue = target,
+                animationSpec = selectionEffectsSpec,
+            )
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = itemShape,
-        color = containerColor,
+        color = Color.Transparent,
         contentColor = contentColor,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        lerp(
+                            unselectedContainerColor,
+                            selectedContainerColor,
+                            selectionProgress.value,
+                        ),
+                    )
+                }
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -236,7 +248,7 @@ internal fun DownloadListItem(
                         host = host,
                         timeLabel = timeLabel,
                         supportingColor = supportingColor,
-                        progressProvider = { slicedProgress },
+                        progressProvider = resolvedProgressProvider,
                     )
                 }
                 if (!isSelectionMode) {
@@ -256,7 +268,7 @@ internal fun DownloadListItem(
                     status = record.status,
                     fallbackBytesDownloaded = record.bytesDownloaded,
                     fallbackTotalBytes = record.totalBytes,
-                    progressProvider = { slicedProgress },
+                    progressProvider = resolvedProgressProvider,
                 )
             }
         }

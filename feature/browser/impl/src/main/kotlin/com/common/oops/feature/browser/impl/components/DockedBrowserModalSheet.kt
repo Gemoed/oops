@@ -143,13 +143,12 @@ internal fun DockedBrowserModalSheet(
 
     val commitExpandProgress = remember { Animatable(0f) }
     val heightMorphProgress = remember { Animatable(1f) }
-    var lastMeasuredSheetHeightPx by remember { mutableIntStateOf(0) }
-    var lastMeasuredSheetWidthPx by remember { mutableIntStateOf(0) }
+    val measuredSheetSize = remember { SheetMeasuredSize() }
     var morphStartHeightPx by remember { mutableIntStateOf(0) }
     var previousFillMaxHeightFraction by remember { mutableStateOf(fillMaxHeightFraction) }
     val isStartingHeightMorph = previousFillMaxHeightFraction == null &&
         fillMaxHeightFraction != null &&
-        lastMeasuredSheetHeightPx > 0 &&
+        measuredSheetSize.heightPx > 0 &&
         exitMode == null
 
     val currentContent by rememberUpdatedState(content)
@@ -185,8 +184,8 @@ internal fun DockedBrowserModalSheet(
     LaunchedEffect(fillMaxHeightFraction, animationsEnabled) {
         val wasNull = previousFillMaxHeightFraction == null
         previousFillMaxHeightFraction = fillMaxHeightFraction
-        if (wasNull && fillMaxHeightFraction != null && lastMeasuredSheetHeightPx > 0 && exitMode == null) {
-            morphStartHeightPx = lastMeasuredSheetHeightPx
+        if (wasNull && fillMaxHeightFraction != null && measuredSheetSize.heightPx > 0 && exitMode == null) {
+            morphStartHeightPx = measuredSheetSize.heightPx
             if (animationsEnabled) {
                 heightMorphProgress.snapTo(0f)
                 withFrameNanos { }
@@ -246,17 +245,7 @@ internal fun DockedBrowserModalSheet(
     val scrimInteractionSource = remember { MutableInteractionSource() }
 
     val defaultTopCornerPx = with(density) { 28.dp.toPx() }
-    val startTopCornerPx = remember(shape, density, lastMeasuredSheetWidthPx, lastMeasuredSheetHeightPx) {
-        val cornerShape = shape as? CornerBasedShape
-        if (cornerShape != null && lastMeasuredSheetWidthPx > 0 && lastMeasuredSheetHeightPx > 0) {
-            cornerShape.topStart.toPx(
-                Size(lastMeasuredSheetWidthPx.toFloat(), lastMeasuredSheetHeightPx.toFloat()),
-                density,
-            )
-        } else {
-            defaultTopCornerPx
-        }
-    }
+    val cornerShape = shape as? CornerBasedShape
 
     Box(
         modifier = Modifier
@@ -281,8 +270,8 @@ internal fun DockedBrowserModalSheet(
                     .fillMaxSize()
                     .layout { measurable, constraints ->
                         val progress = commitExpandProgress.value.coerceIn(0f, 1f)
-                        val startH = if (lastMeasuredSheetHeightPx > 0) {
-                            lastMeasuredSheetHeightPx
+                        val startH = if (measuredSheetSize.heightPx > 0) {
+                            measuredSheetSize.heightPx
                         } else {
                             (constraints.maxHeight * (fillMaxHeightFraction ?: 0.7f)).roundToInt()
                         }
@@ -302,6 +291,17 @@ internal fun DockedBrowserModalSheet(
                     }
                     .graphicsLayer {
                         val progress = commitExpandProgress.value.coerceIn(0f, 1f)
+                        val startTopCornerPx = if (cornerShape != null &&
+                            measuredSheetSize.widthPx > 0 &&
+                            measuredSheetSize.heightPx > 0
+                        ) {
+                            cornerShape.topStart.toPx(
+                                Size(measuredSheetSize.widthPx.toFloat(), measuredSheetSize.heightPx.toFloat()),
+                                density,
+                            )
+                        } else {
+                            defaultTopCornerPx
+                        }
                         val cornerPx = startTopCornerPx * (1f - progress)
                         if (cornerPx > 0.5f) {
                             clip = true
@@ -366,7 +366,7 @@ internal fun DockedBrowserModalSheet(
                                     .coerceIn(0, constraints.maxHeight)
                                 val startH = when {
                                     morphStartHeightPx > 0 -> morphStartHeightPx
-                                    isStartingHeightMorph -> lastMeasuredSheetHeightPx
+                                    isStartingHeightMorph -> measuredSheetSize.heightPx
                                     else -> targetH
                                 }
                                 val currentH = lerp(startH, targetH, progress)
@@ -382,8 +382,8 @@ internal fun DockedBrowserModalSheet(
                                 }
                             }
                             .onSizeChanged { size ->
-                                lastMeasuredSheetWidthPx = size.width
-                                lastMeasuredSheetHeightPx = size.height
+                                measuredSheetSize.widthPx = size.width
+                                measuredSheetSize.heightPx = size.height
                             }
                             .windowInsetsPadding(
                                 WindowInsets.navigationBars
@@ -396,8 +396,8 @@ internal fun DockedBrowserModalSheet(
                         Modifier
                             .fillMaxWidth()
                             .onSizeChanged { size ->
-                                lastMeasuredSheetWidthPx = size.width
-                                lastMeasuredSheetHeightPx = size.height
+                                measuredSheetSize.widthPx = size.width
+                                measuredSheetSize.heightPx = size.height
                             },
                     )
                 }
@@ -405,3 +405,8 @@ internal fun DockedBrowserModalSheet(
         }
     }
 }
+
+private class SheetMeasuredSize(
+    var widthPx: Int = 0,
+    var heightPx: Int = 0,
+)

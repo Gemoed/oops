@@ -43,7 +43,12 @@ class TestTabRepository @Inject constructor() : TabRepository {
             .associateBy { it.id }
             .toMutableMap()
         for (tab in diff.changedOrAdded) {
-            updatedById[tab.id] = tab
+            val existingState = updatedById[tab.id]?.serializedSessionState
+            updatedById[tab.id] = if (tab.serializedSessionState == null && existingState != null) {
+                tab.copy(serializedSessionState = existingState)
+            } else {
+                tab
+            }
         }
         _tabs.value = updatedById.values.sortedWith(compareBy({ it.orderIndex }, { it.createdAtEpochMs }))
     }
@@ -51,4 +56,6 @@ class TestTabRepository @Inject constructor() : TabRepository {
     override suspend fun deleteTabs(tabIds: Set<String>) {
         _tabs.value = _tabs.value.filterNot { it.id in tabIds }
     }
+
+    override suspend fun getSerializedSessionState(tabId: String): String? = _tabs.value.firstOrNull { it.id == tabId }?.serializedSessionState
 }

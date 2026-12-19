@@ -32,4 +32,8 @@ interface BrowserThumbnailCache {
     fun removeAll(tabIds: Collection<String>)
 
     suspend fun prewarmFromDisk(tabId: String, thumbnailPath: String?)
+
+    fun trimMemory(level: Int) = Unit
+
+    fun evictAll() = Unit
 }

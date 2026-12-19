@@ -42,4 +42,8 @@ interface BrowserSessionPersistenceBridge {
     fun trimMemory(level: Int)
 
     fun warmUp() = Unit
+
+    fun setSessionStateLoader(loader: (suspend (String) -> String?)?) = Unit
+
+    fun markSessionStatesPersisted(signaturesByTabId: Map<String, Long>) = Unit
 }

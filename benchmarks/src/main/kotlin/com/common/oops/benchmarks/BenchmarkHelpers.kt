@@ -24,86 +24,134 @@ internal const val TARGET_PACKAGE = "com.common.oops"
 internal const val UI_TIMEOUT_MS = 5_000L
 
 internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
-    repeat(6) {
-        if (device.findObject(By.desc("Settings")) != null ||
-            device.findObject(By.text("Search or enter an address")) != null ||
-            device.findObject(By.descContains("Open tabs")) != null
+    repeat(10) {
+        if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).text("Search or enter an address")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).descContains("Open tabs")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")) != null
         ) {
             return
         }
-        device.findObject(By.text("Skip"))?.let {
-            it.click()
+        val skipOrLater = device.findObject(By.pkg(TARGET_PACKAGE).text("Maybe later"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Skip"))
+        if (skipOrLater != null) {
+            skipOrLater.click()
+            device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 2_000L)
             device.waitForIdle()
             return
         }
-        device.findObject(By.text("Let's go"))?.let {
-            it.click()
+        val advance = device.findObject(By.pkg(TARGET_PACKAGE).text("Get in"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Show me"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Keep going"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Let's go"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Next"))
+        if (advance != null) {
+            advance.click()
             device.waitForIdle()
             return@repeat
         }
-        device.findObject(By.text("Try it"))?.let {
-            device.findObject(By.text("Wikipedia"))?.click()
-            device.waitForIdle()
-        }
-        device.findObject(By.text("Next"))?.let {
-            it.click()
-            device.waitForIdle()
-            return@repeat
-        }
+        device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).text("Get in")), 500L)?.click()
         device.waitForIdle()
     }
 }
 
 internal fun MacrobenchmarkScope.openSearchSheet() {
     dismissOnboardingIfPresent()
-    val trigger = device.wait(Until.findObject(By.desc("New tab or search")), 1_500L)
-        ?: device.findObject(By.text("Search or enter an address"))
+    val trigger = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 1_500L)
+        ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search or enter an address"))
     trigger?.click()
-    device.wait(Until.hasObject(By.clazz("android.widget.EditText")), UI_TIMEOUT_MS)
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText")), UI_TIMEOUT_MS)
+}
+
+internal fun MacrobenchmarkScope.ensureActiveTab() {
+    dismissOnboardingIfPresent()
+    if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Page options")) != null ||
+        device.findObject(By.pkg(TARGET_PACKAGE).descContains("Open tabs")) != null
+    ) {
+        return
+    }
+    openSearchSheet()
+    val editText = device.wait(
+        Until.findObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText")),
+        UI_TIMEOUT_MS,
+    )
+    editText?.text = "about:blank"
+    device.pressEnter()
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).desc("Page options")), UI_TIMEOUT_MS)
+    device.waitForIdle()
 }
 
 internal fun MacrobenchmarkScope.openTabSwitcher() {
     dismissOnboardingIfPresent()
-    var tabsButton = device.wait(Until.findObject(By.descContains("Open tabs")), 1_500L)
-    if (tabsButton == null) {
+    if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Archived tabs")) != null) {
+        return
+    }
+    var tabsButton = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).descContains("Open tabs")), 1_500L)
+    if (tabsButton == null && device.findObject(By.pkg(TARGET_PACKAGE).desc("Archived tabs")) == null) {
         device.pressBack()
-        tabsButton = device.wait(Until.findObject(By.descContains("Open tabs")), UI_TIMEOUT_MS)
+        tabsButton = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).descContains("Open tabs")), UI_TIMEOUT_MS)
     }
     tabsButton?.click()
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).desc("Archived tabs")), UI_TIMEOUT_MS)
     device.waitForIdle()
 }
 
 internal fun MacrobenchmarkScope.openSettingsRoot() {
-    if (device.findObject(By.text("Search settings")) != null) return
+    val isSettingsRootVisible = {
+        device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).text("General")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).text("About & support")) != null
+    }
+    if (isSettingsRootVisible()) return
 
     dismissOnboardingIfPresent()
-
-    var settingsButton = device.wait(Until.findObject(By.desc("Settings")), 1_500L)
-    if (settingsButton == null) {
+    repeat(4) {
+        if (isSettingsRootVisible() ||
+            device.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).descContains("Open tabs")) != null
+        ) {
+            return@repeat
+        }
         device.pressBack()
-        settingsButton = device.wait(Until.findObject(By.desc("Settings")), UI_TIMEOUT_MS)
+        device.waitForIdle()
     }
-    if (settingsButton != null) {
-        settingsButton.click()
-    } else {
-        val moreOptions = device.wait(Until.findObject(By.desc("Page options")), UI_TIMEOUT_MS)
-            ?: device.findObject(By.descContains("Options"))
-        moreOptions?.click()
-        device.wait(Until.findObject(By.text("Settings")), UI_TIMEOUT_MS)?.click()
+    if (isSettingsRootVisible()) return
+
+    if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")) == null) {
+        openTabSwitcher()
     }
-    device.wait(Until.hasObject(By.text("Search settings")), UI_TIMEOUT_MS)
+    device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")), UI_TIMEOUT_MS)?.click()
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Privacy")), UI_TIMEOUT_MS)
+    device.waitForIdle()
 }
 
 internal fun MacrobenchmarkScope.scrollToAndClickText(text: String) {
-    var target = device.findObject(By.text(text))
+    var target = device.findObject(By.pkg(TARGET_PACKAGE).text(text))
     var attempts = 0
-    while (target == null && attempts < 5) {
-        val scrollable = device.findObject(By.scrollable(true)) ?: break
+    while (target == null && attempts < 6) {
+        val scrollable = device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true)) ?: break
+        scrollable.setGestureMargin(device.displayWidth / 5)
         scrollable.scroll(Direction.DOWN, 0.8f)
         device.waitForIdle()
-        target = device.findObject(By.text(text))
+        target = device.findObject(By.pkg(TARGET_PACKAGE).text(text))
         attempts++
     }
     target?.click()
+    device.waitForIdle()
+}
+
+internal fun MacrobenchmarkScope.openDownloadsScreen() {
+    ensureActiveTab()
+    var pageOptions = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Page options")), 1_500L)
+        ?: device.findObject(By.pkg(TARGET_PACKAGE).descContains("Options"))
+    if (pageOptions == null) {
+        device.pressBack()
+        pageOptions = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Page options")), UI_TIMEOUT_MS)
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).descContains("Options"))
+    }
+    pageOptions?.click()
+    val downloadsItem = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).text("Downloads")), UI_TIMEOUT_MS)
+    downloadsItem?.click()
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Downloads")), UI_TIMEOUT_MS)
     device.waitForIdle()
 }

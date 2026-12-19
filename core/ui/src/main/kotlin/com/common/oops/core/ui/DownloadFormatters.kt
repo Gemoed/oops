@@ -43,12 +43,38 @@ fun formatDownloadSize(
     }
 }
 
+private class DownloadFormatterThreadCache {
+    val date = Date()
+    var lastLocale: Locale? = null
+    var timeFormat: SimpleDateFormat? = null
+    var sameYearFormat: SimpleDateFormat? = null
+    var fullYearFormat: SimpleDateFormat? = null
+    var calendar: Calendar? = null
+
+    fun ensureLocale(locale: Locale) {
+        if (lastLocale != locale) {
+            lastLocale = locale
+            timeFormat = SimpleDateFormat("h:mm a", locale)
+            sameYearFormat = SimpleDateFormat("MMM d", locale)
+            fullYearFormat = SimpleDateFormat("MMM d, yyyy", locale)
+            calendar = Calendar.getInstance(locale)
+        }
+    }
+}
+
+private val threadLocalFormatterCache = object : ThreadLocal<DownloadFormatterThreadCache>() {
+    override fun initialValue(): DownloadFormatterThreadCache = DownloadFormatterThreadCache()
+}
+
 fun formatDownloadTime(
     timestampMs: Long,
     locale: Locale = Locale.getDefault(),
 ): String? {
     if (timestampMs <= 0L) return null
-    return SimpleDateFormat("h:mm a", locale).format(Date(timestampMs))
+    val cache = threadLocalFormatterCache.get()!!
+    cache.ensureLocale(locale)
+    cache.date.time = timestampMs
+    return cache.timeFormat!!.format(cache.date)
 }
 
 fun formatDownloadDateLabel(
@@ -57,7 +83,15 @@ fun formatDownloadDateLabel(
     locale: Locale = Locale.getDefault(),
 ): String {
     val currentYear = calendarProvider().get(Calendar.YEAR)
-    val cal = Calendar.getInstance(locale).apply { timeInMillis = timestampMs }
-    val pattern = if (cal.get(Calendar.YEAR) == currentYear) "MMM d" else "MMM d, yyyy"
-    return SimpleDateFormat(pattern, locale).format(Date(timestampMs))
+    val cache = threadLocalFormatterCache.get()!!
+    cache.ensureLocale(locale)
+    val cal = cache.calendar!!
+    cal.timeInMillis = timestampMs
+    cache.date.time = timestampMs
+    val formatter = if (cal.get(Calendar.YEAR) == currentYear) {
+        cache.sameYearFormat!!
+    } else {
+        cache.fullYearFormat!!
+    }
+    return formatter.format(cache.date)
 }

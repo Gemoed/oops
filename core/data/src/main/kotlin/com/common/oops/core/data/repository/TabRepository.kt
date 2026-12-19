@@ -28,4 +28,5 @@ interface TabRepository {
     suspend fun saveSnapshot(tabs: List<PersistedTab>)
     suspend fun applyDiff(diff: TabPersistenceDiff)
     suspend fun deleteTabs(tabIds: Set<String>)
+    suspend fun getSerializedSessionState(tabId: String): String? = null
 }

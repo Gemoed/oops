@@ -15,8 +15,9 @@
  */
 package com.common.oops.feature.archive.impl.components
 
+import android.content.Context
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,14 +35,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
@@ -66,8 +74,12 @@ internal fun ArchiveListItem(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     onDeleteClick: (() -> Unit)? = null,
+    context: Context = LocalContext.current,
+    density: Density = LocalDensity.current,
 ) {
-    val isSelected = isSelectedProvider()
+    val isSelected by remember(isSelectedProvider) {
+        derivedStateOf(isSelectedProvider)
+    }
     val domain = remember(tab.url) { OopsUrlUtils.extractDisplayHost(tab.url) }
     val title = tab.title.ifBlank {
         domain.ifBlank {
@@ -79,44 +91,45 @@ internal fun ArchiveListItem(
         count = count,
     )
     val itemShape = if (isSelected) segmentedShapes.selectedShape else segmentedShapes.shape
-    val colorEffectsSpec = OopsMotion.standard.fastEffectsSpec<Color>()
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-        animationSpec = colorEffectsSpec,
-        label = "archive_item_container_color",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = colorEffectsSpec,
-        label = "archive_item_content_color",
-    )
-    val supportingColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = colorEffectsSpec,
-        label = "archive_item_supporting_color",
-    )
+    val colorScheme = MaterialTheme.colorScheme
+    val unselectedContainerColor = colorScheme.surfaceVariant
+    val selectedContainerColor = colorScheme.secondaryContainer
+    val contentColor = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurface
+    val supportingColor = if (isSelected) {
+        colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+    } else {
+        colorScheme.onSurfaceVariant
+    }
+    val selectionEffectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+    val selectionProgress = remember { Animatable(if (isSelected) 1f else 0f) }
+    LaunchedEffect(isSelected) {
+        val target = if (isSelected) 1f else 0f
+        if (selectionProgress.value != target) {
+            selectionProgress.animateTo(
+                targetValue = target,
+                animationSpec = selectionEffectsSpec,
+            )
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = itemShape,
-        color = containerColor,
+        color = Color.Transparent,
         contentColor = contentColor,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        lerp(
+                            unselectedContainerColor,
+                            selectedContainerColor,
+                            selectionProgress.value,
+                        ),
+                    )
+                }
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -153,6 +166,8 @@ internal fun ArchiveListItem(
                         host = domain,
                         isPrivate = tab.isPrivate,
                         size = ArchiveFaviconSize,
+                        context = context,
+                        density = density,
                     )
                 }
             }

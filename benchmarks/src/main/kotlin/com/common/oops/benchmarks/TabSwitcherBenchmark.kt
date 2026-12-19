@@ -41,7 +41,7 @@ class TabSwitcherBenchmark {
         compilationMode = CompilationMode.Partial(),
         setupBlock = {
             startActivityAndWait()
-            dismissOnboardingIfPresent()
+            ensureActiveTab()
         },
     ) {
         openTabSwitcher()

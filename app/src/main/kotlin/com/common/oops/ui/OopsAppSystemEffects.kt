@@ -24,6 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -53,6 +57,7 @@ internal fun OopsAppSystemEffects(
     isFullscreen: Boolean,
     scrollToHideEnabled: Boolean,
     isOverlayKey: Boolean,
+    isSettingsOpen: Boolean,
     isFluidBackdropVisible: Boolean,
     isPrivateVisible: Boolean,
     isOffline: Boolean,
@@ -74,9 +79,13 @@ internal fun OopsAppSystemEffects(
     val notConnectedMessage = stringResource(R.string.not_connected)
     val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
 
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.Default) {
-            prewarmSettingsBadgeColors()
+    var hasPrewarmedSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(isSettingsOpen) {
+        if (isSettingsOpen && !hasPrewarmedSettings) {
+            hasPrewarmedSettings = true
+            withContext(Dispatchers.Default) {
+                prewarmSettingsBadgeColors()
+            }
         }
     }
 

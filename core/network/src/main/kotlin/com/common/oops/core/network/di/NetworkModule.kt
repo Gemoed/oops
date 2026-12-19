@@ -72,24 +72,27 @@ internal object NetworkModule {
         okHttpCallFactory: dagger.Lazy<Call.Factory>,
         @ApplicationContext application: Context,
     ): ImageLoader = trace("OopsImageLoader") {
+        val imageCallFactory by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            val baseFactory = okHttpCallFactory.get()
+            (baseFactory as? OkHttpClient)
+                ?.newBuilder()
+                ?.addInterceptor { chain ->
+                    val original = chain.request()
+                    val request = if (original.header("Accept") == null) {
+                        original.newBuilder()
+                            .header("Accept", IMAGE_ACCEPT_HEADER)
+                            .build()
+                    } else {
+                        original
+                    }
+                    chain.proceed(request)
+                }
+                ?.build()
+                ?: baseFactory
+        }
         ImageLoader.Builder(application)
             .callFactory {
-                val baseFactory = okHttpCallFactory.get()
-                (baseFactory as? OkHttpClient)
-                    ?.newBuilder()
-                    ?.addInterceptor { chain ->
-                        val original = chain.request()
-                        val request = if (original.header("Accept") == null) {
-                            original.newBuilder()
-                                .header("Accept", IMAGE_ACCEPT_HEADER)
-                                .build()
-                        } else {
-                            original
-                        }
-                        chain.proceed(request)
-                    }
-                    ?.build()
-                    ?: baseFactory
+                imageCallFactory
             }
             .components {
                 add(SvgDecoder.Factory())

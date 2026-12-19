@@ -61,13 +61,24 @@ class SettingsBenchmark {
     ) {
         scrollToAndClickText("About & support")
         scrollToAndClickText("Open source licenses")
-        device.wait(Until.hasObject(By.scrollable(true)), UI_TIMEOUT_MS)
-        val list = device.findObject(By.scrollable(true))
-        list?.let {
+        device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).scrollable(true)), UI_TIMEOUT_MS)
+        device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true))?.let {
             it.setGestureMargin(device.displayWidth / 5)
             it.fling(Direction.DOWN)
             device.waitForIdle()
+        }
+        device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true))?.let {
+            it.setGestureMargin(device.displayWidth / 5)
             it.fling(Direction.UP)
+            device.waitForIdle()
+        }
+        repeat(3) {
+            if (device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null ||
+                device.findObject(By.pkg(TARGET_PACKAGE).text("General")) != null
+            ) {
+                return@repeat
+            }
+            device.pressBack()
             device.waitForIdle()
         }
     }
@@ -85,25 +96,34 @@ class SettingsBenchmark {
         },
     ) {
         val searchTrigger = device.wait(
-            Until.findObject(By.text("Search settings")),
+            Until.findObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText")),
             UI_TIMEOUT_MS,
-        )
+        ) ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search settings"))
         searchTrigger?.click()
         device.waitForIdle()
 
         val queries = listOf("dns", "https", "cookies", "autoplay", "licenses")
         for (query in queries) {
             val editText = device.wait(
-                Until.findObject(By.clazz("android.widget.EditText")),
+                Until.findObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText")),
                 UI_TIMEOUT_MS,
             )
             editText?.text = query
             device.waitForIdle()
         }
 
-        val clearButton = device.findObject(By.descContains("Clear"))
+        val clearButton = device.findObject(By.pkg(TARGET_PACKAGE).descContains("Clear"))
         clearButton?.click()
         device.waitForIdle()
+        device.findObject(By.pkg(TARGET_PACKAGE).desc("Back"))?.click()
+        device.waitForIdle()
+        repeat(2) {
+            if (device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null) {
+                return@repeat
+            }
+            device.pressBack()
+            device.waitForIdle()
+        }
     }
 
     @Test

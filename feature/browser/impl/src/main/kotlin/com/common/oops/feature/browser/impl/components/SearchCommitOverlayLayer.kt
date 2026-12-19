@@ -18,6 +18,9 @@ package com.common.oops.feature.browser.impl.components
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
@@ -30,6 +33,7 @@ import com.common.oops.feature.browser.impl.SearchSheetTarget
 import com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState
 import kotlinx.coroutines.flow.StateFlow
 
+@Immutable
 internal data class PageOptionsSnapshot(
     val session: ActiveTabNavigationState,
     val hasActivePage: Boolean,
@@ -90,19 +94,36 @@ internal fun SearchCommitOverlayLayer(
     val pageOptionsExitState = rememberCommittedSheetExitState<PageOptionsSnapshot>()
 
     val currentSearchSheet = activeState.searchSheet?.takeUnless { activeState.isPageOptionsOpen }
-    val displayedSearchSheet = searchExitState.resolveDisplayed(currentSearchSheet)
-
-    val currentPageOptions = if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
-        PageOptionsSnapshot(
-            session = activeState.session,
-            hasActivePage = activeState.hasActivePage,
-            isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
-            editSheetState = activeState.searchSheet,
-        )
-    } else {
-        null
+    val displayedSearchSheet = searchExitState.currentDisplayed(currentSearchSheet)
+    val searchExitMode = searchExitState.effectiveExitMode(currentSearchSheet)
+    SideEffect {
+        searchExitState.syncWith(currentSearchSheet)
     }
-    val displayedPageOptions = pageOptionsExitState.resolveDisplayed(currentPageOptions)
+
+    val currentPageOptions = remember(
+        activeState.hasOpenTabs,
+        activeState.isPageOptionsOpen,
+        activeState.session,
+        activeState.hasActivePage,
+        activeState.isCurrentPageBookmarked,
+        activeState.searchSheet,
+    ) {
+        if (activeState.hasOpenTabs && activeState.isPageOptionsOpen) {
+            PageOptionsSnapshot(
+                session = activeState.session,
+                hasActivePage = activeState.hasActivePage,
+                isCurrentPageBookmarked = activeState.isCurrentPageBookmarked,
+                editSheetState = activeState.searchSheet,
+            )
+        } else {
+            null
+        }
+    }
+    val displayedPageOptions = pageOptionsExitState.currentDisplayed(currentPageOptions)
+    val pageOptionsExitMode = pageOptionsExitState.effectiveExitMode(currentPageOptions)
+    SideEffect {
+        pageOptionsExitState.syncWith(currentPageOptions)
+    }
 
     displayedSearchSheet?.let { sheetState ->
         NewTabSearchBottomSheet(
@@ -124,7 +145,7 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             scrimColor = scrimColor,
-            exitMode = searchExitState.exitMode,
+            exitMode = searchExitMode,
             onExitAnimationFinished = {
                 searchExitState.finishCommitExit()
                 commitCoordinator.markSheetExitCompleted()
@@ -191,7 +212,7 @@ internal fun SearchCommitOverlayLayer(
             onSelectBangSuggestion = onSelectBangSuggestion,
             onClearActiveBang = onClearActiveBang,
             onTogglePrivateMode = onToggleSearchPrivateMode,
-            exitMode = pageOptionsExitState.exitMode,
+            exitMode = pageOptionsExitMode,
             onExitAnimationFinished = {
                 pageOptionsExitState.finishCommitExit()
                 commitCoordinator.markSheetExitCompleted()

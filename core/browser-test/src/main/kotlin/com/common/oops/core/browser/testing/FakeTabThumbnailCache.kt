@@ -52,4 +52,16 @@ class FakeTabThumbnailCache @Inject constructor() : BrowserThumbnailCache {
     override suspend fun prewarmFromDisk(tabId: String, thumbnailPath: String?) {
         prewarmedRequests += tabId to thumbnailPath
     }
+
+    override fun trimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            evictAll()
+        }
+    }
+
+    override fun evictAll() {
+        bitmaps.clear()
+        flows.values.forEach { it.value = null }
+        flows.entries.removeIf { it.value.subscriptionCount.value == 0 }
+    }
 }

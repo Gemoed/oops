@@ -25,6 +25,7 @@ import com.common.oops.core.browser.internal.finder.FindInPageMapper
 import com.common.oops.core.browser.internal.security.SiteSecurityMapper
 import com.common.oops.core.browser.internal.state.ActiveTabProgressPublisher
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
+import com.common.oops.core.browser.internal.state.MultiTabStateStore
 import com.common.oops.core.browser.internal.state.TabRecord
 import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
 import com.common.oops.core.browser.internal.thumbnails.TabThumbnailStore
@@ -55,6 +56,7 @@ internal class GeckoTabOperationsCoordinator(
     },
     private val syncAttachedViewForTab: (String?) -> Unit = { tabId -> sessionCoordinator.syncAttachedView(tabId) },
     private val deleteThumbnailFiles: (List<String>) -> Unit = { ids -> thumbnailStore.deleteThumbnails(ids) },
+    private val onRemoveZoomPort: (String) -> Unit = {},
 ) : BrowserTabController {
     override val tabsState: StateFlow<BrowserTabsSnapshot> = stateHolder.tabsState
 
@@ -203,6 +205,7 @@ internal class GeckoTabOperationsCoordinator(
         }
         val (removed, sessionToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
         emission?.let(stateHolder::publishSnapshotEmission)
+        onRemoveZoomPort(removed.id)
         stateHolder.interactionQueue.cancelForTab(removed.id)
         sessionToClose?.let { sessionFactory.closeAndDetachSessions(listOf(it)) }
         privacyCoordinator.onTabClosed(removed.id)
@@ -256,6 +259,7 @@ internal class GeckoTabOperationsCoordinator(
         val (removed, sessionsToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
         emission?.let(stateHolder::publishSnapshotEmission)
         removed.forEach {
+            onRemoveZoomPort(it.id)
             stateHolder.interactionQueue.cancelForTab(it.id)
             privacyCoordinator.onTabClosed(it.id)
         }
@@ -305,6 +309,7 @@ internal class GeckoTabOperationsCoordinator(
         }
         val (removed, sessionToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
         emission?.let(stateHolder::publishSnapshotEmission)
+        onRemoveZoomPort(removed.id)
         stateHolder.interactionQueue.cancelForTab(removed.id)
         sessionToClose?.let { sessionFactory.closeAndDetachSessions(listOf(it)) }
         privacyCoordinator.onTabClosed(removed.id)
@@ -358,6 +363,7 @@ internal class GeckoTabOperationsCoordinator(
         val (removed, sessionsToClose, privateSessionEnded, nextSelectedId, immediateThumbnailDeletes) = result
         emission?.let(stateHolder::publishSnapshotEmission)
         removed.forEach {
+            onRemoveZoomPort(it.id)
             stateHolder.interactionQueue.cancelForTab(it.id)
             privacyCoordinator.onTabClosed(it.id)
         }
@@ -436,6 +442,7 @@ internal class GeckoTabOperationsCoordinator(
         }
         emission?.let(stateHolder::publishSnapshotEmission)
         removed.forEach {
+            onRemoveZoomPort(it.id)
             stateHolder.interactionQueue.cancelForTab(it.id)
             privacyCoordinator.onTabClosed(it.id)
         }
@@ -443,17 +450,51 @@ internal class GeckoTabOperationsCoordinator(
         thumbnailStore.deleteThumbnails(removed.map { it.id })
     }
 
+    /**
+     * Proactively enforces the balanced LRU cap (`MIN_ACTIVE_TABS = 3` background live sessions
+     * plus the active selected tab, respecting the 180s form-data grace period).
+     */
+    fun enforceBackgroundSessionCap() {
+        suspendBackgroundSessionsLocked(
+            minActiveTabs = MultiTabStateStore.MIN_ACTIVE_TABS,
+            respectFormDataGrace = true,
+            flushBeforeClose = false,
+        )
+    }
+
     @Suppress("DEPRECATION")
     fun trimMemory(level: Int) {
-        if (level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL &&
-            level != ComponentCallbacks2.TRIM_MEMORY_COMPLETE
-        ) {
-            return
+        val (minActiveTabs, respectFormDataGrace) = when {
+            level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> 0 to (level != ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> 1 to true
+
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> MultiTabStateStore.MIN_ACTIVE_TABS to true
+
+            else -> return
         }
         sessionCoordinator.clearSpeculativeSession()
+        suspendBackgroundSessionsLocked(
+            minActiveTabs = minActiveTabs,
+            respectFormDataGrace = respectFormDataGrace,
+            flushBeforeClose = true,
+        )
+    }
+
+    private fun suspendBackgroundSessionsLocked(
+        minActiveTabs: Int,
+        respectFormDataGrace: Boolean,
+        flushBeforeClose: Boolean,
+    ) {
         var emission: GeckoTabStateHolder.SnapshotEmission? = null
         val suspended = synchronized(stateHolder.stateLock) {
-            val result = stateHolder.lifecycleCoordinator.suspendBackgroundSessionsForTrim(stateHolder.stateStore) { tabId ->
+            val result = stateHolder.lifecycleCoordinator.collectBackgroundSessionsToSuspend(
+                stateStore = stateHolder.stateStore,
+                minActiveTabs = minActiveTabs,
+                respectFormDataGrace = respectFormDataGrace,
+            ) { tabId ->
                 stateHolder.sessionHolders[tabId]?.let {
                     it.session = null
                     it.awaitingExternalOpen = false
@@ -465,9 +506,22 @@ internal class GeckoTabOperationsCoordinator(
             result
         }
         emission?.let(stateHolder::publishSnapshotEmission)
-        for (adapter in suspended) {
-            (adapter as? GeckoSessionAdapter)?.session?.let { session ->
-                sessionCoordinator.detachViewIfShowing(session)
+        if (suspended.isEmpty()) return
+
+        for (record in suspended) {
+            onRemoveZoomPort(record.tabId)
+        }
+        mainThreadDispatcher.run {
+            for (record in suspended) {
+                (record.session as? GeckoSessionAdapter)?.session?.let { geckoSession ->
+                    sessionCoordinator.detachViewIfShowing(geckoSession)
+                }
+                if (flushBeforeClose && record.session.isOpen) {
+                    record.session.flushSessionState()
+                }
+                if (record.session.isOpen) {
+                    record.session.close()
+                }
             }
         }
     }

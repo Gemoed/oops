@@ -51,4 +51,15 @@ internal class GeckoSessionPersistenceCoordinator(
     override fun trimMemory(level: Int) = tabOperationsCoordinator.trimMemory(level)
 
     override fun warmUp() = sessionFactory.warmUp()
+
+    override fun setSessionStateLoader(loader: (suspend (String) -> String?)?) {
+        sessionFactory.setSessionStateLoader(loader)
+    }
+
+    override fun markSessionStatesPersisted(signaturesByTabId: Map<String, Long>) {
+        stateHolder.markSessionStatesPersisted(
+            signaturesByTabId = signaturesByTabId,
+            clearSuspendedInMemoryCopy = sessionFactory.hasSessionStateLoader(),
+        )
+    }
 }

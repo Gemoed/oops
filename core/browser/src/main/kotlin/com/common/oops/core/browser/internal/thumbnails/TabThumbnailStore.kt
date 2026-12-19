@@ -54,7 +54,9 @@ internal class TabThumbnailStore @Inject constructor(
     private val thumbnailDispatcher: CoroutineDispatcher = ioDispatcher.limitedParallelism(MAX_PARALLEL_IO)
     private val sequence = AtomicLong(0L)
     private val indexInitialized = AtomicBoolean(false)
+    private val diskLock = Any()
     private val knownPathsByTab = ConcurrentHashMap<String, MutableSet<String>>()
+    private val maxDiskCacheBytes: Long = MAX_DISK_CACHE_BYTES
     private val thumbnailDir: File by lazy {
         File(appContext.cacheDir, THUMBNAIL_DIR_NAME).apply { mkdirs() }
     }
@@ -139,6 +141,9 @@ internal class TabThumbnailStore @Inject constructor(
             val paths = knownPathsByTab.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }
             paths.add(targetFile.absolutePath)
             deleteThumbnailsForTab(tabId, keepFile = targetFile)
+            synchronized(diskLock) {
+                enforceDiskSizeCapAndSweepOrphansLocked(protectedPath = targetFile.absolutePath)
+            }
             targetFile.absolutePath
         } finally {
             if (scaled !== source && !source.isRecycled) {
@@ -149,22 +154,76 @@ internal class TabThumbnailStore @Inject constructor(
 
     private fun ensureExistingFilesIndexed() {
         if (!indexInitialized.compareAndSet(false, true)) return
-        runCatching {
-            val files = thumbnailDir.listFiles() ?: return@runCatching
-            for (file in files) {
-                if (!file.isFile || !file.name.endsWith(".jpg")) continue
-                val stem = file.name.removeSuffix(".jpg")
-                val separatorIdx = stem.lastIndexOf('_')
-                val tabId = if (separatorIdx > 0) {
-                    val prefixBeforeSeq = stem.substring(0, separatorIdx)
-                    val timestampIdx = prefixBeforeSeq.lastIndexOf('_')
-                    if (timestampIdx > 0) prefixBeforeSeq.substring(0, timestampIdx) else stem
-                } else {
-                    stem
+        synchronized(diskLock) {
+            runCatching {
+                val files = thumbnailDir.listFiles() ?: return@runCatching
+                for (file in files) {
+                    if (!file.isFile) continue
+                    if (file.name.endsWith(".tmp")) {
+                        file.delete()
+                        continue
+                    }
+                    if (!file.name.endsWith(".jpg")) continue
+                    val tabId = parseTabIdFromFilename(file.name)
+                    knownPathsByTab.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }
+                        .add(file.absolutePath)
                 }
-                knownPathsByTab.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }
-                    .add(file.absolutePath)
+                enforceDiskSizeCapAndSweepOrphansLocked(protectedPath = null)
             }
+        }
+    }
+
+    internal fun enforceDiskSizeCapAndSweepOrphansLocked(
+        protectedPath: String?,
+        capBytes: Long = maxDiskCacheBytes,
+    ) {
+        val files = thumbnailDir.listFiles() ?: return
+        var totalBytes = 0L
+        val candidates = ArrayList<File>()
+        val staleTempCutoffMs = System.currentTimeMillis() - STALE_TEMP_FILE_AGE_MS
+        for (file in files) {
+            if (!file.isFile) continue
+            if (file.name.endsWith(".tmp")) {
+                if (file.lastModified() <= staleTempCutoffMs) {
+                    file.delete()
+                }
+                continue
+            }
+            if (!file.name.endsWith(".jpg")) continue
+            val len = file.length()
+            totalBytes += len
+            if (file.absolutePath != protectedPath) {
+                candidates += file
+            }
+        }
+        if (totalBytes <= capBytes) return
+        candidates.sortBy { it.lastModified() }
+        for (oldest in candidates) {
+            if (totalBytes <= capBytes) break
+            val fileLen = oldest.length()
+            val filePath = oldest.absolutePath
+            if (oldest.delete()) {
+                totalBytes -= fileLen
+                val tabId = parseTabIdFromFilename(oldest.name)
+                knownPathsByTab[tabId]?.let { set ->
+                    set.remove(filePath)
+                    if (set.isEmpty()) {
+                        knownPathsByTab.remove(tabId, set)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseTabIdFromFilename(fileName: String): String {
+        val stem = fileName.removeSuffix(".jpg")
+        val separatorIdx = stem.lastIndexOf('_')
+        return if (separatorIdx > 0) {
+            val prefixBeforeSeq = stem.substring(0, separatorIdx)
+            val timestampIdx = prefixBeforeSeq.lastIndexOf('_')
+            if (timestampIdx > 0) prefixBeforeSeq.substring(0, timestampIdx) else stem
+        } else {
+            stem
         }
     }
 
@@ -205,5 +264,7 @@ internal class TabThumbnailStore @Inject constructor(
         const val MAX_THUMBNAIL_WIDTH_PX = 540
         const val JPEG_QUALITY = 82
         const val MAX_PARALLEL_IO = 3
+        const val MAX_DISK_CACHE_BYTES = 100L * 1024L * 1024L
+        const val STALE_TEMP_FILE_AGE_MS = 5L * 60L * 1000L
     }
 }
