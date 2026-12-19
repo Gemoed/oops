@@ -25,27 +25,39 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.feature.browser.impl.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -126,31 +138,63 @@ internal fun horizontalSegmentedShapes(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ZoomControlIconButton(
-    @DrawableRes icon: Int,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
+internal fun ZoomSplitButton(
+    zoomOutEnabled: Boolean,
+    zoomInEnabled: Boolean,
+    onZoomOut: () -> Unit,
+    onZoomIn: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = IconButtonDefaults.shapes(
-            shape = IconButtonDefaults.smallRoundShape,
-            pressedShape = IconButtonDefaults.smallPressedShape,
-        ),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(IconButtonDefaults.smallContainerSize()),
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
-        )
-    }
+    val zoomOutDescription = stringResource(R.string.feature_browser_impl_zoom_out)
+    val zoomInDescription = stringResource(R.string.feature_browser_impl_zoom_in)
+    SplitButtonLayout(
+        modifier = modifier,
+        leadingButton = {
+            SplitButtonDefaults.TonalLeadingButton(
+                onClick = onZoomOut,
+                enabled = zoomOutEnabled,
+            ) {
+                Icon(
+                    painter = painterResource(OopsIcons.Remove),
+                    contentDescription = zoomOutDescription,
+                    modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
+                )
+            }
+        },
+        trailingButton = {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                    TooltipAnchorPosition.Above,
+                ),
+                tooltip = {
+                    PlainTooltip(
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            paneTitle = zoomInDescription
+                        },
+                    ) {
+                        Text(text = zoomInDescription)
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                SplitButtonDefaults.TrailingButton(
+                    onClick = onZoomIn,
+                    enabled = zoomInEnabled,
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    elevation = ButtonDefaults.filledTonalButtonElevation(),
+                ) {
+                    Icon(
+                        painter = painterResource(OopsIcons.Add),
+                        contentDescription = zoomInDescription,
+                        modifier = Modifier.size(SplitButtonDefaults.TrailingIconSize),
+                    )
+                }
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -199,6 +243,32 @@ internal fun SegmentedShortcutRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ZoomSplitButtonPreview() {
+    OopsTheme {
+        ZoomSplitButton(
+            zoomOutEnabled = true,
+            zoomInEnabled = true,
+            onZoomOut = {},
+            onZoomIn = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ZoomSplitButtonDisabledPreview() {
+    OopsTheme {
+        ZoomSplitButton(
+            zoomOutEnabled = false,
+            zoomInEnabled = false,
+            onZoomOut = {},
+            onZoomIn = {},
         )
     }
 }

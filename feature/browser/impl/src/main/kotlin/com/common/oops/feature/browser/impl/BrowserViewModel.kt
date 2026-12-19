@@ -563,7 +563,6 @@ class BrowserViewModel private constructor(
     }
 
     fun onRetryLoad() = navigationController.reload()
-    fun onContinueToHttpSite() = privacyController.allowHttpsOnlyBypassAndReload()
 
     fun onSwitchToAdjacentTab(next: Boolean) {
         selectAdjacentTabId(

@@ -16,20 +16,28 @@
 package com.common.oops.feature.browser.impl.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,16 +105,14 @@ internal fun browserErrorCopy(type: BrowserErrorType): BrowserErrorCopy = when (
 }
 
 /**
- * Recoverable error surface displayed over the viewport when a top-level load fails.
+ * Dedicated full-screen browsing error state featuring a drawn sad face, friendly title and
+ * subtitle.
  */
 @Composable
-internal fun BrowserErrorOverlay(
+internal fun BrowserErrorScreen(
     error: BrowserError,
-    onRetry: () -> Unit,
-    onContinueToHttpSite: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val isHttpsOnly = error.type == BrowserErrorType.HTTPS_ONLY
     val copy = browserErrorCopy(error.type)
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -115,67 +121,114 @@ internal fun BrowserErrorOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 48.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            BrowserErrorSadFace(
+                modifier = Modifier.size(160.dp),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(48.dp))
             Text(
                 text = stringResource(copy.titleRes),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
-            if (error.failingUrl.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = error.failingUrl,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(copy.detailRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = onRetry) {
-                Text(text = stringResource(R.string.feature_browser_impl_retry))
-            }
-            if (isHttpsOnly) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(onClick = onContinueToHttpSite) {
-                    Text(text = stringResource(R.string.feature_browser_impl_continue_to_http))
-                }
-            }
+            Text(
+                text = stringResource(copy.detailRes),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
 
-@ThemePreviews
 @Composable
-private fun BrowserErrorOverlayPreview() {
-    OopsTheme {
-        BrowserErrorOverlay(
-            error = BrowserPreviewData.sampleError,
-            onRetry = {},
+private fun BrowserErrorSadFace(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onBackground,
+) {
+    Canvas(modifier = modifier) {
+        val width = size.width
+        val height = size.height
+        val eyeWidth = width * 0.13f
+        val eyeHeight = height * 0.36f
+        val eyeTop = height * 0.08f
+        val eyeOffset = width * 0.19f
+        val eyeCenterX = width / 2f
+        val eyeCornerRadius = CornerRadius(eyeWidth / 2f, eyeWidth / 2f)
+
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(eyeCenterX - eyeOffset - eyeWidth / 2f, eyeTop),
+            size = Size(eyeWidth, eyeHeight),
+            cornerRadius = eyeCornerRadius,
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(eyeCenterX + eyeOffset - eyeWidth / 2f, eyeTop),
+            size = Size(eyeWidth, eyeHeight),
+            cornerRadius = eyeCornerRadius,
+        )
+
+        val mouthPath = Path().apply {
+            moveTo(width * 0.17f, height * 0.86f)
+            cubicTo(
+                width * 0.30f,
+                height * 0.64f,
+                width * 0.70f,
+                height * 0.64f,
+                width * 0.83f,
+                height * 0.86f,
+            )
+        }
+        drawPath(
+            path = mouthPath,
+            color = color,
+            style = Stroke(
+                width = eyeWidth * 0.95f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
         )
     }
 }
 
 @ThemePreviews
 @Composable
-private fun BrowserErrorOverlayHttpsOnlyPreview() {
+private fun BrowserErrorScreenPreview() {
     OopsTheme {
-        BrowserErrorOverlay(
+        BrowserErrorScreen(
+            error = BrowserPreviewData.sampleError,
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowserErrorScreenUnknownHostPreview() {
+    OopsTheme {
+        BrowserErrorScreen(
+            error = BrowserError(
+                failingUrl = "https://nonexistent.invalid/",
+                type = BrowserErrorType.UNKNOWN_HOST,
+            ),
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BrowserErrorScreenHttpsOnlyPreview() {
+    OopsTheme {
+        BrowserErrorScreen(
             error = BrowserError(
                 failingUrl = "http://example.org",
                 type = BrowserErrorType.HTTPS_ONLY,
             ),
-            onRetry = {},
-            onContinueToHttpSite = {},
         )
     }
 }

@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemColors
@@ -183,7 +185,7 @@ private fun PinnedSiteSegmentedItem(
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             FaviconLeadingIcon(
                 faviconUrl = faviconUrl,
@@ -191,14 +193,14 @@ private fun PinnedSiteSegmentedItem(
                 fallbackTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 iconSize = 24.dp,
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = bookmark.title.ifBlank {
                     OopsUrlUtils.extractDisplayHost(bookmark.url)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
-                minLines = 2,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

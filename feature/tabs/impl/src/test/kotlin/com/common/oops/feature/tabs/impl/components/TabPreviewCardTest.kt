@@ -19,10 +19,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -65,8 +66,13 @@ class TabPreviewCardTest {
         isPrivate = isPrivate,
     )
 
+    private fun closeActionMatcher(closeLabel: String) = SemanticsMatcher("has close action") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions)
+            ?.any { it.label == closeLabel } == true
+    }
+
     @Test
-    fun closeAffordance_isVisibleAccessibleAndConsumesClickWithoutSelectingCard() {
+    fun closeAction_isExposedAsAccessibilityActionWithoutSelectingCard() {
         val tab = tab()
         var closeCount = 0
         var selectCount = 0
@@ -85,15 +91,11 @@ class TabPreviewCardTest {
         }
 
         val closeLabel = context.getString(R.string.feature_tabs_impl_close_tab)
-        val closeNode = composeTestRule.onNodeWithContentDescription(closeLabel)
-        closeNode.assertIsDisplayed()
-
-        val bounds = closeNode.fetchSemanticsNode().boundsInRoot
-        val density = context.resources.displayMetrics.density
-        assertThat(bounds.width / density).isAtLeast(48f)
-        assertThat(bounds.height / density).isAtLeast(48f)
-
-        closeNode.performTouchInput { click() }
+        val node = composeTestRule.onNode(closeActionMatcher(closeLabel))
+        val action = node.fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .first { it.label == closeLabel }
+        action.action()
         composeTestRule.waitForIdle()
 
         assertThat(closeCount).isEqualTo(1)
@@ -127,7 +129,7 @@ class TabPreviewCardTest {
     }
 
     @Test
-    fun privateCard_exposesSameCloseAffordance() {
+    fun privateCard_exposesSameCloseAction() {
         val tab = tab(isPrivate = true)
         composeTestRule.setContent {
             OopsTheme {
@@ -143,9 +145,8 @@ class TabPreviewCardTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(
-            context.getString(R.string.feature_tabs_impl_close_tab),
-        ).assertIsDisplayed()
+        val closeLabel = context.getString(R.string.feature_tabs_impl_close_tab)
+        composeTestRule.onNode(closeActionMatcher(closeLabel)).assertExists()
     }
 
     @Test

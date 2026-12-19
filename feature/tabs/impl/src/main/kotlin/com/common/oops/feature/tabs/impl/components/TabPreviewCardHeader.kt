@@ -16,6 +16,7 @@
 package com.common.oops.feature.tabs.impl.components
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.fadeIn
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.search.SiteFaviconBadge
@@ -104,18 +107,27 @@ internal fun TabPreviewCardHeader(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TabFaviconBadge(
-                faviconUrl = tab.faviconUrl,
-                host = host,
-                isPrivate = tab.isPrivate,
-                size = 22.dp,
-                context = context,
-                density = density,
-            )
+            val errorType = tab.errorType
+            if (errorType != null) {
+                TabErrorPlaceholder(size = 22.dp)
+            } else {
+                TabFaviconBadge(
+                    faviconUrl = tab.faviconUrl,
+                    host = host,
+                    isPrivate = tab.isPrivate,
+                    size = 22.dp,
+                    context = context,
+                    density = density,
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = tab.displayTitleOrNull()
-                    ?: stringResource(R.string.feature_tabs_impl_untitled_tab),
+                text = if (errorType != null) {
+                    stringResource(tabErrorTitleRes(errorType))
+                } else {
+                    tab.displayTitleOrNull()
+                        ?: stringResource(R.string.feature_tabs_impl_untitled_tab)
+                },
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = Color.White.copy(alpha = 0.92f),
                 maxLines = 1,
@@ -124,6 +136,35 @@ internal fun TabPreviewCardHeader(
             )
         }
     }
+}
+
+@Composable
+internal fun TabErrorPlaceholder(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    color: Color = Color.White.copy(alpha = 0.62f),
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(
+                color = color,
+                shape = RoundedCornerShape(percent = 24),
+            ),
+    )
+}
+
+@StringRes
+internal fun tabErrorTitleRes(type: BrowserErrorType): Int = when (type) {
+    BrowserErrorType.OFFLINE -> R.string.feature_tabs_impl_error_offline_title
+    BrowserErrorType.UNKNOWN_HOST -> R.string.feature_tabs_impl_error_unknown_host_title
+    BrowserErrorType.TIMEOUT -> R.string.feature_tabs_impl_error_timeout_title
+    BrowserErrorType.CONNECTION_REFUSED -> R.string.feature_tabs_impl_error_connection_refused_title
+    BrowserErrorType.SECURITY -> R.string.feature_tabs_impl_error_security_title
+    BrowserErrorType.HTTPS_ONLY -> R.string.feature_tabs_impl_error_https_only_title
+    BrowserErrorType.MALFORMED_URI -> R.string.feature_tabs_impl_error_malformed_uri_title
+    BrowserErrorType.UNSUPPORTED_PROTOCOL -> R.string.feature_tabs_impl_error_unsupported_protocol_title
+    BrowserErrorType.UNKNOWN -> R.string.feature_tabs_impl_error_title
 }
 
 @Composable

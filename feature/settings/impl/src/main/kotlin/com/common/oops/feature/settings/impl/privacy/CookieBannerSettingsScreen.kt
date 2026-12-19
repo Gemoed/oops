@@ -52,10 +52,9 @@ internal fun CookieBannerSettingsRoute(
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
 
     CookieBannerSettingsScreen(
-        normalMode = slice.cookieBannerModeNormal,
-        privateMode = slice.cookieBannerModePrivate,
+        selectedMode = slice.cookieBannerModeNormal,
         onNavigateBack = onNavigateBack,
-        onSelectCookieBannerModes = viewModel::onSelectCookieBannerModes,
+        onSelectCookieBannerMode = viewModel::onSelectCookieBannerMode,
         modifier = modifier,
     )
 }
@@ -63,10 +62,9 @@ internal fun CookieBannerSettingsRoute(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CookieBannerSettingsScreen(
-    normalMode: CookieBannerMode,
-    privateMode: CookieBannerMode,
+    selectedMode: CookieBannerMode,
     onNavigateBack: () -> Unit,
-    onSelectCookieBannerModes: (CookieBannerMode, CookieBannerMode) -> Unit,
+    onSelectCookieBannerMode: (CookieBannerMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -78,36 +76,13 @@ internal fun CookieBannerSettingsScreen(
         val itemColors = settingsSegmentedColors()
         SettingsScrollableColumn(padding = padding) {
             SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_cookie_banner_normal_section),
+                title = stringResource(R.string.feature_settings_impl_cookie_banner_section),
             ) {
                 COOKIE_BANNER_MODES.forEachIndexed { index, mode ->
-                    val selected = normalMode == mode
+                    val selected = selectedMode == mode
                     SegmentedListItem(
                         selected = selected,
-                        onClick = { onSelectCookieBannerModes(mode, privateMode) },
-                        shapes = ListItemDefaults.segmentedShapes(index = index, count = COOKIE_BANNER_MODES.size),
-                        colors = itemColors,
-                        contentPadding = SettingsSegmentedContentPadding,
-                        leadingContent = {
-                            RadioButton(selected = selected, onClick = null)
-                        },
-                        supportingContent = {
-                            Text(text = stringResource(mode.descRes()))
-                        },
-                    ) {
-                        Text(text = stringResource(mode.labelRes()))
-                    }
-                }
-            }
-
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_cookie_banner_private_section),
-            ) {
-                COOKIE_BANNER_MODES.forEachIndexed { index, mode ->
-                    val selected = privateMode == mode
-                    SegmentedListItem(
-                        selected = selected,
-                        onClick = { onSelectCookieBannerModes(normalMode, mode) },
+                        onClick = { onSelectCookieBannerMode(mode) },
                         shapes = ListItemDefaults.segmentedShapes(index = index, count = COOKIE_BANNER_MODES.size),
                         colors = itemColors,
                         contentPadding = SettingsSegmentedContentPadding,
@@ -144,10 +119,9 @@ private fun CookieBannerSettingsScreenPreview() {
     OopsTheme {
         OopsBackground {
             CookieBannerSettingsScreen(
-                normalMode = CookieBannerMode.REJECT_ALL,
-                privateMode = CookieBannerMode.REJECT_ALL,
+                selectedMode = CookieBannerMode.REJECT_ALL,
                 onNavigateBack = {},
-                onSelectCookieBannerModes = { _, _ -> },
+                onSelectCookieBannerMode = {},
             )
         }
     }

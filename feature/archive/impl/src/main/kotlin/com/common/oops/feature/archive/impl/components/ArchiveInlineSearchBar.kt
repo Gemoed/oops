@@ -106,7 +106,7 @@ internal fun ArchiveInlineSearchBar(
                     {
                         IconButton(onClick = { textFieldState.clearText() }) {
                             Icon(
-                                painter = painterResource(OopsIcons.CancelFilled),
+                                painter = painterResource(OopsIcons.CloseSmall),
                                 contentDescription = stringResource(R.string.feature_archive_impl_clear_search),
                             )
                         }

@@ -17,25 +17,32 @@ package com.common.oops.feature.browser.impl.components.security
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,8 +52,6 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.ConnectionSecurityState
 import com.common.oops.core.model.browser.CookieBannerPageStatus
-import com.common.oops.core.model.browser.SiteSecurityInfo
-import com.common.oops.core.ui.search.FaviconLeadingIcon
 import com.common.oops.core.ui.search.browserSheetItemContainerColor
 import com.common.oops.feature.browser.impl.R
 
@@ -85,13 +90,8 @@ internal fun SiteSettingsSheetContent(
         WebsiteIdentityCard(
             pageTitle = uiState.pageTitle,
             pageUrl = uiState.pageUrl,
-            faviconUrl = uiState.faviconUrl,
             hostFallback = securityInfo.host,
-            itemColors = itemColors,
-        )
-
-        ConnectionSecurityCard(
-            securityInfo = securityInfo,
+            securityState = securityInfo.securityState,
             itemColors = itemColors,
         )
 
@@ -102,15 +102,14 @@ internal fun SiteSettingsSheetContent(
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 SiteSettingsSwitchRow(
                     title = stringResource(R.string.feature_browser_impl_security_etp_title),
-                    subtitle = if (protectionsEnabled) {
-                        stringResource(
-                            R.string.feature_browser_impl_security_etp_on_count,
-                            securityInfo.blockedTrackerCount,
-                        )
-                    } else {
-                        stringResource(R.string.feature_browser_impl_security_etp_off)
-                    },
-                    iconRes = OopsIcons.ShieldCheckFilled,
+                    subtitle = stringResource(
+                        if (protectionsEnabled) {
+                            R.string.feature_browser_impl_security_etp_on
+                        } else {
+                            R.string.feature_browser_impl_security_etp_off
+                        },
+                    ),
+                    iconRes = OopsIcons.VerifiedUser,
                     checked = protectionsEnabled,
                     index = 0,
                     count = 4,
@@ -194,6 +193,22 @@ internal fun SiteSettingsSheetContent(
         val domainLabel = securityInfo.baseDomain.ifBlank { securityInfo.host }
         AlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
+            icon = {
+                Surface(
+                    modifier = Modifier.size(52.dp),
+                    shape = MaterialShapes.Bun.toShape(),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(OopsIcons.Delete),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            },
             title = {
                 Text(text = stringResource(R.string.feature_browser_impl_security_clear_dialog_title))
             },
@@ -206,17 +221,21 @@ internal fun SiteSettingsSheetContent(
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showClearConfirmDialog = false
                         onClearSiteData()
                     },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 ) {
                     Text(text = stringResource(R.string.feature_browser_impl_security_clear_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirmDialog = false }) {
+                OutlinedButton(onClick = { showClearConfirmDialog = false }) {
                     Text(text = stringResource(R.string.feature_browser_impl_cancel))
                 }
             },
@@ -229,8 +248,8 @@ internal fun SiteSettingsSheetContent(
 private fun WebsiteIdentityCard(
     pageTitle: String,
     pageUrl: String,
-    faviconUrl: String?,
     hostFallback: String,
+    securityState: ConnectionSecurityState,
     itemColors: ListItemColors,
 ) {
     val resolvedTitle = pageTitle.trim()
@@ -238,16 +257,27 @@ private fun WebsiteIdentityCard(
         .ifEmpty { stringResource(R.string.feature_browser_impl_untitled_page) }
     val resolvedUrl = pageUrl.trim()
         .ifEmpty { stringResource(R.string.feature_browser_impl_page_options_empty_url) }
+    val leadingIconRes = when (securityState) {
+        ConnectionSecurityState.SECURE_VERIFIED,
+        ConnectionSecurityState.SECURE_IDENTIFIED,
+        -> OopsIcons.Lock
+
+        ConnectionSecurityState.INSECURE,
+        ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION,
+        -> OopsIcons.LockOpenRight
+
+        ConnectionSecurityState.INTERNAL -> OopsIcons.Info
+    }
 
     SegmentedListItem(
         onClick = {},
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
         colors = itemColors,
         leadingContent = {
-            FaviconLeadingIcon(
-                faviconUrl = faviconUrl,
-                fallbackIcon = OopsIcons.Globe,
-                iconSize = 24.dp,
+            Icon(
+                painter = painterResource(leadingIconRes),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
             )
         },
         supportingContent = {
@@ -262,68 +292,6 @@ private fun WebsiteIdentityCard(
             text = resolvedTitle,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ConnectionSecurityCard(
-    securityInfo: SiteSecurityInfo,
-    itemColors: ListItemColors,
-) {
-    val iconRes = when (securityInfo.securityState) {
-        ConnectionSecurityState.SECURE_VERIFIED,
-        ConnectionSecurityState.SECURE_IDENTIFIED,
-        -> OopsIcons.LockFilled
-
-        ConnectionSecurityState.INSECURE,
-        ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION,
-        -> OopsIcons.Unlocked
-
-        ConnectionSecurityState.INTERNAL -> OopsIcons.Info
-    }
-    val statusText = when (securityInfo.securityState) {
-        ConnectionSecurityState.SECURE_VERIFIED,
-        ConnectionSecurityState.SECURE_IDENTIFIED,
-        -> stringResource(R.string.feature_browser_impl_security_connection_secure)
-
-        ConnectionSecurityState.INSECURE ->
-            stringResource(R.string.feature_browser_impl_security_connection_insecure)
-
-        ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION ->
-            stringResource(R.string.feature_browser_impl_security_connection_warning)
-
-        ConnectionSecurityState.INTERNAL ->
-            stringResource(R.string.feature_browser_impl_security_connection_internal)
-    }
-
-    SegmentedListItem(
-        onClick = {},
-        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = itemColors,
-        leadingContent = {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        supportingContent = securityInfo.certificateIssuer?.let { issuer ->
-            {
-                Text(
-                    text = stringResource(R.string.feature_browser_impl_security_verified_by, issuer),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-    ) {
-        Text(
-            text = statusText,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

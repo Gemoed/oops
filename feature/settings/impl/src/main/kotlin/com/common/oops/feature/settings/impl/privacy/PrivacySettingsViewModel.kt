@@ -66,11 +66,8 @@ internal class PrivacySettingsViewModel @Inject constructor(
         viewModelScope.launch { userDataRepository.setBlockPrivateScreenshotsEnabled(enabled) }
     }
 
-    fun onSelectCookieBannerModes(
-        normalMode: CookieBannerMode,
-        privateMode: CookieBannerMode,
-    ) {
-        viewModelScope.launch { userDataRepository.setCookieBannerModes(normalMode, privateMode) }
+    fun onSelectCookieBannerMode(mode: CookieBannerMode) {
+        viewModelScope.launch { userDataRepository.setCookieBannerModes(mode, mode) }
     }
 
     private fun UserData.toSlice(): PrivacySlice = PrivacySlice(

@@ -98,11 +98,8 @@ fun BrowserPersistentChromeHost(
     val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
     val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
     val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
-    val siteSettingsState = if (isSiteSettingsOpen) {
+    val siteSettingsState =
         viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle().value
-    } else {
-        null
-    }
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
 

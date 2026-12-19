@@ -27,6 +27,7 @@ data class TabSummary(
     val parentTabId: String? = null,
     val faviconUrl: String? = null,
     val thumbnailPath: String? = null,
+    val errorType: BrowserErrorType? = null,
 
     val isEngineSessionLive: Boolean = false,
     val isPrivate: Boolean = false,

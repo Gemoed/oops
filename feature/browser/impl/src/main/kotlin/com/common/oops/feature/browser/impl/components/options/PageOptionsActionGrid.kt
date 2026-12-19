@@ -23,18 +23,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
@@ -60,6 +63,7 @@ internal fun PageOptionsActionGrid(
     modifier: Modifier = Modifier,
     onOpenSiteSettings: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    blockedTrackerCount: Int? = null,
 ) {
     val chromeHaptics = rememberOopsChromeHaptics()
     val baseContainerColor = browserSheetItemContainerColor()
@@ -103,7 +107,7 @@ internal fun PageOptionsActionGrid(
             horizontalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             HorizontalSegmentedActionItem(
-                icon = OopsIcons.Keep,
+                icon = if (isCurrentPageBookmarked) OopsIcons.KeepFilled else OopsIcons.Keep,
                 label = stringResource(
                     if (isCurrentPageBookmarked) {
                         R.string.feature_browser_impl_action_pinned
@@ -181,23 +185,12 @@ internal fun PageOptionsActionGrid(
                     )
                 },
                 trailingContent = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ZoomControlIconButton(
-                            icon = OopsIcons.Remove,
-                            contentDescription = stringResource(R.string.feature_browser_impl_zoom_out),
-                            enabled = hasActivePage && session.zoomLevel > 30,
-                            onClick = onZoomOut,
-                        )
-                        ZoomControlIconButton(
-                            icon = OopsIcons.Add,
-                            contentDescription = stringResource(R.string.feature_browser_impl_zoom_in),
-                            enabled = hasActivePage && session.zoomLevel < 300,
-                            onClick = onZoomIn,
-                        )
-                    }
+                    ZoomSplitButton(
+                        zoomOutEnabled = hasActivePage && session.zoomLevel > 30,
+                        zoomInEnabled = hasActivePage && session.zoomLevel < 300,
+                        onZoomOut = onZoomOut,
+                        onZoomIn = onZoomIn,
+                    )
                 },
                 onClick = onResetZoom,
             )
@@ -243,6 +236,51 @@ internal fun PageOptionsActionGrid(
                 onClick = onOpenSiteSettings,
             )
         }
+
+        if (hasActivePage && blockedTrackerCount != null) {
+            BlockedTrackerSummaryCard(
+                blockedTrackerCount = blockedTrackerCount,
+                colors = rowItemColors,
+                onClick = onOpenSiteSettings,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BlockedTrackerSummaryCard(
+    blockedTrackerCount: Int,
+    colors: ListItemColors,
+    onClick: () -> Unit,
+) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+        colors = colors,
+        leadingContent = {
+            Icon(
+                painter = painterResource(OopsIcons.Block),
+                contentDescription = null,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = stringResource(R.string.feature_browser_impl_options_blocked_trackers_hint),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    ) {
+        Text(
+            text = stringResource(
+                R.string.feature_browser_impl_options_blocked_trackers_count,
+                blockedTrackerCount,
+            ),
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -265,6 +303,7 @@ private fun PageOptionsActionGridPreview() {
             onResetZoom = {},
             onToggleDesktopMode = {},
             onOpenDownloads = {},
+            blockedTrackerCount = 31,
         )
     }
 }

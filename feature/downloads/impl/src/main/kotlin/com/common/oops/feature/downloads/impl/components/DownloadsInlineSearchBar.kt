@@ -100,7 +100,7 @@ internal fun DownloadsInlineSearchBar(
                     {
                         IconButton(onClick = { textFieldState.clearText() }) {
                             Icon(
-                                painter = painterResource(OopsIcons.CancelFilled),
+                                painter = painterResource(OopsIcons.CloseSmall),
                                 contentDescription = stringResource(R.string.feature_downloads_impl_clear_search),
                             )
                         }

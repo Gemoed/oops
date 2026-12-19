@@ -37,7 +37,6 @@
     <string name="feature_browser_impl_error_unsupported_protocol_title">Unsupported address</string>
     <string name="feature_browser_impl_error_unsupported_protocol_detail">This type of link isn\'t supported in the browser.</string>
     <string name="feature_browser_impl_error_unknown_detail">Something went wrong while loading this page. Try again.</string>
-    <string name="feature_browser_impl_continue_to_http">Continue to this site over HTTP</string>
     <string name="feature_browser_impl_retry">Retry</string>
     <string name="feature_browser_impl_no_external_app">No app can open this link</string>
     <string name="feature_browser_impl_ok">OK</string>
@@ -96,13 +95,8 @@
     <string name="feature_browser_impl_clipboard_link_title">Link you copied</string>
 
     <!-- Site Security & Connection Sheet -->
-    <string name="feature_browser_impl_security_connection_secure">Connection is secure</string>
-    <string name="feature_browser_impl_security_connection_insecure">Connection is not secure</string>
-    <string name="feature_browser_impl_security_connection_warning">Connection has mixed content or a certificate warning</string>
-    <string name="feature_browser_impl_security_connection_internal">Internal browser page</string>
-    <string name="feature_browser_impl_security_verified_by">Verified by %1$s</string>
     <string name="feature_browser_impl_security_etp_title">Enhanced Tracking Protection</string>
-    <string name="feature_browser_impl_security_etp_on_count">Tracking protection is on (%1$d trackers blocked)</string>
+    <string name="feature_browser_impl_security_etp_on">Tracking protection is on for this site</string>
     <string name="feature_browser_impl_security_etp_off">Tracking protection is off for this site</string>
     <string name="feature_browser_impl_security_cookie_banner_title">Block Cookie Banners</string>
     <string name="feature_browser_impl_security_cookie_banner_active">Automatic rejection is on</string>
@@ -117,6 +111,8 @@
     <string name="feature_browser_impl_site_settings_force_dark_on">Dark theme forced on light websites</string>
     <string name="feature_browser_impl_site_settings_force_dark_off">Respect website theme</string>
     <string name="feature_browser_impl_security_clear_site_data">Clear cookies and site data</string>
+    <string name="feature_browser_impl_options_blocked_trackers_count">Blocked %1$d ads and trackers</string>
+    <string name="feature_browser_impl_options_blocked_trackers_hint">Problems? Disable in site settings</string>
     <string name="feature_browser_impl_security_clear_dialog_title">Clear cookies and site data?</string>
     <string name="feature_browser_impl_security_clear_dialog_body">This will sign you out and delete cookies and site data for %1$s.</string>
     <string name="feature_browser_impl_security_clear_confirm">Clear</string>

@@ -79,14 +79,6 @@ fun Navigator.navigateToGlobalSiteSettings() = navigate(GlobalSiteSettingsNavKey
 data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the blocked content details sub-page of a tracking protection level.
- */
-@Serializable
-data class TrackingProtectionInfoSettingsNavKey(
-    val levelName: String,
-) : SettingsDestinationNavKey
-
-/**
  * Navigation 3 destination key for the Cookie Banner Handling settings sub-page.
  */
 @Serializable

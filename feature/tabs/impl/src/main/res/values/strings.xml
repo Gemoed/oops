@@ -21,4 +21,13 @@
     <string name="feature_tabs_impl_tab_closed_message">Tab closed</string>
     <string name="feature_tabs_impl_oops_emblem_description">Oops logo</string>
     <string name="feature_tabs_impl_swipe_up_clear_all">Swipe up to clear all tabs</string>
+    <string name="feature_tabs_impl_error_title">Couldn\'t load this page</string>
+    <string name="feature_tabs_impl_error_offline_title">You\'re offline</string>
+    <string name="feature_tabs_impl_error_unknown_host_title">Site not found</string>
+    <string name="feature_tabs_impl_error_timeout_title">Connection timed out</string>
+    <string name="feature_tabs_impl_error_connection_refused_title">Connection refused</string>
+    <string name="feature_tabs_impl_error_security_title">Secure connection problem</string>
+    <string name="feature_tabs_impl_error_https_only_title">Secure connection unavailable</string>
+    <string name="feature_tabs_impl_error_malformed_uri_title">Invalid address</string>
+    <string name="feature_tabs_impl_error_unsupported_protocol_title">Unsupported address</string>
 </resources>

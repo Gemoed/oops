@@ -41,6 +41,7 @@ internal data class PageOptionsPreviewData(
     val isLoading: Boolean = false,
     val editSheetState: SearchSheetState? = null,
     val siteSettingsState: SiteSettingsUiState? = null,
+    val isSiteSettingsOpen: Boolean = false,
 )
 
 internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<PageOptionsPreviewData> {
@@ -56,6 +57,22 @@ internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<Pa
             ),
             hasActivePage = true,
             isCurrentPageBookmarked = false,
+            siteSettingsState = SiteSettingsUiState(
+                pageTitle = "Jetpack Compose",
+                pageUrl = "https://developer.android.com/jetpack/compose",
+                faviconUrl = null,
+                securityInfo = SiteSecurityInfo(
+                    origin = "https://developer.android.com",
+                    host = "developer.android.com",
+                    baseDomain = "developer.android.com",
+                    securityState = ConnectionSecurityState.SECURE_VERIFIED,
+                    blockedTrackerCount = 31,
+                    cookieBannerStatus = CookieBannerPageStatus.NONE,
+                ),
+                isBlockAdsEnabled = true,
+                isGlobalAdBlockEnabled = true,
+                isForceDarkThemeEnabled = false,
+            ),
         ),
         PageOptionsPreviewData(
             session = ActiveTabNavigationState(
@@ -145,6 +162,7 @@ internal class PageOptionsPreviewParameterProvider : PreviewParameterProvider<Pa
                 isGlobalAdBlockEnabled = true,
                 isForceDarkThemeEnabled = false,
             ),
+            isSiteSettingsOpen = true,
         ),
     )
 }
@@ -181,7 +199,7 @@ private fun PageOptionsBottomSheetPreview(
             onOpenDownloads = {},
             onOpenSettings = {},
             editSheetState = data.editSheetState,
-            isSiteSettingsOpen = data.siteSettingsState != null,
+            isSiteSettingsOpen = data.isSiteSettingsOpen,
             siteSettingsState = data.siteSettingsState,
         )
     }

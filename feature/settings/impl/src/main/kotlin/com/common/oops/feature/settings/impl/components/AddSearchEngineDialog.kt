@@ -140,8 +140,18 @@ internal fun AddSearchEngineDialog(
                     },
                     lineLimits = TextFieldLineLimits.SingleLine,
                     isError = urlError != null,
-                    supportingText = urlError?.let { error ->
-                        { Text(text = stringResource(error.errorRes())) }
+                    supportingText = {
+                        Text(
+                            text = if (urlError != null) {
+                                stringResource(urlError.errorRes())
+                            } else {
+                                stringResource(
+                                    R.string.feature_settings_impl_add_search_engine_url_example,
+                                    "%s",
+                                    "%s",
+                                )
+                            },
+                        )
                     },
                     trailingIcon = if (hasUrlText) {
                         {

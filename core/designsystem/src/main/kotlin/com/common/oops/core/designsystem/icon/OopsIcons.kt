@@ -165,6 +165,9 @@ object OopsIcons {
     val Keep = R.drawable.core_designsystem_ic_keep
 
     @DrawableRes
+    val KeepFilled = R.drawable.core_designsystem_ic_keep_filled
+
+    @DrawableRes
     val LanguageFilled = R.drawable.core_designsystem_ic_language_filled
 
     @DrawableRes
@@ -180,7 +183,13 @@ object OopsIcons {
     val Link2 = R.drawable.core_designsystem_ic_link_2
 
     @DrawableRes
+    val Lock = R.drawable.core_designsystem_ic_lock
+
+    @DrawableRes
     val LockFilled = R.drawable.core_designsystem_ic_lock_filled
+
+    @DrawableRes
+    val LockOpenRight = R.drawable.core_designsystem_ic_lock_open_right
 
     @DrawableRes
     val LogoBrave = R.drawable.logo_brave
@@ -274,6 +283,9 @@ object OopsIcons {
 
     @DrawableRes
     val Unlocked = R.drawable.core_designsystem_ic_unlocked
+
+    @DrawableRes
+    val VerifiedUser = R.drawable.core_designsystem_ic_verified_user
 
     @DrawableRes
     val ZoomOutMap = R.drawable.core_designsystem_ic_zoom_out_map
