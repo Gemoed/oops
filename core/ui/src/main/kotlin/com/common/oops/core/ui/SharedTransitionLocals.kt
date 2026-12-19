@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
@@ -93,7 +94,10 @@ fun Modifier.sharedTabViewportBounds(
         return this
     }
     val motionScheme = OopsMotion.expressive
-    val resolvedBoundsTransform = boundsTransform ?: OopsMotion.sharedBoundsTransform(motionScheme)
+    val resolvedBoundsTransform = boundsTransform ?: remember(motionScheme) {
+        val spatialSpec = motionScheme.fastSpatialSpec<Rect>()
+        BoundsTransform { _, _ -> spatialSpec }
+    }
     val resolvedEnter = enter ?: fadeIn(motionScheme.fastEffectsSpec())
     val resolvedExit = exit ?: fadeOut(motionScheme.fastEffectsSpec())
     val clipShape = if (cornerRadiusProvider != null) {

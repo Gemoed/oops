@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.component.OopsAtmosphericBackdrop
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.calculateOverviewTabCardMetrics
 
@@ -43,6 +44,36 @@ private fun TabPreviewCardNormalPreview() {
                     id = "1",
                     url = "https://developer.android.com/jetpack/compose",
                     title = "Jetpack Compose — Android Developers",
+                    createdAtEpochMs = 1_700_000_000_000L,
+                    lastAccessedAtEpochMs = 1_700_000_000_000L,
+                ),
+                isSelected = true,
+                metrics = metrics,
+                onClick = {},
+                onClose = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun TabPreviewCardErrorPreview() {
+    OopsTheme {
+        val metrics = calculateOverviewTabCardMetrics(
+            availableWidth = 412.dp,
+            availableHeight = 760.dp,
+            viewportWidth = 412.dp,
+            viewportHeight = 915.dp,
+        )
+        Box(modifier = Modifier.padding(24.dp)) {
+            OopsAtmosphericBackdrop(modifier = Modifier.matchParentSize())
+            TabPreviewCard(
+                tab = TabSummary(
+                    id = "e1",
+                    url = "https://nonexistent.invalid/",
+                    title = "https://nonexistent.invalid/",
+                    errorType = BrowserErrorType.UNKNOWN_HOST,
                     createdAtEpochMs = 1_700_000_000_000L,
                     lastAccessedAtEpochMs = 1_700_000_000_000L,
                 ),

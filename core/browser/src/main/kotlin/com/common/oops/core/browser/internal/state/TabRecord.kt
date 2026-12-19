@@ -42,6 +42,7 @@ internal data class TabRecord(
         parentTabId = parentTabId,
         faviconUrl = faviconUrl,
         thumbnailPath = thumbnailPath,
+        errorType = sessionState.error?.type,
         isEngineSessionLive = isEngineSessionLive,
         isPrivate = isPrivate,
         isArchived = isArchived,
@@ -60,6 +61,7 @@ internal data class TabRecord(
             prevSummary.parentTabId == parentTabId &&
             prevSummary.faviconUrl == faviconUrl &&
             prevSummary.thumbnailPath == thumbnailPath &&
+            prevSummary.errorType == sessionState.error?.type &&
             prevSummary.isEngineSessionLive == isEngineSessionLive &&
             prevSummary.isPrivate == isPrivate &&
             prevSummary.isArchived == isArchived
@@ -76,6 +78,7 @@ internal data class TabRecord(
                 parentTabId = parentTabId,
                 faviconUrl = faviconUrl,
                 thumbnailPath = thumbnailPath,
+                errorType = sessionState.error?.type,
                 isEngineSessionLive = isEngineSessionLive,
                 isPrivate = isPrivate,
                 isArchived = isArchived,

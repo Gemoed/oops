@@ -18,7 +18,6 @@ package com.common.oops.feature.settings.impl.navigation
 import androidx.annotation.RawRes
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
 import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppLinksConfig
@@ -36,7 +35,6 @@ import com.common.oops.feature.settings.api.SearchSettingsNavKey
 import com.common.oops.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.oops.feature.settings.api.SettingsNavKey
 import com.common.oops.feature.settings.api.TabsAndLinksSettingsNavKey
-import com.common.oops.feature.settings.api.TrackingProtectionInfoSettingsNavKey
 import com.common.oops.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.oops.feature.settings.impl.about.AboutSettingsRoute
 import com.common.oops.feature.settings.impl.about.OpenSourceLicenseDetailRoute
@@ -48,7 +46,6 @@ import com.common.oops.feature.settings.impl.connections.SecureConnectionsSettin
 import com.common.oops.feature.settings.impl.privacy.ClearBrowsingDataSettingsRoute
 import com.common.oops.feature.settings.impl.privacy.CookieBannerSettingsRoute
 import com.common.oops.feature.settings.impl.privacy.PrivacySettingsRoute
-import com.common.oops.feature.settings.impl.privacy.TrackingProtectionInfoSettingsRoute
 import com.common.oops.feature.settings.impl.privacy.TrackingProtectionSettingsRoute
 import com.common.oops.feature.settings.impl.root.SettingsRoute
 import com.common.oops.feature.settings.impl.search.SearchEngineSettingsRoute
@@ -119,18 +116,6 @@ fun EntryProviderScope<NavKey>.settingsEntries(
 
     entry<TrackingProtectionSettingsNavKey> {
         TrackingProtectionSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenLevelInfo = { level ->
-                onNavigateTo(TrackingProtectionInfoSettingsNavKey(level.name))
-            },
-        )
-    }
-
-    entry<TrackingProtectionInfoSettingsNavKey> { key ->
-        val level = runCatching { TrackingProtectionLevel.valueOf(key.levelName) }
-            .getOrDefault(TrackingProtectionLevel.STANDARD)
-        TrackingProtectionInfoSettingsRoute(
-            level = level,
             onNavigateBack = onNavigateBack,
         )
     }

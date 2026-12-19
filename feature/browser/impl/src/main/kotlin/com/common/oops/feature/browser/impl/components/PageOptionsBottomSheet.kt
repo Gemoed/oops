@@ -137,7 +137,6 @@ internal fun PageOptionsBottomSheet(
     }
     val isEditing = editSheetState != null || (exitMode == SheetExitMode.COMMIT && lastEditSheetState != null)
     val activeEditSheet = editSheetState ?: lastEditSheetState
-    val pillHorizontalPadding = if (isEditing) UrlEditSelectionHorizontalPadding else 16.dp
     val displayUrl = remember(hasActivePage, session.url) {
         if (hasActivePage) OopsUrlUtils.extractDisplayHost(session.url) else ""
     }
@@ -309,9 +308,9 @@ internal fun PageOptionsBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = pillHorizontalPadding,
+                                start = 16.dp,
                                 top = 16.dp,
-                                end = pillHorizontalPadding,
+                                end = 16.dp,
                                 bottom = 10.dp,
                             )
                             .graphicsLayer {
@@ -377,6 +376,7 @@ internal fun PageOptionsBottomSheet(
                                 onToggleDesktopMode = onToggleDesktopMode,
                                 onOpenSiteSettings = onOpenSiteSettings,
                                 onOpenDownloads = onOpenDownloads,
+                                blockedTrackerCount = siteSettingsState?.securityInfo?.blockedTrackerCount,
                             )
                         }
                     }

@@ -30,7 +30,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
-import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.feature.settings.impl.about.AboutSettingsScreen
 import com.common.oops.feature.settings.impl.appearance.AppearanceSettingsScreen
 import com.common.oops.feature.settings.impl.appearance.AppearanceSlice
@@ -39,7 +38,6 @@ import com.common.oops.feature.settings.impl.connections.SecureConnectionsSettin
 import com.common.oops.feature.settings.impl.connections.SecureConnectionsSlice
 import com.common.oops.feature.settings.impl.privacy.PrivacySettingsScreen
 import com.common.oops.feature.settings.impl.privacy.PrivacySlice
-import com.common.oops.feature.settings.impl.privacy.TrackingProtectionInfoSettingsScreen
 import com.common.oops.feature.settings.impl.search.SearchSettingsScreen
 import com.common.oops.feature.settings.impl.search.SearchSettingsSlice
 import com.common.oops.feature.settings.impl.tabslinks.TabsAndLinksSettingsScreen
@@ -182,21 +180,5 @@ class SettingsScrollableColumnTest {
             .assertIsDisplayed()
         composeTestRule.onNode(hasText("archive", substring = true, ignoreCase = true))
             .assertDoesNotExist()
-    }
-
-    @Test
-    fun trackingProtectionInfoSettings_composesAndScrollsWithoutErrors() {
-        val context = RuntimeEnvironment.getApplication()
-        composeTestRule.setContent {
-            OopsTheme {
-                TrackingProtectionInfoSettingsScreen(
-                    level = TrackingProtectionLevel.STRICT,
-                    onNavigateBack = {},
-                )
-            }
-        }
-        composeTestRule.onNodeWithText(context.getString(R.string.feature_settings_impl_etp_block_redirects))
-            .performScrollTo()
-            .assertIsDisplayed()
     }
 }

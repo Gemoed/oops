@@ -28,6 +28,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -317,6 +318,7 @@ internal fun TabPreviewCard(
                 density = density,
                 motionScheme = motionScheme,
             )
+            Spacer(modifier = Modifier.height(12.dp))
 
             val animatedCornerRadiusState = if (activeNavVisibilityScope != null && isSelected) {
                 activeNavVisibilityScope.transition.animateDp(
@@ -478,23 +480,39 @@ private fun TabPreviewFallback(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TabFaviconBadge(
-                faviconUrl = tab.faviconUrl,
-                host = host,
-                isPrivate = tab.isPrivate,
-                size = 56.dp,
-                context = context,
-                density = density,
-            )
-            if (host.isNotBlank()) {
+            val errorType = tab.errorType
+            if (errorType != null) {
+                TabErrorPlaceholder(
+                    size = 56.dp,
+                    color = cs.onSurfaceVariant.copy(alpha = 0.42f),
+                )
                 Text(
-                    text = host,
+                    text = stringResource(tabErrorTitleRes(errorType)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
+            } else {
+                TabFaviconBadge(
+                    faviconUrl = tab.faviconUrl,
+                    host = host,
+                    isPrivate = tab.isPrivate,
+                    size = 56.dp,
+                    context = context,
+                    density = density,
+                )
+                if (host.isNotBlank()) {
+                    Text(
+                        text = host,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

@@ -508,21 +508,6 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
-                id = "privacy.whats_blocked",
-                titleRes = R.string.feature_settings_impl_etp_details_action,
-                section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_TRACKING_GROUP),
-                keywords = listOf(
-                    "blocked content",
-                    "view blocked content",
-                    "what's blocked",
-                    "old name view blocked content",
-                ),
-                action = SettingsSearchAction.Navigate(TrackingProtectionSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
                 id = "privacy.gpc",
                 titleRes = R.string.feature_settings_impl_gpc_title,
                 subtitleRes = R.string.feature_settings_impl_gpc_subtitle,

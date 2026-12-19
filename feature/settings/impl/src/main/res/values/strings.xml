@@ -29,6 +29,7 @@
     <string name="feature_settings_impl_add_search_engine_url_label">URL</string>
     <string name="feature_settings_impl_add_search_engine_confirm">Add</string>
     <string name="feature_settings_impl_add_search_engine_name_error_blank">Enter a name</string>
+    <string name="feature_settings_impl_add_search_engine_url_example">Replace query with “%1$s”. Example:\nhttps://www.google.com/search?q=%2$s</string>
     <string name="feature_settings_impl_clear_text_field">Clear</string>
     <string name="feature_settings_impl_custom_url_placeholder">https://example.com/search?q=%s</string>
     <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid HTTP or HTTPS URL template</string>
@@ -50,24 +51,7 @@
     <string name="feature_settings_impl_etp_strict_desc">Blocks more trackers and tracking content, but some sites may not work as expected.</string>
     <string name="feature_settings_impl_etp_off">No protection (not recommended)</string>
     <string name="feature_settings_impl_etp_off_desc">Trackers won\'t be blocked.</string>
-    <string name="feature_settings_impl_etp_details_action">View blocked content</string>
     <string name="feature_settings_impl_etp_protection_section">Protection level</string>
-    <string name="feature_settings_impl_etp_standard_info_subtitle">Blocked in Standard mode</string>
-    <string name="feature_settings_impl_etp_strict_info_subtitle">Blocked in Strict mode</string>
-    <string name="feature_settings_impl_etp_block_social">Social media trackers</string>
-    <string name="feature_settings_impl_etp_block_social_desc">Blocks scripts from social networks that track you across websites.</string>
-    <string name="feature_settings_impl_etp_block_cookies">Cross-site tracking cookies</string>
-    <string name="feature_settings_impl_etp_block_cookies_standard_desc">Limits cookies that track you across websites.</string>
-    <string name="feature_settings_impl_etp_block_cookies_strict_desc">Isolates third-party cookies to limit cross-site tracking.</string>
-    <string name="feature_settings_impl_etp_block_content">Tracking content</string>
-    <string name="feature_settings_impl_etp_block_content_standard_desc">Blocks tracking ads, videos, and other content in private tabs.</string>
-    <string name="feature_settings_impl_etp_block_content_strict_desc">Blocks tracking ads, videos, and other content in all tabs.</string>
-    <string name="feature_settings_impl_etp_block_cryptominers">Cryptominers</string>
-    <string name="feature_settings_impl_etp_block_cryptominers_desc">Blocks scripts that use your device to mine cryptocurrency.</string>
-    <string name="feature_settings_impl_etp_block_fingerprinters">Fingerprinters</string>
-    <string name="feature_settings_impl_etp_block_fingerprinters_desc">Blocks scripts that use your device and browser settings to identify you.</string>
-    <string name="feature_settings_impl_etp_block_redirects">Redirect trackers</string>
-    <string name="feature_settings_impl_etp_block_redirects_desc">Clears cookies from sites that redirect you through tracking domains.</string>
     <string name="feature_settings_impl_clear_browsing_data">Clear browsing data</string>
     <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, and site data</string>
     <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Choose what to delete</string>
@@ -174,8 +158,7 @@
     <!-- Cookie Banner Reduction -->
     <string name="feature_settings_impl_cookie_banner_title">Cookie banner handling</string>
     <string name="feature_settings_impl_cookie_banner_subtitle">Automatically handle cookie consent banners</string>
-    <string name="feature_settings_impl_cookie_banner_normal_section">Normal browsing</string>
-    <string name="feature_settings_impl_cookie_banner_private_section">Private browsing</string>
+    <string name="feature_settings_impl_cookie_banner_section">Cookie banner handling</string>
     <string name="feature_settings_impl_cookie_banner_mode_disabled">Off</string>
     <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Leave cookie banners unchanged</string>
     <string name="feature_settings_impl_cookie_banner_mode_reject_all">Reject all</string>

@@ -15,10 +15,12 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -42,7 +45,8 @@ import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,13 +54,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -66,6 +75,7 @@ import com.common.oops.core.browser.BrowserSurfaceHost
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
+import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.ui.BrowserSurfaceStateHolder
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
@@ -77,9 +87,12 @@ import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberTabThumbnail
 import com.common.oops.core.ui.sharedTabViewportBounds
 import com.common.oops.feature.browser.impl.BrowserUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -104,7 +117,6 @@ internal fun ActiveBrowserViewport(
     onFindNextInPage: (Boolean) -> Unit,
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
-    onContinueToHttpSite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -279,7 +291,10 @@ internal fun ActiveBrowserViewport(
                 { transitionCornerRadiusState?.value?.coerceAtLeast(0.dp) ?: 0.dp }
             }
             val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
-            val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
+            // Match the persistent bottom chrome's full height, including the navigation bar inset,
+            // so Gecko's dynamic toolbar reserves the same space as the visible browser bar.
+            val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() } +
+                WindowInsets.navigationBars.getBottom(density)
             val useDynamicToolbarClipping = useExternalBottomChrome &&
                 activeState.scrollToHideToolbarEnabled &&
                 !isFindInPageActive &&
@@ -290,20 +305,43 @@ internal fun ActiveBrowserViewport(
             val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
                 session.error == null &&
                 !session.isFullscreen
-            Box(
+            val pullContentOffset = remember { Animatable(0f) }
+            val pullContentMaxOffsetPx = with(density) {
+                PullToRefreshDefaults.IndicatorMaxDistance.toPx()
+            }
+            var suppressPullOffsetUntilIdle by remember { mutableStateOf(false) }
+            LaunchedEffect(isUserPullRefreshing, pullToRefreshState) {
+                if (isUserPullRefreshing) {
+                    suppressPullOffsetUntilIdle = true
+                    pullContentOffset.animateTo(
+                        targetValue = 0f,
+                        animationSpec = expressiveMotionScheme.fastSpatialSpec(),
+                    )
+                } else {
+                    snapshotFlow { pullToRefreshState.distanceFraction }.collect { fraction ->
+                        if (suppressPullOffsetUntilIdle) {
+                            if (fraction <= 0.001f) {
+                                suppressPullOffsetUntilIdle = false
+                            }
+                            pullContentOffset.snapTo(0f)
+                        } else {
+                            pullContentOffset.snapTo(fraction.coerceAtLeast(0f))
+                        }
+                    }
+                }
+            }
+            PullToRefreshBox(
+                isRefreshing = isUserPullRefreshing,
+                onRefresh = {
+                    isUserPullRefreshing = true
+                    onRetryLoad()
+                },
+                state = pullToRefreshState,
+                enabled = isPullToRefreshEnabled,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .background(viewportCoverColor)
-                    .pullToRefresh(
-                        isRefreshing = isUserPullRefreshing,
-                        state = pullToRefreshState,
-                        enabled = isPullToRefreshEnabled,
-                        onRefresh = {
-                            isUserPullRefreshing = true
-                            onRetryLoad()
-                        },
-                    )
                     .then(
                         if (bottomBarScrollBehavior != null) {
                             Modifier.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
@@ -311,6 +349,34 @@ internal fun ActiveBrowserViewport(
                             Modifier
                         },
                     ),
+                indicator = {
+                    if (isPullToRefreshEnabled) {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            state = pullToRefreshState,
+                            isRefreshing = isUserPullRefreshing,
+                            containerColor = if (session.isPrivate) {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            } else {
+                                PullToRefreshDefaults.loadingIndicatorContainerColor
+                            },
+                            color = if (session.isPrivate) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                PullToRefreshDefaults.loadingIndicatorColor
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer {
+                                    translationY = if (session.isFullscreen) {
+                                        0f
+                                    } else {
+                                        statusBars.getTop(this).toFloat() *
+                                            (1f - collapseFractionProvider())
+                                    }
+                                },
+                        )
+                    }
+                },
             ) {
                 Box(
                     modifier = Modifier
@@ -322,6 +388,9 @@ internal fun ActiveBrowserViewport(
                                 Modifier.windowInsetsPadding(WindowInsets.statusBars)
                             },
                         )
+                        .graphicsLayer {
+                            translationY = pullContentOffset.value * pullContentMaxOffsetPx
+                        }
                         .sharedTabViewportBounds(
                             tabId = activeState.selectedTabId,
                             cornerRadiusProvider = transitionCornerRadiusProvider,
@@ -360,28 +429,7 @@ internal fun ActiveBrowserViewport(
                         useDynamicToolbarClipping = useDynamicToolbarClipping,
                         baseBottomBarPx = baseBarHeightPx,
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .layout { measurable, constraints ->
-                                val topInsetPx = if (session.isFullscreen) 0 else statusBars.getTop(this)
-                                val fullHeight = (constraints.maxHeight + topInsetPx).coerceAtLeast(0)
-                                val placeable = measurable.measure(
-                                    constraints.copy(
-                                        minHeight = fullHeight,
-                                        maxHeight = fullHeight,
-                                    ),
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.placeRelative(0, 0)
-                                }
-                            }
-                            .graphicsLayer {
-                                translationY = if (session.isFullscreen) {
-                                    0f
-                                } else {
-                                    -statusBars.getTop(this).toFloat() * collapseFractionProvider()
-                                }
-                            },
+                        modifier = Modifier.fillMaxSize(),
                     )
 
                     if (session.error == null) {
@@ -401,39 +449,23 @@ internal fun ActiveBrowserViewport(
                     }
 
                     session.error?.let { error ->
-                        BrowserErrorOverlay(
+                        BrowserErrorPreviewCapture(
                             error = error,
-                            onRetry = onRetryLoad,
-                            onContinueToHttpSite = onContinueToHttpSite,
+                            tabId = activeState.selectedTabId,
+                            isPrivate = session.isPrivate,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
 
-                if (isPullToRefreshEnabled) {
-                    OopsPullToRefreshIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isUserPullRefreshing,
-                        isPrivate = session.isPrivate,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer {
-                                translationY = if (session.isFullscreen) {
-                                    0f
-                                } else {
-                                    statusBars.getTop(this).toFloat() * (1f - collapseFractionProvider())
-                                }
-                            },
-                    )
-                }
-
                 if (!session.isFullscreen) {
-                    StatusBarScrim(
+                    StatusBarFill(
                         isPrivate = session.isPrivate,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .graphicsLayer {
-                                alpha = collapseFractionProvider()
+                                alpha = 1f - STATUS_BAR_SCROLLED_ALPHA_REDUCTION *
+                                    collapseFractionProvider()
                             },
                     )
                 }
@@ -495,14 +527,61 @@ internal fun ActiveBrowserViewport(
     }
 }
 
-private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 10_000L
-
 @Composable
-private fun StatusBarScrim(
+private fun BrowserErrorPreviewCapture(
+    error: BrowserError,
+    tabId: String?,
     isPrivate: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val scrimBaseColor = if (isPrivate) {
+    val thumbnailCache = LocalTabThumbnailCache.current
+    val graphicsLayer = rememberGraphicsLayer()
+    LaunchedEffect(tabId, error.type, error.failingUrl, isPrivate, thumbnailCache) {
+        if (tabId.isNullOrBlank() || isPrivate) return@LaunchedEffect
+        // Wait for the error screen to be drawn into the graphics layer before reading pixels.
+        withFrameNanos { }
+        withFrameNanos { }
+        val source = runCatching {
+            graphicsLayer.toImageBitmap().asAndroidBitmap()
+        }.getOrNull() ?: return@LaunchedEffect
+        val scaled = withContext(Dispatchers.Default) {
+            scaleErrorPreviewBitmap(source)
+        }
+        if (scaled !== source) {
+            source.recycle()
+        }
+        thumbnailCache.putPreallocated(tabId, scaled)
+    }
+    BrowserErrorScreen(
+        error = error,
+        modifier = modifier.drawWithContent {
+            graphicsLayer.record {
+                this@drawWithContent.drawContent()
+            }
+            drawLayer(graphicsLayer)
+        },
+    )
+}
+
+private fun scaleErrorPreviewBitmap(source: Bitmap): Bitmap {
+    if (source.width <= ERROR_PREVIEW_MAX_WIDTH_PX || source.width <= 0 || source.height <= 0) {
+        return source
+    }
+    val ratio = ERROR_PREVIEW_MAX_WIDTH_PX.toFloat() / source.width.toFloat()
+    val targetHeight = (source.height * ratio).roundToInt().coerceAtLeast(1)
+    return Bitmap.createScaledBitmap(source, ERROR_PREVIEW_MAX_WIDTH_PX, targetHeight, true)
+        .let { if (it === source) source else it }
+}
+
+private const val ERROR_PREVIEW_MAX_WIDTH_PX = 540
+private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 10_000L
+
+@Composable
+private fun StatusBarFill(
+    isPrivate: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val fillColor = if (isPrivate) {
         Color.Black
     } else {
         MaterialTheme.colorScheme.surface
@@ -513,32 +592,24 @@ private fun StatusBarScrim(
             .fillMaxWidth()
             .layout { measurable, constraints ->
                 val statusBarHeightPx = statusBars.getTop(this)
-                val featherPx = STATUS_BAR_SCRIM_FEATHER_HEIGHT.roundToPx()
-                val totalHeightPx = statusBarHeightPx + featherPx
                 val placeable = measurable.measure(
-                    constraints.copy(minHeight = totalHeightPx, maxHeight = totalHeightPx),
+                    constraints.copy(minHeight = statusBarHeightPx, maxHeight = statusBarHeightPx),
                 )
                 layout(placeable.width, placeable.height) {
                     placeable.placeRelative(0, 0)
                 }
             }
             .drawBehind {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to scrimBaseColor.copy(alpha = 0.85f),
-                        0.72f to scrimBaseColor.copy(alpha = 0.55f),
-                        1.0f to Color.Transparent,
-                    ),
-                )
+                drawRect(color = fillColor)
             },
     )
 }
 
-private val STATUS_BAR_SCRIM_FEATHER_HEIGHT = 18.dp
+private const val STATUS_BAR_SCROLLED_ALPHA_REDUCTION = 0.4f
 
 @ThemePreviews
 @Composable
-private fun StatusBarScrimPreview() {
+private fun StatusBarFillPreview() {
     OopsTheme {
         Box(
             modifier = Modifier
@@ -546,7 +617,7 @@ private fun StatusBarScrimPreview() {
                 .height(64.dp)
                 .background(Color(0xFF3A7BD5)),
         ) {
-            StatusBarScrim(
+            StatusBarFill(
                 isPrivate = false,
                 modifier = Modifier.align(Alignment.TopCenter),
             )

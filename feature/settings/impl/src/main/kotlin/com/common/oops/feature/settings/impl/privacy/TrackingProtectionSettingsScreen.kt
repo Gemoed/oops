@@ -16,8 +16,6 @@
 package com.common.oops.feature.settings.impl.privacy
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
@@ -25,11 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -51,7 +47,6 @@ private val ENABLED_TRACKING_PROTECTION_LEVELS =
 @Composable
 internal fun TrackingProtectionSettingsRoute(
     onNavigateBack: () -> Unit,
-    onOpenLevelInfo: (TrackingProtectionLevel) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
@@ -61,7 +56,6 @@ internal fun TrackingProtectionSettingsRoute(
         selectedLevel = slice.trackingProtectionLevel,
         onNavigateBack = onNavigateBack,
         onSelectTrackingProtectionLevel = viewModel::onSelectTrackingProtectionLevel,
-        onOpenLevelInfo = onOpenLevelInfo,
         modifier = modifier,
     )
 }
@@ -72,7 +66,6 @@ internal fun TrackingProtectionSettingsScreen(
     selectedLevel: TrackingProtectionLevel,
     onNavigateBack: () -> Unit,
     onSelectTrackingProtectionLevel: (TrackingProtectionLevel) -> Unit,
-    onOpenLevelInfo: (TrackingProtectionLevel) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -138,19 +131,6 @@ internal fun TrackingProtectionSettingsScreen(
                         },
                         supportingContent = {
                             Text(text = stringResource(level.descRes()))
-                        },
-                        trailingContent = {
-                            IconButton(
-                                onClick = { onOpenLevelInfo(level) },
-                                enabled = isEnabled,
-                            ) {
-                                Icon(
-                                    painter = painterResource(OopsIcons.Info),
-                                    contentDescription = stringResource(
-                                        R.string.feature_settings_impl_etp_details_action,
-                                    ),
-                                )
-                            }
                         },
                     ) {
                         Text(text = stringResource(level.labelRes()))
