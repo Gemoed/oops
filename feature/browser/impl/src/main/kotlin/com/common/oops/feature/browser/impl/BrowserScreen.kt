@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun BrowserRoute(
     onOpenTabs: () -> Unit,
-    onShowSnackbar: suspend (String) -> Unit,
+    onShowSnackbar: suspend (message: String, actionLabel: String?) -> Boolean,
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
@@ -103,7 +103,7 @@ internal fun BrowserRoute(
 
     LaunchedEffect(viewModel) {
         viewModel.userMessages.collect { message ->
-            onShowSnackbar(message)
+            onShowSnackbar(message, null)
         }
     }
 
@@ -150,7 +150,7 @@ internal fun BrowserRoute(
         },
         onCopyLink = {
             if (viewModel.onCopyCurrentUrl() && ClipboardFeedbackPolicy.shouldShowInAppConfirmation(Build.VERSION.SDK_INT)) {
-                scope.launch { onShowSnackbar(copiedUrlMessage) }
+                scope.launch { onShowSnackbar(copiedUrlMessage, null) }
             }
         },
         onNewPrivateTab = viewModel::onNewPrivateTab,

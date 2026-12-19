@@ -27,11 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,7 @@ internal fun BrowserInteractionDialogs(
                 title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
                 text = { Text(text = request.message) },
                 confirmButton = {
-                    TextButton(onClick = { onDismissAlert(request.requestId) }) {
+                    Button(onClick = { onDismissAlert(request.requestId) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
@@ -88,12 +89,12 @@ internal fun BrowserInteractionDialogs(
                 title = request.title.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
                 text = { Text(text = request.message) },
                 confirmButton = {
-                    TextButton(onClick = { onConfirmDialog(request.requestId, true) }) {
+                    Button(onClick = { onConfirmDialog(request.requestId, true) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onConfirmDialog(request.requestId, false) }) {
+                    OutlinedButton(onClick = { onConfirmDialog(request.requestId, false) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -120,12 +121,12 @@ internal fun BrowserInteractionDialogs(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { onSubmitPrompt(request.requestId, value) }) {
+                    Button(onClick = { onSubmitPrompt(request.requestId, value) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onSubmitPrompt(request.requestId, null) }) {
+                    OutlinedButton(onClick = { onSubmitPrompt(request.requestId, null) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -170,12 +171,12 @@ internal fun BrowserInteractionDialogs(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = { onResolveSitePermission(request.requestId, true) }) {
+                    Button(onClick = { onResolveSitePermission(request.requestId, true) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_allow))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResolveSitePermission(request.requestId, false) }) {
+                    OutlinedButton(onClick = { onResolveSitePermission(request.requestId, false) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_deny))
                     }
                 },
@@ -240,13 +241,13 @@ internal fun BrowserInteractionDialogs(
                 },
                 confirmButton = {
                     if (request.allowMultiple) {
-                        TextButton(onClick = { onResolveChoicePrompt(request.requestId, selectedIds.toList()) }) {
+                        Button(onClick = { onResolveChoicePrompt(request.requestId, selectedIds.toList()) }) {
                             Text(text = stringResource(R.string.feature_browser_impl_ok))
                         }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResolveChoicePrompt(request.requestId, null) }) {
+                    OutlinedButton(onClick = { onResolveChoicePrompt(request.requestId, null) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -267,12 +268,12 @@ internal fun BrowserInteractionDialogs(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = { onResolveDateTimePrompt(request.requestId, value) }) {
+                    Button(onClick = { onResolveDateTimePrompt(request.requestId, value) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResolveDateTimePrompt(request.requestId, null) }) {
+                    OutlinedButton(onClick = { onResolveDateTimePrompt(request.requestId, null) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -293,12 +294,12 @@ internal fun BrowserInteractionDialogs(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = { onResolveColorPrompt(request.requestId, value) }) {
+                    Button(onClick = { onResolveColorPrompt(request.requestId, value) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResolveColorPrompt(request.requestId, null) }) {
+                    OutlinedButton(onClick = { onResolveColorPrompt(request.requestId, null) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -336,12 +337,12 @@ internal fun BrowserInteractionDialogs(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { onResolveAuthPrompt(request.requestId, username, password) }) {
+                    Button(onClick = { onResolveAuthPrompt(request.requestId, username, password) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_ok))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onResolveAuthPrompt(request.requestId, null, null) }) {
+                    OutlinedButton(onClick = { onResolveAuthPrompt(request.requestId, null, null) }) {
                         Text(text = stringResource(R.string.feature_browser_impl_cancel))
                     }
                 },
@@ -383,12 +384,12 @@ private fun DownloadConfirmationDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            Button(onClick = onConfirm) {
                 Text(text = stringResource(R.string.feature_browser_impl_download))
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) {
+            OutlinedButton(onClick = onCancel) {
                 Text(text = stringResource(R.string.feature_browser_impl_cancel))
             }
         },
