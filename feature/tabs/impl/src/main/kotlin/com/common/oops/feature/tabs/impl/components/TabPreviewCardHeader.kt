@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
@@ -44,14 +42,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
@@ -67,7 +63,6 @@ internal fun TabPreviewCardHeader(
     navVisibilityScope: AnimatedVisibilityScope?,
     alphaProvider: () -> Float,
     modifier: Modifier = Modifier,
-    onClose: (() -> Unit)? = null,
     context: Context = LocalContext.current,
     density: Density = LocalDensity.current,
     motionScheme: MotionScheme = OopsMotion.expressive,
@@ -100,12 +95,12 @@ internal fun TabPreviewCardHeader(
             .fillMaxWidth()
             .then(headerSlideModifier)
             .graphicsLayer { alpha = alphaProvider() },
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.CenterStart)
-                .padding(start = 8.dp, end = if (onClose != null) 56.dp else 8.dp),
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -127,21 +122,6 @@ internal fun TabPreviewCardHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-        }
-        if (onClose != null) {
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(OopsIcons.Close),
-                    contentDescription = stringResource(R.string.feature_tabs_impl_close_tab),
-                    tint = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(22.dp),
-                )
-            }
         }
     }
 }
@@ -183,7 +163,6 @@ private fun TabPreviewCardHeaderPreview() {
                 host = "kotlinlang.org",
                 navVisibilityScope = null,
                 alphaProvider = { 1f },
-                onClose = {},
             )
         }
     }

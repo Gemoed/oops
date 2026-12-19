@@ -169,7 +169,7 @@ internal fun WebContextMenuGroups(
                             )
                         },
                         shape = MenuDefaults.itemShape(itemIndex, groupItemCount).shape,
-                        leadingIcon = {
+                        trailingContent = {
                             Icon(
                                 painter = painterResource(action.icon),
                                 contentDescription = null,

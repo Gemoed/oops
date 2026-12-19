@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,7 +72,6 @@ internal fun ArchiveListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onDeleteClick: (() -> Unit)? = null,
     context: Context = LocalContext.current,
     density: Density = LocalDensity.current,
 ) {
@@ -139,7 +137,7 @@ internal fun ArchiveListItem(
                     start = 20.dp,
                     top = 14.dp,
                     bottom = 14.dp,
-                    end = if (onDeleteClick != null) 8.dp else 20.dp,
+                    end = 20.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -191,18 +189,6 @@ internal fun ArchiveListItem(
                     )
                 }
             }
-            if (onDeleteClick != null) {
-                IconButton(
-                    onClick = onDeleteClick,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(OopsIcons.Delete),
-                        contentDescription = stringResource(R.string.feature_archive_impl_delete),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
         }
     }
 }
@@ -226,7 +212,6 @@ private fun ArchiveListItemPreview() {
             isSelectedProvider = { false },
             onClick = {},
             onLongClick = {},
-            onDeleteClick = {},
         )
     }
 }

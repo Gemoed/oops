@@ -66,8 +66,10 @@ import com.common.oops.feature.archive.impl.R
 @Composable
 internal fun ArchiveSelectionTopBar(
     selectedCount: Int,
+    isAllSelected: Boolean,
     onCancelSelection: () -> Unit,
     onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -105,37 +107,17 @@ internal fun ArchiveSelectionTopBar(
                         MenuAnchorPosition.Below,
                     ),
                 ) {
-                    DropdownMenuGroup(
-                        shapes = MenuDefaults.groupShape(index = 0, count = 1),
-                        containerColor = MenuDefaults.groupVibrantContainerColor,
-                        modifier = Modifier
-                            .widthIn(min = 180.dp, max = 240.dp)
-                            .width(IntrinsicSize.Max),
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.feature_archive_impl_select_all),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            shape = MenuDefaults.itemShape(0, 1).shape,
-                            colors = MenuDefaults.itemVibrantColors(),
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(OopsIcons.CheckCircleFilled),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onSelectAll()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    ArchiveSelectionMenuContent(
+                        isAllSelected = isAllSelected,
+                        onSelectAll = {
+                            showMenu = false
+                            onSelectAll()
+                        },
+                        onClearSelection = {
+                            showMenu = false
+                            onClearSelection()
+                        },
+                    )
                 }
             }
         },
@@ -145,6 +127,56 @@ internal fun ArchiveSelectionTopBar(
         ),
         scrollBehavior = scrollBehavior,
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ArchiveSelectionMenuContent(
+    isAllSelected: Boolean,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShape(index = 0, count = 1),
+        containerColor = MenuDefaults.groupVibrantContainerColor,
+        modifier = modifier
+            .widthIn(min = 180.dp, max = 240.dp)
+            .width(IntrinsicSize.Max),
+    ) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(
+                        if (isAllSelected) {
+                            R.string.feature_archive_impl_clear_selection
+                        } else {
+                            R.string.feature_archive_impl_select_all
+                        },
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            shape = MenuDefaults.itemShape(0, 1).shape,
+            colors = MenuDefaults.itemVibrantColors(),
+            trailingContent = {
+                Icon(
+                    painter = painterResource(
+                        if (isAllSelected) {
+                            OopsIcons.CloseSmall
+                        } else {
+                            OopsIcons.DoneAll
+                        },
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                )
+            },
+            onClick = if (isAllSelected) onClearSelection else onSelectAll,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -195,9 +227,54 @@ private fun ArchiveSelectionTopBarPreview() {
     OopsTheme {
         ArchiveSelectionTopBar(
             selectedCount = 3,
+            isAllSelected = false,
             onCancelSelection = {},
             onSelectAll = {},
+            onClearSelection = {},
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@ThemePreviews
+@Composable
+private fun ArchiveSelectionTopBarAllSelectedPreview() {
+    OopsTheme {
+        ArchiveSelectionTopBar(
+            selectedCount = 5,
+            isAllSelected = true,
+            onCancelSelection = {},
+            onSelectAll = {},
+            onClearSelection = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ArchiveSelectionMenuSelectAllPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ArchiveSelectionMenuContent(
+                isAllSelected = false,
+                onSelectAll = {},
+                onClearSelection = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ArchiveSelectionMenuClearSelectionPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ArchiveSelectionMenuContent(
+                isAllSelected = true,
+                onSelectAll = {},
+                onClearSelection = {},
+            )
+        }
     }
 }
 

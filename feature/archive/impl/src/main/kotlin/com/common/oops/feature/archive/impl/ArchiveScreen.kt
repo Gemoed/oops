@@ -281,8 +281,14 @@ internal fun ArchiveScreen(
                     ArchiveTopBarMode.SELECTION -> {
                         ArchiveSelectionTopBar(
                             selectedCount = selectedIds.size,
+                            isAllSelected = readyState != null &&
+                                selectedIds.isNotEmpty() &&
+                                readyState.sections.all { section ->
+                                    section.tabs.all { tab -> tab.id in selectedIds }
+                                },
                             onCancelSelection = onClearSelection,
                             onSelectAll = onSelectAll,
+                            onClearSelection = onClearSelection,
                         )
                     }
 
@@ -466,13 +472,6 @@ internal fun ArchiveScreen(
                                             }
                                         }
                                     }
-                                    val onItemDeleteClick = remember(tab, isSelectionMode) {
-                                        if (isSelectionMode) {
-                                            null
-                                        } else {
-                                            { onDeleteArchivedTab(tab) }
-                                        }
-                                    }
                                     val dismissDirection by remember(dismissState) {
                                         derivedStateOf { dismissState.dismissDirection }
                                     }
@@ -540,7 +539,6 @@ internal fun ArchiveScreen(
                                             isSelectedProvider = isSelectedProvider,
                                             onClick = onItemClick,
                                             onLongClick = onItemLongClick,
-                                            onDeleteClick = onItemDeleteClick,
                                             context = hoistedContext,
                                             density = hoistedDensity,
                                         )
