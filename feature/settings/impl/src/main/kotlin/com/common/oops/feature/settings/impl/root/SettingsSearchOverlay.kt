@@ -314,8 +314,14 @@ internal fun SettingsSearchResultsContent(
                                 ),
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
-                                supportingContent = entry.subtitleRes?.let { subtitleId ->
-                                    { Text(text = stringResource(subtitleId)) }
+                                supportingContent = {
+                                    val separator = stringResource(
+                                        R.string.feature_settings_impl_breadcrumb_separator,
+                                    )
+                                    val breadcrumb = entry.breadcrumbRes
+                                        .map { stringResource(it) }
+                                        .joinToString(separator)
+                                    Text(text = breadcrumb)
                                 },
                                 modifier = Modifier.animateItem(),
                             ) {
