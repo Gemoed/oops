@@ -106,6 +106,7 @@
     <string name="feature_settings_impl_search_empty_prompt_subtitle">Find settings by name, feature, or keyword</string>
     <string name="feature_settings_impl_search_no_results">No results found</string>
     <string name="feature_settings_impl_search_no_results_subtitle">Try a different keyword or browse categories</string>
+    <string name="feature_settings_impl_breadcrumb_separator"> › </string>
 
     <!-- Search Settings -->
     <string name="feature_settings_impl_default_search_engine">Default search engine</string>
