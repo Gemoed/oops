@@ -90,7 +90,7 @@ internal fun ArchiveOverflowMenuContent(
                 colors = MenuDefaults.itemVibrantColors(),
                 trailingContent = {
                     Icon(
-                        painter = painterResource(OopsIcons.DeleteForever),
+                        painter = painterResource(OopsIcons.Mop),
                         contentDescription = null,
                         modifier = Modifier.size(MenuDefaults.LeadingIconSize),
                     )

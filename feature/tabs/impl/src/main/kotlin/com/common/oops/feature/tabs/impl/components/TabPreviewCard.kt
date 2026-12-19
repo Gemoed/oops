@@ -313,7 +313,6 @@ internal fun TabPreviewCard(
                 host = host,
                 navVisibilityScope = activeNavVisibilityScope,
                 alphaProvider = headerAlpha,
-                onClose = onClose,
                 context = context,
                 density = density,
                 motionScheme = motionScheme,

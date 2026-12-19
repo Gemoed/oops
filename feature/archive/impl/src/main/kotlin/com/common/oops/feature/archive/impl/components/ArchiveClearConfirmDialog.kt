@@ -56,7 +56,7 @@ internal fun ArchiveClearConfirmDialog(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        painter = painterResource(OopsIcons.DeleteForever),
+                        painter = painterResource(OopsIcons.Mop),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                     )

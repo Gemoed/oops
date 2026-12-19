@@ -105,37 +105,12 @@ internal fun DownloadsSelectionTopBar(
                         MenuAnchorPosition.Below,
                     ),
                 ) {
-                    DropdownMenuGroup(
-                        shapes = MenuDefaults.groupShape(index = 0, count = 1),
-                        containerColor = MenuDefaults.groupVibrantContainerColor,
-                        modifier = Modifier
-                            .widthIn(min = 180.dp, max = 240.dp)
-                            .width(IntrinsicSize.Max),
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.feature_downloads_impl_select_all),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            shape = MenuDefaults.itemShape(0, 1).shape,
-                            colors = MenuDefaults.itemVibrantColors(),
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(OopsIcons.CheckCircleFilled),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onSelectAll()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    DownloadsSelectionMenuContent(
+                        onSelectAll = {
+                            showMenu = false
+                            onSelectAll()
+                        },
+                    )
                 }
             }
         },
@@ -145,6 +120,42 @@ internal fun DownloadsSelectionTopBar(
         ),
         scrollBehavior = scrollBehavior,
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun DownloadsSelectionMenuContent(
+    onSelectAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShape(index = 0, count = 1),
+        containerColor = MenuDefaults.groupVibrantContainerColor,
+        modifier = modifier
+            .widthIn(min = 180.dp, max = 240.dp)
+            .width(IntrinsicSize.Max),
+    ) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(R.string.feature_downloads_impl_select_all),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            shape = MenuDefaults.itemShape(0, 1).shape,
+            colors = MenuDefaults.itemVibrantColors(),
+            trailingContent = {
+                Icon(
+                    painter = painterResource(OopsIcons.CheckCircleFilled),
+                    contentDescription = null,
+                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                )
+            },
+            onClick = onSelectAll,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -227,6 +238,16 @@ private fun DownloadsSelectionTopBarPreview() {
             onCancelSelection = {},
             onSelectAll = {},
         )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun DownloadsSelectionMenuPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DownloadsSelectionMenuContent(onSelectAll = {})
+        }
     }
 }
 

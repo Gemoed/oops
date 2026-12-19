@@ -17,9 +17,11 @@ package com.common.oops.feature.downloads.impl.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -39,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.designsystem.theme.OopsTheme
+import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.feature.downloads.impl.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -161,3 +165,39 @@ private data class DownloadsOverflowAction(
     @DrawableRes val iconRes: Int,
     val onClick: () -> Unit,
 )
+
+@ThemePreviews
+@Composable
+private fun DownloadsOverflowMenuContentPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DownloadsOverflowMenuContent(
+                hasActive = true,
+                hasPaused = false,
+                hasCompleted = true,
+                onPauseAllActive = {},
+                onResumeAllPaused = {},
+                onClearCompleted = {},
+                onDeleteAll = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun DownloadsOverflowMenuContentPausedPreview() {
+    OopsTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DownloadsOverflowMenuContent(
+                hasActive = false,
+                hasPaused = true,
+                hasCompleted = false,
+                onPauseAllActive = {},
+                onResumeAllPaused = {},
+                onClearCompleted = {},
+                onDeleteAll = {},
+            )
+        }
+    }
+}

@@ -33,14 +33,14 @@
     <string name="feature_archive_impl_items_deleted">Removed %1$d tabs</string>
     <string name="feature_archive_impl_item_deleted_fallback">Removed from archive</string>
     <string name="feature_archive_impl_cleared">Archive cleared</string>
-    <string name="feature_archive_impl_clear_all">Clear archive</string>
+    <string name="feature_archive_impl_clear_all">Clear</string>
     <string name="feature_archive_impl_clear_dialog_title">Clear archive?</string>
     <string name="feature_archive_impl_clear_dialog_body">This permanently deletes all archived tabs.</string>
     <string name="feature_archive_impl_clear_action">Clear</string>
     <string name="feature_archive_impl_cancel_action">Cancel</string>
     <string name="feature_archive_impl_selected_count">%d picked</string>
-    <string name="feature_archive_impl_clear_selection">Deselect all</string>
-    <string name="feature_archive_impl_select_all">Select everything</string>
+    <string name="feature_archive_impl_clear_selection">Clear selection</string>
+    <string name="feature_archive_impl_select_all">Select all</string>
     <string name="feature_archive_impl_select_item_hint">Select this archived tab</string>
     <string name="feature_archive_impl_group_today">Today</string>
     <string name="feature_archive_impl_group_yesterday">Yesterday</string>

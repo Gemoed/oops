@@ -78,6 +78,9 @@ object OopsIcons {
     val Close = R.drawable.core_designsystem_ic_close
 
     @DrawableRes
+    val CloseSmall = R.drawable.core_designsystem_ic_close_small
+
+    @DrawableRes
     val ContentCopy = R.drawable.core_designsystem_ic_content_copy
 
     @DrawableRes
@@ -103,6 +106,9 @@ object OopsIcons {
 
     @DrawableRes
     val DominoMaskFilled = R.drawable.core_designsystem_ic_domino_mask_filled
+
+    @DrawableRes
+    val DoneAll = R.drawable.core_designsystem_ic_done_all
 
     @DrawableRes
     val Download = R.drawable.core_designsystem_ic_download
