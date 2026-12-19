@@ -17,9 +17,17 @@ package com.common.oops.core.database.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "tabs")
+@Entity(
+    tableName = "tabs",
+    indices = [
+        Index(value = ["order_index"]),
+        Index(value = ["is_archived"]),
+        Index(value = ["last_accessed_epoch_ms"]),
+    ],
+)
 data class TabEntity(
     @PrimaryKey
     val id: String,

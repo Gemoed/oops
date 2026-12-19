@@ -52,12 +52,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
@@ -217,9 +215,11 @@ internal fun ActiveBrowserViewport(
             val isSharedTransitionActive =
                 LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
             val selectedTabId = activeState.selectedTabId
-            val selectedThumbnailPath = activeState.tabPreviews
-                .firstOrNull { it.id == selectedTabId }
-                ?.thumbnailPath
+            val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId) {
+                activeState.tabPreviews
+                    .firstOrNull { it.id == selectedTabId }
+                    ?.thumbnailPath
+            }
             val showColdStartCover = session.error == null && !isFirstFrameReady
             var keepPostTransitionCover by remember(activeState.selectedTabId) {
                 mutableStateOf(false)
@@ -254,11 +254,6 @@ internal fun ActiveBrowserViewport(
                 (transitionBitmap != null || session.isPrivate)
             val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
             val mediumShape = MaterialTheme.shapes.medium
-            val viewportShape = if (session.isFullscreen || !isSharedTransitionActive) {
-                RectangleShape
-            } else {
-                mediumShape
-            }
             val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
             LaunchedEffect(session.isFullscreen, surfaceStateHolder) {
                 if (session.isFullscreen) {
@@ -267,8 +262,8 @@ internal fun ActiveBrowserViewport(
             }
             val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
             val cornerRadiusSpatialSpec = expressiveMotionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
-            val transitionCornerRadius = if (navVisibilityScope != null) {
-                val animatedRadius by navVisibilityScope.transition.animateDp(
+            val transitionCornerRadiusState = if (navVisibilityScope != null) {
+                navVisibilityScope.transition.animateDp(
                     transitionSpec = { cornerRadiusSpatialSpec },
                     label = "browserViewportTransitionCornerRadius",
                 ) { transitionState ->
@@ -277,9 +272,11 @@ internal fun ActiveBrowserViewport(
                         EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
                     }
                 }
-                animatedRadius.coerceAtLeast(0.dp)
             } else {
-                0.dp
+                null
+            }
+            val transitionCornerRadiusProvider: () -> androidx.compose.ui.unit.Dp = remember(transitionCornerRadiusState) {
+                { transitionCornerRadiusState?.value?.coerceAtLeast(0.dp) ?: 0.dp }
             }
             val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
             val baseBarHeightPx = with(density) { BrowserBottomBarHeight.roundToPx() }
@@ -327,15 +324,15 @@ internal fun ActiveBrowserViewport(
                         )
                         .sharedTabViewportBounds(
                             tabId = activeState.selectedTabId,
-                            cornerRadius = transitionCornerRadius,
+                            cornerRadiusProvider = transitionCornerRadiusProvider,
                         )
-                        .then(
-                            if (!session.isFullscreen && isSharedTransitionActive) {
-                                Modifier.clip(viewportShape)
-                            } else {
-                                Modifier
-                            },
-                        )
+                        .graphicsLayer {
+                            val shouldClip = !session.isFullscreen && isSharedTransitionActive
+                            clip = shouldClip
+                            if (shouldClip) {
+                                shape = mediumShape
+                            }
+                        }
                         .onSizeChanged { size ->
                             val nextCornerRadiusPx = if (
                                 !session.isFullscreen &&

@@ -25,6 +25,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -44,11 +45,13 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
  */
 @Composable
 fun browserSheetItemContainerColor(): Color {
-    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDarkTheme) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
+    val colorScheme = MaterialTheme.colorScheme
+    return remember(colorScheme) {
+        if (colorScheme.surface.luminance() < 0.5f) {
+            colorScheme.surfaceContainerHighest
+        } else {
+            colorScheme.surfaceContainerLow
+        }
     }
 }
 
@@ -65,8 +68,9 @@ fun SearchSheetListItem(
     isPrivate: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val annotatedTitle = remember(title) { AnnotatedString(title) }
     SearchSheetListItem(
-        title = AnnotatedString(title),
+        title = annotatedTitle,
         subtitle = subtitle,
         index = index,
         count = count,
@@ -91,18 +95,20 @@ fun SearchSheetListItem(
     isPrivate: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val containerColor = browserSheetItemContainerColor()
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = containerColor,
+        contentColor = colorScheme.onSurface,
+        supportingContentColor = colorScheme.onSurfaceVariant,
+        leadingContentColor = colorScheme.onSurfaceVariant,
+        trailingContentColor = colorScheme.onSurfaceVariant,
+    )
     SegmentedListItem(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
+        colors = colors,
         leadingContent = leadingContent,
         trailingContent = trailingContent,
         supportingContent = subtitle?.let { text ->

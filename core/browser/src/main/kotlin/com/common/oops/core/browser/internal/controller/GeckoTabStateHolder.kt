@@ -24,6 +24,7 @@ import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.browser.internal.state.MultiTabStateStore
 import com.common.oops.core.browser.internal.state.TabRecord
 import com.common.oops.core.browser.internal.state.TabScopedInteractionQueue
+import com.common.oops.core.browser.internal.state.sessionStateSignature
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.BrowserExternalUriEvent
 import com.common.oops.core.model.browser.BrowserSessionState
@@ -177,11 +178,36 @@ internal class GeckoTabStateHolder(
     }
 
     fun buildPersistedSnapshotLocked(): List<PersistedTab> = stateStore.toPersistedSnapshot().map { persisted ->
-        val latestState = sessionHolders[persisted.id]?.lastKnownSessionState
-        if (!latestState.isNullOrBlank() && latestState != persisted.serializedSessionState) {
-            persisted.copy(serializedSessionState = latestState)
+        val holder = sessionHolders[persisted.id]
+        val latestState = holder?.lastKnownSessionState
+        if (!latestState.isNullOrBlank()) {
+            val latestSig = sessionStateSignature(latestState)
+            if (holder.persistedSessionStateSignature != latestSig) {
+                persisted.copy(serializedSessionState = latestState)
+            } else {
+                persisted
+            }
         } else {
             persisted
+        }
+    }
+
+    fun markSessionStatesPersisted(
+        signaturesByTabId: Map<String, Long>,
+        clearSuspendedInMemoryCopy: Boolean,
+    ) {
+        if (signaturesByTabId.isEmpty()) return
+        synchronized(stateLock) {
+            for ((tabId, signature) in signaturesByTabId) {
+                val holder = sessionHolders[tabId] ?: continue
+                holder.persistedSessionStateSignature = signature
+                if (clearSuspendedInMemoryCopy && holder.session == null) {
+                    val current = holder.lastKnownSessionState
+                    if (current != null && sessionStateSignature(current) == signature) {
+                        holder.lastKnownSessionState = null
+                    }
+                }
+            }
         }
     }
 

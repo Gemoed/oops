@@ -45,21 +45,32 @@ class BaselineProfileGenerator {
         openSearchSheet()
         device.wait(Until.findObject(By.clazz("android.widget.EditText")), UI_TIMEOUT_MS)
             ?.apply { text = "about:blank" }
+        device.pressEnter()
+        device.wait(Until.hasObject(By.desc("Page options")), UI_TIMEOUT_MS)
         device.waitForIdle()
-        device.pressBack()
 
         openTabSwitcher()
-        device.findObject(By.text("Archived tabs"))?.let { archiveButton ->
-            archiveButton.click()
+        val archiveButton = device.wait(Until.findObject(By.desc("Archived tabs")), UI_TIMEOUT_MS)
+            ?: device.findObject(By.text("Archived tabs"))
+        archiveButton?.let {
+            it.click()
             device.wait(Until.hasObject(By.text("Archived tabs")), UI_TIMEOUT_MS)
             device.pressBack()
+            device.wait(Until.hasObject(By.desc("Archived tabs")), UI_TIMEOUT_MS)
         }
+        if (device.findObject(By.desc("Page options")) == null) {
+            device.pressBack()
+            device.wait(Until.hasObject(By.desc("Page options")), UI_TIMEOUT_MS)
+        }
+
+        openDownloadsScreen()
         device.pressBack()
 
         openSettingsRoot()
-        scrollToAndClickText("Downloads")
-        device.wait(Until.hasObject(By.text("Downloads")), UI_TIMEOUT_MS)
-        device.pressBack()
+        for (category in listOf("Secure connections", "Privacy", "Appearance & behavior")) {
+            scrollToAndClickText(category)
+            device.pressBack()
+        }
         device.pressBack()
     }
 }

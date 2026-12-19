@@ -41,8 +41,51 @@ interface TabDao {
     @Query("SELECT * FROM tabs ORDER BY order_index ASC, created_at_epoch_ms ASC")
     suspend fun getAllTabsOnce(): List<TabEntity>
 
+    @Query(
+        """
+        SELECT id, order_index, url, title, created_at_epoch_ms, last_accessed_epoch_ms,
+               parent_tab_id, favicon_url, thumbnail_path, is_selected, is_archived
+        FROM tabs
+        ORDER BY order_index ASC, created_at_epoch_ms ASC
+        """,
+    )
+    suspend fun getAllTabMetadataOnce(): List<TabMetadataTuple>
+
+    @Query("SELECT serialized_session_state FROM tabs WHERE id = :tabId LIMIT 1")
+    suspend fun getSerializedSessionState(tabId: String): String?
+
     @Upsert
     suspend fun upsertTabs(tabs: List<TabEntity>)
+
+    @Query(
+        """
+        UPDATE tabs
+        SET order_index = :orderIndex,
+            url = :url,
+            title = :title,
+            created_at_epoch_ms = :createdAtEpochMs,
+            last_accessed_epoch_ms = :lastAccessedAtEpochMs,
+            parent_tab_id = :parentTabId,
+            favicon_url = :faviconUrl,
+            thumbnail_path = :thumbnailPath,
+            is_selected = :isSelected,
+            is_archived = :isArchived
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateTabMetadata(
+        id: String,
+        orderIndex: Int,
+        url: String,
+        title: String,
+        createdAtEpochMs: Long,
+        lastAccessedAtEpochMs: Long,
+        parentTabId: String?,
+        faviconUrl: String?,
+        thumbnailPath: String?,
+        isSelected: Boolean,
+        isArchived: Boolean,
+    ): Int
 
     @Query("DELETE FROM tabs WHERE id IN (:ids)")
     suspend fun deleteTabsByIds(ids: List<String>)
@@ -63,6 +106,45 @@ interface TabDao {
         deleteTabsChunked(deleteIds)
         if (upsert.isNotEmpty()) {
             upsertTabs(upsert)
+        }
+    }
+
+    @Transaction
+    suspend fun applyMetadataAwareTabDiff(
+        upsert: List<TabEntity>,
+        deleteIds: List<String>,
+    ) {
+        deleteTabsChunked(deleteIds)
+        if (upsert.isEmpty()) return
+        val withState = ArrayList<TabEntity>()
+        val insertedOrNew = ArrayList<TabEntity>()
+        for (entity in upsert) {
+            if (entity.serializedSessionState != null) {
+                withState += entity
+            } else {
+                val updatedRows = updateTabMetadata(
+                    id = entity.id,
+                    orderIndex = entity.orderIndex,
+                    url = entity.url,
+                    title = entity.title,
+                    createdAtEpochMs = entity.createdAtEpochMs,
+                    lastAccessedAtEpochMs = entity.lastAccessedAtEpochMs,
+                    parentTabId = entity.parentTabId,
+                    faviconUrl = entity.faviconUrl,
+                    thumbnailPath = entity.thumbnailPath,
+                    isSelected = entity.isSelected,
+                    isArchived = entity.isArchived,
+                )
+                if (updatedRows == 0) {
+                    insertedOrNew += entity
+                }
+            }
+        }
+        if (withState.isNotEmpty()) {
+            upsertTabs(withState)
+        }
+        if (insertedOrNew.isNotEmpty()) {
+            upsertTabs(insertedOrNew)
         }
     }
 

@@ -16,13 +16,20 @@
 package com.common.oops.core.ui.search
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
@@ -30,13 +37,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -110,49 +115,119 @@ fun BrowserLoadingBar(
                 )
             }
         }
-        val indicatorModifier = Modifier
-            .fillMaxWidth()
-            .height(LoadingBarHeight)
-            .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
-            .drawWithCache {
-                val brush = Brush.horizontalGradient(colors = gradientColors)
-                onDrawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = brush,
-                        blendMode = BlendMode.SrcIn,
-                    )
-                }
-            }
-
-        if (progress in 1..99) {
-            val animatedProgress by animateFloatAsState(
+        val isDeterminate = progress in 1..99
+        val animatedProgressState = if (isDeterminate) {
+            animateFloatAsState(
                 targetValue = progress / 100f,
                 animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
                 label = "browser_loading_progress",
             )
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = indicatorModifier,
-                color = Color.White,
-                trackColor = Color.Transparent,
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
+        } else {
+            null
+        }
+        val indeterminatePhaseState = if (!isDeterminate) {
+            val transition = rememberInfiniteTransition(label = "browser_loading_indeterminate")
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = INDETERMINATE_DURATION_MS,
+                        easing = LinearEasing,
+                    ),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "browser_loading_indeterminate_phase",
             )
         } else {
-            LinearProgressIndicator(
-                modifier = indicatorModifier,
-                color = Color.White,
-                trackColor = Color.Transparent,
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-            )
+            null
         }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(LoadingBarHeight)
+                .clipToBounds()
+                .drawWithCache {
+                    val brush = Brush.horizontalGradient(colors = gradientColors)
+                    val strokePx = size.height
+                    val halfStroke = strokePx * 0.5f
+                    val cy = size.height * 0.5f
+                    onDrawBehind {
+                        val width = size.width
+                        if (width <= 0f || strokePx <= 0f) return@onDrawBehind
+                        if (animatedProgressState != null) {
+                            val fraction = animatedProgressState.value.coerceIn(0f, 1f)
+                            if (fraction > 0f) {
+                                val startX = halfStroke
+                                val endX = (width * fraction - halfStroke).coerceAtLeast(startX)
+                                drawLine(
+                                    brush = brush,
+                                    start = Offset(startX, cy),
+                                    end = Offset(endX, cy),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+                        } else if (indeterminatePhaseState != null) {
+                            val t = indeterminatePhaseState.value
+                            drawGradientIndicatorSegment(
+                                brush = brush,
+                                width = width,
+                                cy = cy,
+                                strokePx = strokePx,
+                                startFraction = FirstLineTailEasing.transform(
+                                    ((t - 0.185f) / 0.47f).coerceIn(0f, 1f),
+                                ),
+                                endFraction = FirstLineHeadEasing.transform(
+                                    (t / 0.417f).coerceIn(0f, 1f),
+                                ),
+                            )
+                            drawGradientIndicatorSegment(
+                                brush = brush,
+                                width = width,
+                                cy = cy,
+                                strokePx = strokePx,
+                                startFraction = SecondLineTailEasing.transform(
+                                    ((t - 0.704f) / 0.296f).coerceIn(0f, 1f),
+                                ),
+                                endFraction = SecondLineHeadEasing.transform(
+                                    ((t - 0.556f) / 0.296f).coerceIn(0f, 1f),
+                                ),
+                            )
+                        }
+                    }
+                },
+        )
     }
 }
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGradientIndicatorSegment(
+    brush: Brush,
+    width: Float,
+    cy: Float,
+    strokePx: Float,
+    startFraction: Float,
+    endFraction: Float,
+) {
+    if (endFraction - startFraction <= 0.001f) return
+    val halfStroke = strokePx * 0.5f
+    val rawStart = width * startFraction + halfStroke
+    val rawEnd = (width * endFraction - halfStroke).coerceAtLeast(rawStart)
+    drawLine(
+        brush = brush,
+        start = Offset(rawStart, cy),
+        end = Offset(rawEnd, cy),
+        strokeWidth = strokePx,
+        cap = StrokeCap.Round,
+    )
+}
+
+private const val INDETERMINATE_DURATION_MS = 1800
+private val FirstLineHeadEasing = CubicBezierEasing(0.2f, 0f, 0.8f, 1f)
+private val FirstLineTailEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val SecondLineHeadEasing = CubicBezierEasing(0f, 0f, 0.65f, 1f)
+private val SecondLineTailEasing = CubicBezierEasing(0.1f, 0f, 0.45f, 1f)
 
 @ThemePreviews
 @Composable

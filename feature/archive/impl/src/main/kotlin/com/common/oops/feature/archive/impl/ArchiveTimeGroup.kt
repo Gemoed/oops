@@ -16,6 +16,7 @@
 package com.common.oops.feature.archive.impl
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import com.common.oops.core.domain.archive.ArchiveTimeBucket
 import com.common.oops.core.model.browser.TabSummary
 
@@ -43,6 +44,7 @@ internal fun ArchiveTimeBucket.toUiGroup(): ArchiveTimeGroup = when (this) {
 /**
  * A chronological group of archived tabs under a single [ArchiveTimeGroup] header.
  */
+@Immutable
 data class ArchiveTimeGroupSection(
     val group: ArchiveTimeGroup,
     val tabs: List<TabSummary>,

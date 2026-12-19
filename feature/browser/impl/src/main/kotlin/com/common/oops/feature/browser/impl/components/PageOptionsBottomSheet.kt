@@ -175,11 +175,13 @@ internal fun PageOptionsBottomSheet(
         }
     }
 
-    val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
-        keyboardController?.hide()
-        focusManager.clearFocus()
-        onCommitNavigation?.invoke()
-        action()
+    val dispatchCommit: (action: () -> Unit) -> Unit = remember(keyboardController, focusManager, onCommitNavigation) {
+        { action ->
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            onCommitNavigation?.invoke()
+            action()
+        }
     }
 
     val pillPinScale = remember { Animatable(1f) }

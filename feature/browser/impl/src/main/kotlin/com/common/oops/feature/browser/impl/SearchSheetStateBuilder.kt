@@ -366,12 +366,19 @@ internal fun buildSearchSuggestionsFlow(
                 } else {
                     retainedNonBlankSuggestions.get()
                 }
+                val canReusePriorRemote = !trimmedBlank &&
+                    draft.activeBang == null &&
+                    draft.previousQuery.isNotBlank() &&
+                    (
+                        draft.query.startsWith(draft.previousQuery, ignoreCase = true) ||
+                            draft.previousQuery.startsWith(draft.query, ignoreCase = true)
+                        )
                 getAddressBarSuggestions(
                     query = draft.query,
                     isPrivate = draft.isPrivate,
                     userData = userData,
                     previousQuery = draft.previousQuery,
-                    initialSearchSuggestions = if (draft.activeBang == null) {
+                    initialSearchSuggestions = if (canReusePriorRemote) {
                         priorSuggestions.searchSuggestions
                     } else {
                         emptyList()

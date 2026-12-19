@@ -21,6 +21,12 @@ plugins {
 
 android {
     namespace = "com.common.oops.core.browser"
+
+    androidResources {
+        // Preserve WebExtension _locales/ directories (ublock_origin/_locales, darkreader/_locales)
+        // which AGP's default <dir>_* pattern otherwise strips when packaging library assets.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
 }
 
 dependencies {

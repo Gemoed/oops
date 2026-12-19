@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.ui
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -55,6 +56,26 @@ private object AdaptiveIconBitmapCache {
             cache.put(key, bitmap)
         }
     }
+
+    @Suppress("DEPRECATION")
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                synchronized(cache) { cache.evictAll() }
+            }
+
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE -> {
+                synchronized(cache) { cache.trimToSize(MAX_CACHED_ICONS / 2) }
+            }
+        }
+    }
+}
+
+fun trimAdaptiveIconBitmapCache(level: Int) {
+    AdaptiveIconBitmapCache.trimMemory(level)
 }
 
 /**

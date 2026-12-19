@@ -15,20 +15,25 @@
  */
 package com.common.oops.feature.downloads.impl
 
+import androidx.compose.runtime.Immutable
 import com.common.oops.core.domain.downloads.DownloadCategory
 import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.model.browser.DownloadRecord
 
 typealias DownloadFilterCategory = DownloadCategory
 
+@Immutable
 data class DownloadDateSection(
     val key: String,
     val bucket: DownloadDateBucket,
     val records: List<DownloadRecord>,
 )
 
+@Immutable
 sealed interface DownloadsUiState {
     data object Loading : DownloadsUiState
+
+    @Immutable
     data class Content(
         val downloads: List<DownloadRecord>,
         val sections: List<DownloadDateSection> = emptyList(),

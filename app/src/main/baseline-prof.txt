@@ -29,7 +29,7 @@ HSPLcom/common/oops/core/data/downloads/DownloadRepositoryImpl;->**(**)**
 HSPLcom/common/oops/core/datastore/OopsPreferencesDataSource;->**(**)**
 
 HSPLcom/common/oops/feature/browser/impl/BrowserViewModel;->**(**)**
-HSPLcom/common/oops/feature/browser/impl/BrowserRouteKt;->**(**)**
+HSPLcom/common/oops/feature/browser/impl/BrowserScreenKt;->**(**)**
 HSPLcom/common/oops/feature/browser/impl/components/BrowserPersistentChromeHostKt;->**(**)**
 HSPLcom/common/oops/feature/browser/impl/components/chrome/PersistentBrowserBottomChromeKt;->**(**)**
 HSPLcom/common/oops/feature/tabs/impl/TabsViewModel;->**(**)**

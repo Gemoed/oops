@@ -306,15 +306,22 @@ internal class GeckoNavigationCoordinator(
     }
 
     fun updateSerializedSessionState(tabId: String, serializedState: String) {
+        if (serializedState.isBlank()) return
         stateHolder.lifecycleCoordinator.updateLastKnownState(tabId, serializedState)
-        synchronized(stateHolder.stateLock) {
-            stateHolder.sessionHolders[tabId]?.lastKnownSessionState = serializedState
-            if (stateHolder.stateStore.updateTab(tabId) { record ->
-                    record.copy(serializedSessionState = serializedState)
-                }
-            ) {
-                stateHolder.persistedSnapshotFlow.tryEmit(stateHolder.buildPersistedSnapshotLocked())
+        val shouldEmit = synchronized(stateHolder.stateLock) {
+            val record = stateHolder.stateStore.getTab(tabId) ?: return@synchronized false
+            val holder = stateHolder.sessionHolders[tabId]
+            val changed = holder?.lastKnownSessionState != serializedState
+            if (holder != null && changed) {
+                holder.lastKnownSessionState = serializedState
             }
+            changed && !record.isPrivate
+        }
+        if (shouldEmit) {
+            val snapshot = synchronized(stateHolder.stateLock) {
+                stateHolder.buildPersistedSnapshotLocked()
+            }
+            stateHolder.persistedSnapshotFlow.tryEmit(snapshot)
         }
     }
 

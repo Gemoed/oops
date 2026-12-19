@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.thumbnails
 
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -132,6 +133,25 @@ class LruTabThumbnailCacheTest {
         jobs.forEach { it.join() }
         collectorJobs.forEach { it.cancel() }
         cache.removeAll((0 until 8).map { "tab-$it" })
+        assertEquals(0, cache.activeSlotCount())
+    }
+
+    @Test
+    fun `trimMemory evicts bitmaps and prunes unsubscribed empty slots`() = runTest {
+        val cache = LruTabThumbnailCache(
+            maxMemoryKb = 128,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        val b1 = Bitmap.createBitmap(32, 32, Bitmap.Config.RGB_565)
+        val b2 = Bitmap.createBitmap(32, 32, Bitmap.Config.RGB_565)
+        cache.putPreallocated("t1", b1)
+        cache.putPreallocated("t2", b2)
+        assertEquals(2, cache.activeSlotCount())
+
+        cache.trimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+
+        assertNull(cache.get("t1"))
+        assertNull(cache.get("t2"))
         assertEquals(0, cache.activeSlotCount())
     }
 }

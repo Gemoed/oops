@@ -156,6 +156,7 @@ fun OopsApp(
         )
     }
     OopsBackground(modifier = modifier) {
+        if (!isStartupLoaded) return@OopsBackground
         val snackbarHostState = remember { SnackbarHostState() }
         val isOffline by appState.isOffline.collectAsStateWithLifecycle()
         val chromeBridge = rememberBrowserChromeBridge()
@@ -224,6 +225,7 @@ fun OopsApp(
             isFullscreen = isFullscreen,
             scrollToHideEnabled = scrollToHideEnabled,
             isOverlayKey = isOverlayKey,
+            isSettingsOpen = isSettingsKey,
             isFluidBackdropVisible = isFluidBackdropVisible,
             isPrivateVisible = isPrivateVisible,
             isOffline = isOffline,

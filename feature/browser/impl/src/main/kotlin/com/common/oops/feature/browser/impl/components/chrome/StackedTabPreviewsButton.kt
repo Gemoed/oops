@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -119,6 +120,10 @@ internal fun StackedTabPreviewsButton(
         label = "StackedTabButtonContentColor",
     )
 
+    val showSettingsIconButton by remember(isSettingsMode) {
+        derivedStateOf { isSettingsMode && cardsAlphaProvider() <= 0.01f }
+    }
+
     val stackedContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -140,7 +145,9 @@ internal fun StackedTabPreviewsButton(
                         scaleY = scale
                         alpha = cardsAlphaProvider()
                         transformOrigin = TransformOrigin.Center
-                        compositingStrategy = CompositingStrategy.Offscreen
+                        if (!showContainerBackground) {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -172,7 +179,7 @@ internal fun StackedTabPreviewsButton(
                 )
             }
 
-            if (isSettingsMode && cardsAlphaProvider() <= 0.01f) {
+            if (showSettingsIconButton) {
                 IconButton(
                     onClick = onClick,
                     enabled = enabled,
@@ -221,7 +228,7 @@ internal fun StackedTabPreviewsButton(
         }
     }
 
-    if (isSettingsMode && cardsAlphaProvider() <= 0.01f) {
+    if (showSettingsIconButton) {
         IconButton(
             onClick = onClick,
             enabled = enabled,
@@ -337,11 +344,18 @@ private fun MiniTabPreviewCard(
             )
             .drawBehind {
                 val cornerPx = cardShape.topStart.toPx(size, this) + MiniCardCutoutStrokeWidth.toPx()
-                drawRoundRect(
-                    color = Color.Black,
-                    cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    blendMode = BlendMode.Clear,
-                )
+                if (showContainerBackground) {
+                    drawRoundRect(
+                        color = containerColor,
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                    )
+                } else {
+                    drawRoundRect(
+                        color = Color.Black,
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        blendMode = BlendMode.Clear,
+                    )
+                }
             }
             .padding(MiniCardCutoutStrokeWidth)
     } else {

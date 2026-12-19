@@ -45,6 +45,10 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.model.browser.DownloadProgress
@@ -103,6 +108,18 @@ internal fun DownloadsListContent(
     val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<IntOffset>()
     val spatialSizeSpec = OopsMotion.standard.fastSpatialSpec<IntSize>()
     val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+    val hasLiveTransfers = remember(sections) {
+        sections.any { section ->
+            section.records.any {
+                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED
+            }
+        }
+    }
+    val progressMapState = if (hasLiveTransfers) {
+        progressFlow.collectAsStateWithLifecycle()
+    } else {
+        remember { mutableStateOf(emptyMap()) }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Placed first for accessibility focus order before scrolling content.
@@ -202,7 +219,9 @@ internal fun DownloadsListContent(
                             DownloadDateBucket.Yesterday ->
                                 stringResource(R.string.feature_downloads_impl_group_yesterday)
 
-                            is DownloadDateBucket.Date -> formatDownloadDateLabel(bucket.dayStartEpochMs)
+                            is DownloadDateBucket.Date -> remember(bucket.dayStartEpochMs) {
+                                formatDownloadDateLabel(bucket.dayStartEpochMs)
+                            }
                         }
                         Text(
                             text = headerText,
@@ -234,13 +253,16 @@ internal fun DownloadsListContent(
                         ).shape
                         val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         val dismissColor = MaterialTheme.colorScheme.errorContainer
+                        val dismissDirection by remember(dismissState) {
+                            derivedStateOf { dismissState.dismissDirection }
+                        }
 
                         SwipeToDismissBox(
                             state = dismissState,
                             gesturesEnabled = !isSelectionMode,
                             onDismiss = { onSwipeDelete(record) },
                             backgroundContent = {
-                                val alignment = when (dismissState.dismissDirection) {
+                                val alignment = when (dismissDirection) {
                                     SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
                                     SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
                                     SwipeToDismissBoxValue.Settled -> null
@@ -291,6 +313,9 @@ internal fun DownloadsListContent(
                                     fadeOutSpec = effectsFloatSpec,
                                 ),
                         ) {
+                            val itemProgressProvider = remember(record.id, progressMapState) {
+                                { progressMapState.value[record.id] }
+                            }
                             DownloadListItem(
                                 record = record,
                                 index = index,
@@ -299,6 +324,7 @@ internal fun DownloadsListContent(
                                 isSelectedProvider = { record.id in selectedIds },
                                 isSelectionModeProvider = { isSelectionMode },
                                 progressFlow = progressFlow,
+                                progressProvider = itemProgressProvider,
                                 onClick = {
                                     if (isSelectionMode) {
                                         onToggleSelection(record.id)

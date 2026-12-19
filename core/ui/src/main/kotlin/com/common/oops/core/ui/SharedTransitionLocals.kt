@@ -28,10 +28,19 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -71,6 +80,7 @@ sealed interface BrowserSharedElementKey {
 fun Modifier.sharedTabViewportBounds(
     tabId: String?,
     cornerRadius: Dp = 0.dp,
+    cornerRadiusProvider: (() -> Dp)? = null,
     zIndexInOverlay: Float = 0f,
     boundsTransform: BoundsTransform? = null,
     enter: EnterTransition? = null,
@@ -86,6 +96,13 @@ fun Modifier.sharedTabViewportBounds(
     val resolvedBoundsTransform = boundsTransform ?: OopsMotion.sharedBoundsTransform(motionScheme)
     val resolvedEnter = enter ?: fadeIn(motionScheme.fastEffectsSpec())
     val resolvedExit = exit ?: fadeOut(motionScheme.fastEffectsSpec())
+    val clipShape = if (cornerRadiusProvider != null) {
+        remember(cornerRadiusProvider) {
+            DynamicRoundedCornerShape(cornerRadiusProvider)
+        }
+    } else {
+        RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
+    }
     return with(sharedTransitionScope) {
         this@sharedTabViewportBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(
@@ -100,8 +117,26 @@ fun Modifier.sharedTabViewportBounds(
                 alignment = Alignment.TopCenter,
             ),
             zIndexInOverlay = zIndexInOverlay,
-            clipInOverlayDuringTransition = OverlayClip(
-                RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp)),
+            clipInOverlayDuringTransition = OverlayClip(clipShape),
+        )
+    }
+}
+
+private class DynamicRoundedCornerShape(
+    private val cornerRadiusProvider: () -> Dp,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radiusPx = with(density) {
+            cornerRadiusProvider().coerceAtLeast(0.dp).toPx()
+        }
+        return Outline.Rounded(
+            RoundRect(
+                rect = size.toRect(),
+                cornerRadius = CornerRadius(radiusPx, radiusPx),
             ),
         )
     }

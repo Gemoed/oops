@@ -233,6 +233,30 @@ class BrowserViewModel private constructor(
         BrowserOverlayInputs(draft, pageOptionsOpen, isBookmarked, suggestions)
     }
 
+    val coreUiState: StateFlow<BrowserUiState.Active> = coreInputsFlow
+        .map { core ->
+            mapToBrowserUiState(
+                session = core.session,
+                tabsSnapshot = core.tabsSnapshot,
+                activeInteraction = core.interaction,
+                userData = core.userData,
+                getPartitionedTabs = getPartitionedTabs,
+            )
+        }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = mapToBrowserUiState(
+                session = navigationController.activeNavigationState.value,
+                tabsSnapshot = tabController.tabsState.value,
+                activeInteraction = interactionController.interactionRequest.value,
+                userData = latestUserData,
+                getPartitionedTabs = getPartitionedTabs,
+            ),
+        )
+
     val uiState: StateFlow<BrowserUiState> = combine(
         coreInputsFlow,
         overlayInputsFlow,

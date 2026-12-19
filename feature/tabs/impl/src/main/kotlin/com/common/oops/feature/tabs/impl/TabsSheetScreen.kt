@@ -21,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,7 +67,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -289,12 +291,33 @@ internal fun TabsSheetScreen(
             val reflowSpatialSpec = expressiveMotionScheme.defaultSpatialSpec<Float>()
             val currentLoadingTabIdState = activeLoadingTabId.collectAsStateWithLifecycle()
 
+            val onInterruptGatherAnimation: () -> Unit = remember(gatherCoordinator) {
+                { gatherCoordinator.interruptGatherRelease() }
+            }
+            val containerSize = LocalWindowInfo.current.containerSize
+            val navInsetsPadding = WindowInsets.navigationBars.asPaddingValues()
+            val layoutDirection = LocalLayoutDirection.current
+            val maxWidth = with(hoistedDensity) {
+                (
+                    containerSize.width.toDp() -
+                        navInsetsPadding.calculateLeftPadding(layoutDirection) -
+                        navInsetsPadding.calculateRightPadding(layoutDirection)
+                    ).coerceAtLeast(1.dp)
+            }
+            val maxHeight = with(hoistedDensity) {
+                (
+                    containerSize.height.toDp() -
+                        navInsetsPadding.calculateBottomPadding() -
+                        SwitcherBottomChromeClearance
+                    ).coerceAtLeast(1.dp)
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding(),
             ) {
-                BoxWithConstraints(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -538,9 +561,7 @@ internal fun TabsSheetScreen(
                                 isPagerScrolling = isPagerScrollingProvider,
                                 onClick = onCardClick,
                                 onClose = onCardClose,
-                                onInterruptGatherAnimation = {
-                                    gatherCoordinator.interruptGatherRelease()
-                                },
+                                onInterruptGatherAnimation = onInterruptGatherAnimation,
                                 onGatherStart = onCardGatherStart,
                                 onGatherDrag = onCardGatherDrag,
                                 onGatherRelease = onCardGatherRelease,

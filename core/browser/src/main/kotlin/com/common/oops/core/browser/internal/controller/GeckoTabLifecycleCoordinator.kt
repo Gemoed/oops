@@ -135,34 +135,60 @@ internal class GeckoTabLifecycleCoordinator(
         entries[tabId]?.isCrashed = false
     }
 
+    internal data class SuspendedSessionRecord(
+        val tabId: String,
+        val session: EngineSessionAdapter,
+    )
+
     fun suspendBackgroundSessionsForTrim(
         stateStore: MultiTabStateStore,
         minActiveTabs: Int = MultiTabStateStore.MIN_ACTIVE_TABS,
+        respectFormDataGrace: Boolean = true,
         onSessionSuspended: (tabId: String) -> Unit = {},
     ): List<EngineSessionAdapter> {
+        val records = collectBackgroundSessionsToSuspend(
+            stateStore = stateStore,
+            minActiveTabs = minActiveTabs,
+            respectFormDataGrace = respectFormDataGrace,
+            onSessionSuspended = onSessionSuspended,
+        )
+        if (records.isEmpty()) return emptyList()
+        val sessions = records.map { it.session }
+        mainThreadDispatcher.run {
+            for (session in sessions) {
+                if (session.isOpen) {
+                    session.close()
+                }
+            }
+        }
+        return sessions
+    }
+
+    /**
+     * Marks background tab entries as suspended and removes live session bindings under lock,
+     * returning [SuspendedSessionRecord]s so callers can detach views, flush state, and close
+     * engine sessions cleanly outside `stateLock`.
+     */
+    fun collectBackgroundSessionsToSuspend(
+        stateStore: MultiTabStateStore,
+        minActiveTabs: Int = MultiTabStateStore.MIN_ACTIVE_TABS,
+        respectFormDataGrace: Boolean = true,
+        onSessionSuspended: (tabId: String) -> Unit = {},
+    ): List<SuspendedSessionRecord> {
         val targetIds = stateStore.selectTabIdsToSuspend(minActiveTabs)
         if (targetIds.isEmpty()) return emptyList()
         val now = clock()
-        val suspended = mutableListOf<EngineSessionAdapter>()
+        val suspended = mutableListOf<SuspendedSessionRecord>()
         for (tabId in targetIds) {
             val entry = entries[tabId] ?: continue
-            // Keep form-data tabs within their 3-minute grace period at the front unless no other choice.
-            if (entry.formDataPriorityUntilMs > now) continue
+            // Keep form-data tabs within their 3-minute grace period unless caller forces eviction.
+            if (respectFormDataGrace && entry.formDataPriorityUntilMs > now) continue
             val session = entry.session ?: continue
             entry.session = null
             entry.priority = EngineSessionAdapter.Priority.DEFAULT
-            suspended += session
+            suspended += SuspendedSessionRecord(tabId = tabId, session = session)
             stateStore.updateTab(tabId) { it.copy(isEngineSessionLive = false) }
             onSessionSuspended(tabId)
-        }
-        if (suspended.isNotEmpty()) {
-            mainThreadDispatcher.run {
-                for (session in suspended) {
-                    if (session.isOpen) {
-                        session.close()
-                    }
-                }
-            }
         }
         return suspended
     }

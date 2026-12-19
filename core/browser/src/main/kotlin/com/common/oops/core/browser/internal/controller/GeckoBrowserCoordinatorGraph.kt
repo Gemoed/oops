@@ -168,6 +168,8 @@ internal class GeckoBrowserCoordinatorGraph(
         thumbnailHelper = thumbnailHelper,
         controllerProvider = { controllerProviderRef },
         appScope = appScope,
+        ioDispatcher = ioDispatcher,
+        onSessionBecameLive = { tabOperationsCoordinator.enforceBackgroundSessionCap() },
     )
 
     val navigationCoordinator: GeckoNavigationCoordinator = GeckoNavigationCoordinator(
@@ -197,6 +199,7 @@ internal class GeckoBrowserCoordinatorGraph(
         thumbnailHelper = thumbnailHelper,
         thumbnailStore = thumbnailStore,
         mainThreadDispatcher = mainThreadDispatcher,
+        onRemoveZoomPort = zoomExtensionBridge::removePort,
     )
 
     val findInPageHelper: GeckoFindInPageHelper = GeckoFindInPageHelper(

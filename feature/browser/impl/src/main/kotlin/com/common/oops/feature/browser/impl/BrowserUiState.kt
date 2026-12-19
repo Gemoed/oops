@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.browser.impl
 
+import androidx.compose.runtime.Immutable
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.AddressBarSuggestion
 import com.common.oops.core.model.browser.BookmarkItem
@@ -31,6 +32,7 @@ enum class SearchSheetTarget {
     EDIT_CURRENT_TAB,
 }
 
+@Immutable
 data class SearchSheetState(
     val target: SearchSheetTarget = SearchSheetTarget.NEW_TAB,
     val query: String = "",
@@ -51,7 +53,9 @@ data class SearchSheetState(
     val searchEngineFaviconUrl: String = "https://www.google.com/favicon.ico",
 )
 
+@Immutable
 sealed interface BrowserUiState {
+    @Immutable
     data class Active(
         val session: ActiveTabNavigationState = ActiveTabNavigationState(),
         val selectedTabId: String? = null,

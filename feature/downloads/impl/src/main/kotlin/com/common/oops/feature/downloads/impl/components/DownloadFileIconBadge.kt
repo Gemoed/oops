@@ -17,7 +17,6 @@ package com.common.oops.feature.downloads.impl.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -63,34 +63,31 @@ internal fun DownloadFileIconBadge(
     val category = remember(record.mimeType, record.fileName) {
         record.filterCategory()
     }
-    val categoryPolygon = downloadBadgePolygon(category = category)
-    val morph = remember(categoryPolygon) {
-        Morph(start = categoryPolygon, end = MaterialShapes.Circle)
+    val morph = remember(category) {
+        CachedDownloadBadgeMorphs.getOrPut(category) {
+            Morph(start = downloadBadgePolygon(category = category), end = MaterialShapes.Circle)
+        }
     }
     val standardMotionScheme = OopsMotion.standard
-    val morphProgress by animateFloatAsState(
+    val selectionProgress by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = standardMotionScheme.fastSpatialSpec(),
         label = "badge_shape_morph",
     )
     val shape = remember(morph) {
-        MorphPolygonShape(morph = morph, progressProvider = { morphProgress })
+        MorphPolygonShape(morph = morph, progressProvider = { selectionProgress })
     }
-    val (targetContainerColor, targetContentColor) = downloadBadgeColors(
+    val (unselectedContainer, unselectedContent) = downloadBadgeColors(
         category = category,
-        isSelected = isSelected,
+        isSelected = false,
     )
-    val colorEffectsSpec = standardMotionScheme.fastEffectsSpec<Color>()
-    val containerColor by animateColorAsState(
-        targetValue = targetContainerColor,
-        animationSpec = colorEffectsSpec,
-        label = "badge_container_color",
+    val (selectedContainer, selectedContent) = downloadBadgeColors(
+        category = category,
+        isSelected = true,
     )
-    val contentColor by animateColorAsState(
-        targetValue = targetContentColor,
-        animationSpec = colorEffectsSpec,
-        label = "badge_content_color",
-    )
+    val colorFraction = selectionProgress.coerceIn(0f, 1f)
+    val containerColor = lerp(unselectedContainer, selectedContainer, colorFraction)
+    val contentColor = lerp(unselectedContent, selectedContent, colorFraction)
     val iconRes = if (isSelected) {
         OopsIcons.Check
     } else {
@@ -141,6 +138,10 @@ private fun downloadBadgePolygon(
     -> MaterialShapes.SoftBurst
 }
 
+private val CachedDownloadBadgeMorphs = java.util.EnumMap<DownloadFilterCategory, Morph>(
+    DownloadFilterCategory::class.java,
+)
+
 private class MorphPolygonShape(
     private val morph: Morph,
     private val progressProvider: () -> Float,
@@ -148,18 +149,34 @@ private class MorphPolygonShape(
     private val matrix = Matrix()
     private val androidPath = android.graphics.Path()
     private val composePath = androidPath.asComposePath()
+    private var cachedWidth = -1f
+    private var cachedHeight = -1f
+    private var cachedProgress = Float.NaN
+    private var cachedOutline: Outline.Generic? = null
 
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
+        val progress = progressProvider()
+        val existing = cachedOutline
+        if (existing != null &&
+            cachedWidth == size.width &&
+            cachedHeight == size.height &&
+            cachedProgress == progress
+        ) {
+            return existing
+        }
         androidPath.rewind()
-        morph.toPath(progress = progressProvider(), path = androidPath)
+        morph.toPath(progress = progress, path = androidPath)
         matrix.reset()
         matrix.scale(size.width, size.height)
         composePath.transform(matrix)
-        return Outline.Generic(composePath)
+        cachedWidth = size.width
+        cachedHeight = size.height
+        cachedProgress = progress
+        return Outline.Generic(composePath).also { cachedOutline = it }
     }
 }
 

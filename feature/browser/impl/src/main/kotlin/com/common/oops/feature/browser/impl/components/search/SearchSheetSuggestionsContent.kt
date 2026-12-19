@@ -128,20 +128,7 @@ internal fun SearchSheetSuggestionsContent(
         previousScrollState = scrollState
     }
 
-    LaunchedEffect(
-        state.query,
-        state.activeBang,
-        state.target,
-        state.isPrivate,
-        state.bangSuggestions,
-        state.directNavigationUrl,
-        state.pinnedSites,
-        state.clipboardLink,
-        state.recentSearches,
-        state.searchSuggestions,
-        state.bookmarkMatches,
-        state.historyItems,
-    ) {
+    LaunchedEffect(state) {
         if (!userScrolledAway && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
             listState.scrollToItem(0)
         }
@@ -149,11 +136,9 @@ internal fun SearchSheetSuggestionsContent(
 
     val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
     val isIncognitoEmpty = state.isPrivate && state.query.isBlank() && state.activeBang == null
-    var lastNormalSheetState by remember { mutableStateOf(state) }
-    LaunchedEffect(state, isIncognitoEmpty) {
-        if (!isIncognitoEmpty) {
-            lastNormalSheetState = state
-        }
+    val lastNormalStateHolder = remember { NormalSheetStateHolder(state) }
+    if (!isIncognitoEmpty) {
+        lastNormalStateHolder.value = state
     }
 
     val expressiveMotionScheme = OopsMotion.expressive
@@ -208,7 +193,7 @@ internal fun SearchSheetSuggestionsContent(
                 }
             }
         } else {
-            val contentState = if (isIncognitoEmpty) lastNormalSheetState else state
+            val contentState = if (isIncognitoEmpty) lastNormalStateHolder.value else state
             val suggestionTypedColor = MaterialTheme.colorScheme.onSurface
             val suggestionSuffixColor = MaterialTheme.colorScheme.outline
             RoundedScrollingLazyColumn(
@@ -505,6 +490,8 @@ internal fun buildSearchSuggestionAnnotatedString(
         }
     }
 }
+
+private class NormalSheetStateHolder(var value: SearchSheetState)
 
 @ThemePreviews
 @Composable

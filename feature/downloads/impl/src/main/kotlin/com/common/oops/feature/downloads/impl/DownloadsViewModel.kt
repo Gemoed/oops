@@ -28,6 +28,7 @@ import com.common.oops.core.model.browser.DownloadStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -43,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class DownloadsViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
@@ -65,7 +69,7 @@ class DownloadsViewModel @Inject constructor(
         downloadRepository.downloads,
         pendingDeletionIds,
         selectedFilter,
-        searchQuery,
+        searchQuery.debounce { query -> if (query.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged(),
         isSearchActive,
         selectedIds,
     ) { values ->
@@ -237,5 +241,9 @@ class DownloadsViewModel @Inject constructor(
         if (toDelete.isEmpty()) return
         pendingDeletionIds.update { it - toDelete }
         downloadRepository.deleteDownloads(toDelete, deleteFile = false)
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 150L
     }
 }

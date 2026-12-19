@@ -15,7 +15,9 @@
  */
 package com.common.oops.core.ui.search
 
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
@@ -59,6 +61,7 @@ import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
+import android.graphics.Color as AndroidColor
 
 private const val GLOW_SWEEP_PERIOD_MS = 2200
 
@@ -186,18 +189,49 @@ private fun SearchPillPerimeterGlowCanvas(
 
                 val shaderMatrix = Matrix()
                 val sweepShader: Shader = SweepGradient(cx, cy, palette, null)
+                val bitmapWidth = width.roundToInt()
+                val bitmapHeight = height.roundToInt()
+
+                val bloomMaskBitmap = if (bitmapWidth > 0 && bitmapHeight > 0) {
+                    renderBlurredPillAlphaMask(
+                        width = bitmapWidth,
+                        height = bitmapHeight,
+                        insetPx = bloomInsetPx,
+                        cornerRadius = cornerRadius,
+                        strokeWidthPx = bloomStrokePx,
+                        blurRadiusPx = bloomBlurPx,
+                    )
+                } else {
+                    null
+                }
+                val rimMaskBitmap = if (bitmapWidth > 0 && bitmapHeight > 0) {
+                    renderBlurredPillAlphaMask(
+                        width = bitmapWidth,
+                        height = bitmapHeight,
+                        insetPx = rimInsetPx,
+                        cornerRadius = cornerRadius,
+                        strokeWidthPx = rimStrokePx,
+                        blurRadiusPx = rimBlurPx,
+                    )
+                } else {
+                    null
+                }
 
                 val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     strokeWidth = bloomStrokePx
                     shader = sweepShader
-                    maskFilter = BlurMaskFilter(bloomBlurPx, BlurMaskFilter.Blur.NORMAL)
+                    if (bloomMaskBitmap == null) {
+                        maskFilter = BlurMaskFilter(bloomBlurPx, BlurMaskFilter.Blur.NORMAL)
+                    }
                 }
                 val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     strokeWidth = rimStrokePx
                     shader = sweepShader
-                    maskFilter = BlurMaskFilter(rimBlurPx, BlurMaskFilter.Blur.NORMAL)
+                    if (rimMaskBitmap == null) {
+                        maskFilter = BlurMaskFilter(rimBlurPx, BlurMaskFilter.Blur.NORMAL)
+                    }
                 }
 
                 onDrawBehind {
@@ -212,31 +246,67 @@ private fun SearchPillPerimeterGlowCanvas(
                         val native = canvas.nativeCanvas
 
                         bloomPaint.alpha = (alpha * 0.52f * 255f).roundToInt().coerceIn(0, 255)
-                        native.drawRoundRect(
-                            bloomInsetPx,
-                            bloomInsetPx,
-                            width - bloomInsetPx,
-                            height - bloomInsetPx,
-                            cornerRadius,
-                            cornerRadius,
-                            bloomPaint,
-                        )
+                        if (bloomMaskBitmap != null) {
+                            native.drawBitmap(bloomMaskBitmap, 0f, 0f, bloomPaint)
+                        } else {
+                            native.drawRoundRect(
+                                bloomInsetPx,
+                                bloomInsetPx,
+                                width - bloomInsetPx,
+                                height - bloomInsetPx,
+                                cornerRadius,
+                                cornerRadius,
+                                bloomPaint,
+                            )
+                        }
 
                         rimPaint.alpha = (alpha * 0.76f * 255f).roundToInt().coerceIn(0, 255)
-                        native.drawRoundRect(
-                            rimInsetPx,
-                            rimInsetPx,
-                            width - rimInsetPx,
-                            height - rimInsetPx,
-                            cornerRadius,
-                            cornerRadius,
-                            rimPaint,
-                        )
+                        if (rimMaskBitmap != null) {
+                            native.drawBitmap(rimMaskBitmap, 0f, 0f, rimPaint)
+                        } else {
+                            native.drawRoundRect(
+                                rimInsetPx,
+                                rimInsetPx,
+                                width - rimInsetPx,
+                                height - rimInsetPx,
+                                cornerRadius,
+                                cornerRadius,
+                                rimPaint,
+                            )
+                        }
                     }
                 }
             },
     )
 }
+
+private fun renderBlurredPillAlphaMask(
+    width: Int,
+    height: Int,
+    insetPx: Float,
+    cornerRadius: Float,
+    strokeWidthPx: Float,
+    blurRadiusPx: Float,
+): Bitmap? = runCatching {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
+    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AndroidColor.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = strokeWidthPx
+        maskFilter = BlurMaskFilter(blurRadiusPx, BlurMaskFilter.Blur.NORMAL)
+    }
+    Canvas(bitmap).drawRoundRect(
+        insetPx,
+        insetPx,
+        width.toFloat() - insetPx,
+        height.toFloat() - insetPx,
+        cornerRadius,
+        cornerRadius,
+        maskPaint,
+    )
+    bitmap.prepareToDraw()
+    bitmap
+}.getOrNull()
 
 @ThemePreviews
 @Composable

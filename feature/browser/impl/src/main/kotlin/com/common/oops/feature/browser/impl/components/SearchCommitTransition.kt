@@ -185,27 +185,46 @@ internal class CommittedSheetExitState<T> {
 
     private var internallyDismissed by mutableStateOf(false)
 
-    fun resolveDisplayed(currentValue: T?): T? {
+    fun currentDisplayed(currentValue: T?): T? {
         if (exitMode == SheetExitMode.COMMIT) {
             return retainedValue
         }
         if (currentValue != null) {
-            internallyDismissed = false
-            retainedValue = currentValue
-            if (exitMode != null) {
-                exitMode = null
-            }
             return currentValue
         }
         if (exitMode != null) {
             return retainedValue
         }
         if (!internallyDismissed && retainedValue != null) {
-            exitMode = SheetExitMode.CANCEL
             return retainedValue
         }
-        internallyDismissed = false
         return null
+    }
+
+    fun effectiveExitMode(currentValue: T?): SheetExitMode? {
+        if (exitMode != null) return exitMode
+        if (currentValue == null && !internallyDismissed && retainedValue != null) {
+            return SheetExitMode.CANCEL
+        }
+        return null
+    }
+
+    fun syncWith(currentValue: T?) {
+        if (exitMode == SheetExitMode.COMMIT) return
+        if (currentValue != null) {
+            if (internallyDismissed) internallyDismissed = false
+            if (retainedValue != currentValue) retainedValue = currentValue
+            if (exitMode != null) exitMode = null
+            return
+        }
+        if (exitMode != null) return
+        if (!internallyDismissed && retainedValue != null) {
+            exitMode = SheetExitMode.CANCEL
+            return
+        }
+        if (internallyDismissed) {
+            internallyDismissed = false
+        }
     }
 
     fun markInternalDismiss() {

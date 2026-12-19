@@ -53,6 +53,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -143,24 +144,9 @@ fun OopsSearchInputPill(
 
     val cursorColor = if (voiceActive || readOnlyOverride) Color.Transparent else MaterialTheme.colorScheme.primary
     val primaryColor = MaterialTheme.colorScheme.primary
-    val hasTypedText = state.text.isNotEmpty()
-    val colors = if (hasTypedText && (voiceActive || idleContentAlphaState.value < 0.999f)) {
-        val alpha = idleContentAlphaState.value
-        TextFieldDefaults.tonalColors().copy(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedTextColor = pillContentColor.copy(alpha = alpha),
-            unfocusedTextColor = pillContentColor.copy(alpha = alpha),
-            focusedPlaceholderColor = pillContentColor,
-            unfocusedPlaceholderColor = pillContentColor,
-            cursorColor = cursorColor,
-            focusedLeadingIconColor = pillContentColor,
-            unfocusedLeadingIconColor = pillContentColor,
-            focusedTrailingIconColor = pillContentColor,
-            unfocusedTrailingIconColor = pillContentColor,
-        )
-    } else {
-        TextFieldDefaults.tonalColors().copy(
+    val baseTonalColors = TextFieldDefaults.tonalColors()
+    val defaultColors = remember(baseTonalColors, pillContentColor, cursorColor) {
+        baseTonalColors.copy(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
             focusedTextColor = pillContentColor,
@@ -173,6 +159,20 @@ fun OopsSearchInputPill(
             focusedTrailingIconColor = pillContentColor,
             unfocusedTrailingIconColor = pillContentColor,
         )
+    }
+    val isFadingTextContent by remember(voiceActive) {
+        derivedStateOf {
+            state.text.isNotEmpty() && (voiceActive || idleContentAlphaState.value < 0.999f)
+        }
+    }
+    val colors = if (isFadingTextContent) {
+        val alpha = idleContentAlphaState.value
+        defaultColors.copy(
+            focusedTextColor = pillContentColor.copy(alpha = alpha),
+            unfocusedTextColor = pillContentColor.copy(alpha = alpha),
+        )
+    } else {
+        defaultColors
     }
 
     val interactionSource = remember { MutableInteractionSource() }

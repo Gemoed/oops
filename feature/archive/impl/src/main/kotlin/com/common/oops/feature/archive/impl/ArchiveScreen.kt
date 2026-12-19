@@ -64,6 +64,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +78,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -374,6 +377,10 @@ internal fun ArchiveScreen(
                     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
                     val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+                    val hoistedContext = LocalContext.current
+                    val hoistedDensity = LocalDensity.current
+                    val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    val dismissColor = MaterialTheme.colorScheme.errorContainer
 
                     Box(
                         modifier = Modifier
@@ -438,8 +445,37 @@ internal fun ArchiveScreen(
                                         index = index,
                                         count = section.tabs.size,
                                     ).shape
-                                    val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                                    val dismissColor = MaterialTheme.colorScheme.errorContainer
+                                    val isSelectedProvider = remember(tab.id, selectedIds) {
+                                        { tab.id in selectedIds }
+                                    }
+                                    val onItemClick = remember(tab.id, isSelectionMode) {
+                                        {
+                                            if (isSelectionMode) {
+                                                onToggleSelection(tab.id)
+                                            } else {
+                                                onRestoreArchivedTab(tab.id)
+                                            }
+                                        }
+                                    }
+                                    val onItemLongClick = remember(tab.id, isSelectionMode) {
+                                        {
+                                            if (!isSelectionMode) {
+                                                onStartSelection(tab.id)
+                                            } else {
+                                                onToggleSelection(tab.id)
+                                            }
+                                        }
+                                    }
+                                    val onItemDeleteClick = remember(tab, isSelectionMode) {
+                                        if (isSelectionMode) {
+                                            null
+                                        } else {
+                                            { onDeleteArchivedTab(tab) }
+                                        }
+                                    }
+                                    val dismissDirection by remember(dismissState) {
+                                        derivedStateOf { dismissState.dismissDirection }
+                                    }
 
                                     SwipeToDismissBox(
                                         state = dismissState,
@@ -448,7 +484,7 @@ internal fun ArchiveScreen(
                                             onDeleteArchivedTab(tab)
                                         },
                                         backgroundContent = {
-                                            val alignment = when (dismissState.dismissDirection) {
+                                            val alignment = when (dismissDirection) {
                                                 SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
                                                 SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
                                                 SwipeToDismissBoxValue.Settled -> null
@@ -501,26 +537,12 @@ internal fun ArchiveScreen(
                                             tab = tab,
                                             index = index,
                                             count = section.tabs.size,
-                                            isSelectedProvider = { tab.id in selectedIds },
-                                            onClick = {
-                                                if (isSelectionMode) {
-                                                    onToggleSelection(tab.id)
-                                                } else {
-                                                    onRestoreArchivedTab(tab.id)
-                                                }
-                                            },
-                                            onLongClick = {
-                                                if (!isSelectionMode) {
-                                                    onStartSelection(tab.id)
-                                                } else {
-                                                    onToggleSelection(tab.id)
-                                                }
-                                            },
-                                            onDeleteClick = if (isSelectionMode) {
-                                                null
-                                            } else {
-                                                { onDeleteArchivedTab(tab) }
-                                            },
+                                            isSelectedProvider = isSelectedProvider,
+                                            onClick = onItemClick,
+                                            onLongClick = onItemLongClick,
+                                            onDeleteClick = onItemDeleteClick,
+                                            context = hoistedContext,
+                                            density = hoistedDensity,
                                         )
                                     }
                                 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -176,8 +177,10 @@ internal fun ActiveTabColdStartCover(
     // Retain the last captured bitmap across the fade-out exit so clearing the live transition
     // bitmap request does not flash a solid fallback color mid-dissolve.
     var retainedBitmap by remember(tabId, isPrivate) { mutableStateOf(transitionBitmap) }
-    if (transitionBitmap != null && !isPrivate) {
-        retainedBitmap = transitionBitmap
+    SideEffect {
+        if (transitionBitmap != null && !isPrivate && retainedBitmap !== transitionBitmap) {
+            retainedBitmap = transitionBitmap
+        }
     }
 
     AnimatedVisibility(

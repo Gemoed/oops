@@ -15,8 +15,10 @@
  */
 package com.common.oops.core.browser.internal.controller
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import com.common.oops.core.browser.internal.downloads.DownloadHandoffHandler
+import com.common.oops.core.browser.internal.engine.EngineFinderAdapter
 import com.common.oops.core.browser.internal.engine.EngineSessionAdapter
 import com.common.oops.core.browser.internal.engine.EngineStorageGateway
 import com.common.oops.core.browser.internal.engine.GeckoSessionBridge
@@ -48,6 +50,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mozilla.geckoview.ContentBlockingController
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -192,15 +195,189 @@ class GeckoTabOperationsCoordinatorTest {
         assertEquals(listOf(listOf("t1"), listOf("t2")), deletedThumbnails)
     }
 
+    @Test
+    fun `enforceBackgroundSessionCap keeps selected plus top 3 MRU tabs and protects form-data tabs`() {
+        var fakeTime = 10_000L
+        val harness = createHarness(
+            acquireSessionForTab = {},
+            syncAttachedViewForTab = {},
+            clock = { fakeTime },
+        )
+        harness.coordinator.restorePersistedSnapshot(
+            (1..6).map { index ->
+                PersistedTab(
+                    id = "t$index",
+                    orderIndex = index - 1,
+                    url = "https://$index.test",
+                    createdAtEpochMs = index * 1_000L,
+                    lastAccessedAtEpochMs = index * 1_000L,
+                    isSelected = index == 6,
+                )
+            },
+        )
+        val closedOrder = mutableListOf<String>()
+        val sessions = (1..6).associate { index ->
+            val id = "t$index"
+            val adapter = RecordingEngineSessionAdapter(
+                hasFormData = id == "t1",
+                onClose = { closedOrder += id },
+            )
+            synchronized(harness.stateHolder.stateLock) {
+                harness.stateHolder.stateStore.updateTab(id) { it.copy(isEngineSessionLive = true) }
+                harness.stateHolder.sessionHolders[id] = com.common.oops.core.browser.internal.state.GeckoSessionHolder()
+                harness.stateHolder.lifecycleCoordinator.registerSession(id, isPrivate = false, session = adapter)
+                if (id == "t1") {
+                    harness.stateHolder.lifecycleCoordinator.onTabBackgrounded("t1")
+                }
+            }
+            id to adapter
+        }
+
+        harness.coordinator.enforceBackgroundSessionCap()
+
+        // t6 (selected), t5/t4/t3 (top 3 MRU), and t1 (180s form-data grace) remain live; unprotected t2 closes.
+        assertEquals(listOf("t2"), closedOrder)
+        assertFalse(sessions.getValue("t2").isOpen)
+        assertTrue(sessions.getValue("t1").isOpen)
+        assertTrue(sessions.getValue("t3").isOpen)
+        assertTrue(sessions.getValue("t6").isOpen)
+        assertEquals(listOf("t2"), harness.removedZoomPortIds)
+    }
+
+    @Test
+    fun `trimMemory handles Android 14 background levels and notifies zoom port removal`() {
+        val harness = createHarness(
+            acquireSessionForTab = {},
+            syncAttachedViewForTab = {},
+        )
+        harness.coordinator.restorePersistedSnapshot(
+            (1..3).map { index ->
+                PersistedTab(
+                    id = "m$index",
+                    orderIndex = index - 1,
+                    url = "https://$index.test",
+                    createdAtEpochMs = index * 1_000L,
+                    lastAccessedAtEpochMs = index * 1_000L,
+                    isSelected = index == 3,
+                )
+            },
+        )
+        val flushedIds = mutableListOf<String>()
+        val closedIds = mutableListOf<String>()
+        (1..3).forEach { index ->
+            val id = "m$index"
+            val adapter = RecordingEngineSessionAdapter(
+                onFlush = { flushedIds += id },
+                onClose = { closedIds += id },
+            )
+            synchronized(harness.stateHolder.stateLock) {
+                harness.stateHolder.stateStore.updateTab(id) { it.copy(isEngineSessionLive = true) }
+                harness.stateHolder.sessionHolders[id] = com.common.oops.core.browser.internal.state.GeckoSessionHolder()
+                harness.stateHolder.lifecycleCoordinator.registerSession(id, isPrivate = false, session = adapter)
+            }
+        }
+
+        harness.coordinator.trimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+
+        // Background trim keeps 1 MRU background tab (m2) + selected (m3), suspending oldest (m1).
+        assertEquals(listOf("m1"), flushedIds)
+        assertEquals(listOf("m1"), closedIds)
+        assertEquals(listOf("m1"), harness.removedZoomPortIds)
+    }
+
+    private class RecordingEngineSessionAdapter(
+        private val hasFormData: Boolean = false,
+        private val onFlush: () -> Unit = {},
+        private val onClose: () -> Unit = {},
+    ) : EngineSessionAdapter {
+        override var isOpen: Boolean = true
+        override val isPrivate: Boolean = false
+        override val finder: EngineFinderAdapter = object : EngineFinderAdapter {
+            override fun find(
+                query: String?,
+                forward: Boolean,
+                highlightAll: Boolean,
+                onResult: (EngineFinderAdapter.MatchResult) -> Unit,
+            ) = Unit
+
+            override fun clear() = Unit
+        }
+
+        override fun open() {
+            isOpen = true
+        }
+
+        override fun close() {
+            isOpen = false
+            onClose()
+        }
+
+        override fun loadUri(uri: String) = Unit
+        override fun reload() = Unit
+        override fun stop() = Unit
+        override fun goBack() = Unit
+        override fun goForward() = Unit
+        override fun exitFullScreen() = Unit
+        override fun restoreState(serializedState: String): Boolean = true
+        override fun flushSessionState() {
+            onFlush()
+        }
+
+        override fun setPriorityHint(priority: EngineSessionAdapter.Priority) = Unit
+        override fun containsFormData(onResult: (Boolean) -> Unit) = onResult(hasFormData)
+        override fun setDesktopMode(enabled: Boolean) = Unit
+        override fun setTabActive(active: Boolean) = Unit
+        override fun setTrackingProtectionEnabled(enabled: Boolean) = Unit
+        override fun rawSessionOrNull(): GeckoSession? = null
+    }
+
+    @Test
+    fun `isSessionStillInstalled rejects closed or replaced session holders`() {
+        val harness = createHarness(
+            acquireSessionForTab = {},
+            syncAttachedViewForTab = {},
+        )
+        harness.coordinator.restorePersistedSnapshot(
+            listOf(
+                PersistedTab(
+                    id = "s1",
+                    orderIndex = 0,
+                    url = "https://s1.test",
+                    createdAtEpochMs = 1_000L,
+                    lastAccessedAtEpochMs = 1_000L,
+                    isSelected = true,
+                ),
+            ),
+        )
+        val firstSession = GeckoSession()
+        val replacementSession = GeckoSession()
+        synchronized(harness.stateHolder.stateLock) {
+            harness.stateHolder.sessionHolders["s1"] =
+                com.common.oops.core.browser.internal.state.GeckoSessionHolder(session = firstSession)
+        }
+        assertTrue(harness.sessionFactory.isSessionStillInstalled("s1", firstSession))
+
+        synchronized(harness.stateHolder.stateLock) {
+            harness.stateHolder.sessionHolders["s1"]?.session = replacementSession
+        }
+        assertFalse(harness.sessionFactory.isSessionStillInstalled("s1", firstSession))
+
+        harness.coordinator.closeTab("s1", selectParentIfExists = true)
+        assertFalse(harness.sessionFactory.isSessionStillInstalled("s1", replacementSession))
+    }
+
     private data class Harness(
         val stateHolder: GeckoTabStateHolder,
         val coordinator: GeckoTabOperationsCoordinator,
+        val sessionFactory: GeckoSessionFactory,
+        val removedZoomPortIds: MutableList<String>,
     )
 
     private fun createHarness(
         acquireSessionForTab: (String) -> Unit,
         syncAttachedViewForTab: (String?) -> Unit,
         deleteThumbnailFiles: (List<String>) -> Unit = {},
+        clock: () -> Long = System::currentTimeMillis,
     ): Harness {
         val context: Context = RuntimeEnvironment.getApplication()
         val scope = TestScope()
@@ -226,7 +403,7 @@ class GeckoTabOperationsCoordinatorTest {
             sessionPermissionStore = permissionStore,
             interactionQueue = TabScopedInteractionQueue(),
             progressPublisher = ActiveTabProgressPublisher(),
-            lifecycleCoordinator = GeckoTabLifecycleCoordinator(dispatcher, scope),
+            lifecycleCoordinator = GeckoTabLifecycleCoordinator(dispatcher, scope, clock = clock),
             siteSecurityController = GeckoSiteSecurityController(storageGateway, permissionStore, scope) { null },
             runOnMainThread = dispatcher::run,
         )
@@ -320,6 +497,7 @@ class GeckoTabOperationsCoordinatorTest {
             privacyCoordinator = privacyCoordinator,
             mainThreadDispatcher = dispatcher,
         )
+        val removedZoomPortIds = mutableListOf<String>()
         val coordinator = GeckoTabOperationsCoordinator(
             stateHolder = stateHolder,
             sessionFactory = sessionFactory,
@@ -336,7 +514,13 @@ class GeckoTabOperationsCoordinatorTest {
             },
             syncAttachedViewForTab = syncAttachedViewForTab,
             deleteThumbnailFiles = deleteThumbnailFiles,
+            onRemoveZoomPort = { removedZoomPortIds += it },
         )
-        return Harness(stateHolder = stateHolder, coordinator = coordinator)
+        return Harness(
+            stateHolder = stateHolder,
+            coordinator = coordinator,
+            sessionFactory = sessionFactory,
+            removedZoomPortIds = removedZoomPortIds,
+        )
     }
 }

@@ -27,6 +27,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,19 +55,19 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var networkMonitor: NetworkMonitor
+    lateinit var networkMonitor: dagger.Lazy<NetworkMonitor>
 
     @Inject
-    lateinit var tabSessionSynchronizer: TabSessionSynchronizer
+    lateinit var tabSessionSynchronizer: dagger.Lazy<TabSessionSynchronizer>
 
     @Inject
-    lateinit var browserController: BrowserController
+    lateinit var browserController: dagger.Lazy<BrowserController>
 
     @Inject
-    lateinit var visualCompletenessQueue: VisualCompletenessQueue
+    lateinit var visualCompletenessQueue: dagger.Lazy<VisualCompletenessQueue>
 
     @Inject
-    lateinit var tabThumbnailCache: TabThumbnailCache
+    lateinit var tabThumbnailCache: dagger.Lazy<TabThumbnailCache>
 
     private val viewModel: MainActivityViewModel by viewModels()
     private val externalLinkOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
@@ -109,12 +110,8 @@ class MainActivity : ComponentActivity() {
             uiState.shouldKeepSplashScreen()
         }
 
-        window.decorView.post {
-            visualCompletenessQueue.attachVisualCompletenessReady()
-        }
-
         setContent {
-            val appState = rememberOopsAppState(networkMonitor = networkMonitor)
+            val appState = rememberOopsAppState(networkMonitor = networkMonitor.get())
             val isSystemDark = isSystemInDarkTheme()
             val darkTheme = uiState.shouldUseDarkTheme(isSystemDark)
 
@@ -123,6 +120,14 @@ class MainActivity : ComponentActivity() {
             val hasCompletedOnboarding = startupUserData?.hasCompletedOnboarding ?: false
             val autoOpenKeyboardOnLaunch = startupUserData?.autoOpenKeyboardOnLaunch ?: true
             val isOnboardingVisible = isStartupLoaded && !hasCompletedOnboarding
+
+            LaunchedEffect(isStartupLoaded) {
+                if (isStartupLoaded) {
+                    window.decorView.post {
+                        visualCompletenessQueue.get().attachVisualCompletenessReady()
+                    }
+                }
+            }
 
             DisposableEffect(darkTheme, isOnboardingVisible) {
                 enableEdgeToEdge(
@@ -147,7 +152,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 OopsApp(
                     appState = appState,
-                    tabThumbnailCache = tabThumbnailCache,
+                    tabThumbnailCache = tabThumbnailCache.get(),
                     externalLinkOpenedEvents = externalLinkOpenedEvents,
                     privateScreenshotAttemptEvents = privateScreenshotAttemptEvents,
                     onPrivateSurfaceVisibilityChanged = viewModel::setPrivateSurfaceRouteVisible,
@@ -159,9 +164,10 @@ class MainActivity : ComponentActivity() {
                     onConsumePendingExternalUrl = viewModel::consumePendingExternalUrl,
                     onOpenPendingExternalUrl = { url -> openExternalUrlInNewTab(url) },
                     onOpenUrlInNewTab = { url ->
-                        val tabsSnapshot = browserController.tabsState.value
+                        val controller = browserController.get()
+                        val tabsSnapshot = controller.tabsState.value
                         val isPrivate = tabsSnapshot.tabs.firstOrNull { it.id == tabsSnapshot.selectedTabId }?.isPrivate ?: false
-                        browserController.openNewTab(url = url, select = true, isPrivate = isPrivate)
+                        controller.openNewTab(url = url, select = true, isPrivate = isPrivate)
                     },
                 )
             }
@@ -181,7 +187,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        tabSessionSynchronizer.onAppPaused()
+        tabSessionSynchronizer.get().onAppPaused()
         super.onPause()
     }
 
@@ -189,7 +195,7 @@ class MainActivity : ComponentActivity() {
         isActivityStarted = false
         updatePrivateScreenshotProtection()
         super.onStop()
-        tabSessionSynchronizer.onAppBackgrounded()
+        tabSessionSynchronizer.get().onAppBackgrounded()
     }
 
     override fun onDestroy() {
@@ -253,8 +259,8 @@ class MainActivity : ComponentActivity() {
 
     private fun openExternalUrlInNewTab(url: String) {
         lifecycleScope.launch {
-            tabSessionSynchronizer.ensureRestored()
-            browserController.openNewTab(
+            tabSessionSynchronizer.get().ensureRestored()
+            browserController.get().openNewTab(
                 url = url,
                 parentTabId = null,
                 select = true,

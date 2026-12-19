@@ -34,7 +34,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +103,8 @@ internal class DefaultTabSessionSynchronizer internal constructor(
     @Volatile
     private var lastSavedById: Map<String, PersistedTab> = emptyMap()
 
+    private val lastSavedSessionStateSignatures = HashMap<String, Long>()
+
     @Volatile
     private var pendingSnapshot: List<PersistedTab>? = null
 
@@ -116,6 +117,7 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         if (_isRestored.value) return
         restoreMutex.withLock {
             if (_isRestored.value) return
+            browserController.setSessionStateLoader { tabId -> tabRepository.getSerializedSessionState(tabId) }
             withContext(ioDispatcher) {
                 val loaded = try {
                     tabRepository.loadSnapshot()
@@ -160,25 +162,36 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     .maxByOrNull { TabLifecycleRules.lastActiveTime(it.createdAtEpochMs, it.lastAccessedAtEpochMs) }
                 val previewTabsToPrewarm = listOfNotNull(selected, mostRecentBackground)
                     .filter { !it.thumbnailPath.isNullOrBlank() }
-                lastSavedSnapshot = normalized
-                lastSavedById = normalized.associateBy { it.id }
-                coroutineScope {
-                    for (previewTab in previewTabsToPrewarm) {
-                        launch {
-                            prewarmThumbnail(previewTab.id, previewTab.thumbnailPath)
-                        }
+                val metadataOnly = normalized.map { it.withoutSessionState() }
+                lastSavedSnapshot = metadataOnly
+                lastSavedById = metadataOnly.associateBy { it.id }
+                lastSavedSessionStateSignatures.clear()
+                for (tab in normalized) {
+                    val sig = tab.serializedSessionState?.let(::sessionStateSignature)
+                    if (sig != null) {
+                        lastSavedSessionStateSignatures[tab.id] = sig
                     }
-                    launch {
-                        browserController.restorePersistedSnapshot(normalized)
+                }
+                browserController.restorePersistedSnapshot(normalized)
+                previewTabsToPrewarm
+            }.let { previewTabsToPrewarm ->
+                _isRestored.value = true
+                if (previewTabsToPrewarm.isNotEmpty()) {
+                    appScope.launch(ioDispatcher) {
+                        for (previewTab in previewTabsToPrewarm) {
+                            launch {
+                                prewarmThumbnail(previewTab.id, previewTab.thumbnailPath)
+                            }
+                        }
                     }
                 }
             }
-            _isRestored.value = true
         }
     }
 
     override fun startObserving() {
         if (!observingStarted.compareAndSet(false, true)) return
+        browserController.setSessionStateLoader { tabId -> tabRepository.getSerializedSessionState(tabId) }
         appScope.launch {
             ensureRestored()
             browserController.persistedSnapshot
@@ -349,14 +362,28 @@ internal class DefaultTabSessionSynchronizer internal constructor(
             val normalized = normalizeSnapshot(snapshot)
             val diff = computeDiff(lastSavedById, normalized)
             if (diff.changedOrAdded.isEmpty() && diff.removedIds.isEmpty()) {
-                lastSavedSnapshot = normalized
+                lastSavedSnapshot = normalized.map { it.withoutSessionState() }
                 return
             }
             withContext(ioDispatcher) {
                 try {
                     tabRepository.applyDiff(diff)
-                    lastSavedSnapshot = normalized
-                    lastSavedById = normalized.associateBy { it.id }
+                    val metadataOnly = normalized.map { it.withoutSessionState() }
+                    lastSavedSnapshot = metadataOnly
+                    lastSavedById = metadataOnly.associateBy { it.id }
+                    for (removedId in diff.removedIds) {
+                        lastSavedSessionStateSignatures.remove(removedId)
+                    }
+                    val persistedSignatures = mutableMapOf<String, Long>()
+                    for (tab in diff.changedOrAdded) {
+                        val rawState = tab.serializedSessionState ?: continue
+                        val sig = sessionStateSignature(rawState)
+                        lastSavedSessionStateSignatures[tab.id] = sig
+                        persistedSignatures[tab.id] = sig
+                    }
+                    if (persistedSignatures.isNotEmpty()) {
+                        browserController.markSessionStatesPersisted(persistedSignatures)
+                    }
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (_: Throwable) {
@@ -386,8 +413,13 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         val changedOrAdded = mutableListOf<PersistedTab>()
         for (tab in current) {
             currentIds += tab.id
-            if (previousById[tab.id] != tab) {
-                changedOrAdded += tab
+            val metadataOnly = tab.withoutSessionState()
+            val metadataChanged = previousById[tab.id] != metadataOnly
+            val blobSignature = tab.serializedSessionState?.let(::sessionStateSignature)
+            val blobChanged = blobSignature != null &&
+                blobSignature != lastSavedSessionStateSignatures[tab.id]
+            if (metadataChanged || blobChanged) {
+                changedOrAdded += if (blobChanged) tab else metadataOnly
             }
         }
         val removedIds = previousById.keys.filter { it !in currentIds }
@@ -396,6 +428,10 @@ internal class DefaultTabSessionSynchronizer internal constructor(
             removedIds = removedIds,
         )
     }
+
+    private fun PersistedTab.withoutSessionState(): PersistedTab = if (serializedSessionState == null) this else copy(serializedSessionState = null)
+
+    private fun sessionStateSignature(serializedState: String): Long = (serializedState.length.toLong() shl 32) or (serializedState.hashCode().toLong() and 0xffffffffL)
 
     private fun dohUriFor(userData: UserData): String = if (userData.dohProviderId == DohProviderId.CUSTOM) {
         userData.dohCustomProviderUrl

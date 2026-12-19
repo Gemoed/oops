@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,7 +50,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.layout.ContentScale
@@ -74,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.component.fluid.FluidBackdropController
@@ -313,8 +319,8 @@ internal fun TabPreviewCard(
                 motionScheme = motionScheme,
             )
 
-            val animatedCornerRadius = if (activeNavVisibilityScope != null && isSelected) {
-                val radius by activeNavVisibilityScope.transition.animateDp(
+            val animatedCornerRadiusState = if (activeNavVisibilityScope != null && isSelected) {
+                activeNavVisibilityScope.transition.animateDp(
                     transitionSpec = { cornerRadiusSpatialSpec },
                     label = "tabCardCornerRadius",
                 ) { transitionState ->
@@ -323,15 +329,21 @@ internal fun TabPreviewCard(
                         EnterExitState.PreEnter, EnterExitState.PostExit -> 0.dp
                     }
                 }
-                radius.coerceAtLeast(0.dp)
-            } else {
-                metrics.cornerRadius
-            }
-            val shape = RoundedCornerShape(animatedCornerRadius)
-            val borderStroke = if (tab.isPrivate) {
-                BorderStroke(width = 0.75.dp, color = Color.White.copy(alpha = 0.14f))
             } else {
                 null
+            }
+            val cornerRadiusProvider: () -> Dp = remember(animatedCornerRadiusState, metrics.cornerRadius) {
+                { animatedCornerRadiusState?.value?.coerceAtLeast(0.dp) ?: metrics.cornerRadius }
+            }
+            val shape = remember(cornerRadiusProvider) {
+                DynamicTabCardShape(cornerRadiusProvider)
+            }
+            val borderStroke = remember(tab.isPrivate) {
+                if (tab.isPrivate) {
+                    BorderStroke(width = 0.75.dp, color = Color.White.copy(alpha = 0.14f))
+                } else {
+                    null
+                }
             }
             var isCardVisibleInViewport by remember(tab.id) { mutableStateOf(isSelected) }
             val sharedBoundsModifier = if (
@@ -342,7 +354,7 @@ internal fun TabPreviewCard(
             ) {
                 Modifier.sharedTabViewportBounds(
                     tabId = tab.id,
-                    cornerRadius = animatedCornerRadius,
+                    cornerRadiusProvider = cornerRadiusProvider,
                 )
             } else {
                 Modifier
@@ -486,5 +498,25 @@ private fun TabPreviewFallback(
                 )
             }
         }
+    }
+}
+
+private class DynamicTabCardShape(
+    private val cornerRadiusProvider: () -> Dp,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val radiusPx = with(density) {
+            cornerRadiusProvider().coerceAtLeast(0.dp).toPx()
+        }
+        return Outline.Rounded(
+            RoundRect(
+                rect = size.toRect(),
+                cornerRadius = CornerRadius(radiusPx, radiusPx),
+            ),
+        )
     }
 }

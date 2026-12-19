@@ -82,9 +82,9 @@ fun SiteFaviconBadge(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                onLoading = { isLoaded = false },
-                onSuccess = { isLoaded = true },
-                onError = { isLoaded = false },
+                onLoading = { if (isLoaded) isLoaded = false },
+                onSuccess = { if (!isLoaded) isLoaded = true },
+                onError = { if (isLoaded) isLoaded = false },
                 modifier = Modifier.size(size),
             )
         }

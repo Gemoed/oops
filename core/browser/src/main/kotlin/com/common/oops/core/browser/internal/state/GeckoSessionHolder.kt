@@ -28,4 +28,7 @@ internal class GeckoSessionHolder(
     var awaitingExternalOpen: Boolean = false,
     var zoomPort: WebExtension.Port? = null,
     @Volatile var lastKnownSessionState: String? = null,
+    @Volatile var persistedSessionStateSignature: Long? = null,
 )
+
+internal fun sessionStateSignature(serializedState: String): Long = (serializedState.length.toLong() shl 32) or (serializedState.hashCode().toLong() and 0xffffffffL)

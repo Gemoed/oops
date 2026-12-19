@@ -15,12 +15,16 @@
  */
 package com.common.oops.feature.archive.impl
 
+import androidx.compose.runtime.Immutable
+
 /**
  * UI state for the archived tabs screen.
  */
+@Immutable
 sealed interface ArchiveUiState {
     data object Loading : ArchiveUiState
 
+    @Immutable
     data class Ready(
         val query: String = "",
         val isSearchActive: Boolean = false,

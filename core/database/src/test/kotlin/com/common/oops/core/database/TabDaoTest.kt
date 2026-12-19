@@ -28,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 class TabDaoTest {
@@ -101,6 +102,37 @@ class TabDaoTest {
         val remaining = tabDao.getAllTabsOnce().map { it.id }
         assertEquals(150, remaining.size)
         assertEquals("tab-1100", remaining.first())
+    }
+
+    @Test
+    fun `getAllTabMetadataOnce omits blobs, getSerializedSessionState fetches lazily, and metadata diff preserves blob`() = runTest {
+        tabDao.upsertTabs(
+            listOf(
+                entity(id = "t1", orderIndex = 0, isSelected = true),
+            ),
+        )
+
+        val metadata = tabDao.getAllTabMetadataOnce()
+        assertEquals(1, metadata.size)
+        assertEquals("https://example.org/t1", metadata.single().url)
+        assertEquals("{\"history\":[]}", tabDao.getSerializedSessionState("t1"))
+        assertNull(tabDao.getSerializedSessionState("missing"))
+
+        tabDao.applyMetadataAwareTabDiff(
+            upsert = listOf(
+                entity(id = "t1", orderIndex = 1, isSelected = false).copy(
+                    title = "Renamed Title",
+                    serializedSessionState = null,
+                ),
+            ),
+            deleteIds = emptyList(),
+        )
+
+        val reloaded = tabDao.getAllTabsOnce().single()
+        assertEquals("Renamed Title", reloaded.title)
+        assertEquals(1, reloaded.orderIndex)
+        assertEquals(false, reloaded.isSelected)
+        assertEquals("{\"history\":[]}", reloaded.serializedSessionState)
     }
 
     private fun entity(

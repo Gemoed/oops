@@ -47,7 +47,23 @@ internal class GeckoSessionFactory(
     private val controllerProvider: () -> GeckoBrowserController,
     private val appScope: CoroutineScope? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onSessionBecameLive: () -> Unit = {},
 ) {
+    @Volatile
+    private var sessionStateLoader: (suspend (String) -> String?)? = null
+
+    fun setSessionStateLoader(loader: (suspend (String) -> String?)?) {
+        sessionStateLoader = loader
+    }
+
+    fun hasSessionStateLoader(): Boolean = sessionStateLoader != null
+
+    internal fun isSessionStillInstalled(tabId: String, session: GeckoSession): Boolean = synchronized(stateHolder.stateLock) {
+        val record = stateHolder.stateStore.getTab(tabId)
+        val holder = stateHolder.sessionHolders[tabId]
+        record != null && !record.isCrashed && holder?.session === session
+    }
     private data class SessionPreparationPlan(
         val existingSession: GeckoSession?,
         val awaitingExternalOpen: Boolean,
@@ -147,7 +163,14 @@ internal class GeckoSessionFactory(
         val shouldParseSerializedAsync = appScope != null &&
             !skipFallbackLoad &&
             !plan.serializedState.isNullOrBlank()
-        val parsedState = if (shouldParseSerializedAsync) {
+        val loader = sessionStateLoader
+        val shouldFetchSerializedLazily = appScope != null &&
+            !skipFallbackLoad &&
+            !plan.isPrivate &&
+            plan.serializedState.isNullOrBlank() &&
+            plan.fallbackUrl.isNotBlank() &&
+            loader != null
+        val parsedState = if (shouldParseSerializedAsync || shouldFetchSerializedLazily) {
             null
         } else {
             plan.serializedState
@@ -192,12 +215,46 @@ internal class GeckoSessionFactory(
         attachBuiltInExtensions(tabId, created)
         val rawSerialized = plan.serializedState
         val scope = appScope
-        if (shouldParseSerializedAsync && !rawSerialized.isNullOrBlank()) {
+        if (shouldParseSerializedAsync && !rawSerialized.isNullOrBlank() && scope != null) {
             scope.launch(defaultDispatcher) {
                 val restoredState = runCatching { GeckoSession.SessionState.fromString(rawSerialized) }
                     .getOrNull()
                     ?.takeIf { !it.isEmpty() }
                 mainThreadDispatcher.run {
+                    if (!isSessionStillInstalled(tabId, created)) {
+                        sessionCoordinator.closeSessionSafely(created)
+                        return@run
+                    }
+                    if (!created.isOpen) {
+                        created.open(runtime.get())
+                    }
+                    if (restoredState != null) {
+                        created.restoreState(restoredState)
+                    } else if (plan.fallbackUrl.isNotBlank()) {
+                        created.loadUri(plan.fallbackUrl)
+                    }
+                }
+            }
+        } else if (shouldFetchSerializedLazily && loader != null && scope != null) {
+            scope.launch(ioDispatcher) {
+                val fetchedRaw = runCatching { loader(tabId) }.getOrNull()
+                if (!fetchedRaw.isNullOrBlank()) {
+                    synchronized(stateHolder.stateLock) {
+                        val currentHolder = stateHolder.sessionHolders[tabId]
+                        if (currentHolder?.session === created) {
+                            currentHolder.lastKnownSessionState = fetchedRaw
+                        }
+                    }
+                }
+                val restoredState = fetchedRaw
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { raw -> runCatching { GeckoSession.SessionState.fromString(raw) }.getOrNull() }
+                    ?.takeIf { !it.isEmpty() }
+                mainThreadDispatcher.run {
+                    if (!isSessionStillInstalled(tabId, created)) {
+                        sessionCoordinator.closeSessionSafely(created)
+                        return@run
+                    }
                     if (!created.isOpen) {
                         created.open(runtime.get())
                     }
@@ -220,6 +277,7 @@ internal class GeckoSessionFactory(
                 }
             }
         }
+        onSessionBecameLive()
         return created
     }
 
@@ -258,6 +316,7 @@ internal class GeckoSessionFactory(
         attachBuiltInExtensions(newTabId, createdSession)
         stateHolder.lifecycleCoordinator.onTabActivated(newTabId, parentTabId)
         sessionCoordinator.syncAttachedView(selectedId)
+        onSessionBecameLive()
         return createdSession
     }
 

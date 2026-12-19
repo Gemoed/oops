@@ -21,6 +21,7 @@ import com.common.oops.core.database.model.TabEntity
 import com.common.oops.core.database.model.TabMetadataTuple
 import com.common.oops.core.database.model.toMetadataTuple
 import com.common.oops.core.model.browser.PersistedTab
+import com.common.oops.core.model.browser.TabPersistenceDiff
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class OfflineFirstTabRepositoryTest {
 
@@ -134,6 +136,37 @@ class OfflineFirstTabRepositoryTest {
         assertEquals(listOf("keep", "added"), dao.getAllTabsOnce().map { it.id })
     }
 
+    @Test
+    fun `loadSnapshot omits blobs while getSerializedSessionState fetches lazily and applyDiff preserves existing blobs`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dao = FakeTabDao(
+            initial = listOf(
+                entity(id = "t1", orderIndex = 0, url = "https://t1.test", isSelected = true)
+                    .copy(serializedSessionState = "{\"blob\":42}"),
+            ),
+        )
+        val repository = OfflineFirstTabRepository(
+            tabDao = dao,
+            ioDispatcher = dispatcher,
+            isContentUriReadable = { true },
+        )
+
+        val restored = repository.loadSnapshot()
+        assertEquals(1, restored.size)
+        assertNull(restored.single().serializedSessionState)
+        assertEquals("{\"blob\":42}", repository.getSerializedSessionState("t1"))
+
+        repository.applyDiff(
+            TabPersistenceDiff(
+                changedOrAdded = listOf(restored.single().copy(title = "Updated Title", serializedSessionState = null)),
+                removedIds = emptyList(),
+            ),
+        )
+
+        assertEquals("Updated Title", dao.getAllTabsOnce().single().title)
+        assertEquals("{\"blob\":42}", dao.getAllTabsOnce().single().serializedSessionState)
+    }
+
     private fun entity(
         id: String,
         orderIndex: Int,
@@ -166,6 +199,10 @@ class OfflineFirstTabRepositoryTest {
 
         override suspend fun getAllTabsOnce(): List<TabEntity> = state.value
 
+        override suspend fun getAllTabMetadataOnce(): List<TabMetadataTuple> = state.value.map { it.toMetadataTuple() }
+
+        override suspend fun getSerializedSessionState(tabId: String): String? = state.value.firstOrNull { it.id == tabId }?.serializedSessionState
+
         override suspend fun upsertTabs(tabs: List<TabEntity>) {
             upsertedBatches += tabs
             val map = state.value.associateBy { it.id }.toMutableMap()
@@ -173,6 +210,37 @@ class OfflineFirstTabRepositoryTest {
                 map[tab.id] = tab
             }
             state.value = map.values.sortedBy { it.orderIndex }
+        }
+
+        override suspend fun updateTabMetadata(
+            id: String,
+            orderIndex: Int,
+            url: String,
+            title: String,
+            createdAtEpochMs: Long,
+            lastAccessedAtEpochMs: Long,
+            parentTabId: String?,
+            faviconUrl: String?,
+            thumbnailPath: String?,
+            isSelected: Boolean,
+            isArchived: Boolean,
+        ): Int {
+            val map = state.value.associateBy { it.id }.toMutableMap()
+            val existing = map[id] ?: return 0
+            map[id] = existing.copy(
+                orderIndex = orderIndex,
+                url = url,
+                title = title,
+                createdAtEpochMs = createdAtEpochMs,
+                lastAccessedAtEpochMs = lastAccessedAtEpochMs,
+                parentTabId = parentTabId,
+                faviconUrl = faviconUrl,
+                thumbnailPath = thumbnailPath,
+                isSelected = isSelected,
+                isArchived = isArchived,
+            )
+            state.value = map.values.sortedBy { it.orderIndex }
+            return 1
         }
 
         override suspend fun deleteTabsByIds(ids: List<String>) {

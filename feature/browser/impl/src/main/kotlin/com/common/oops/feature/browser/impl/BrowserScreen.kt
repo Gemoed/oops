@@ -50,9 +50,9 @@ import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
 import com.common.oops.core.model.data.BangShortcut
-import com.common.oops.core.model.data.OpenLinksInAppsMode
 import com.common.oops.core.ui.ClipboardFeedbackPolicy
 import com.common.oops.core.ui.DevicePreviews
+import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import com.common.oops.feature.browser.impl.components.ActiveBrowserViewport
 import com.common.oops.feature.browser.impl.components.BrowserChromeVisibilityState
@@ -85,17 +85,19 @@ internal fun BrowserRoute(
     onPostSplashEntryFinished: () -> Unit = {},
     viewModel: BrowserViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState: BrowserUiState = if (useExternalBottomChrome) {
+        viewModel.coreUiState.collectAsStateWithLifecycle().value
+    } else {
+        viewModel.uiState.collectAsStateWithLifecycle().value
+    }
+    val openLinksInAppsMode by viewModel.coreUiState.collectSliceWithLifecycle { it.openLinksInAppsMode }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
 
     BrowserExternalUriEffect(
         externalUriEvents = viewModel.externalUriEvents,
-        openLinksInAppsMode = {
-            (uiState as? BrowserUiState.Active)?.openLinksInAppsMode
-                ?: OpenLinksInAppsMode.ASK_BEFORE_OPENING
-        },
+        openLinksInAppsMode = { openLinksInAppsMode },
         onShowSnackbar = onShowSnackbar,
     )
 
@@ -298,12 +300,14 @@ internal fun BrowserScreen(
 
     var hadOpenTabsBefore by rememberSaveable { mutableStateOf(activeState.hasOpenTabs) }
     var animateLogoEntry by rememberSaveable { mutableStateOf(false) }
-    if (activeState.hasOpenTabs) {
-        if (!hadOpenTabsBefore) hadOpenTabsBefore = true
-        if (animateLogoEntry) animateLogoEntry = false
-    } else if (hadOpenTabsBefore) {
-        hadOpenTabsBefore = false
-        animateLogoEntry = true
+    LaunchedEffect(activeState.hasOpenTabs) {
+        if (activeState.hasOpenTabs) {
+            if (!hadOpenTabsBefore) hadOpenTabsBefore = true
+            if (animateLogoEntry) animateLogoEntry = false
+        } else if (hadOpenTabsBefore) {
+            hadOpenTabsBefore = false
+            animateLogoEntry = true
+        }
     }
 
     val localCommitCoordinator = if (!useExternalBottomChrome) {

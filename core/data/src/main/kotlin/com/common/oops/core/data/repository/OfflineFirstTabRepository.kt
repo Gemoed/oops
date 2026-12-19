@@ -59,7 +59,7 @@ internal class OfflineFirstTabRepository internal constructor(
         .map { rows -> rows.map { it.toPersistedTab() } }
 
     override suspend fun loadSnapshot(): List<PersistedTab> = withContext(ioDispatcher) {
-        val loaded = tabDao.getAllTabsOnce()
+        val loaded = tabDao.getAllTabMetadataOnce()
         val contentIndices = loaded.indices.filter { index ->
             loaded[index].url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true)
         }
@@ -79,10 +79,10 @@ internal class OfflineFirstTabRepository internal constructor(
             }
         }
         val selectedId = readable.firstOrNull { it.isSelected }?.id
-        readable.mapIndexed { index, entity ->
-            entity.toPersistedTab().copy(
+        readable.mapIndexed { index, metadata ->
+            metadata.toPersistedTab().copy(
                 orderIndex = index,
-                isSelected = entity.id == selectedId,
+                isSelected = metadata.id == selectedId,
             )
         }
     }
@@ -112,13 +112,17 @@ internal class OfflineFirstTabRepository internal constructor(
                 isSelected = tab.isSelected,
             )
         }
-        tabDao.applyTabDiff(upsert = upsertEntities, deleteIds = diff.removedIds)
+        tabDao.applyMetadataAwareTabDiff(upsert = upsertEntities, deleteIds = diff.removedIds)
     }
 
     override suspend fun deleteTabs(tabIds: Set<String>) = withContext(ioDispatcher) {
         if (tabIds.isNotEmpty()) {
             tabDao.deleteTabsChunked(tabIds.toList())
         }
+    }
+
+    override suspend fun getSerializedSessionState(tabId: String): String? = withContext(ioDispatcher) {
+        tabDao.getSerializedSessionState(tabId)
     }
 
     private companion object {
