@@ -1,23 +1,74 @@
-*.iml
-.gradle
-.kotlin/
-/local.properties
-local.properties
+# Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
 
-# Build output
-/*/build
-/build
+# Generated & build output
+bin/
+gen/
+out/
+generated/
 build/
-app/build/
+**/build/
+build-cache/
+proguard/
+report/
+
+# Gradle & Kotlin
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+
+# NDK / Native
 .cxx/
+**/.cxx/
 .externalNativeBuild/
-captures/
-/captures
+
+# Local configuration & signing
+local.properties
+*.jks
+*.keystore
+
+# Logs & profiling dumps
+*.log
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
 
 # IDE files
+*.iml
 .idea/
 .vscode/
+.navigation/
+captures/
 
 # OS files
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Python (helper scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Local agent / user overrides
+*.local.md
+*.local.json
+
+# Documentation, agent instructions, artifacts & Spec Kit
+AGENTS.md
+docs/
+artifacts/
+.specify/
+specs/
+.agents/
+.gemini/
+.junie/
+.opencode/
+
