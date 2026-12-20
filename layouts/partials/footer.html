@@ -14,7 +14,7 @@
 </footer>
 
 {{- if (not site.Params.disableScrollToTop) }}
-<a href="#top" aria-label="Go to top" title="Go to Top (Alt + G)" class="top-link" id="top-link" accesskey="g">
+<a href="#top" aria-label="Go to top" title="Go to Top (Alt + G)" class="top-link hidden" id="top-link" accesskey="g">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
         <path d="M12 6H0l6-6z" />
     </svg>
@@ -60,15 +60,10 @@
 {{- if (not site.Params.disableScrollToTop) }}
 <script>
     var mybutton = document.getElementById("top-link");
-    window.onscroll = function () {
-        if (document.body.scrollTop > 800 || document.documentElement.scrollTop > 800) {
-            mybutton.style.visibility = "visible";
-            mybutton.style.opacity = "1";
-        } else {
-            mybutton.style.visibility = "hidden";
-            mybutton.style.opacity = "0";
-        }
-    };
+    window.addEventListener("scroll", function () {
+        var show = document.body.scrollTop > 800 || document.documentElement.scrollTop > 800;
+        mybutton.classList.toggle("hidden", !show);
+    }, { passive: true });
 </script>
 {{- end }}
 
