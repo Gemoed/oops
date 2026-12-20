@@ -102,12 +102,6 @@ object OopsIcons {
     val DesktopMac = R.drawable.core_designsystem_ic_desktop_mac
 
     @DrawableRes
-    val DominoMask = R.drawable.core_designsystem_ic_domino_mask
-
-    @DrawableRes
-    val DominoMaskFilled = R.drawable.core_designsystem_ic_domino_mask_filled
-
-    @DrawableRes
     val DoneAll = R.drawable.core_designsystem_ic_done_all
 
     @DrawableRes
@@ -118,6 +112,12 @@ object OopsIcons {
 
     @DrawableRes
     val Edit = R.drawable.core_designsystem_ic_edit
+
+    @DrawableRes
+    val Eyes = R.drawable.core_designsystem_ic_eyes
+
+    @DrawableRes
+    val EyesFilled = R.drawable.core_designsystem_ic_eyes_filled
 
     @DrawableRes
     val FeatureSearch = R.drawable.core_designsystem_ic_feature_search
