@@ -1,0 +1,20 @@
+{{- $file := .Get "file" | default (.Get 0) -}}
+{{- $anchor := .Get "anchor" -}}
+{{- if not $file -}}
+  {{- errorf "legal_section shortcode requires a file parameter" -}}
+{{- end -}}
+{{- $bundle := site.GetPage "/_legal" -}}
+{{- if not $bundle -}}
+  {{- errorf "legal_section shortcode could not find the /_legal bundle" -}}
+{{- end -}}
+{{- $resource := $bundle.Resources.GetMatch $file -}}
+{{- if not $resource -}}
+  {{- errorf "legal_section shortcode could not find resource %q in /_legal" $file -}}
+{{- end -}}
+{{- if $anchor }}
+<section id="{{ $anchor }}" class="oops-legal-section">
+{{- end }}
+{{- $resource.Content | .Page.RenderString }}
+{{- if $anchor }}
+</section>
+{{- end }}

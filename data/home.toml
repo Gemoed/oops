@@ -1,0 +1,70 @@
+[hero]
+badge = "Alpha · Android 8.0+"
+headline = "A calmer, private browser for Android."
+subheadline = "Oops blocks ads and trackers out of the box, keeps your browsing on your device, and stays out of your way."
+primaryCtaLabel = "Download Alpha"
+primaryCtaUrl = "https://github.com/Gemoed/oops/releases"
+secondaryCtaLabel = "View Source"
+secondaryCtaUrl = "https://github.com/Gemoed/oops"
+metaNote = "Free & open source · arm64-v8a · Zero accounts"
+
+[[highlights]]
+title = "Zero Tracking"
+summary = "No accounts, no analytics, no crash SDKs, and no ads. Nothing follows you around the web."
+accentToken = "sky"
+
+[[highlights]]
+title = "Local-Only Privacy"
+summary = "Tabs, history, bookmarks, downloads, and preferences stay on your device. Android cloud backup is disabled."
+accentToken = "lavender"
+
+[[highlights]]
+title = "Ad Blocking & Dark Mode Built In"
+summary = "uBlock Origin and Dark Reader ship with the browser, so pages load cleaner and read comfortably day or night."
+accentToken = "rose"
+
+[[highlights]]
+title = "Modern GeckoView Engine"
+summary = "Built on Mozilla GeckoView for current web standards, fast rendering, and reliable privacy controls."
+accentToken = "sky"
+
+[[highlights]]
+title = "Simple Mobile Design"
+summary = "A focused interface with a few clear controls, comfortable one-handed reach, and no feature bloat."
+accentToken = "lavender"
+
+[[highlights]]
+title = "Open Source (Apache 2.0)"
+summary = "Read every line of code, build it yourself, and audit exactly what the browser does."
+accentToken = "rose"
+
+[compatibility]
+title = "Get the Oops Alpha"
+requirements = [
+    "Android 8.0 or newer (minSdk 26)",
+    "arm64-v8a devices (64-bit ARM)",
+    "Sideload the APK from GitHub Releases — no Play Store account needed",
+]
+downloadNote = "Oops is in active pre-release. Expect rough edges, keep backups of anything important, and report bugs on GitHub Issues."
+ctaLabel = "Download Alpha"
+ctaUrl = "https://github.com/Gemoed/oops/releases"
+
+[[faq]]
+question = "Is it really free with no ads?"
+answer = "Yes. Oops is free and open source under Apache 2.0. There are no accounts, subscriptions, paid tiers, or ads inside the browser, and no hidden analytics or crash-reporting SDKs."
+
+[[faq]]
+question = "What data leaves my device?"
+answer = "Only what a site or service you choose needs to work: direct requests to websites you visit, search suggestions sent to your selected search provider, the remote !bang catalog at services.helium.imput.net/bangs.json, and filter-list updates for the bundled extensions. Oops Project runs no tracking servers and never proxies your browsing."
+
+[[faq]]
+question = "Why is the alpha on GitHub Releases?"
+answer = "The alpha is distributed as a sideloaded APK on GitHub Releases while core features stabilize. You can review the source code and every release note before installing, and updates install straight from the releases page."
+
+[[faq]]
+question = "How do I report a bug or request a feature?"
+answer = "Open an issue at github.com/Gemoed/oops/issues. Please never post passwords, private URLs, or sensitive personal data in public issues. For private matters, email oopsbrowser@proton.me."
+
+[[faq]]
+question = "How do I delete all my data?"
+answer = "Everything Oops stores lives on your device. Use Clear browsing data in the app or uninstall Oops to remove all local data. There is no account or cloud copy for us to delete."

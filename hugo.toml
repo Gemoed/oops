@@ -1,0 +1,69 @@
+baseURL = "https://gemoed.github.io/oops/"
+title = "Oops"
+locale = "en"
+timeZone = "Asia/Kolkata"
+defaultContentLanguage = "en"
+theme = "PaperMod"
+copyright = "Oops Project · Gemoed"
+enableEmoji = false
+enableRobotsTXT = true
+
+disableKinds = ["taxonomy", "term", "RSS"]
+
+[params]
+    description = "Oops is a free, open-source, privacy-first Android browser with built-in ad blocking, dark mode, and zero accounts."
+    contactEmail = "oopsbrowser@proton.me"
+    repoURL = "https://github.com/Gemoed/oops"
+    releasesURL = "https://github.com/Gemoed/oops/releases"
+    issuesURL = "https://github.com/Gemoed/oops/issues"
+    defaultTheme = "auto"
+    disableThemeToggle = false
+    ShowToc = true
+    ShowReadingTime = false
+    ShowWordCount = false
+    hideAuthor = true
+    env = "production"
+
+    [params.assets]
+        disableHLJS = true
+        disableFingerprinting = false
+        favicon = "favicon.svg"
+        favicon16x16 = "favicon.svg"
+        favicon32x32 = "favicon.svg"
+        apple_touch_icon = "favicon.svg"
+        safari_pinned_tab = "favicon.svg"
+        theme_color = "#FDFDFD"
+        msapplication_TileColor = "#FDFDFD"
+
+    [params.schema]
+        publisherType = "Organization"
+
+[markup]
+    [markup.goldmark.renderer]
+        unsafe = true
+    [markup.goldmark.parser]
+        autoHeadingIDType = "github"
+        [markup.goldmark.parser.attribute]
+            block = true
+
+[menu]
+    [[menu.main]]
+        identifier = "privacy"
+        name = "Privacy"
+        url = "/privacy/"
+        weight = 10
+    [[menu.main]]
+        identifier = "terms"
+        name = "Terms"
+        url = "/terms/"
+        weight = 20
+    [[menu.main]]
+        identifier = "github"
+        name = "GitHub"
+        url = "https://github.com/Gemoed/oops"
+        weight = 30
+    [[menu.main]]
+        identifier = "download"
+        name = "Download"
+        url = "https://github.com/Gemoed/oops/releases"
+        weight = 40

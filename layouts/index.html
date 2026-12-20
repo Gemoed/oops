@@ -1,0 +1,70 @@
+{{- define "main" }}
+{{- $home := hugo.Data.home }}
+<div class="oops-home">
+    <section class="oops-hero" aria-labelledby="oops-hero-title">
+        <div class="oops-hero-inner">
+            <div class="oops-hero-emblem">
+                {{- partial "oops_mark.html" . -}}
+            </div>
+            <span class="oops-pill">{{ $home.hero.badge }}</span>
+            <h1 id="oops-hero-title">{{ $home.hero.headline }}</h1>
+            <p class="oops-hero-sub">{{ $home.hero.subheadline }}</p>
+            <div class="oops-cta-row">
+                <a class="oops-btn oops-btn-primary" href="{{ $home.hero.primaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.primaryCtaLabel }}</a>
+                <a class="oops-btn oops-btn-ghost" href="{{ $home.hero.secondaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.secondaryCtaLabel }}</a>
+            </div>
+            <p class="oops-meta-note">{{ $home.hero.metaNote }}</p>
+        </div>
+    </section>
+
+    <section class="oops-section" aria-labelledby="oops-why-title">
+        <header class="oops-section-head">
+            <h2 id="oops-why-title">Why Oops</h2>
+            <p>Privacy-first defaults and the essentials, without the clutter.</p>
+        </header>
+        <div class="oops-grid">
+            {{- range $home.highlights }}
+            <article class="oops-card oops-card--{{ .accentToken }}">
+                <span class="oops-card-dot" aria-hidden="true"></span>
+                <h3>{{ .title }}</h3>
+                <p>{{ .summary }}</p>
+            </article>
+            {{- end }}
+        </div>
+    </section>
+
+    <section class="oops-section" aria-labelledby="oops-compat-title">
+        <div class="oops-compat">
+            <div>
+                <h2 id="oops-compat-title">{{ $home.compatibility.title }}</h2>
+                <ul class="oops-compat-list">
+                    {{- range $home.compatibility.requirements }}
+                    <li>{{ . }}</li>
+                    {{- end }}
+                </ul>
+            </div>
+            <div class="oops-compat-aside">
+                <p>{{ $home.compatibility.downloadNote }}</p>
+                <a class="oops-btn oops-btn-primary" href="{{ $home.compatibility.ctaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.compatibility.ctaLabel }}</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="oops-section" aria-labelledby="oops-faq-title">
+        <header class="oops-section-head">
+            <h2 id="oops-faq-title">Questions, answered</h2>
+            <p>Plain-English answers about privacy, updates, and your data.</p>
+        </header>
+        <div class="oops-faq">
+            {{- range $home.faq }}
+            <details class="oops-faq-item">
+                <summary>{{ .question }}</summary>
+                <div class="oops-faq-answer">
+                    <p>{{ .answer }}</p>
+                </div>
+            </details>
+            {{- end }}
+        </div>
+    </section>
+</div>
+{{- end }}
