@@ -1,71 +1,60 @@
-<footer class="footer oops-footer">
-    <div class="oops-footer-inner">
-        <p class="oops-footer-brand">Oops Project · Gemoed</p>
-        <nav class="oops-footer-links" aria-label="Footer">
-            <a href="{{ "terms/" | relURL }}">Terms of Use</a>
-            <a href="{{ "privacy/" | relURL }}">Privacy Policy</a>
-            <a href="{{ "legal/" | relURL }}">Legal (Combined)</a>
-            <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener noreferrer">Source Code</a>
-            <a href="{{ site.Params.issuesURL }}" target="_blank" rel="noopener noreferrer">Report an Issue</a>
-            <a href="mailto:{{ site.Params.contactEmail }}">{{ site.Params.contactEmail }}</a>
+<footer class="oops-footer">
+    <div class="oops-container oops-footer-top">
+        <div class="oops-footer-intro">
+            <a class="oops-brand oops-brand--footer" href="{{ site.Home.RelPermalink }}">
+                {{- partial "oops_mark.html" . -}}
+                <span class="oops-brand-word">Oops</span>
+            </a>
+            <p class="oops-footer-org">Oops Project · Gemoed</p>
+            <p class="oops-footer-note">Free &amp; open source · Zero accounts · Zero tracking</p>
+            <a class="oops-footer-email" href="mailto:{{ site.Params.contactEmail }}">{{ site.Params.contactEmail }}</a>
+        </div>
+        <nav class="oops-footer-nav" aria-label="Footer">
+            <div class="oops-footer-col">
+                <h2>Browse</h2>
+                <a href="{{ site.Params.releasesURL }}" target="_blank" rel="noopener noreferrer">Download Alpha ↗</a>
+                <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener noreferrer">Source Code ↗</a>
+                <a href="{{ site.Params.issuesURL }}" target="_blank" rel="noopener noreferrer">Report an Issue ↗</a>
+            </div>
+            <div class="oops-footer-col">
+                <h2>Legal</h2>
+                <a href="{{ "terms/" | relURL }}">Terms of Use</a>
+                <a href="{{ "privacy/" | relURL }}">Privacy Policy</a>
+                <a href="{{ "legal/" | relURL }}">Legal (Combined)</a>
+            </div>
+            <div class="oops-footer-col">
+                <h2>Contact</h2>
+                <a href="mailto:{{ site.Params.contactEmail }}">{{ site.Params.contactEmail }}</a>
+                <span>Alpha · Android 8.0+</span>
+                <span>arm64-v8a</span>
+            </div>
         </nav>
-        <p class="oops-footer-note">Free &amp; open source · Zero accounts · Zero tracking</p>
+    </div>
+    <div class="oops-footer-wordmark" aria-hidden="true">Oops</div>
+    <div class="oops-container oops-footer-bottom">
+        <p>© 2026 Oops Project (by Gemoed)</p>
+        <p>Made quietly. Built openly.</p>
+        <a href="#top">Back to top ↑</a>
     </div>
 </footer>
 
-{{- if (not site.Params.disableScrollToTop) }}
-<a href="#top" aria-label="Go to top" title="Go to Top (Alt + G)" class="top-link hidden" id="top-link" accesskey="g">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor" aria-hidden="true">
-        <path d="M12 6H0l6-6z" />
-    </svg>
-</a>
-{{- end }}
-
-{{- partial "extend_footer.html" . }}
-
 <script>
-    let menu = document.getElementById("menu");
-    if (menu) {
-        menu.scrollLeft = localStorage.getItem("menu-scroll-position");
-        menu.onscroll = function () {
-            localStorage.setItem("menu-scroll-position", menu.scrollLeft);
-        };
-    }
-
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener("click", function (e) {
-            e.preventDefault();
             var id = this.getAttribute("href").substr(1);
             if (!id) { return; }
-            var target = document.querySelector(`[id='${decodeURIComponent(id)}']`);
+            var target = document.getElementById(id);
             if (!target) { return; }
+            e.preventDefault();
             if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
                 target.scrollIntoView({ behavior: "smooth" });
             } else {
                 target.scrollIntoView();
             }
-            if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) {
-                target.setAttribute("tabindex", "-1");
-            }
-            target.focus({ preventScroll: true });
-            if (id === "top") {
-                history.replaceState(null, null, " ");
-            } else {
-                history.pushState(null, null, `#${id}`);
-            }
+            history.pushState(null, null, `#${id}`);
         });
     });
 </script>
-
-{{- if (not site.Params.disableScrollToTop) }}
-<script>
-    var mybutton = document.getElementById("top-link");
-    window.addEventListener("scroll", function () {
-        var show = document.body.scrollTop > 800 || document.documentElement.scrollTop > 800;
-        mybutton.classList.toggle("hidden", !show);
-    }, { passive: true });
-</script>
-{{- end }}
 
 {{- if (not site.Params.disableThemeToggle) }}
 <script>

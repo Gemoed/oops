@@ -1,0 +1,911 @@
+/* ---------- Features ---------- */
+
+.oops-features {
+    padding-bottom: clamp(56px, 7vw, 96px);
+}
+
+.oops-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 32px;
+    row-gap: 56px;
+}
+
+.oops-feature {
+    display: flex;
+    flex-direction: column;
+    padding-top: 16px;
+    border-top: 1px solid var(--oops-line-strong);
+}
+
+.oops-feature-num {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    color: var(--oops-cobalt);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.oops-feature-num span {
+    color: var(--oops-muted);
+}
+
+.oops-feature-title {
+    margin: 0 0 12px;
+    color: var(--oops-ink);
+    font-family: var(--font-display);
+    font-size: clamp(32px, 3.2vw, 46px);
+    font-weight: 300;
+    letter-spacing: 0;
+    line-height: 0.94;
+}
+
+.oops-feature-copy {
+    max-width: 36ch;
+    margin: 0 0 24px;
+    color: var(--oops-muted);
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+
+.oops-plate {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    aspect-ratio: 4 / 3;
+    padding: 18px;
+    overflow: hidden;
+    border: 1px solid var(--oops-line);
+    isolation: isolate;
+}
+
+.oops-plate::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.oops-plate > * {
+    position: relative;
+    z-index: 1;
+}
+
+.oops-plate--cobalt {
+    border-color: var(--oops-hero-line);
+    background: var(--oops-hero-bg);
+    color: var(--oops-hero-ink);
+}
+
+.oops-plate--sky {
+    background: var(--oops-tint-sky);
+    color: var(--oops-cobalt);
+}
+
+.oops-plate--lavender {
+    background: var(--oops-tint-lavender);
+    color: var(--oops-ink);
+}
+
+.oops-plate--rose {
+    background: var(--oops-tint-rose);
+    color: var(--oops-ink);
+}
+
+.oops-plate--paper {
+    background: var(--oops-paper-2);
+    color: var(--oops-ink);
+}
+
+.oops-plate--dots::before {
+    background-image: radial-gradient(currentColor 1.1px, transparent 1.3px);
+    background-size: 9px 9px;
+    opacity: 0.26;
+}
+
+.oops-plate--grid::before {
+    background-image:
+        linear-gradient(currentColor 1px, transparent 1px),
+        linear-gradient(90deg, currentColor 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.16;
+}
+
+.oops-plate--lines::before {
+    background-image: repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 7px);
+    opacity: 0.14;
+}
+
+.oops-plate--rings::before {
+    background-image: repeating-radial-gradient(circle at 72% 62%, transparent 0 18px, currentColor 19px 20px, transparent 21px 39px);
+    opacity: 0.20;
+}
+
+.oops-plate--scan::before {
+    background-image: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+    opacity: 0.12;
+}
+
+.oops-plate-glyph {
+    align-self: flex-start;
+    font-family: var(--font-display);
+    font-size: clamp(58px, 6.8vw, 96px);
+    font-weight: 200;
+    letter-spacing: -0.01em;
+    line-height: 0.78;
+}
+
+.oops-plate-note {
+    align-self: flex-start;
+    padding: 4px 7px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.10em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+/* ---------- Split showcase ---------- */
+
+.oops-showcase {
+    padding-top: clamp(56px, 7vw, 96px);
+    border-top: 1px solid var(--oops-line);
+}
+
+.oops-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(36px, 6vw, 88px);
+    align-items: center;
+}
+
+.oops-split + .oops-split {
+    margin-top: clamp(72px, 9vw, 128px);
+}
+
+.oops-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 430px;
+    padding: 22px;
+    overflow: hidden;
+    border: 1px solid var(--oops-panel-line);
+}
+
+.oops-panel > * {
+    position: relative;
+    z-index: 1;
+}
+
+.oops-panel--cobalt {
+    background: var(--oops-hero-bg);
+    color: var(--oops-hero-ink);
+}
+
+.oops-panel--cobalt::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image:
+        radial-gradient(circle at 85% 12%, rgba(189, 224, 254, 0.30), transparent 38%),
+        linear-gradient(rgba(248, 247, 240, 0.10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(248, 247, 240, 0.10) 1px, transparent 1px);
+    background-size: 100% 100%, 38px 38px, 38px 38px;
+    pointer-events: none;
+}
+
+.oops-panel--private {
+    border-color: var(--oops-panel-line);
+    background:
+        radial-gradient(circle at 84% 0%, rgba(255, 175, 204, 0.24), transparent 46%),
+        radial-gradient(circle at 4% 100%, rgba(107, 166, 255, 0.18), transparent 42%),
+        var(--oops-panel-ink);
+    color: var(--oops-on-panel);
+}
+
+.oops-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.oops-panel-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.oops-panel-status i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.oops-panel-title {
+    max-width: 13ch;
+    margin: 28px 0 24px;
+    color: var(--oops-hero-ink);
+    font-family: var(--font-display);
+    font-size: clamp(34px, 3.6vw, 52px);
+    font-weight: 300;
+    letter-spacing: 0;
+    line-height: 0.96;
+}
+
+.oops-toggle-list {
+    border-top: 1px solid var(--oops-hero-line);
+}
+
+.oops-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--oops-hero-line);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.oops-toggle-row b {
+    padding: 4px 8px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+}
+
+.oops-panel-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.10em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    opacity: 0.72;
+}
+
+.oops-private-card {
+    margin: 24px 0;
+    padding: 18px;
+    border: 1px solid var(--oops-panel-line);
+    background: rgba(244, 243, 236, 0.05);
+}
+
+.oops-private-lock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 16px;
+    border: 1px solid rgba(255, 175, 204, 0.55);
+    border-radius: 3px;
+    color: #FFC8DD;
+}
+
+.oops-private-lock svg {
+    display: block;
+}
+
+.oops-private-title {
+    margin: 0 0 8px;
+    color: var(--oops-on-panel);
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-weight: 300;
+    line-height: 1;
+}
+
+.oops-private-copy {
+    margin: 0 0 18px;
+    color: var(--oops-panel-muted);
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+
+.oops-private-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--oops-panel-line);
+    color: var(--oops-panel-muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.oops-private-row span:last-child {
+    color: var(--oops-on-panel);
+}
+
+.oops-split-copy .oops-display--medium {
+    margin-bottom: 18px;
+}
+
+.oops-body-lg {
+    max-width: 46ch;
+    margin: 0 0 22px;
+    color: var(--oops-muted);
+    font-size: 16px;
+    line-height: 1.65;
+}
+
+.oops-point-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oops-point-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--oops-line);
+    color: var(--oops-ink-soft);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.oops-point-list li span {
+    flex: 0 0 24px;
+    color: var(--oops-cobalt);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+}
+
+.oops-badge-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oops-badge-list li {
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--oops-line-strong);
+    border-radius: 2px;
+    color: var(--oops-ink);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+/* ---------- Get the alpha ---------- */
+
+.oops-get {
+    position: relative;
+    overflow: hidden;
+    border-top: 1px solid var(--oops-line);
+    border-bottom: 1px solid var(--oops-line);
+    background: var(--oops-panel-ink);
+    color: var(--oops-on-panel);
+    padding: clamp(72px, 9vw, 120px) 0;
+}
+
+.oops-get::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        radial-gradient(circle at 88% 12%, rgba(107, 166, 255, 0.20), transparent 38%),
+        linear-gradient(rgba(244, 243, 236, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244, 243, 236, 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+    pointer-events: none;
+}
+
+.oops-get-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(36px, 6vw, 88px);
+    align-items: end;
+}
+
+.oops-get .oops-kicker {
+    color: var(--oops-panel-muted);
+}
+
+.oops-get-copy {
+    max-width: 42ch;
+    margin: 20px 0 28px;
+    color: var(--oops-panel-muted);
+    font-size: 16px;
+    line-height: 1.65;
+}
+
+.oops-get .oops-hero-actions {
+    justify-content: flex-start;
+    margin-top: 0;
+}
+
+.oops-get .oops-btn--paper {
+    background: var(--oops-on-panel);
+    border-color: var(--oops-on-panel);
+    color: var(--oops-hero-bg);
+}
+
+.oops-get .oops-btn--paper:hover {
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+    color: var(--oops-hero-bg);
+}
+
+.oops-get .oops-text-link--light {
+    color: var(--oops-on-panel);
+}
+
+.oops-req-card {
+    padding: 24px;
+    border: 1px solid var(--oops-panel-line);
+    background: rgba(244, 243, 236, 0.05);
+}
+
+.oops-req-heading {
+    margin: 0 0 8px;
+    color: var(--oops-on-panel);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.oops-req-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oops-req-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin: 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--oops-panel-line);
+    color: var(--oops-panel-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.oops-req-list li span {
+    flex: 0 0 24px;
+    color: #A2D2FF;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+}
+
+.oops-req-note {
+    margin: 16px 0 0;
+    color: var(--oops-panel-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* ---------- FAQ ---------- */
+
+.oops-faq-section {
+    padding-bottom: clamp(80px, 10vw, 140px);
+}
+
+.oops-faq-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: clamp(36px, 6vw, 96px);
+    align-items: start;
+}
+
+.oops-faq-side {
+    position: sticky;
+    top: 96px;
+}
+
+.oops-faq-list {
+    border-top: 1px solid var(--oops-line-strong);
+}
+
+.oops-faq-item {
+    border-bottom: 1px solid var(--oops-line-strong);
+}
+
+.oops-faq-item summary {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 0;
+    color: var(--oops-ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.4;
+    list-style: none;
+    cursor: pointer;
+}
+
+.oops-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.oops-faq-item summary:hover {
+    color: var(--oops-cobalt);
+}
+
+.oops-faq-item summary:focus-visible {
+    outline: 2px solid var(--oops-cobalt);
+    outline-offset: 3px;
+}
+
+.oops-faq-index {
+    color: var(--oops-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.10em;
+}
+
+.oops-faq-question {
+    min-width: 0;
+}
+
+.oops-faq-icon {
+    position: relative;
+    display: inline-block;
+    justify-self: end;
+    width: 14px;
+    height: 14px;
+}
+
+.oops-faq-icon::before,
+.oops-faq-icon::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 14px;
+    height: 1.5px;
+    background: currentColor;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.oops-faq-icon::after {
+    transform: rotate(90deg);
+}
+
+.oops-faq-item[open] .oops-faq-icon::after {
+    transform: rotate(90deg) scaleX(0);
+    opacity: 0;
+}
+
+.oops-faq-answer {
+    padding: 0 30px 22px 48px;
+    color: var(--oops-muted);
+    font-size: 14.5px;
+    line-height: 1.65;
+}
+
+.oops-faq-answer p {
+    margin: 0;
+}
+
+/* ---------- Landing responsive ---------- */
+
+@media screen and (max-width: 1024px) {
+    .oops-feature-grid {
+        column-gap: 24px;
+        row-gap: 44px;
+    }
+
+    .oops-split {
+        gap: 40px;
+    }
+}
+
+@media screen and (max-width: 900px) {
+    .oops-feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .oops-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .oops-stat {
+        padding: 28px 20px;
+    }
+
+    .oops-stat:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .oops-stat:nth-child(even) {
+        padding-right: 0;
+    }
+
+    .oops-stat:nth-child(n + 3) {
+        border-top: 1px solid var(--oops-line);
+    }
+
+    .oops-split,
+    .oops-get-grid,
+    .oops-faq-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oops-split {
+        gap: 28px;
+    }
+
+    .oops-panel {
+        min-height: 360px;
+    }
+
+    .oops-split--copy-first .oops-split-copy {
+        order: 1;
+    }
+
+    .oops-split--copy-first .oops-panel {
+        order: 2;
+    }
+
+    .oops-faq-side {
+        position: static;
+    }
+
+    .oops-faq-side .oops-display br {
+        display: none;
+    }
+
+    .oops-get-grid {
+        gap: 32px;
+    }
+}
+
+@media screen and (max-width: 760px) {
+    .oops-hero-stage {
+        margin-top: 30px;
+        padding: 0 14px;
+    }
+
+    .oops-hero-inner {
+        padding-top: 46px;
+        padding-bottom: 12px;
+    }
+
+    .oops-hero-title {
+        margin-bottom: 16px;
+    }
+
+    .oops-hero-actions {
+        margin-top: 22px;
+    }
+
+    .oops-browser-status {
+        padding: 8px 12px 4px;
+    }
+
+    .oops-browser-bar {
+        padding: 4px 10px 10px;
+    }
+
+    .oops-browser-body {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .oops-browser-side {
+        display: none;
+    }
+
+    .oops-browser-main {
+        padding: 14px;
+    }
+
+    .oops-browser-greeting {
+        margin: 14px 0 10px;
+        font-size: 23px;
+    }
+
+    .oops-browser-cards {
+        gap: 7px;
+    }
+
+    .oops-bcard {
+        padding: 9px;
+        gap: 3px;
+    }
+
+    .oops-bcard strong {
+        font-size: 23px;
+    }
+
+    .oops-bcard-kicker {
+        font-size: 7px;
+    }
+
+    .oops-bcard > span:last-child {
+        font-size: 9px;
+    }
+
+    .oops-browser-shortcuts {
+        margin-top: 12px;
+    }
+
+    .oops-browser-tabbar {
+        padding: 8px 10px;
+        font-size: 8px;
+    }
+
+    .oops-section-head {
+        margin-bottom: 32px;
+    }
+
+    .oops-feature-grid {
+        row-gap: 40px;
+    }
+
+    .oops-plate {
+        aspect-ratio: 16 / 10;
+    }
+
+    .oops-faq-answer {
+        padding: 0 0 20px 48px;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .oops-hero-title {
+        font-size: clamp(46px, 13vw, 68px);
+    }
+
+    .oops-hero-meta {
+        font-size: 9px;
+        letter-spacing: 0.09em;
+    }
+
+    .oops-browser-cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .oops-urlbar-badge {
+        display: none;
+    }
+
+    .oops-browser-shortcuts-label {
+        width: 100%;
+    }
+
+    .oops-feature-grid {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 38px;
+    }
+
+    .oops-feature-copy {
+        max-width: 42ch;
+    }
+
+    .oops-plate {
+        aspect-ratio: 16 / 9;
+    }
+
+    .oops-plate-glyph {
+        font-size: clamp(52px, 16vw, 76px);
+    }
+
+    .oops-panel {
+        min-height: 0;
+        padding: 18px;
+    }
+
+    .oops-panel-title {
+        margin: 22px 0 18px;
+    }
+
+    .oops-toggle-row {
+        padding: 12px 0;
+        font-size: 13px;
+    }
+
+    .oops-faq-item summary {
+        grid-template-columns: 28px minmax(0, 1fr) 18px;
+        gap: 10px;
+        padding: 17px 0;
+        font-size: 15.5px;
+    }
+
+    .oops-faq-answer {
+        padding: 0 0 18px 38px;
+        font-size: 14px;
+    }
+
+    .oops-get-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oops-req-card {
+        padding: 18px;
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .oops-hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .oops-hero-actions .oops-btn {
+        width: 100%;
+    }
+
+    .oops-hero-actions .oops-text-link {
+        align-self: center;
+    }
+
+    .oops-get .oops-hero-actions {
+        align-items: flex-start;
+    }
+
+    .oops-get .oops-hero-actions .oops-btn {
+        width: auto;
+        max-width: 100%;
+    }
+
+    .oops-bcard:nth-child(2) {
+        display: none;
+    }
+
+    .oops-browser-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oops-btn,
+    .oops-faq-icon::before,
+    .oops-faq-icon::after {
+        transition: none;
+    }
+}

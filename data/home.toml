@@ -1,53 +1,149 @@
 [hero]
-badge = "Alpha · Android 8.0+"
-headline = "A calmer, private browser for Android."
-subheadline = "Oops blocks ads and trackers out of the box, keeps your browsing on your device, and stays out of your way."
+eyebrow = "Oops Alpha · Android 8.0+"
+headlineLead = "The browser that"
+headlineRest = "keeps to"
+headlineAccent = "itself."
+subheadline = "A free, open-source Android browser with zero accounts, zero tracking, and the essentials built in."
 primaryCtaLabel = "Download Alpha"
 primaryCtaUrl = "https://github.com/Gemoed/oops/releases"
-secondaryCtaLabel = "View Source"
+secondaryCtaLabel = "View source"
 secondaryCtaUrl = "https://github.com/Gemoed/oops"
 metaNote = "Free & open source · arm64-v8a · Zero accounts"
 
-[[highlights]]
-title = "Zero Tracking"
-summary = "No accounts, no analytics, no crash SDKs, and no ads. Nothing follows you around the web."
-accentToken = "sky"
+[[stats]]
+value = "0"
+label = "Accounts"
+note = "No sign-up, ever"
+
+[[stats]]
+value = "0"
+label = "Trackers"
+note = "No analytics or crash SDKs"
+
+[[stats]]
+value = "0"
+label = "Ads"
+note = "Nothing to sell you"
+
+[[stats]]
+value = "100%"
+label = "On-device"
+note = "Local-only browsing data"
 
 [[highlights]]
-title = "Local-Only Privacy"
-summary = "Tabs, history, bookmarks, downloads, and preferences stay on your device. Android cloud backup is disabled."
-accentToken = "lavender"
+tag = "PRIVACY"
+title = "Zero tracking"
+summary = "No accounts, analytics, crash SDKs, or ad network. What you read stays between you and the page."
+accent = "cobalt"
+pattern = "dots"
+glyph = "Ø"
+plateNote = "0 telemetry / 0 profiles"
 
 [[highlights]]
-title = "Ad Blocking & Dark Mode Built In"
-summary = "uBlock Origin and Dark Reader ship with the browser, so pages load cleaner and read comfortably day or night."
-accentToken = "rose"
+tag = "STORAGE"
+title = "Local by default"
+summary = "Tabs, history, bookmarks, downloads, and preferences stay on your device. Android cloud backup is off."
+accent = "sky"
+pattern = "grid"
+glyph = "▣"
+plateNote = "Room + DataStore / on-device"
 
 [[highlights]]
-title = "Modern GeckoView Engine"
-summary = "Built on Mozilla GeckoView for current web standards, fast rendering, and reliable privacy controls."
-accentToken = "sky"
+tag = "BLOCKING"
+title = "Ads leave early"
+summary = "uBlock Origin ships in the build, filtering noisy ads and trackers before they settle into the page."
+accent = "paper"
+pattern = "lines"
+glyph = "//"
+plateNote = "uBlock Origin / included"
 
 [[highlights]]
-title = "Simple Mobile Design"
-summary = "A focused interface with a few clear controls, comfortable one-handed reach, and no feature bloat."
-accentToken = "lavender"
+tag = "READING"
+title = "Easy on the eyes"
+summary = "Dark Reader is built in and follows your reading, so late-night pages stay comfortable without extensions."
+accent = "lavender"
+pattern = "rings"
+glyph = "☼"
+plateNote = "Dark Reader / auto"
 
 [[highlights]]
-title = "Open Source (Apache 2.0)"
-summary = "Read every line of code, build it yourself, and audit exactly what the browser does."
-accentToken = "rose"
+tag = "ENGINE"
+title = "GeckoView inside"
+summary = "Current web standards, steady rendering, and strong privacy controls from Mozilla's GeckoView engine."
+accent = "rose"
+pattern = "scan"
+glyph = "◈"
+plateNote = "GeckoView / Android"
+
+[[highlights]]
+tag = "SOURCE"
+title = "Open all the way"
+summary = "Apache 2.0 source code. Read it, build it, check every claim. No mystery binaries and no lock-in."
+accent = "paper"
+pattern = "dots"
+glyph = "{ }"
+plateNote = "Apache 2.0 / Gemoed/oops"
+
+[showcase.builtIn]
+kicker = "[02] — Built in"
+title = "Not an add-on. Already on."
+summary = "Oops starts with its defenses raised. Ad blocking, dark reading, HTTPS-Only, and private tabs are part of the build — no extension store, no setup ritual."
+panelNote = "Protection panel · illustrative"
+
+[[showcase.builtIn.toggles]]
+label = "uBlock Origin"
+value = "ON"
+
+[[showcase.builtIn.toggles]]
+label = "Dark Reader"
+value = "AUTO"
+
+[[showcase.builtIn.toggles]]
+label = "HTTPS-Only"
+value = "ON"
+
+[[showcase.builtIn.toggles]]
+label = "Private screenshots"
+value = "BLOCK"
+
+[[showcase.builtIn.points]]
+text = "uBlock Origin filters ads, trackers, and cosmetic noise."
+
+[[showcase.builtIn.points]]
+text = "Dark Reader adapts pages to your reading comfort."
+
+[[showcase.builtIn.points]]
+text = "HTTPS-Only upgrades connections before a page loads."
+
+[showcase.privateTab]
+kicker = "[03] — Private mode"
+title = "One tab. No trail."
+summary = "Private tabs keep cookies, storage, and history isolated from your normal browsing. If someone tries to capture the screen in private mode, Oops shows a local warning using Android's screen-capture signal. Nothing is uploaded or stored."
+panelNote = "Private tab · local warning"
+
+[[showcase.privateTab.badges]]
+text = "Isolated cookies"
+
+[[showcase.privateTab.badges]]
+text = "No history entry"
+
+[[showcase.privateTab.badges]]
+text = "Local screenshot warning"
 
 [compatibility]
-title = "Get the Oops Alpha"
+kicker = "[04] — Alpha build"
+title = "Get the alpha."
+lead = "Oops is in active pre-release. Sideload the APK from GitHub Releases; there is no store account and no waiting list."
 requirements = [
     "Android 8.0 or newer (minSdk 26)",
     "arm64-v8a devices (64-bit ARM)",
-    "Sideload the APK from GitHub Releases — no Play Store account needed",
+    "Sideloaded APK from GitHub Releases — no Play Store account",
 ]
-downloadNote = "Oops is in active pre-release. Expect rough edges, keep backups of anything important, and report bugs on GitHub Issues."
+downloadNote = "Expect rough edges while features stabilize. Keep backups of anything important and report bugs on GitHub Issues."
 ctaLabel = "Download Alpha"
 ctaUrl = "https://github.com/Gemoed/oops/releases"
+issuesLabel = "Report an issue"
+issuesUrl = "https://github.com/Gemoed/oops/issues"
 
 [[faq]]
 question = "Is it really free with no ads?"

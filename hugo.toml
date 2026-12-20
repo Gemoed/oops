@@ -18,6 +18,7 @@ disableKinds = ["taxonomy", "term", "RSS"]
     issuesURL = "https://github.com/Gemoed/oops/issues"
     defaultTheme = "auto"
     disableThemeToggle = false
+    disableScrollToTop = true
     ShowToc = true
     ShowReadingTime = false
     ShowWordCount = false
@@ -32,8 +33,8 @@ disableKinds = ["taxonomy", "term", "RSS"]
         favicon32x32 = "favicon.svg"
         apple_touch_icon = "favicon.svg"
         safari_pinned_tab = "favicon.svg"
-        theme_color = "#FDFDFD"
-        msapplication_TileColor = "#FDFDFD"
+        theme_color = "#F4F3EC"
+        msapplication_TileColor = "#F4F3EC"
 
     [params.schema]
         publisherType = "Organization"

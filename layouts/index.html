@@ -2,68 +2,242 @@
 {{- $home := hugo.Data.home }}
 <div class="oops-home">
     <section class="oops-hero" aria-labelledby="oops-hero-title">
-        <div class="oops-hero-inner">
-            <div class="oops-hero-emblem">
-                {{- partial "oops_mark.html" . -}}
-            </div>
-            <span class="oops-pill">{{ $home.hero.badge }}</span>
-            <h1 id="oops-hero-title">{{ $home.hero.headline }}</h1>
+        <div class="oops-hero-texture" aria-hidden="true"></div>
+        <div class="oops-container oops-hero-inner">
+            <p class="oops-kicker oops-kicker--light"><span class="oops-dot" aria-hidden="true"></span>{{ $home.hero.eyebrow }}</p>
+            <h1 class="oops-hero-title" id="oops-hero-title">
+                <span>{{ $home.hero.headlineLead }}</span>
+                <span>{{ $home.hero.headlineRest }} <em>{{ $home.hero.headlineAccent }}</em></span>
+            </h1>
             <p class="oops-hero-sub">{{ $home.hero.subheadline }}</p>
-            <div class="oops-cta-row">
-                <a class="oops-btn oops-btn-primary" href="{{ $home.hero.primaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.primaryCtaLabel }}</a>
-                <a class="oops-btn oops-btn-ghost" href="{{ $home.hero.secondaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.secondaryCtaLabel }}</a>
+            <div class="oops-hero-actions">
+                <a class="oops-btn oops-btn--paper" href="{{ $home.hero.primaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.primaryCtaLabel }} <span aria-hidden="true">↓</span></a>
+                <a class="oops-text-link oops-text-link--light" href="{{ $home.hero.secondaryCtaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.hero.secondaryCtaLabel }} <span aria-hidden="true">↗</span></a>
             </div>
-            <p class="oops-meta-note">{{ $home.hero.metaNote }}</p>
+            <p class="oops-hero-meta">{{ $home.hero.metaNote }}</p>
+        </div>
+
+        <div class="oops-hero-stage">
+            <div class="oops-browser" role="img" aria-label="Preview of the Oops Android browser start page with protection toggles and local browsing stats">
+                <div class="oops-browser-top">
+                    <div class="oops-browser-status">
+                        <span>9:41</span>
+                        <span class="oops-browser-status-icons" aria-hidden="true"><i class="oops-signal"></i><i class="oops-wifi"></i><i class="oops-battery"></i></span>
+                    </div>
+                    <div class="oops-browser-bar">
+                        <span class="oops-tabcount" aria-hidden="true">3</span>
+                        <div class="oops-urlbar">
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+                            <span>Search or type a URL</span>
+                            <span class="oops-urlbar-badge">PRIVATE READY</span>
+                        </div>
+                        <span class="oops-toolbar-dots" aria-hidden="true">⋮</span>
+                    </div>
+                </div>
+                <div class="oops-browser-body">
+                    <aside class="oops-browser-side">
+                        <div class="oops-side-brand">
+                            {{- partial "oops_mark.html" . -}}
+                            <span>Oops</span>
+                        </div>
+                        <p class="oops-side-label">Start</p>
+                        <ul class="oops-side-nav">
+                            <li class="is-active"><span>Home</span></li>
+                            <li><span>Bookmarks</span></li>
+                            <li><span>History</span></li>
+                            <li><span>Downloads</span></li>
+                        </ul>
+                        <p class="oops-side-label">Shields</p>
+                        <div class="oops-side-pill"><span>uBlock Origin</span><b>ON</b></div>
+                        <div class="oops-side-pill"><span>Dark Reader</span><b class="is-auto">AUTO</b></div>
+                        <div class="oops-side-pill"><span>HTTPS-Only</span><b>ON</b></div>
+                    </aside>
+                    <div class="oops-browser-main">
+                        <div class="oops-browser-search">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                            <span>Search the web privately</span>
+                            <kbd>!</kbd>
+                        </div>
+                        <p class="oops-browser-greeting">Good evening. Nothing to report.</p>
+                        <div class="oops-browser-cards">
+                            <div class="oops-bcard oops-bcard--cobalt">
+                                <span class="oops-bcard-kicker">Trackers allowed</span>
+                                <strong>0</strong>
+                                <span>Nothing follows you</span>
+                            </div>
+                            <div class="oops-bcard">
+                                <span class="oops-bcard-kicker">Blocked today</span>
+                                <strong>1,284</strong>
+                                <span>Requests filtered</span>
+                            </div>
+                            <div class="oops-bcard oops-bcard--lav">
+                                <span class="oops-bcard-kicker">Private tabs</span>
+                                <strong>2</strong>
+                                <span>Isolated windows</span>
+                            </div>
+                        </div>
+                        <div class="oops-browser-shortcuts">
+                            <span class="oops-browser-shortcuts-label">Quick links</span>
+                            <span class="oops-shortcut">★ Bookmarks</span>
+                            <span class="oops-shortcut">↻ History</span>
+                            <span class="oops-shortcut">↓ Downloads</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="oops-browser-tabbar" aria-hidden="true">
+                    <span class="is-active">Home</span>
+                    <span>Tabs · 3</span>
+                    <span>Menu</span>
+                </div>
+            </div>
         </div>
     </section>
 
-    <section class="oops-section" aria-labelledby="oops-why-title">
-        <header class="oops-section-head">
-            <h2 id="oops-why-title">Why Oops</h2>
-            <p>Privacy-first defaults and the essentials, without the clutter.</p>
-        </header>
-        <div class="oops-grid">
-            {{- range $home.highlights }}
-            <article class="oops-card oops-card--{{ .accentToken }}">
-                <span class="oops-card-dot" aria-hidden="true"></span>
-                <h3>{{ .title }}</h3>
-                <p>{{ .summary }}</p>
-            </article>
+    <section class="oops-stats" aria-label="Oops at a glance">
+        <div class="oops-container oops-stats-grid">
+            {{- range $home.stats }}
+            <div class="oops-stat">
+                <span class="oops-stat-value">{{ .value }}</span>
+                <span class="oops-stat-label">{{ .label }}</span>
+                <span class="oops-stat-note">{{ .note }}</span>
+            </div>
             {{- end }}
         </div>
     </section>
 
-    <section class="oops-section" aria-labelledby="oops-compat-title">
-        <div class="oops-compat">
-            <div>
-                <h2 id="oops-compat-title">{{ $home.compatibility.title }}</h2>
-                <ul class="oops-compat-list">
-                    {{- range $home.compatibility.requirements }}
-                    <li>{{ . }}</li>
+    <section class="oops-section oops-features" id="features" aria-labelledby="oops-features-title">
+        <div class="oops-container">
+            <header class="oops-section-head">
+                <p class="oops-kicker">[01] — Features</p>
+                <h2 class="oops-display" id="oops-features-title">Features<span class="oops-sup" aria-hidden="true">✦</span></h2>
+                <p class="oops-section-lede">Privacy-first defaults and the essentials, without the clutter.</p>
+            </header>
+            <div class="oops-feature-grid">
+                {{- range $i, $item := $home.highlights }}
+                <article class="oops-feature">
+                    <p class="oops-feature-num">#{{ printf "%02d" (add $i 1) }} <span>{{ $item.tag }}</span></p>
+                    <h3 class="oops-feature-title">{{ $item.title }}</h3>
+                    <p class="oops-feature-copy">{{ $item.summary }}</p>
+                    <div class="oops-plate oops-plate--{{ $item.accent }} oops-plate--{{ $item.pattern }}" aria-hidden="true">
+                        <span class="oops-plate-glyph">{{ $item.glyph }}</span>
+                        <span class="oops-plate-note">{{ $item.plateNote }}</span>
+                    </div>
+                </article>
+                {{- end }}
+            </div>
+        </div>
+    </section>
+
+    <section class="oops-section oops-showcase" id="inside" aria-label="Inside Oops">
+        <div class="oops-container">
+            <div class="oops-split oops-split--visual-first">
+                <div class="oops-panel oops-panel--cobalt">
+                    <div class="oops-panel-head">
+                        <span class="oops-panel-kicker">Protection</span>
+                        <span class="oops-panel-status"><i aria-hidden="true"></i>ACTIVE</span>
+                    </div>
+                    <p class="oops-panel-title">Nothing gets through by accident.</p>
+                    <div class="oops-toggle-list">
+                        {{- range $home.showcase.builtIn.toggles }}
+                        <div class="oops-toggle-row">
+                            <span>{{ .label }}</span>
+                            <b>{{ .value }}</b>
+                        </div>
+                        {{- end }}
+                    </div>
+                    <div class="oops-panel-foot">
+                        <span>{{ $home.showcase.builtIn.panelNote }}</span>
+                        <span>OOPS / SHIELDS</span>
+                    </div>
+                </div>
+                <div class="oops-split-copy">
+                    <p class="oops-kicker">{{ $home.showcase.builtIn.kicker }}</p>
+                    <h2 class="oops-display oops-display--medium">{{ $home.showcase.builtIn.title }}</h2>
+                    <p class="oops-body-lg">{{ $home.showcase.builtIn.summary }}</p>
+                    <ul class="oops-point-list">
+                        {{- range $i, $point := $home.showcase.builtIn.points }}
+                        <li><span aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>{{ $point.text }}</li>
+                        {{- end }}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="oops-split oops-split--copy-first">
+                <div class="oops-split-copy">
+                    <p class="oops-kicker">{{ $home.showcase.privateTab.kicker }}</p>
+                    <h2 class="oops-display oops-display--medium">{{ $home.showcase.privateTab.title }}</h2>
+                    <p class="oops-body-lg">{{ $home.showcase.privateTab.summary }}</p>
+                    <ul class="oops-badge-list">
+                        {{- range $home.showcase.privateTab.badges }}
+                        <li>{{ .text }}</li>
+                        {{- end }}
+                    </ul>
+                </div>
+                <div class="oops-panel oops-panel--private">
+                    <div class="oops-panel-head">
+                        <span class="oops-panel-kicker">Private tab</span>
+                        <span class="oops-panel-status"><i aria-hidden="true"></i>ISOLATED</span>
+                    </div>
+                    <div class="oops-private-card">
+                        <span class="oops-private-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></span>
+                        <p class="oops-private-title">No history here.</p>
+                        <p class="oops-private-copy">Cookies and storage for this session vanish when you close the tab.</p>
+                        <div class="oops-private-row"><span>History</span><span>Off</span></div>
+                        <div class="oops-private-row"><span>Screenshot warning</span><span>Local</span></div>
+                    </div>
+                    <div class="oops-panel-foot">
+                        <span>{{ $home.showcase.privateTab.panelNote }}</span>
+                        <span>OOPS / PRIVATE</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="oops-get" id="download" aria-labelledby="oops-get-title">
+        <div class="oops-container oops-get-grid">
+            <div class="oops-get-copy-col">
+                <p class="oops-kicker oops-kicker--light">{{ $home.compatibility.kicker }}</p>
+                <h2 class="oops-display oops-display--light" id="oops-get-title">{{ $home.compatibility.title }}</h2>
+                <p class="oops-get-copy">{{ $home.compatibility.lead }}</p>
+                <div class="oops-hero-actions">
+                    <a class="oops-btn oops-btn--paper" href="{{ $home.compatibility.ctaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.compatibility.ctaLabel }} <span aria-hidden="true">↓</span></a>
+                    <a class="oops-text-link oops-text-link--light" href="{{ $home.compatibility.issuesUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.compatibility.issuesLabel }} <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+            <div class="oops-req-card">
+                <p class="oops-req-heading">Before you install</p>
+                <ul class="oops-req-list">
+                    {{- range $i, $req := $home.compatibility.requirements }}
+                    <li><span aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>{{ $req }}</li>
                     {{- end }}
                 </ul>
-            </div>
-            <div class="oops-compat-aside">
-                <p>{{ $home.compatibility.downloadNote }}</p>
-                <a class="oops-btn oops-btn-primary" href="{{ $home.compatibility.ctaUrl }}" target="_blank" rel="noopener noreferrer">{{ $home.compatibility.ctaLabel }}</a>
+                <p class="oops-req-note">{{ $home.compatibility.downloadNote }}</p>
             </div>
         </div>
     </section>
 
-    <section class="oops-section" aria-labelledby="oops-faq-title">
-        <header class="oops-section-head">
-            <h2 id="oops-faq-title">Questions, answered</h2>
-            <p>Plain-English answers about privacy, updates, and your data.</p>
-        </header>
-        <div class="oops-faq">
-            {{- range $home.faq }}
-            <details class="oops-faq-item">
-                <summary>{{ .question }}</summary>
-                <div class="oops-faq-answer">
-                    <p>{{ .answer }}</p>
-                </div>
-            </details>
-            {{- end }}
+    <section class="oops-section oops-faq-section" aria-labelledby="oops-faq-title">
+        <div class="oops-container oops-faq-layout">
+            <div class="oops-faq-side">
+                <p class="oops-kicker">[05] — FAQ</p>
+                <h2 class="oops-display oops-display--medium" id="oops-faq-title">Questions,<br>answered.</h2>
+                <p class="oops-section-lede">Plain-English answers about privacy, updates, and your data.</p>
+            </div>
+            <div class="oops-faq-list">
+                {{- range $i, $item := $home.faq }}
+                <details class="oops-faq-item">
+                    <summary>
+                        <span class="oops-faq-index" aria-hidden="true">{{ printf "%02d" (add $i 1) }}</span>
+                        <span class="oops-faq-question">{{ $item.question }}</span>
+                        <span class="oops-faq-icon" aria-hidden="true"></span>
+                    </summary>
+                    <div class="oops-faq-answer">
+                        <p>{{ $item.answer }}</p>
+                    </div>
+                </details>
+                {{- end }}
+            </div>
         </div>
     </section>
 </div>
