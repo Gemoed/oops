@@ -34,9 +34,9 @@ By participating in this project, you agree to follow our [Code of Conduct](CODE
 6. Use clear, conventional commit prefixes (for example: `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).
 7. Open a pull request against `main` explaining what changed, linking any related issue, and noting how you verified it.
 
-## Code Formatting
+## Code Formatting & Style
 
-Oops uses **Spotless** (with **ktlint**) to enforce consistent formatting and Apache 2.0 license headers across Kotlin, Gradle, and XML files. Run `./gradlew spotlessApply --no-daemon` if formatting checks fail.
+Oops uses **Spotless** (with **ktlint**) to enforce consistent formatting and Apache 2.0 license headers across Kotlin, Gradle, and XML files. See [STYLEGUIDE.md](STYLEGUIDE.md) for code conventions, and run `./gradlew spotlessApply --no-daemon` if formatting checks fail.
 
 ## License
 
