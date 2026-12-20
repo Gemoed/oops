@@ -1,6 +1,6 @@
 # Oops
 
-Welcome to **Oops**, an Android web browser built with **Mozilla GeckoView**, **Jetpack Compose**, and a **Now in Android** multi-module Clean Architecture.
+Welcome to **Oops**, an Android web browser built with **Mozilla GeckoView**, **Jetpack Compose**, and a multi-module Clean Architecture.
 
 ## Overview
 
@@ -21,7 +21,7 @@ Oops pairs the GeckoView rendering engine with a 100% Jetpack Compose Material 3
 
 ## Architecture
 
-Oops follows the **Now in Android** three-layer reactive architecture (`UI → Domain → Data → Pure Models`) with strict dependency boundaries:
+Oops follows a three-layer reactive Clean Architecture (`UI → Domain → Data → Pure Models`) with strict dependency boundaries:
 
 - `:app` — application shell, root navigation host, and foreground services
 - `:core:*` — `model` (pure JVM), `domain`, `data`, `database`, `datastore`, `datastore-proto`, `network`, `browser`, `common`, `navigation`, `ui`, `designsystem`, and test support modules (`testing`, `data-test`, `browser-test`, `datastore-test`)
