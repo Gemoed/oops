@@ -222,7 +222,7 @@ internal fun ActiveTabColdStartCover(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(OopsIcons.DominoMaskFilled),
+                        painter = painterResource(OopsIcons.EyesFilled),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.size(48.dp),

@@ -51,7 +51,7 @@ internal sealed interface WebContextMenuAction {
 
     data class OpenInPrivateTab(val url: String) : WebContextMenuAction {
         override val id: String = "open_in_private_tab"
-        override val icon: Int = OopsIcons.DominoMask
+        override val icon: Int = OopsIcons.Eyes
         override val labelRes: Int = R.string.feature_browser_impl_context_open_private_tab
         override val section: ContextMenuSection = ContextMenuSection.TAB
     }

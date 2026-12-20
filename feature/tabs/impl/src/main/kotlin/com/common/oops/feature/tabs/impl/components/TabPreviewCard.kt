@@ -108,7 +108,7 @@ import kotlinx.coroutines.launch
  * - Header: site favicon, single-line truncated title, and an accessible trailing close button
  *   with brisk ease-out slide-in on entry and fade-out when held in gather mode.
  * - Surface: display-proportional rounded preview card participating in `sharedBounds` viewport
- *   transitions. Private tabs render a solid black surface with centered [OopsIcons.DominoMaskFilled].
+ *   transitions. Private tabs render a solid black surface with centered [OopsIcons.EyesFilled].
  * - Gestures: tap to select, upward swipe to close single tab, or press-and-hold to gather all
  *   cards with optional continuous upward swipe to clear all tabs.
  */
@@ -467,7 +467,7 @@ private fun PrivateTabCardContent(cardWidth: Dp) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(OopsIcons.DominoMaskFilled),
+            painter = painterResource(OopsIcons.EyesFilled),
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.92f),
             modifier = Modifier.size((cardWidth * 0.22f).coerceIn(44.dp, 68.dp)),

@@ -159,19 +159,9 @@ internal fun PageOptionsActionGrid(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             SegmentedShortcutRow(
-                icon = OopsIcons.Download,
-                label = stringResource(R.string.feature_browser_impl_action_downloads),
-                index = 0,
-                count = 4,
-                colors = rowItemColors,
-                enabled = true,
-                selected = false,
-                onClick = onOpenDownloads,
-            )
-            SegmentedShortcutRow(
                 icon = OopsIcons.ZoomOutMap,
                 label = stringResource(R.string.feature_browser_impl_menu_zoom),
-                index = 1,
+                index = 0,
                 count = 4,
                 colors = rowItemColors,
                 enabled = hasActivePage,
@@ -197,7 +187,7 @@ internal fun PageOptionsActionGrid(
             SegmentedShortcutRow(
                 icon = OopsIcons.DesktopMac,
                 label = stringResource(R.string.feature_browser_impl_menu_desktop_site),
-                index = 2,
+                index = 1,
                 count = 4,
                 colors = rowItemColors,
                 enabled = hasActivePage,
@@ -228,12 +218,22 @@ internal fun PageOptionsActionGrid(
             SegmentedShortcutRow(
                 icon = OopsIcons.Tune,
                 label = stringResource(R.string.feature_browser_impl_menu_site_settings),
-                index = 3,
+                index = 2,
                 count = 4,
                 colors = rowItemColors,
                 enabled = true,
                 selected = false,
                 onClick = onOpenSiteSettings,
+            )
+            SegmentedShortcutRow(
+                icon = OopsIcons.Download,
+                label = stringResource(R.string.feature_browser_impl_action_downloads),
+                index = 3,
+                count = 4,
+                colors = rowItemColors,
+                enabled = true,
+                selected = false,
+                onClick = onOpenDownloads,
             )
         }
 
