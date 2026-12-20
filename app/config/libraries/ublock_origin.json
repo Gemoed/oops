@@ -1,0 +1,15 @@
+{
+  "uniqueId": "net.raymondhill:ublock-origin",
+  "artifactVersion": "1.76.2",
+  "name": "uBlock Origin",
+  "description": "Bundled GeckoView WebExtension for content blocking (unmodified aggregate distribution). Source available at https://github.com/gorhill/uBlock/tree/1.76.2",
+  "website": "https://github.com/gorhill/uBlock/tree/1.76.2",
+  "developers": [
+    {
+      "name": "Raymond Hill & contributors"
+    }
+  ],
+  "licenses": [
+    "GPL-3.0-only"
+  ]
+}

@@ -236,6 +236,12 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 
+aboutLibraries {
+    collect {
+        configPath = file("config")
+    }
+}
+
 dependencies {
     implementation(projects.core.browser)
     implementation(projects.core.common)

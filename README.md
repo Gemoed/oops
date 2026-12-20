@@ -75,8 +75,10 @@ Run unit tests and assemble the debug APK:
 
 ## Contributing
 
-Contributions should follow the project's multi-module Clean Architecture, Compose/performance standards, and naming conventions. Always run `./gradlew spotlessApply --no-daemon` before submitting changes.
+We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening an issue or pull request. Always run `./gradlew spotlessApply --no-daemon` before submitting changes.
 
 ## License
 
-Oops is distributed under the **Apache License, Version 2.0**.
+Oops is distributed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) for details.
+
+Bundled third-party components—including **uBlock Origin** (GPLv3), **Dark Reader** (MIT), and **Mozilla GeckoView** (MPL-2.0)—remain under their respective licenses, with full notices available in **Settings → About → Open source licenses** in the app (and inside `core/browser/src/main/assets/`).
