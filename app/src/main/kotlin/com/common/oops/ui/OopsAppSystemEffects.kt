@@ -115,7 +115,9 @@ internal fun OopsAppSystemEffects(
     }
 
     SideEffect {
-        fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
+        if (fluidBackdropController.isSimulationActive != isFluidBackdropVisible) {
+            fluidBackdropController.setSimulationActive(isFluidBackdropVisible)
+        }
     }
 
     LaunchedEffect(scrollToHideEnabled, isBrowserRoute, isFullscreen, isOverlayKey) {

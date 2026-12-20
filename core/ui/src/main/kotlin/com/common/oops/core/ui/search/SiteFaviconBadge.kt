@@ -62,7 +62,9 @@ fun SiteFaviconBadge(
     density: Density = LocalDensity.current,
 ) {
     val cs = MaterialTheme.colorScheme
-    val letter = host.firstOrNull()?.uppercase() ?: if (isPrivate) "P" else "•"
+    val letter = remember(host, isPrivate) {
+        host.firstOrNull()?.let { it.uppercaseChar().toString() } ?: if (isPrivate) "P" else "•"
+    }
     val letterColor = if (isPrivate) cs.tertiary else cs.primary
 
     if (!faviconUrl.isNullOrBlank()) {

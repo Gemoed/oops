@@ -143,7 +143,6 @@ fun OopsSearchInputPill(
     )
 
     val cursorColor = if (voiceActive || readOnlyOverride) Color.Transparent else MaterialTheme.colorScheme.primary
-    val primaryColor = MaterialTheme.colorScheme.primary
     val baseTonalColors = TextFieldDefaults.tonalColors()
     val defaultColors = remember(baseTonalColors, pillContentColor, cursorColor) {
         baseTonalColors.copy(
@@ -179,6 +178,18 @@ fun OopsSearchInputPill(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val bodyLargeStyle = MaterialTheme.typography.bodyLarge
+    val textFieldTextStyle = remember(bodyLargeStyle, showPageActions) {
+        bodyLargeStyle.copy(
+            textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
+        )
+    }
+    val keyboardOptions = remember {
+        KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Go,
+        )
+    }
     val completionSuffixColor = MaterialTheme.colorScheme.outline
     val completionOutputTransformation = remember(completionInput, completionSuffix, completionSuffixColor) {
         if (completionSuffix.isEmpty()) {
@@ -303,9 +314,7 @@ fun OopsSearchInputPill(
                 },
             enabled = enabled,
             readOnly = showPageActions || voiceActive || readOnlyOverride,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                textAlign = if (showPageActions) TextAlign.Center else TextAlign.Start,
-            ),
+            textStyle = textFieldTextStyle,
             placeholder = {
                 val placeholderText = when {
                     activeBang != null && activeBang.category == BangCategory.AI ->
@@ -460,10 +469,7 @@ fun OopsSearchInputPill(
             } else {
                 null
             },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Go,
-            ),
+            keyboardOptions = keyboardOptions,
             onKeyboardAction = { onSubmit() },
             lineLimits = TextFieldLineLimits.SingleLine,
             outputTransformation = completionOutputTransformation,

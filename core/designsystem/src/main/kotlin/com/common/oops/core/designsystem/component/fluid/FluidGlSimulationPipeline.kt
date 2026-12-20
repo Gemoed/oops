@@ -59,6 +59,52 @@ internal class FluidGlSimulationPipeline(
     private var projectProg: GlProgramHandle? = null
     private var displayProg: GlProgramHandle? = null
 
+    // Cached uniform locations avoid per-frame String hashing/boxing in the GL render loop.
+    private var splatUTarget = 0
+    private var splatUPoint = 0
+    private var splatUValue = 0
+    private var splatURadius = 0
+    private var splatURatio = 0
+    private var splatUSwirlMode = 0
+    private var advectUVelocity = 0
+    private var advectUSource = 0
+    private var advectUDt = 0
+    private var advectUDissipation = 0
+    private var colorUvelocity = 0
+    private var colorUDisturbance = 0
+    private var colorUcolor = 0
+    private var colorUTexel = 0
+    private var colorUresolution = 0
+    private var colorUDt = 0
+    private var colorUadvectScale = 0
+    private var colorUrelaxCalm = 0
+    private var colorUrelaxActive = 0
+    private var curlUvelocity = 0
+    private var curlUTexel = 0
+    private var vorticityUvelocity = 0
+    private var vorticityUCurl = 0
+    private var vorticityUTexel = 0
+    private var vorticityUCurlStrength = 0
+    private var vorticityUDt = 0
+    private var divergenceUvelocity = 0
+    private var divergenceUTexel = 0
+    private var pressureUDivergence = 0
+    private var pressureUTexel = 0
+    private var pressureUPressure = 0
+    private var projectUPressure = 0
+    private var projectUvelocity = 0
+    private var projectUTexel = 0
+    private var displayUvelocity = 0
+    private var displayUDisturbance = 0
+    private var displayUcolor = 0
+    private var displayUTexel = 0
+    private var displayUresolution = 0
+    private var displayUdistortion = 0
+    private var displayUsoftness = 0
+    private var displayUgloss = 0
+    private var displayUprivateAlpha = 0
+    private var displayUgrainEnabled = 0
+
     private var velocity: GlPingPongTarget? = null
     private var disturbance: GlPingPongTarget? = null
     private var color: GlPingPongTarget? = null
@@ -75,15 +121,77 @@ internal class FluidGlSimulationPipeline(
     private var activeImpulseFramesRemaining = ACTIVE_IMPULSE_HOLD_FRAMES
 
     fun compilePrograms(): Boolean {
-        splatProg = buildGlProgram(FluidGlPrograms.SPLAT_FRAGMENT_SHADER) ?: return false
-        advectProg = buildGlProgram(FluidGlPrograms.ADVECT_FRAGMENT_SHADER) ?: return false
-        colorAdvectProg = buildGlProgram(FluidGlPrograms.COLOR_ADVECT_FRAGMENT_SHADER) ?: return false
-        curlProg = buildGlProgram(FluidGlPrograms.CURL_FRAGMENT_SHADER) ?: return false
-        vorticityProg = buildGlProgram(FluidGlPrograms.VORTICITY_FRAGMENT_SHADER) ?: return false
-        divergenceProg = buildGlProgram(FluidGlPrograms.DIVERGENCE_FRAGMENT_SHADER) ?: return false
-        pressureProg = buildGlProgram(FluidGlPrograms.PRESSURE_FRAGMENT_SHADER) ?: return false
-        projectProg = buildGlProgram(FluidGlPrograms.PROJECT_FRAGMENT_SHADER) ?: return false
-        displayProg = buildGlProgram(FluidGlPrograms.DISPLAY_FRAGMENT_SHADER) ?: return false
+        val splat = buildGlProgram(FluidGlPrograms.SPLAT_FRAGMENT_SHADER) ?: return false
+        val advect = buildGlProgram(FluidGlPrograms.ADVECT_FRAGMENT_SHADER) ?: return false
+        val color = buildGlProgram(FluidGlPrograms.COLOR_ADVECT_FRAGMENT_SHADER) ?: return false
+        val curl = buildGlProgram(FluidGlPrograms.CURL_FRAGMENT_SHADER) ?: return false
+        val vorticity = buildGlProgram(FluidGlPrograms.VORTICITY_FRAGMENT_SHADER) ?: return false
+        val divergence = buildGlProgram(FluidGlPrograms.DIVERGENCE_FRAGMENT_SHADER) ?: return false
+        val pressure = buildGlProgram(FluidGlPrograms.PRESSURE_FRAGMENT_SHADER) ?: return false
+        val project = buildGlProgram(FluidGlPrograms.PROJECT_FRAGMENT_SHADER) ?: return false
+        val display = buildGlProgram(FluidGlPrograms.DISPLAY_FRAGMENT_SHADER) ?: return false
+        splatProg = splat
+        advectProg = advect
+        colorAdvectProg = color
+        curlProg = curl
+        vorticityProg = vorticity
+        divergenceProg = divergence
+        pressureProg = pressure
+        projectProg = project
+        displayProg = display
+
+        splatUTarget = splat.uniform("u_target")
+        splatUPoint = splat.uniform("u_point")
+        splatUValue = splat.uniform("u_value")
+        splatURadius = splat.uniform("u_radius")
+        splatURatio = splat.uniform("u_ratio")
+        splatUSwirlMode = splat.uniform("u_swirl_mode")
+
+        advectUVelocity = advect.uniform("u_velocity")
+        advectUSource = advect.uniform("u_source")
+        advectUDt = advect.uniform("u_dt")
+        advectUDissipation = advect.uniform("u_dissipation")
+
+        colorUvelocity = color.uniform("u_velocity")
+        colorUDisturbance = color.uniform("u_disturbance")
+        colorUcolor = color.uniform("u_color")
+        colorUTexel = color.uniform("u_texel")
+        colorUresolution = color.uniform("u_resolution")
+        colorUDt = color.uniform("u_dt")
+        colorUadvectScale = color.uniform("u_advect_scale")
+        colorUrelaxCalm = color.uniform("u_relax_calm")
+        colorUrelaxActive = color.uniform("u_relax_active")
+
+        curlUvelocity = curl.uniform("u_velocity")
+        curlUTexel = curl.uniform("u_texel")
+
+        vorticityUvelocity = vorticity.uniform("u_velocity")
+        vorticityUCurl = vorticity.uniform("u_curl")
+        vorticityUTexel = vorticity.uniform("u_texel")
+        vorticityUCurlStrength = vorticity.uniform("u_curl_strength")
+        vorticityUDt = vorticity.uniform("u_dt")
+
+        divergenceUvelocity = divergence.uniform("u_velocity")
+        divergenceUTexel = divergence.uniform("u_texel")
+
+        pressureUDivergence = pressure.uniform("u_divergence")
+        pressureUTexel = pressure.uniform("u_texel")
+        pressureUPressure = pressure.uniform("u_pressure")
+
+        projectUPressure = project.uniform("u_pressure")
+        projectUvelocity = project.uniform("u_velocity")
+        projectUTexel = project.uniform("u_texel")
+
+        displayUvelocity = display.uniform("u_velocity")
+        displayUDisturbance = display.uniform("u_disturbance")
+        displayUcolor = display.uniform("u_color")
+        displayUTexel = display.uniform("u_texel")
+        displayUresolution = display.uniform("u_resolution")
+        displayUdistortion = display.uniform("u_distortion")
+        displayUsoftness = display.uniform("u_softness")
+        displayUgloss = display.uniform("u_gloss")
+        displayUprivateAlpha = display.uniform("u_private_alpha")
+        displayUgrainEnabled = display.uniform("u_grain_enabled")
         return true
     }
 
@@ -215,17 +323,17 @@ internal class FluidGlSimulationPipeline(
         bindTexture(0, vel.read.textureId)
         bindTexture(1, dist.read.textureId)
         bindTexture(2, col.read.textureId)
-        GLES30.glUniform1i(disp.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(disp.uniform("u_disturbance"), 1)
-        GLES30.glUniform1i(disp.uniform("u_color"), 2)
-        GLES30.glUniform2f(disp.uniform("u_texel"), 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
-        GLES30.glUniform2f(disp.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
-        GLES30.glUniform1f(disp.uniform("u_distortion"), config.distortion)
-        GLES30.glUniform1f(disp.uniform("u_softness"), config.softness)
-        GLES30.glUniform1f(disp.uniform("u_gloss"), config.gloss)
-        GLES30.glUniform1f(disp.uniform("u_private_alpha"), currentPrivateAlpha)
+        GLES30.glUniform1i(displayUvelocity, 0)
+        GLES30.glUniform1i(displayUDisturbance, 1)
+        GLES30.glUniform1i(displayUcolor, 2)
+        GLES30.glUniform2f(displayUTexel, 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
+        GLES30.glUniform2f(displayUresolution, viewportWidth.toFloat(), viewportHeight.toFloat())
+        GLES30.glUniform1f(displayUdistortion, config.distortion)
+        GLES30.glUniform1f(displayUsoftness, config.softness)
+        GLES30.glUniform1f(displayUgloss, config.gloss)
+        GLES30.glUniform1f(displayUprivateAlpha, currentPrivateAlpha)
         GLES30.glUniform1f(
-            disp.uniform("u_grain_enabled"),
+            displayUgrainEnabled,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) 1f else 0f,
         )
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -284,15 +392,15 @@ internal class FluidGlSimulationPipeline(
         bindTexture(0, vel.read.textureId)
         bindTexture(1, dist.read.textureId)
         bindTexture(2, col.read.textureId)
-        GLES30.glUniform1i(prog.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(prog.uniform("u_disturbance"), 1)
-        GLES30.glUniform1i(prog.uniform("u_color"), 2)
-        GLES30.glUniform2f(prog.uniform("u_texel"), 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
-        GLES30.glUniform2f(prog.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
-        GLES30.glUniform1f(prog.uniform("u_dt"), 0f)
-        GLES30.glUniform1f(prog.uniform("u_advect_scale"), 0f)
-        GLES30.glUniform1f(prog.uniform("u_relax_calm"), 1f)
-        GLES30.glUniform1f(prog.uniform("u_relax_active"), 1f)
+        GLES30.glUniform1i(colorUvelocity, 0)
+        GLES30.glUniform1i(colorUDisturbance, 1)
+        GLES30.glUniform1i(colorUcolor, 2)
+        GLES30.glUniform2f(colorUTexel, 1f / simWidth.coerceAtLeast(1), 1f / simHeight.coerceAtLeast(1))
+        GLES30.glUniform2f(colorUresolution, viewportWidth.toFloat(), viewportHeight.toFloat())
+        GLES30.glUniform1f(colorUDt, 0f)
+        GLES30.glUniform1f(colorUadvectScale, 0f)
+        GLES30.glUniform1f(colorUrelaxCalm, 1f)
+        GLES30.glUniform1f(colorUrelaxActive, 1f)
         drawToFbo(col.write.fboId)
         col.swap()
         colorSeeded = true
@@ -317,15 +425,15 @@ internal class FluidGlSimulationPipeline(
         bindTexture(0, vel.read.textureId)
         bindTexture(1, dist.read.textureId)
         bindTexture(2, col.read.textureId)
-        GLES30.glUniform1i(prog.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(prog.uniform("u_disturbance"), 1)
-        GLES30.glUniform1i(prog.uniform("u_color"), 2)
-        GLES30.glUniform2f(prog.uniform("u_texel"), texelX, texelY)
-        GLES30.glUniform2f(prog.uniform("u_resolution"), viewportWidth.toFloat(), viewportHeight.toFloat())
-        GLES30.glUniform1f(prog.uniform("u_dt"), dt)
-        GLES30.glUniform1f(prog.uniform("u_advect_scale"), 1.85f)
-        GLES30.glUniform1f(prog.uniform("u_relax_calm"), relaxCalm)
-        GLES30.glUniform1f(prog.uniform("u_relax_active"), relaxActive)
+        GLES30.glUniform1i(colorUvelocity, 0)
+        GLES30.glUniform1i(colorUDisturbance, 1)
+        GLES30.glUniform1i(colorUcolor, 2)
+        GLES30.glUniform2f(colorUTexel, texelX, texelY)
+        GLES30.glUniform2f(colorUresolution, viewportWidth.toFloat(), viewportHeight.toFloat())
+        GLES30.glUniform1f(colorUDt, dt)
+        GLES30.glUniform1f(colorUadvectScale, 1.85f)
+        GLES30.glUniform1f(colorUrelaxCalm, relaxCalm)
+        GLES30.glUniform1f(colorUrelaxActive, relaxActive)
         drawToFbo(col.write.fboId)
         col.swap()
     }
@@ -344,38 +452,37 @@ internal class FluidGlSimulationPipeline(
         val cProg = curlProg!!
         GLES30.glUseProgram(cProg.id)
         bindTexture(0, vel.read.textureId)
-        GLES30.glUniform1i(cProg.uniform("u_velocity"), 0)
-        GLES30.glUniform2f(cProg.uniform("u_texel"), texelX, texelY)
+        GLES30.glUniform1i(curlUvelocity, 0)
+        GLES30.glUniform2f(curlUTexel, texelX, texelY)
         drawToFbo(crl.fboId)
 
         val vProg = vorticityProg!!
         GLES30.glUseProgram(vProg.id)
         bindTexture(0, vel.read.textureId)
         bindTexture(1, crl.textureId)
-        GLES30.glUniform1i(vProg.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(vProg.uniform("u_curl"), 1)
-        GLES30.glUniform2f(vProg.uniform("u_texel"), texelX, texelY)
-        GLES30.glUniform1f(vProg.uniform("u_curl_strength"), config.swirl * 18f)
-        GLES30.glUniform1f(vProg.uniform("u_dt"), dt)
+        GLES30.glUniform1i(vorticityUvelocity, 0)
+        GLES30.glUniform1i(vorticityUCurl, 1)
+        GLES30.glUniform2f(vorticityUTexel, texelX, texelY)
+        GLES30.glUniform1f(vorticityUCurlStrength, config.swirl * 18f)
+        GLES30.glUniform1f(vorticityUDt, dt)
         drawToFbo(vel.write.fboId)
         vel.swap()
 
         val dProg = divergenceProg!!
         GLES30.glUseProgram(dProg.id)
         bindTexture(0, vel.read.textureId)
-        GLES30.glUniform1i(dProg.uniform("u_velocity"), 0)
-        GLES30.glUniform2f(dProg.uniform("u_texel"), texelX, texelY)
+        GLES30.glUniform1i(divergenceUvelocity, 0)
+        GLES30.glUniform2f(divergenceUTexel, texelX, texelY)
         drawToFbo(div.fboId)
 
         val pProg = pressureProg!!
         GLES30.glUseProgram(pProg.id)
         bindTexture(1, div.textureId)
-        GLES30.glUniform1i(pProg.uniform("u_divergence"), 1)
-        GLES30.glUniform2f(pProg.uniform("u_texel"), texelX, texelY)
-        val pressVelLoc = pProg.uniform("u_pressure")
+        GLES30.glUniform1i(pressureUDivergence, 1)
+        GLES30.glUniform2f(pressureUTexel, texelX, texelY)
         for (pass in 0 until jacobiPasses) {
             bindTexture(0, press.read.textureId)
-            GLES30.glUniform1i(pressVelLoc, 0)
+            GLES30.glUniform1i(pressureUPressure, 0)
             drawToFbo(press.write.fboId)
             press.swap()
         }
@@ -384,9 +491,9 @@ internal class FluidGlSimulationPipeline(
         GLES30.glUseProgram(projProg.id)
         bindTexture(0, press.read.textureId)
         bindTexture(1, vel.read.textureId)
-        GLES30.glUniform1i(projProg.uniform("u_pressure"), 0)
-        GLES30.glUniform1i(projProg.uniform("u_velocity"), 1)
-        GLES30.glUniform2f(projProg.uniform("u_texel"), texelX, texelY)
+        GLES30.glUniform1i(projectUPressure, 0)
+        GLES30.glUniform1i(projectUvelocity, 1)
+        GLES30.glUniform2f(projectUTexel, texelX, texelY)
         drawToFbo(vel.write.fboId)
         vel.swap()
 
@@ -397,19 +504,19 @@ internal class FluidGlSimulationPipeline(
         GLES30.glUseProgram(aProg.id)
         bindTexture(0, vel.read.textureId)
         bindTexture(1, vel.read.textureId)
-        GLES30.glUniform1i(aProg.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(aProg.uniform("u_source"), 1)
-        GLES30.glUniform1f(aProg.uniform("u_dt"), dt)
-        GLES30.glUniform1f(aProg.uniform("u_dissipation"), normalizedVelDecay)
+        GLES30.glUniform1i(advectUVelocity, 0)
+        GLES30.glUniform1i(advectUSource, 1)
+        GLES30.glUniform1f(advectUDt, dt)
+        GLES30.glUniform1f(advectUDissipation, normalizedVelDecay)
         drawToFbo(vel.write.fboId)
         vel.swap()
 
         bindTexture(0, vel.read.textureId)
         bindTexture(1, dist.read.textureId)
-        GLES30.glUniform1i(aProg.uniform("u_velocity"), 0)
-        GLES30.glUniform1i(aProg.uniform("u_source"), 1)
-        GLES30.glUniform1f(aProg.uniform("u_dt"), dt)
-        GLES30.glUniform1f(aProg.uniform("u_dissipation"), normalizedDistDecay)
+        GLES30.glUniform1i(advectUVelocity, 0)
+        GLES30.glUniform1i(advectUSource, 1)
+        GLES30.glUniform1f(advectUDt, dt)
+        GLES30.glUniform1f(advectUDissipation, normalizedDistDecay)
         drawToFbo(dist.write.fboId)
         dist.swap()
     }
@@ -483,22 +590,22 @@ internal class FluidGlSimulationPipeline(
         val prog = splatProg!!
         GLES30.glUseProgram(prog.id)
         bindTexture(0, vel.read.textureId)
-        GLES30.glUniform1i(prog.uniform("u_target"), 0)
-        GLES30.glUniform2f(prog.uniform("u_point"), px, py)
-        GLES30.glUniform3f(prog.uniform("u_value"), vx, vy, 0f)
-        GLES30.glUniform1f(prog.uniform("u_radius"), radius)
-        GLES30.glUniform1f(prog.uniform("u_ratio"), ratio)
-        GLES30.glUniform1f(prog.uniform("u_swirl_mode"), if (swirlMode) 1f else 0f)
+        GLES30.glUniform1i(splatUTarget, 0)
+        GLES30.glUniform2f(splatUPoint, px, py)
+        GLES30.glUniform3f(splatUValue, vx, vy, 0f)
+        GLES30.glUniform1f(splatURadius, radius)
+        GLES30.glUniform1f(splatURatio, ratio)
+        GLES30.glUniform1f(splatUSwirlMode, if (swirlMode) 1f else 0f)
         drawToFbo(vel.write.fboId)
         vel.swap()
 
         bindTexture(0, dist.read.textureId)
-        GLES30.glUniform1i(prog.uniform("u_target"), 0)
-        GLES30.glUniform2f(prog.uniform("u_point"), px, py)
-        GLES30.glUniform3f(prog.uniform("u_value"), distMag, 0f, 0f)
-        GLES30.glUniform1f(prog.uniform("u_radius"), radius)
-        GLES30.glUniform1f(prog.uniform("u_ratio"), ratio)
-        GLES30.glUniform1f(prog.uniform("u_swirl_mode"), 0f)
+        GLES30.glUniform1i(splatUTarget, 0)
+        GLES30.glUniform2f(splatUPoint, px, py)
+        GLES30.glUniform3f(splatUValue, distMag, 0f, 0f)
+        GLES30.glUniform1f(splatURadius, radius)
+        GLES30.glUniform1f(splatURatio, ratio)
+        GLES30.glUniform1f(splatUSwirlMode, 0f)
         drawToFbo(dist.write.fboId)
         dist.swap()
     }

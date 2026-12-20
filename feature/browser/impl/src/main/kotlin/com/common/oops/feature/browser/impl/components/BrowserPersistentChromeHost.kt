@@ -93,10 +93,6 @@ fun BrowserPersistentChromeHost(
     val isFindInPageVisible = isBrowserRoute && !coreState.session.isFullscreen && coreState.session.findInPage.isActive
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
-    val copiedImageMessage = stringResource(R.string.feature_browser_impl_copied_image)
-    val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
-    val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
     val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
     val siteSettingsState =
         viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle().value
@@ -214,8 +210,6 @@ fun BrowserPersistentChromeHost(
                 BottomSheetDefaults.ScrimColor
             },
             onDismissTabSwitcherIfOpen = onDismissTabSwitcherIfOpen,
-            copiedUrlMessage = copiedUrlMessage,
-            siteDataClearedMessage = siteDataClearedMessage,
             onOpenHistory = onOpenHistory,
             onOpenBookmarks = onOpenBookmarks,
             onOpenDownloads = onOpenDownloads,
@@ -226,6 +220,9 @@ fun BrowserPersistentChromeHost(
         )
 
         contextMenuTarget?.let { target ->
+            val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
+            val copiedImageMessage = stringResource(R.string.feature_browser_impl_copied_image)
+            val copiedEmailMessage = stringResource(R.string.feature_browser_impl_copied_email_address)
             val candidate = remember(target.requestId, target.linkUrl, target.srcUrl) {
                 target.resolvedDisplayLink()
             }
@@ -322,8 +319,6 @@ private fun BrowserChromeOverlayLayerSlot(
     onSearchCommitActiveChanged: (Boolean) -> Unit,
     scrimColor: Color,
     onDismissTabSwitcherIfOpen: () -> Unit,
-    copiedUrlMessage: String,
-    siteDataClearedMessage: String,
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -347,8 +342,6 @@ private fun BrowserChromeOverlayLayerSlot(
         onSearchCommitActiveChanged = onSearchCommitActiveChanged,
         scrimColor = scrimColor,
         onDismissTabSwitcherIfOpen = onDismissTabSwitcherIfOpen,
-        copiedUrlMessage = copiedUrlMessage,
-        siteDataClearedMessage = siteDataClearedMessage,
         onOpenHistory = onOpenHistory,
         onOpenBookmarks = onOpenBookmarks,
         onOpenDownloads = onOpenDownloads,
@@ -371,8 +364,6 @@ private fun BrowserChromeOverlayLayerContent(
     onSearchCommitActiveChanged: (Boolean) -> Unit,
     scrimColor: Color,
     onDismissTabSwitcherIfOpen: () -> Unit,
-    copiedUrlMessage: String,
-    siteDataClearedMessage: String,
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -385,6 +376,8 @@ private fun BrowserChromeOverlayLayerContent(
     val activeState = viewModel.uiState.collectAsStateWithLifecycle().value as? BrowserUiState.Active ?: return
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)
+    val siteDataClearedMessage = stringResource(R.string.feature_browser_impl_security_site_data_cleared)
 
     SearchCommitOverlayLayer(
         activeState = activeState,

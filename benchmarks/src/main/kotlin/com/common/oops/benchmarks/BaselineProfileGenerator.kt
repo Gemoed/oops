@@ -40,6 +40,7 @@ class BaselineProfileGenerator {
         stableIterations = 2,
         maxIterations = 5,
     ) {
+        seedBenchmarkStressDatasetIfAvailable()
         pressHome()
         startActivityAndWait()
         dismissOnboardingIfPresent()
@@ -52,11 +53,13 @@ class BaselineProfileGenerator {
         device.waitForIdle()
 
         openTabSwitcher()
+        scrollVisibleListDown(steps = 2)
         val archiveButton = device.wait(Until.findObject(By.desc("Archived tabs")), UI_TIMEOUT_MS)
             ?: device.findObject(By.text("Archived tabs"))
         archiveButton?.let {
             it.click()
             device.wait(Until.hasObject(By.text("Archived tabs")), UI_TIMEOUT_MS)
+            scrollVisibleListDown(steps = 2)
             device.pressBack()
             device.wait(Until.hasObject(By.desc("Archived tabs")), UI_TIMEOUT_MS)
         }
@@ -66,7 +69,8 @@ class BaselineProfileGenerator {
         }
 
         openDownloadsScreen()
-        // Wait for Downloads screen to settle, then navigate back out before opening Settings.
+        // Seeded stress data produces a populated list; exercise its rows before backing out.
+        scrollVisibleListDown(steps = 2)
         device.pressBack()
         device.wait(Until.hasObject(By.desc("Page options")), UI_TIMEOUT_MS)
         device.waitForIdle()

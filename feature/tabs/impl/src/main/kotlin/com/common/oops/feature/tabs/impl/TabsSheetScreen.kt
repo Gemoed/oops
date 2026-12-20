@@ -288,8 +288,9 @@ internal fun TabsSheetScreen(
             val hoistedThumbnailCache = LocalTabThumbnailCache.current
             val hoistedAnimationsEnabled = rememberAreAnimationsEnabled()
             val expressiveMotionScheme = OopsMotion.expressive
-            val reflowSpatialSpec = expressiveMotionScheme.defaultSpatialSpec<Float>()
-            val currentLoadingTabIdState = activeLoadingTabId.collectAsStateWithLifecycle()
+            val reflowSpatialSpec = remember(expressiveMotionScheme) {
+                expressiveMotionScheme.defaultSpatialSpec<Float>()
+            }
 
             val onInterruptGatherAnimation: () -> Unit = remember(gatherCoordinator) {
                 { gatherCoordinator.interruptGatherRelease() }
@@ -399,6 +400,18 @@ internal fun TabsSheetScreen(
                             displayTabs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
                         }
                     }
+                    val headerAlphaProvider = remember(gatherCoordinator, gatherProgressState) {
+                        {
+                            if (gatherCoordinator.isVisuallyGathered) {
+                                1f - gatherProgressState.value
+                            } else {
+                                1f
+                            }
+                        }
+                    }
+                    val isPagerScrollingProvider = remember(pagerState) {
+                        { pagerState.isScrollInProgress }
+                    }
 
                     HorizontalPager(
                         state = pagerState,
@@ -434,21 +447,6 @@ internal fun TabsSheetScreen(
                             isAnchorCard -> 10f
                             isVisuallyGathered -> (5f - distance).coerceAtLeast(0f)
                             else -> 0f
-                        }
-                        val headerAlphaProvider = remember(gatherCoordinator) {
-                            {
-                                if (gatherCoordinator.isVisuallyGathered) {
-                                    1f - gatherProgressState.value
-                                } else {
-                                    1f
-                                }
-                            }
-                        }
-                        val isPagerScrollingProvider = remember(pagerState) {
-                            { pagerState.isScrollInProgress }
-                        }
-                        val isLoadingProvider = remember(tab.id, currentLoadingTabIdState) {
-                            { currentLoadingTabIdState.value == tab.id }
                         }
                         val onCardClick = remember(tab.id, chromeHaptics, gatherCoordinator, transitionState) {
                             {
@@ -556,7 +554,7 @@ internal fun TabsSheetScreen(
                                 tab = tab,
                                 isSelected = tab.id == activeTransitionTabId,
                                 metrics = metrics,
-                                isLoadingProvider = isLoadingProvider,
+                                activeLoadingTabIdFlow = activeLoadingTabId,
                                 headerAlpha = headerAlphaProvider,
                                 isPagerScrolling = isPagerScrollingProvider,
                                 onClick = onCardClick,

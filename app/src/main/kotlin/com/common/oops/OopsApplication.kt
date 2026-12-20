@@ -99,9 +99,8 @@ class OopsApplication :
         val synchronizer = entryPoint.tabSessionSynchronizer().get()
         synchronizer.startObserving()
         val visualCompletenessQueue = entryPoint.visualCompletenessQueue()
-        val profileVerifierLogger = entryPoint.profileVerifierLogger()
         visualCompletenessQueue.runIfReadyOrQueue {
-            profileVerifierLogger.get().invoke()
+            entryPoint.profileVerifierLogger().get().invoke()
         }
         entryPoint.appScope().launch(entryPoint.ioDispatcher()) {
             val userData = entryPoint.userDataRepository().get().userData.first()
