@@ -17,6 +17,7 @@ package com.common.oops
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Process
@@ -32,7 +33,9 @@ import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.data.browser.TabSessionSynchronizer
+import com.common.oops.core.data.repository.BangRepository
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.designsystem.component.fluid.FluidBackdropController
 import com.common.oops.core.ui.trimAdaptiveIconBitmapCache
 import com.common.oops.util.ProfileVerifierLogger
 import com.common.oops.util.VisualCompletenessQueue
@@ -67,6 +70,7 @@ class OopsApplication :
         fun profileVerifierLogger(): dagger.Lazy<ProfileVerifierLogger>
         fun tabSessionSynchronizer(): dagger.Lazy<TabSessionSynchronizer>
         fun browserController(): dagger.Lazy<BrowserController>
+        fun bangRepository(): dagger.Lazy<BangRepository>
         fun userDataRepository(): dagger.Lazy<UserDataRepository>
 
         @ApplicationScope
@@ -101,17 +105,10 @@ class OopsApplication :
         }
         entryPoint.appScope().launch(entryPoint.ioDispatcher()) {
             val userData = entryPoint.userDataRepository().get().userData.first()
-            val hasOpenTabs = if (userData.hasCompletedOnboarding) {
+            if (userData.hasCompletedOnboarding) {
                 synchronizer.isRestored.first { it }
-                entryPoint.browserController().get().tabsState.value.tabs.isNotEmpty()
-            } else {
-                false
             }
-            if (!userData.hasCompletedOnboarding || !hasOpenTabs) {
-                visualCompletenessQueue.runIfReadyOrQueue {
-                    entryPoint.browserController().get().warmUp()
-                }
-            } else {
+            visualCompletenessQueue.runIfReadyOrQueue {
                 entryPoint.browserController().get().warmUp()
             }
         }
@@ -121,13 +118,21 @@ class OopsApplication :
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (isMainProcess()) {
             val entryPoint = resolveMainProcessEntryPoint()
             entryPoint.tabSessionSynchronizer().get().onTrimMemory(level)
             entryPoint.browserThumbnailCache().get().trimMemory(level)
+            entryPoint.imageLoader().get().memoryCache?.trimMemory(level)
+            entryPoint.bangRepository().get().trimMemory(level)
             trimAdaptiveIconBitmapCache(level)
+            if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+            ) {
+                FluidBackdropController.releaseActiveIdleGlResources()
+            }
         }
     }
 

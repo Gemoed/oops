@@ -233,6 +233,36 @@ class BrowserViewModel private constructor(
         BrowserOverlayInputs(draft, pageOptionsOpen, isBookmarked, suggestions)
     }
 
+    val overlayUiState: StateFlow<BrowserOverlayUiState> = combine(
+        searchDraft.map { it != null }.distinctUntilChanged(),
+        isPageOptionsOpen,
+        siteSecurityCoordinator.isSiteSettingsOpen,
+        navigationController.activeNavigationState
+            .map { !it.isFullscreen && it.findInPage.isActive }
+            .distinctUntilChanged(),
+    ) { isSearchOpen, pageOptionsOpen, siteSettingsOpen, findInPageVisible ->
+        BrowserOverlayUiState(
+            isSearchSheetOpen = isSearchOpen,
+            isPageOptionsOpen = pageOptionsOpen,
+            isSiteSettingsOpen = siteSettingsOpen,
+            activeDialog = null,
+            isFindInPageVisible = findInPageVisible,
+        )
+    }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = BrowserOverlayUiState(
+                isSearchSheetOpen = searchDraft.value != null,
+                isPageOptionsOpen = isPageOptionsOpen.value,
+                isSiteSettingsOpen = siteSecurityCoordinator.isSiteSettingsOpen.value,
+                isFindInPageVisible = navigationController.activeNavigationState.value.let {
+                    !it.isFullscreen && it.findInPage.isActive
+                },
+            ),
+        )
+
     val coreUiState: StateFlow<BrowserUiState.Active> = coreInputsFlow
         .map { core ->
             mapToBrowserUiState(

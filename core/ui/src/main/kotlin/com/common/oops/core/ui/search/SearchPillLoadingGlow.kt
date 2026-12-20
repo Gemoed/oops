@@ -22,6 +22,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.SweepGradient
+import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -193,7 +194,7 @@ private fun SearchPillPerimeterGlowCanvas(
                 val bitmapHeight = height.roundToInt()
 
                 val bloomMaskBitmap = if (bitmapWidth > 0 && bitmapHeight > 0) {
-                    renderBlurredPillAlphaMask(
+                    getOrRenderBlurredPillAlphaMask(
                         width = bitmapWidth,
                         height = bitmapHeight,
                         insetPx = bloomInsetPx,
@@ -205,7 +206,7 @@ private fun SearchPillPerimeterGlowCanvas(
                     null
                 }
                 val rimMaskBitmap = if (bitmapWidth > 0 && bitmapHeight > 0) {
-                    renderBlurredPillAlphaMask(
+                    getOrRenderBlurredPillAlphaMask(
                         width = bitmapWidth,
                         height = bitmapHeight,
                         insetPx = rimInsetPx,
@@ -278,6 +279,48 @@ private fun SearchPillPerimeterGlowCanvas(
                 }
             },
     )
+}
+
+private data class PillMaskKey(
+    val width: Int,
+    val height: Int,
+    val insetBits: Int,
+    val cornerRadiusBits: Int,
+    val strokeWidthBits: Int,
+    val blurRadiusBits: Int,
+)
+
+private val PillAlphaMaskCache = object : LruCache<PillMaskKey, Bitmap>(6) {}
+
+private fun getOrRenderBlurredPillAlphaMask(
+    width: Int,
+    height: Int,
+    insetPx: Float,
+    cornerRadius: Float,
+    strokeWidthPx: Float,
+    blurRadiusPx: Float,
+): Bitmap? {
+    val key = PillMaskKey(
+        width = width,
+        height = height,
+        insetBits = insetPx.toRawBits(),
+        cornerRadiusBits = cornerRadius.toRawBits(),
+        strokeWidthBits = strokeWidthPx.toRawBits(),
+        blurRadiusBits = blurRadiusPx.toRawBits(),
+    )
+    PillAlphaMaskCache.get(key)?.let { cached ->
+        if (!cached.isRecycled) return cached
+    }
+    val created = renderBlurredPillAlphaMask(
+        width = width,
+        height = height,
+        insetPx = insetPx,
+        cornerRadius = cornerRadius,
+        strokeWidthPx = strokeWidthPx,
+        blurRadiusPx = blurRadiusPx,
+    ) ?: return null
+    PillAlphaMaskCache.put(key, created)
+    return created
 }
 
 private fun renderBlurredPillAlphaMask(

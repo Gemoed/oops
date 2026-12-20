@@ -68,6 +68,54 @@ class BangCatalogParserTest {
     }
 
     @Test
+    fun `parseStreamToSnapshot streams entries without DOM tree and matches parseToSnapshot`() {
+        val raw = """
+            [
+              {"s":"Wikipedia","ts":["W","wiki"],"u":"https://en.wikipedia.org/w/index.php?search={searchTerms}"},
+              {"s":"ChatGPT","ts":["chatgpt","gpt"],"u":"https://chatgpt.com/?q={searchTerms}","sc":"ai"},
+              {"s":"","ts":["bad1"],"u":"https://example.com/?q={searchTerms}"},
+              {"s":"BadScheme","ts":["bad2"],"u":"javascript:alert(1)"}
+            ]
+        """.trimIndent()
+
+        val streamed = parser.parseStreamToSnapshot(raw.byteInputStream(Charsets.UTF_8), BangCatalogSource.REMOTE)
+        assertNotNull(streamed)
+        assertEquals("Wikipedia", streamed.byTrigger["w"]?.siteName)
+        assertEquals("Wikipedia", streamed.byTrigger["wiki"]?.siteName)
+        assertEquals(BangCategory.AI, streamed.byTrigger["chatgpt"]?.category)
+        assertNull(streamed.byTrigger["bad1"])
+        assertNull(streamed.byTrigger["bad2"])
+    }
+
+    @Test
+    fun `fetchCatalogToFile streams to disk and cleans up partial file on cap exceeded`() = runTest {
+        val oversized = ByteArray(BangCatalogNetworkDataSource.MAX_PAYLOAD_BYTES.toInt() + 1024) { 'a'.code.toByte() }
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(oversized.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+        val dataSource = BangCatalogNetworkDataSource(
+            callFactory = client,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        val tempFile = java.io.File.createTempFile("bangs_test_", ".tmp")
+        try {
+            val result = dataSource.fetchCatalogToFile(tempFile, "https://services.helium.imput.net/bangs.json")
+            assertTrue(result.isFailure)
+            assertTrue(!tempFile.exists())
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
     fun `network data source enforces 5 MB payload cap`() = runTest {
         val oversized = ByteArray(BangCatalogNetworkDataSource.MAX_PAYLOAD_BYTES.toInt() + 1024) { 'a'.code.toByte() }
         val client = OkHttpClient.Builder()

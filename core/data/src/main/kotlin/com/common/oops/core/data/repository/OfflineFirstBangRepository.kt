@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.data.repository
 
+import android.content.ComponentCallbacks2
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
@@ -37,22 +38,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Offline-first [BangRepository] that immediately loads the `AtomicFile` cache or bundled seed,
- * syncs Helium's catalog anonymously with exponential backoff once onboarding completes, and halts
- * immediately when `UserData.bangsEnabled` is `false`.
+ * Offline-first [BangRepository] that streams Helium's catalog directly through a temp file
+ * without retaining large UTF-8 JSON strings on coroutine continuation frames, bounds retries,
+ * halts when disabled, and trims its in-memory snapshot under critical memory pressure.
  */
 @Singleton
 internal class OfflineFirstBangRepository internal constructor(
     private val userDataRepository: UserDataRepository,
     private val diskCache: BangCatalogDiskCache,
     private val parser: BangCatalogParser,
-    private val fetchRemoteCatalogJson: suspend () -> Result<String>,
+    private val fetchRemoteCatalogFile: suspend (File) -> Result<File>,
     private val appScope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
     private val jitterRandom: Random = Random.Default,
@@ -70,9 +73,33 @@ internal class OfflineFirstBangRepository internal constructor(
         userDataRepository = userDataRepository,
         diskCache = diskCache,
         parser = parser,
-        fetchRemoteCatalogJson = { networkDataSource.fetchCatalogJson() },
+        fetchRemoteCatalogFile = { tempFile -> networkDataSource.fetchCatalogToFile(tempFile) },
         appScope = appScope,
         defaultDispatcher = defaultDispatcher,
+    )
+
+    internal constructor(
+        userDataRepository: UserDataRepository,
+        diskCache: BangCatalogDiskCache,
+        parser: BangCatalogParser,
+        fetchRemoteCatalogJson: suspend () -> Result<String>,
+        appScope: CoroutineScope,
+        defaultDispatcher: CoroutineDispatcher,
+        jitterRandom: Random = Random.Default,
+    ) : this(
+        userDataRepository = userDataRepository,
+        diskCache = diskCache,
+        parser = parser,
+        fetchRemoteCatalogFile = { tempFile ->
+            fetchRemoteCatalogJson().mapCatching { raw ->
+                tempFile.parentFile?.mkdirs()
+                tempFile.writeText(raw, Charsets.UTF_8)
+                tempFile
+            }
+        },
+        appScope = appScope,
+        defaultDispatcher = defaultDispatcher,
+        jitterRandom = jitterRandom,
     )
 
     private val _catalog = MutableStateFlow(BangCatalogSnapshot.EmptyDisabled)
@@ -120,6 +147,17 @@ internal class OfflineFirstBangRepository internal constructor(
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun trimMemory(level: Int) {
+        if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+        ) {
+            syncJob?.cancel()
+            syncJob = null
+            _catalog.value = BangCatalogSnapshot.EmptyDisabled
+        }
+    }
+
     private suspend fun disableCatalog() {
         stateMutex.withLock {
             isEnabled = false
@@ -138,10 +176,8 @@ internal class OfflineFirstBangRepository internal constructor(
         }
         if (!shouldLoad) return
 
-        val loadedSnapshot = diskCache.readCachedJson()?.let { raw ->
-            withContext(defaultDispatcher) {
-                parser.parseToSnapshot(raw, BangCatalogSource.CACHED)
-            }
+        val loadedSnapshot = diskCache.withCachedStream { stream ->
+            parser.parseStreamToSnapshot(stream, BangCatalogSource.CACHED)
         } ?: diskCache.readBundledSeedJson()?.let { raw ->
             withContext(defaultDispatcher) {
                 parser.parseToSnapshot(raw, BangCatalogSource.BUNDLED_SEED)
@@ -173,27 +209,42 @@ internal class OfflineFirstBangRepository internal constructor(
 
     private suspend fun runSyncWithBackoff() {
         var attemptDelayMs = INITIAL_BACKOFF_MS
-        while (true) {
+        var retryAttempt = 0
+        while (retryAttempt < MAX_RETRY_ATTEMPTS) {
             val prefs = userDataRepository.userData.first()
             if (!prefs.bangsEnabled) return
 
-            val fetchResult = fetchRemoteCatalogJson()
-            val rawJson = fetchResult.getOrNull()
-            if (rawJson != null) {
-                val parsed = withContext(defaultDispatcher) {
-                    parser.parseToSnapshot(rawJson, BangCatalogSource.REMOTE)
-                }
-                if (parsed != null) {
-                    stateMutex.withLock {
-                        if (isEnabled) {
-                            diskCache.writeCachedJson(rawJson)
-                            _catalog.value = parsed
-                            hasSyncedInSession = true
+            val tempFile = diskCache.createTempCatalogFile()
+            val syncedSnapshot = try {
+                val downloaded = fetchRemoteCatalogFile(tempFile).getOrNull()
+                if (downloaded != null && downloaded.exists()) {
+                    val parsed = withContext(defaultDispatcher) {
+                        FileInputStream(downloaded).use { stream ->
+                            parser.parseStreamToSnapshot(stream, BangCatalogSource.REMOTE)
                         }
                     }
-                    return
+                    if (parsed != null) {
+                        stateMutex.withLock {
+                            if (isEnabled) {
+                                diskCache.commitTempCatalogFile(downloaded)
+                                _catalog.value = parsed
+                                hasSyncedInSession = true
+                            }
+                        }
+                        parsed
+                    } else {
+                        null
+                    }
+                } else {
+                    null
                 }
+            } finally {
+                tempFile.delete()
             }
+            if (syncedSnapshot != null) return
+
+            retryAttempt++
+            if (retryAttempt >= MAX_RETRY_ATTEMPTS) return
 
             val jitterOffset = attemptDelayMs * BACKOFF_JITTER * (jitterRandom.nextDouble() * 2.0 - 1.0)
             val delayWithJitter = (attemptDelayMs + jitterOffset).toLong().coerceAtLeast(1_000L)
@@ -211,5 +262,6 @@ internal class OfflineFirstBangRepository internal constructor(
         const val MAX_BACKOFF_MS = 300_000L
         const val BACKOFF_MULTIPLIER = 2.0
         const val BACKOFF_JITTER = 0.2
+        const val MAX_RETRY_ATTEMPTS = 5
     }
 }

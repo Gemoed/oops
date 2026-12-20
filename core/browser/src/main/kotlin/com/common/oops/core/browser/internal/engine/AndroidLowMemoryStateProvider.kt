@@ -16,45 +16,22 @@
 package com.common.oops.core.browser.internal.engine
 
 import android.content.ComponentCallbacks2
-import android.content.Context
-import android.content.res.Configuration
-import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Low-memory state fed strictly from `OopsApplication.onTrimMemory(level)` so the app maintains
+ * one authoritative `ComponentCallbacks2` entry point with zero duplicate listeners.
+ */
 @Singleton
-internal class AndroidLowMemoryStateProvider @Inject constructor(
-    @ApplicationContext context: Context,
-) : LowMemoryStateProvider {
+internal class AndroidLowMemoryStateProvider @Inject constructor() : LowMemoryStateProvider {
 
     @Volatile
     private var lowMemory: Boolean = false
-    private val registered = AtomicBoolean(false)
-
-    init {
-        if (registered.compareAndSet(false, true)) {
-            runCatching {
-                context.applicationContext.registerComponentCallbacks(
-                    object : ComponentCallbacks2 {
-                        override fun onTrimMemory(level: Int) {
-                            this@AndroidLowMemoryStateProvider.onTrimMemory(level)
-                        }
-
-                        override fun onConfigurationChanged(newConfig: Configuration) = Unit
-
-                        @Suppress("OVERRIDE_DEPRECATION")
-                        override fun onLowMemory() {
-                            lowMemory = true
-                        }
-                    },
-                )
-            }
-        }
-    }
 
     override fun isLowMemory(): Boolean = lowMemory
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         lowMemory = when {
             level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE -> true

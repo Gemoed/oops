@@ -59,7 +59,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
-import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
 import com.common.oops.core.ui.openDownloadUri
@@ -249,11 +248,11 @@ internal fun DownloadsScreen(
     val selectedIds = contentState?.selectedIds.orEmpty()
     val isSelectionMode = selectedIds.isNotEmpty()
     val hasAnyDownloads = totalDownloadsCount > 0
-    val hasActive = downloads.any {
-        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED
-    }
-    val hasPaused = downloads.any { it.status == DownloadStatus.PAUSED }
-    val hasCompleted = downloads.any { it.status == DownloadStatus.COMPLETED }
+    val chromeFlags = contentState?.chromeFlags
+    val hasActive = chromeFlags?.hasActive ?: false
+    val hasPaused = chromeFlags?.hasPaused ?: false
+    val hasCompleted = chromeFlags?.hasCompleted ?: false
+    val hasLiveTransfers = chromeFlags?.hasLiveTransfers ?: false
 
     val textFieldState = rememberTextFieldState(initialText = searchQuery)
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -381,6 +380,7 @@ internal fun DownloadsScreen(
                         isSelectionMode = isSelectionMode,
                         navBarPadding = navBarPadding,
                         context = context,
+                        hasLiveTransfers = hasLiveTransfers,
                         progressFlow = progressFlow,
                         onFilterSelected = onFilterSelected,
                         onSwipeDelete = onSwipeDelete,

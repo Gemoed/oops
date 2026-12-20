@@ -16,18 +16,23 @@
 package com.common.oops.core.ui.search
 
 import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,38 +67,59 @@ fun SiteFaviconBadge(
 
     if (!faviconUrl.isNullOrBlank()) {
         val sizePx = with(density) { size.roundToPx().coerceAtLeast(1) }
+        val textSizePx = with(density) { (size.value * 0.42f).sp.toPx() }
+        val letterArgb = letterColor.toArgb()
         val request = remember(context, faviconUrl, sizePx) {
             ImageRequest.Builder(context)
                 .data(faviconUrl)
                 .size(sizePx)
                 .transformations(CircularizeSquareFaviconTransformation)
-                .crossfade(true)
+                .crossfade(false)
                 .build()
         }
-        var isLoaded by remember(faviconUrl) { mutableStateOf(false) }
-        Box(
-            modifier = modifier.size(size),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!isLoaded) {
-                SiteFaviconInitialText(letter = letter, size = size, color = letterColor)
-            }
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                onLoading = { if (isLoaded) isLoaded = false },
-                onSuccess = { if (!isLoaded) isLoaded = true },
-                onError = { if (isLoaded) isLoaded = false },
-                modifier = Modifier.size(size),
+        val placeholderPainter = remember(letter, textSizePx, letterArgb) {
+            FaviconInitialPainter(
+                letter = letter,
+                textSizePx = textSizePx,
+                colorArgb = letterArgb,
             )
         }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            placeholder = placeholderPainter,
+            error = placeholderPainter,
+            modifier = modifier.size(size),
+        )
     } else {
         Box(
             modifier = modifier.size(size),
             contentAlignment = Alignment.Center,
         ) {
             SiteFaviconInitialText(letter = letter, size = size, color = letterColor)
+        }
+    }
+}
+
+private class FaviconInitialPainter(
+    private val letter: String,
+    textSizePx: Float,
+    colorArgb: Int,
+) : Painter() {
+    override val intrinsicSize: Size = Size.Unspecified
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorArgb
+        textSize = textSizePx
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+    }
+
+    override fun DrawScope.onDraw() {
+        val baselineY = size.height * 0.5f - (paint.descent() + paint.ascent()) * 0.5f
+        drawIntoCanvas { canvas ->
+            canvas.nativeCanvas.drawText(letter, size.width * 0.5f, baselineY, paint)
         }
     }
 }

@@ -120,7 +120,6 @@ internal fun ActiveBrowserViewport(
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
-    val isLoading by progressFlow.collectSliceWithLifecycle { it.isLoading }
     val hasPaintedFirstFrame by progressFlow.collectSliceWithLifecycle { it.hasPaintedFirstFrame }
     val animationsEnabled = rememberAreAnimationsEnabled()
     val expressiveMotionScheme = OopsMotion.expressive
@@ -204,15 +203,16 @@ internal fun ActiveBrowserViewport(
         }
     }
 
-    val isImeVisible = WindowInsets.isImeVisible
     val statusBars = WindowInsets.statusBars
-    val collapseFractionProvider: () -> Float = {
-        if (session.isFullscreen || bottomBarScrollBehavior == null) {
-            0f
-        } else {
-            val limit = bottomBarScrollBehavior.state.heightOffsetLimit
-            val offset = bottomBarScrollBehavior.state.heightOffset
-            if (limit < -0.5f) (offset / limit).coerceIn(0f, 1f) else 0f
+    val collapseFractionProvider: () -> Float = remember(session.isFullscreen, bottomBarScrollBehavior) {
+        {
+            if (session.isFullscreen || bottomBarScrollBehavior == null) {
+                0f
+            } else {
+                val limit = bottomBarScrollBehavior.state.heightOffsetLimit
+                val offset = bottomBarScrollBehavior.state.heightOffset
+                if (limit < -0.5f) (offset / limit).coerceIn(0f, 1f) else 0f
+            }
         }
     }
 
@@ -496,8 +496,10 @@ internal fun ActiveBrowserViewport(
             }
         }
 
+        val showInlineFindInPage = !useExternalBottomChrome && isFindInPageActive
+        val isImeVisible = if (showInlineFindInPage) WindowInsets.isImeVisible else false
         AnimatedVisibility(
-            visible = !useExternalBottomChrome && isFindInPageActive,
+            visible = showInlineFindInPage,
             enter = slideInVertically(
                 animationSpec = expressiveMotionScheme.fastSpatialSpec(),
                 initialOffsetY = { it },
@@ -536,6 +538,9 @@ private fun BrowserErrorPreviewCapture(
 ) {
     val thumbnailCache = LocalTabThumbnailCache.current
     val graphicsLayer = rememberGraphicsLayer()
+    var hasCaptured by remember(tabId, error.type, error.failingUrl, isPrivate) {
+        mutableStateOf(false)
+    }
     LaunchedEffect(tabId, error.type, error.failingUrl, isPrivate, thumbnailCache) {
         if (tabId.isNullOrBlank() || isPrivate) return@LaunchedEffect
         // Wait for the error screen to be drawn into the graphics layer before reading pixels.
@@ -544,6 +549,7 @@ private fun BrowserErrorPreviewCapture(
         val source = runCatching {
             graphicsLayer.toImageBitmap().asAndroidBitmap()
         }.getOrNull() ?: return@LaunchedEffect
+        hasCaptured = true
         val scaled = withContext(Dispatchers.Default) {
             scaleErrorPreviewBitmap(source)
         }
@@ -554,11 +560,15 @@ private fun BrowserErrorPreviewCapture(
     }
     BrowserErrorScreen(
         error = error,
-        modifier = modifier.drawWithContent {
-            graphicsLayer.record {
-                this@drawWithContent.drawContent()
+        modifier = if (hasCaptured || tabId.isNullOrBlank() || isPrivate) {
+            modifier
+        } else {
+            modifier.drawWithContent {
+                graphicsLayer.record {
+                    this@drawWithContent.drawContent()
+                }
+                drawLayer(graphicsLayer)
             }
-            drawLayer(graphicsLayer)
         },
     )
 }

@@ -47,7 +47,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +61,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.model.browser.DownloadProgress
@@ -91,6 +89,7 @@ internal fun DownloadsListContent(
     isSelectionMode: Boolean,
     navBarPadding: Dp,
     context: Context,
+    hasLiveTransfers: Boolean = false,
     progressFlow: StateFlow<Map<String, DownloadProgress>>,
     onFilterSelected: (DownloadFilterCategory) -> Unit,
     onSwipeDelete: (DownloadRecord) -> Unit,
@@ -108,18 +107,9 @@ internal fun DownloadsListContent(
     val spatialOffsetSpec = OopsMotion.standard.fastSpatialSpec<IntOffset>()
     val spatialSizeSpec = OopsMotion.standard.fastSpatialSpec<IntSize>()
     val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
-    val hasLiveTransfers = remember(sections) {
-        sections.any { section ->
-            section.records.any {
-                it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED
-            }
-        }
-    }
-    val progressMapState = if (hasLiveTransfers) {
-        progressFlow.collectAsStateWithLifecycle()
-    } else {
-        remember { mutableStateOf(emptyMap()) }
-    }
+    val longClickHint = stringResource(R.string.feature_downloads_impl_select_item_hint)
+    val deleteContentDescription = stringResource(R.string.feature_downloads_impl_delete)
+    val deletePainter = painterResource(OopsIcons.Delete)
 
     Box(modifier = modifier.fillMaxSize()) {
         // Placed first for accessibility focus order before scrolling content.
@@ -286,10 +276,8 @@ internal fun DownloadsListContent(
                                 ) {
                                     if (alignment != null) {
                                         Icon(
-                                            painter = painterResource(OopsIcons.Delete),
-                                            contentDescription = stringResource(
-                                                R.string.feature_downloads_impl_delete,
-                                            ),
+                                            painter = deletePainter,
+                                            contentDescription = deleteContentDescription,
                                             tint = MaterialTheme.colorScheme.onErrorContainer,
                                             modifier = Modifier
                                                 .fillMaxSize()
@@ -313,9 +301,6 @@ internal fun DownloadsListContent(
                                     fadeOutSpec = effectsFloatSpec,
                                 ),
                         ) {
-                            val itemProgressProvider = remember(record.id, progressMapState) {
-                                { progressMapState.value[record.id] }
-                            }
                             DownloadListItem(
                                 record = record,
                                 index = index,
@@ -323,8 +308,8 @@ internal fun DownloadsListContent(
                                 context = context,
                                 isSelectedProvider = { record.id in selectedIds },
                                 isSelectionModeProvider = { isSelectionMode },
+                                longClickLabel = longClickHint,
                                 progressFlow = progressFlow,
-                                progressProvider = itemProgressProvider,
                                 onClick = {
                                     if (isSelectionMode) {
                                         onToggleSelection(record.id)

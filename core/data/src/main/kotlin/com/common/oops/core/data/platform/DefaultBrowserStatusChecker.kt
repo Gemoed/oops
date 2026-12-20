@@ -42,7 +42,25 @@ internal class AndroidDefaultBrowserStatusChecker @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : DefaultBrowserStatusChecker {
 
+    @Volatile
+    private var cachedIsDefault: Boolean? = null
+
+    @Volatile
+    private var cachedIsDefaultAtMs: Long = 0L
+
     override fun isDefaultBrowser(): Boolean {
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        val cached = cachedIsDefault
+        if (cached != null && nowMs - cachedIsDefaultAtMs < STATUS_CACHE_TTL_MS) {
+            return cached
+        }
+        val computed = queryIsDefaultBrowser()
+        cachedIsDefault = computed
+        cachedIsDefaultAtMs = nowMs
+        return computed
+    }
+
+    private fun queryIsDefaultBrowser(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = context.getSystemService(RoleManager::class.java)
             if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
@@ -75,6 +93,8 @@ internal class AndroidDefaultBrowserStatusChecker @Inject constructor(
     }
 
     override fun createRequestDefaultBrowserIntent(allowRolePrompt: Boolean): Intent {
+        cachedIsDefault = null
+        cachedIsDefaultAtMs = 0L
         if (allowRolePrompt && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val roleManager = context.getSystemService(RoleManager::class.java)
             if (roleManager != null &&
@@ -118,5 +138,6 @@ internal class AndroidDefaultBrowserStatusChecker @Inject constructor(
         internal const val DEFAULT_BROWSER_APP_OPTION = "default_browser"
         internal const val ACTION_MANAGE_DEFAULT_APPS_SETTINGS_HUAWEI = "com.android.settings.PREFERRED_SETTINGS"
         private const val HUAWEI_MANUFACTURER = "Huawei"
+        private const val STATUS_CACHE_TTL_MS = 5_000L
     }
 }

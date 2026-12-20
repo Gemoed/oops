@@ -55,6 +55,8 @@ interface BrowserChromeBridge {
     val isFullscreen: Flow<Boolean>
     val scrollToHideToolbarEnabled: Flow<Boolean>
     val isSearchSheetOpen: Flow<Boolean>
+    val isPageOptionsOpen: Flow<Boolean>
+        get() = flowOf(false)
     val isSearchCommitActive: Flow<Boolean>
     val hasOpenTabs: Flow<Boolean>
     val isPrivateSheetOpen: Flow<Boolean>

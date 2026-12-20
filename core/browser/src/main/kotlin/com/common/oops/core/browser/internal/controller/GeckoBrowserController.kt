@@ -30,6 +30,7 @@ import com.common.oops.core.browser.internal.engine.EngineSessionAdapter
 import com.common.oops.core.browser.internal.engine.EngineStorageGateway
 import com.common.oops.core.browser.internal.engine.GeckoRuntimeManager
 import com.common.oops.core.browser.internal.engine.GeckoTabSessionCoordinator
+import com.common.oops.core.browser.internal.engine.LowMemoryStateProvider
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.engine.NetworkMeteredChecker
 import com.common.oops.core.browser.internal.finder.GeckoFindInPageHelper
@@ -82,6 +83,7 @@ internal class GeckoBrowserController private constructor(
         @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
         downloadHandoffHandler: DownloadHandoffHandler,
         thumbnailStore: TabThumbnailStore,
+        lowMemoryStateProvider: LowMemoryStateProvider,
     ) : this(
         graph = GeckoBrowserCoordinatorGraph(
             appContext = appContext,
@@ -94,6 +96,7 @@ internal class GeckoBrowserController private constructor(
             ioDispatcher = ioDispatcher,
             downloadHandoffHandler = downloadHandoffHandler,
             thumbnailStore = thumbnailStore,
+            onLowMemoryTrim = lowMemoryStateProvider::onTrimMemory,
         ),
         mainThreadDispatcher = mainThreadDispatcher,
     )

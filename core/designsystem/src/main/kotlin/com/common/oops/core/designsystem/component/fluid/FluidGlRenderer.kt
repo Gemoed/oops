@@ -55,6 +55,9 @@ internal class FluidGlRenderer(
     private var windowSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
     private var activeSurfaceTexture: SurfaceTexture? = null
+    private var lastSurfaceTexture: SurfaceTexture? = null
+    private var lastSurfaceWidth = 0
+    private var lastSurfaceHeight = 0
     private var attachedView: TextureView? = null
     private var viewportWidth = 0
     private var viewportHeight = 0
@@ -134,6 +137,18 @@ internal class FluidGlRenderer(
             simulationActive = active
             if (active) {
                 lastFrameNanos = 0L
+                val surface = lastSurfaceTexture
+                if (!initialized && surface != null && lastSurfaceWidth > 0 && lastSurfaceHeight > 0) {
+                    if (!initGlContext()) {
+                        markHardwareUnsupported()
+                        return@post
+                    }
+                    bindWindowSurface(surface, lastSurfaceWidth, lastSurfaceHeight)
+                    if (!pipeline.ensureTargets(lastSurfaceWidth, lastSurfaceHeight)) {
+                        markHardwareUnsupported()
+                        return@post
+                    }
+                }
                 if (windowSurface != EGL14.EGL_NO_SURFACE && initialized) {
                     renderDisplayOnly()
                     scheduleNextFrame()
@@ -150,6 +165,14 @@ internal class FluidGlRenderer(
             if (!simulationActive && initialized && windowSurface != EGL14.EGL_NO_SURFACE) {
                 renderDisplayOnly()
             }
+        }
+    }
+
+    fun releaseIdleResources() {
+        glHandler.post {
+            if (released || simulationActive) return@post
+            unscheduleFrame()
+            tearDownGlResources()
         }
     }
 
@@ -172,6 +195,9 @@ internal class FluidGlRenderer(
     private fun postSurfaceAttach(surface: SurfaceTexture, width: Int, height: Int) {
         glHandler.post {
             if (released || failed) return@post
+            lastSurfaceTexture = surface
+            lastSurfaceWidth = width
+            lastSurfaceHeight = height
             if (!initialized && !initGlContext()) {
                 markHardwareUnsupported()
                 return@post
@@ -211,6 +237,11 @@ internal class FluidGlRenderer(
     private fun postSurfaceDetach(surface: SurfaceTexture?) {
         glHandler.post {
             if (released) return@post
+            if (surface != null && lastSurfaceTexture === surface) {
+                lastSurfaceTexture = null
+                lastSurfaceWidth = 0
+                lastSurfaceHeight = 0
+            }
             if (surface != null && activeSurfaceTexture != null && activeSurfaceTexture !== surface) {
                 return@post
             }

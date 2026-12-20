@@ -88,6 +88,7 @@ internal fun SearchCommitOverlayLayer(
     onZoomOut: () -> Unit,
     onResetZoom: () -> Unit,
     onCommitTransitionStarted: () -> Unit = {},
+    onOverlayExitFinished: () -> Unit = {},
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
 ) {
     val searchExitState = rememberCommittedSheetExitState<SearchSheetState>()
@@ -149,6 +150,7 @@ internal fun SearchCommitOverlayLayer(
             onExitAnimationFinished = {
                 searchExitState.finishCommitExit()
                 commitCoordinator.markSheetExitCompleted()
+                onOverlayExitFinished()
             },
             onCommitNavigation = {
                 onCommitTransitionStarted()
@@ -216,6 +218,7 @@ internal fun SearchCommitOverlayLayer(
             onExitAnimationFinished = {
                 pageOptionsExitState.finishCommitExit()
                 commitCoordinator.markSheetExitCompleted()
+                onOverlayExitFinished()
             },
             onCommitNavigation = {
                 onCommitTransitionStarted()

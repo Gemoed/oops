@@ -23,6 +23,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -59,6 +61,36 @@ internal class BangCatalogDiskCache private constructor(
         seedReader = { bundledSeedJson },
     )
 
+    suspend fun createTempCatalogFile(): File = withContext(ioDispatcher) {
+        val dir = cacheDirectoryProvider()
+        dir.mkdirs()
+        File(dir, TEMP_CACHE_FILE_NAME)
+    }
+
+    suspend fun commitTempCatalogFile(tempFile: File) = withContext(ioDispatcher) {
+        val dest = cacheFile()
+        if (!tempFile.exists()) return@withContext
+        val atomicFile = AtomicFile(dest)
+        val stream = atomicFile.startWrite()
+        try {
+            FileInputStream(tempFile).use { input ->
+                input.copyTo(stream, bufferSize = 8 * 1024)
+            }
+            atomicFile.finishWrite(stream)
+        } catch (t: Throwable) {
+            atomicFile.failWrite(stream)
+            throw t
+        }
+    }
+
+    suspend fun <T> withCachedStream(block: (InputStream) -> T): T? = withContext(ioDispatcher) {
+        val file = cacheFile()
+        if (!file.exists()) return@withContext null
+        runCatching {
+            FileInputStream(file).use(block)
+        }.getOrNull()
+    }
+
     suspend fun readCachedJson(): String? = withContext(ioDispatcher) {
         val file = cacheFile()
         if (!file.exists()) return@withContext null
@@ -88,6 +120,7 @@ internal class BangCatalogDiskCache private constructor(
 
     companion object {
         const val CACHE_FILE_NAME = "oops_bangs_catalog.json"
+        const val TEMP_CACHE_FILE_NAME = "oops_bangs_catalog.tmp"
         const val SEED_ASSET_NAME = "bangs_seed.json"
     }
 }

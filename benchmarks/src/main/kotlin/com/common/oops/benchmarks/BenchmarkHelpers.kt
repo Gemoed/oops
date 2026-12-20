@@ -98,7 +98,8 @@ internal fun MacrobenchmarkScope.openTabSwitcher() {
 
 internal fun MacrobenchmarkScope.openSettingsRoot() {
     val isSettingsRootVisible = {
-        device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null ||
+        device.findObject(By.pkg(TARGET_PACKAGE).text("Search settings")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null ||
             device.findObject(By.pkg(TARGET_PACKAGE).text("General")) != null ||
             device.findObject(By.pkg(TARGET_PACKAGE).text("About & support")) != null
     }
@@ -121,14 +122,14 @@ internal fun MacrobenchmarkScope.openSettingsRoot() {
         openTabSwitcher()
     }
     device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")), UI_TIMEOUT_MS)?.click()
-    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Privacy")), UI_TIMEOUT_MS)
+    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Search settings")), UI_TIMEOUT_MS)
     device.waitForIdle()
 }
 
-internal fun MacrobenchmarkScope.scrollToAndClickText(text: String) {
+internal fun MacrobenchmarkScope.scrollToAndClickText(text: String): Boolean {
     var target = device.findObject(By.pkg(TARGET_PACKAGE).text(text))
     var attempts = 0
-    while (target == null && attempts < 6) {
+    while (target == null && attempts < 4) {
         val scrollable = device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true)) ?: break
         scrollable.setGestureMargin(device.displayWidth / 5)
         scrollable.scroll(Direction.DOWN, 0.8f)
@@ -138,6 +139,7 @@ internal fun MacrobenchmarkScope.scrollToAndClickText(text: String) {
     }
     target?.click()
     device.waitForIdle()
+    return target != null
 }
 
 internal fun MacrobenchmarkScope.openDownloadsScreen() {
@@ -152,6 +154,7 @@ internal fun MacrobenchmarkScope.openDownloadsScreen() {
     pageOptions?.click()
     val downloadsItem = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).text("Downloads")), UI_TIMEOUT_MS)
     downloadsItem?.click()
-    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Downloads")), UI_TIMEOUT_MS)
+    // Wait for the menu to dismiss and Downloads screen content (Today / No downloads) to appear.
+    device.wait(Until.gone(By.pkg(TARGET_PACKAGE).desc("Page options")), UI_TIMEOUT_MS)
     device.waitForIdle()
 }

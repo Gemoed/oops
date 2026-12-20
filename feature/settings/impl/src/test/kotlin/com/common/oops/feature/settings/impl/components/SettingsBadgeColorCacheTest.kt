@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.settings.impl.components
 
-import androidx.compose.ui.graphics.Color
 import com.common.oops.feature.settings.impl.SettingsBadgeSeeds
 import com.google.common.truth.Truth.assertThat
 import com.materialkolor.PaletteStyle
@@ -25,8 +24,9 @@ import org.junit.Test
 class SettingsBadgeColorCacheTest {
 
     @Test
-    fun prewarmAndLookup_returnExactMaterialKolorPalettesForLightAndDark() {
-        prewarmSettingsBadgeColors()
+    fun staticBadgePairs_matchMaterialKolorVibrantPalettesForAll17Seeds() {
+        assertThat(SettingsBadgeSeeds.pairs).hasSize(17)
+        assertThat(SettingsBadgeSeeds.all).hasSize(17)
 
         for (seed in SettingsBadgeSeeds.all) {
             val expectedLight = dynamicColorScheme(
@@ -34,34 +34,20 @@ class SettingsBadgeColorCacheTest {
                 isDark = false,
                 style = PaletteStyle.Vibrant,
             )
-            val actualLight = resolveOrComputeBadgeColors(seedColor = seed, isDark = false)
-            assertThat(actualLight.containerColor).isEqualTo(expectedLight.primary)
-            assertThat(actualLight.contentColor).isEqualTo(expectedLight.onPrimary)
+            val actualLight = resolveBadgeColors(seedColor = seed, isDark = false)
+            assertThat(actualLight).isNotNull()
+            assertThat(actualLight!!.first).isEqualTo(expectedLight.primary)
+            assertThat(actualLight.second).isEqualTo(expectedLight.onPrimary)
 
             val expectedDark = dynamicColorScheme(
                 seedColor = seed,
                 isDark = true,
                 style = PaletteStyle.Vibrant,
             )
-            val actualDark = resolveOrComputeBadgeColors(seedColor = seed, isDark = true)
-            assertThat(actualDark.containerColor).isEqualTo(expectedDark.primary)
-            assertThat(actualDark.contentColor).isEqualTo(expectedDark.onPrimary)
+            val actualDark = resolveBadgeColors(seedColor = seed, isDark = true)
+            assertThat(actualDark).isNotNull()
+            assertThat(actualDark!!.first).isEqualTo(expectedDark.primary)
+            assertThat(actualDark.second).isEqualTo(expectedDark.onPrimary)
         }
-    }
-
-    @Test
-    fun unprewarmedSeedColor_computesAndCachesLightAndDarkPalettes() {
-        val customSeed = Color(0xFFAB1234)
-        val expectedLight = dynamicColorScheme(
-            seedColor = customSeed,
-            isDark = false,
-            style = PaletteStyle.Vibrant,
-        )
-        val firstLookup = resolveOrComputeBadgeColors(seedColor = customSeed, isDark = false)
-        val secondLookup = resolveOrComputeBadgeColors(seedColor = customSeed, isDark = false)
-
-        assertThat(firstLookup.containerColor).isEqualTo(expectedLight.primary)
-        assertThat(firstLookup.contentColor).isEqualTo(expectedLight.onPrimary)
-        assertThat(secondLookup).isSameInstanceAs(firstLookup)
     }
 }

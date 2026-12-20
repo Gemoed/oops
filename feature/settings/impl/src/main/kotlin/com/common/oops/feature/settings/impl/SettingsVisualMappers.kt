@@ -16,55 +16,8 @@
 package com.common.oops.feature.settings.impl
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.common.oops.core.model.data.UserData
-
-internal object SettingsBadgeSeeds {
-    val DefaultBrowser = Color(0xFF2E7D32)
-    val Search = Color(0xFF1976D2)
-    val AddressBar = Color(0xFF00838F)
-    val Appearance = Color(0xFF7B1FA2)
-    val AppIcon = Color(0xFF5E35B1)
-    val Privacy = Color(0xFF3949AB)
-    val SecureConnections = Color(0xFF1E88E5)
-    val Websites = Color(0xFF00695C)
-    val TabsAndLinks = Color(0xFFE65100)
-    val Advanced = Color(0xFF546E7A)
-    val About = Color(0xFF0277BD)
-    val Extensions = Color(0xFF00897B)
-    val Translations = Color(0xFF00796B)
-    val Gestures = Color(0xFFC2185B)
-    val TrackingProtection = Privacy
-    val HttpsOnly = SecureConnections
-    val Doh = Color(0xFF00838F)
-    val Archive = Color(0xFFEF6C00)
-    val AutoArchive = TabsAndLinks
-    val ClearBrowsingData = Color(0xFFC62828)
-    val OpenLinksInApps = Color(0xFF455A64)
-    val DeveloperOptions = Advanced
-    val HelpAndSettings = About
-
-    val all: List<Color> = listOf(
-        DefaultBrowser,
-        Search,
-        AddressBar,
-        Appearance,
-        AppIcon,
-        Privacy,
-        SecureConnections,
-        Websites,
-        TabsAndLinks,
-        Advanced,
-        About,
-        Extensions,
-        Translations,
-        Gestures,
-        ClearBrowsingData,
-        OpenLinksInApps,
-        Archive,
-    )
-}
 
 @Composable
 internal fun appearanceSummary(

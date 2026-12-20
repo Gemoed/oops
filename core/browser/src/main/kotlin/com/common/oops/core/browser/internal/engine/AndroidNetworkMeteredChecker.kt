@@ -20,7 +20,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.core.content.getSystemService
+import com.common.oops.core.common.network.Dispatcher
+import com.common.oops.core.common.network.OopsDispatchers
+import com.common.oops.core.common.network.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,6 +34,8 @@ import javax.inject.Singleton
 @Singleton
 internal class AndroidNetworkMeteredChecker @Inject constructor(
     @ApplicationContext context: Context,
+    @ApplicationScope appScope: CoroutineScope,
+    @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
 ) : NetworkMeteredChecker {
 
     @Volatile
@@ -36,13 +44,12 @@ internal class AndroidNetworkMeteredChecker @Inject constructor(
     private val connectivityManager: ConnectivityManager? = context.getSystemService()
 
     init {
-        registerCallbackIfNeeded()
+        appScope.launch(ioDispatcher) {
+            registerCallbackIfNeeded()
+        }
     }
 
-    override fun isMeteredConnection(): Boolean {
-        registerCallbackIfNeeded()
-        return metered
-    }
+    override fun isMeteredConnection(): Boolean = metered
 
     private fun registerCallbackIfNeeded() {
         val manager = connectivityManager ?: return

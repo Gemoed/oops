@@ -16,9 +16,6 @@
 package com.common.oops.feature.settings.impl.components
 
 import androidx.annotation.DrawableRes
-import androidx.collection.LongObjectMap
-import androidx.collection.MutableLongObjectMap
-import androidx.collection.emptyLongObjectMap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,91 +68,16 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.SettingsBadgeSeeds
-import com.materialkolor.PaletteStyle
-import com.materialkolor.material3.dynamicColorScheme
-import java.util.concurrent.atomic.AtomicReference
-
-internal class SettingsBadgePalette(
-    val containerColor: Color,
-    val contentColor: Color,
-)
-
-private val LightBadgeCache =
-    AtomicReference<LongObjectMap<SettingsBadgePalette>>(emptyLongObjectMap())
-private val DarkBadgeCache =
-    AtomicReference<LongObjectMap<SettingsBadgePalette>>(emptyLongObjectMap())
-private val BadgeCacheLock = Any()
-
-private fun computeBadgePalette(
-    seedColor: Color,
-    isDark: Boolean,
-): SettingsBadgePalette {
-    val scheme = dynamicColorScheme(
-        seedColor = seedColor,
-        isDark = isDark,
-        style = PaletteStyle.Vibrant,
-    )
-    return SettingsBadgePalette(
-        containerColor = scheme.primary,
-        contentColor = scheme.onPrimary,
-    )
-}
-
-internal fun resolveOrComputeBadgeColors(
-    seedColor: Color,
-    isDark: Boolean,
-): SettingsBadgePalette {
-    val cacheRef = if (isDark) DarkBadgeCache else LightBadgeCache
-    val key = seedColor.value.toLong()
-    cacheRef.get()[key]?.let { return it }
-
-    return synchronized(BadgeCacheLock) {
-        val current = cacheRef.get()
-        current[key]?.let { return@synchronized it }
-        val palette = computeBadgePalette(seedColor = seedColor, isDark = isDark)
-        val updated = MutableLongObjectMap<SettingsBadgePalette>(current.size + 1).apply {
-            putAll(current)
-            put(key, palette)
-        }
-        cacheRef.set(updated)
-        palette
-    }
-}
 
 /**
- * Pre-computes MaterialKolor badge palettes for all top-level Settings icon seeds off the main
- * thread so the initial Settings frame composes without palette generation jank.
+ * Resolves static precomputed light/dark container and content colors for a Settings icon badge
+ * with zero runtime palette computation, locks, or allocations.
  */
-fun prewarmSettingsBadgeColors() {
-    val seeds = SettingsBadgeSeeds.all
-    val lightMap = MutableLongObjectMap<SettingsBadgePalette>(seeds.size)
-    val darkMap = MutableLongObjectMap<SettingsBadgePalette>(seeds.size)
-    for (seed in seeds) {
-        val key = seed.value.toLong()
-        lightMap.put(key, computeBadgePalette(seedColor = seed, isDark = false))
-        darkMap.put(key, computeBadgePalette(seedColor = seed, isDark = true))
-    }
-    synchronized(BadgeCacheLock) {
-        val existingLight = LightBadgeCache.get()
-        if (!existingLight.isEmpty()) {
-            val mergedLight = MutableLongObjectMap<SettingsBadgePalette>(existingLight.size + seeds.size)
-            mergedLight.putAll(existingLight)
-            mergedLight.putAll(lightMap)
-            LightBadgeCache.set(mergedLight)
-        } else {
-            LightBadgeCache.set(lightMap)
-        }
-
-        val existingDark = DarkBadgeCache.get()
-        if (!existingDark.isEmpty()) {
-            val mergedDark = MutableLongObjectMap<SettingsBadgePalette>(existingDark.size + seeds.size)
-            mergedDark.putAll(existingDark)
-            mergedDark.putAll(darkMap)
-            DarkBadgeCache.set(mergedDark)
-        } else {
-            DarkBadgeCache.set(darkMap)
-        }
-    }
+internal fun resolveBadgeColors(
+    seedColor: Color,
+    isDark: Boolean,
+): Pair<Color, Color>? = SettingsBadgeSeeds.pairFor(seedColor)?.let { pair ->
+    pair.containerColor(isDark) to pair.contentColor(isDark)
 }
 
 /**
@@ -195,13 +117,13 @@ internal fun SettingsIconBadge(
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     tint: Color? = null,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val resolvedContainerColor: Color
     val resolvedContentColor: Color
     if (seedColor != null) {
-        val palette = resolveOrComputeBadgeColors(seedColor = seedColor, isDark = isDark)
-        resolvedContainerColor = palette.containerColor
-        resolvedContentColor = palette.contentColor
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val pair = SettingsBadgeSeeds.pairFor(seedColor)
+        resolvedContainerColor = pair?.containerColor(isDark) ?: containerColor
+        resolvedContentColor = pair?.contentColor(isDark) ?: contentColor
     } else {
         resolvedContainerColor = containerColor
         resolvedContentColor = contentColor

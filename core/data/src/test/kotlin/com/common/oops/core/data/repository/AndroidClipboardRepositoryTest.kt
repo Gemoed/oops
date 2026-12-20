@@ -58,6 +58,25 @@ class AndroidClipboardRepositoryTest {
     }
 
     @Test
+    fun `getCopiedUrl caches snapshot across repeated blank-query checks without redundant reads`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        var readCount = 0
+        val repo = AndroidClipboardRepository(
+            context = context,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            primaryClipTextReader = {
+                readCount++
+                "https://cached.example/page"
+            },
+            clipChangeListenerRegistrar = {},
+        )
+
+        assertEquals("https://cached.example/page", repo.getCopiedUrl())
+        assertEquals("https://cached.example/page", repo.getCopiedUrl())
+        assertEquals(1, readCount)
+    }
+
+    @Test
     fun `getCopiedUrl propagates CancellationException`() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val repo = AndroidClipboardRepository(

@@ -462,23 +462,28 @@ internal class GeckoTabOperationsCoordinator(
         )
     }
 
+    /**
+     * Authoritative Firefox `TrimMemoryMiddleware`-aligned policy:
+     * - No proactive tab cap during normal usage or non-critical trim levels (`MODERATE`, `LOW`,
+     *   `UI_HIDDEN`, `BACKGROUND`) — only release the speculative pre-warm session.
+     * - On `TRIM_MEMORY_RUNNING_CRITICAL` or `TRIM_MEMORY_COMPLETE`, suspend LRU background tabs
+     *   while always keeping the selected tab plus [MultiTabStateStore.MIN_ACTIVE_TABS] (`3`) most
+     *   recently accessed tabs live, flushing full session state before closing each session.
+     */
     @Suppress("DEPRECATION")
     fun trimMemory(level: Int) {
-        val (minActiveTabs, respectFormDataGrace) = when {
-            level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
-                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> 0 to (level != ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
-
-            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> 1 to true
-
-            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
-                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> MultiTabStateStore.MIN_ACTIVE_TABS to true
-
-            else -> return
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+        ) {
+            sessionCoordinator.clearSpeculativeSession()
         }
-        sessionCoordinator.clearSpeculativeSession()
+        val shouldSuspendTabs = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+        if (!shouldSuspendTabs) return
+
         suspendBackgroundSessionsLocked(
-            minActiveTabs = minActiveTabs,
-            respectFormDataGrace = respectFormDataGrace,
+            minActiveTabs = MultiTabStateStore.MIN_ACTIVE_TABS,
+            respectFormDataGrace = false,
             flushBeforeClose = true,
         )
     }

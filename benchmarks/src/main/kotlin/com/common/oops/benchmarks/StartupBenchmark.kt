@@ -49,6 +49,12 @@ class StartupBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
     )
 
+    @Test
+    fun startupHotBaselineProfile() = measureStartup(
+        startupMode = StartupMode.HOT,
+        compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
+    )
+
     private fun measureStartup(
         startupMode: StartupMode,
         compilationMode: CompilationMode,

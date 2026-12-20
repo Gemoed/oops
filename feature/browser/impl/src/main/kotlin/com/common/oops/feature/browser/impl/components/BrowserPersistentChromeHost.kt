@@ -332,6 +332,56 @@ private fun BrowserChromeOverlayLayerSlot(
     siteSettingsState: com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState?,
     onShowSnackbar: suspend (String) -> Unit,
 ) {
+    val overlayState by viewModel.overlayUiState.collectAsStateWithLifecycle()
+    var keepOverlayMountedForExit by remember { mutableStateOf(false) }
+    val shouldMountOverlay = overlayState.hasModalSheetOpen || keepOverlayMountedForExit
+    LaunchedEffect(overlayState.hasModalSheetOpen) {
+        if (overlayState.hasModalSheetOpen) {
+            keepOverlayMountedForExit = true
+        }
+    }
+    if (!shouldMountOverlay) return
+    BrowserChromeOverlayLayerContent(
+        viewModel = viewModel,
+        commitCoordinator = commitCoordinator,
+        onSearchCommitActiveChanged = onSearchCommitActiveChanged,
+        scrimColor = scrimColor,
+        onDismissTabSwitcherIfOpen = onDismissTabSwitcherIfOpen,
+        copiedUrlMessage = copiedUrlMessage,
+        siteDataClearedMessage = siteDataClearedMessage,
+        onOpenHistory = onOpenHistory,
+        onOpenBookmarks = onOpenBookmarks,
+        onOpenDownloads = onOpenDownloads,
+        onOpenSettings = onOpenSettings,
+        isSiteSettingsOpen = isSiteSettingsOpen,
+        siteSettingsState = siteSettingsState,
+        onShowSnackbar = onShowSnackbar,
+        onAllOverlayExitsFinished = {
+            if (!overlayState.hasModalSheetOpen) {
+                keepOverlayMountedForExit = false
+            }
+        },
+    )
+}
+
+@Composable
+private fun BrowserChromeOverlayLayerContent(
+    viewModel: BrowserViewModel,
+    commitCoordinator: SearchCommitTransitionCoordinator,
+    onSearchCommitActiveChanged: (Boolean) -> Unit,
+    scrimColor: Color,
+    onDismissTabSwitcherIfOpen: () -> Unit,
+    copiedUrlMessage: String,
+    siteDataClearedMessage: String,
+    onOpenHistory: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit,
+    isSiteSettingsOpen: Boolean,
+    siteSettingsState: com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState?,
+    onShowSnackbar: suspend (String) -> Unit,
+    onAllOverlayExitsFinished: () -> Unit,
+) {
     val activeState = viewModel.uiState.collectAsStateWithLifecycle().value as? BrowserUiState.Active ?: return
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -341,6 +391,7 @@ private fun BrowserChromeOverlayLayerSlot(
         progressStateFlow = viewModel.activeProgressState,
         commitCoordinator = commitCoordinator,
         onCommitTransitionStarted = { onSearchCommitActiveChanged(true) },
+        onOverlayExitFinished = onAllOverlayExitsFinished,
         scrimColor = scrimColor,
         onDismissSearchSheet = viewModel::onDismissSearchSheet,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
