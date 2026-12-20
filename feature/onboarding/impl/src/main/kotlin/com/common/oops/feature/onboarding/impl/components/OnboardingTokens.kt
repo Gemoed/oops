@@ -120,7 +120,8 @@ internal object OnboardingTokens {
     val ToggleCardScrimBottom = lerp(PastelSkyBlue, InkOceanNavy, 0.14f).copy(alpha = 0.96f)
 
     // Step 4: Set Default
-    val SetDefaultAppIconSize = 164.dp
+    val SetDefaultAppIconSize = 176.dp
+    val SetDefaultAppIconBorderWidth = 6.dp
     const val SET_DEFAULT_APP_ICON_TILT_DEGREES = 6f
     val SetDefaultIconToTitleGap = 52.dp
     val SetDefaultTitleToSubtitleGap = 22.dp

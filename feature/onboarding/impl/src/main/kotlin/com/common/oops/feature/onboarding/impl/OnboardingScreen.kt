@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigationevent.NavigationEventInfo
@@ -42,7 +41,6 @@ import com.common.oops.feature.onboarding.impl.components.steps.BlockAdsStepCont
 import com.common.oops.feature.onboarding.impl.components.steps.HighlightsStepContent
 import com.common.oops.feature.onboarding.impl.components.steps.SetDefaultStepContent
 import com.common.oops.feature.onboarding.impl.components.steps.WelcomeStepContent
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Single unified 4-screen onboarding host coordinating the frosted/grainy gradient backdrop,
@@ -69,7 +67,7 @@ internal fun OnboardingScreen(
 
     LaunchedEffect(uiState.currentStep) {
         val targetPage = uiState.currentStep.index
-        if (pagerState.currentPage != targetPage) {
+        if (pagerState.currentPage != targetPage || pagerState.currentPageOffsetFraction != 0f) {
             if (animationsEnabled) {
                 pagerState.animateScrollToPage(
                     page = targetPage,
@@ -79,14 +77,6 @@ internal fun OnboardingScreen(
                 pagerState.scrollToPage(targetPage)
             }
         }
-    }
-
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { settled ->
-                onStepSelected(OnboardingStep.fromIndex(settled))
-            }
     }
 
     val onboardingBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
@@ -104,9 +94,10 @@ internal fun OnboardingScreen(
             pagerState.currentPage > 0 || pagerState.currentPageOffsetFraction > 0.001f
         }
     }
-    val isSettledOnBlockAds by remember(pagerState) {
+    val isSettledOnBlockAds by remember(pagerState, uiState.currentStep) {
         derivedStateOf {
-            pagerState.settledPage == OnboardingStep.BLOCK_ADS.index
+            uiState.currentStep == OnboardingStep.BLOCK_ADS &&
+                pagerState.targetPage == OnboardingStep.BLOCK_ADS.index
         }
     }
 

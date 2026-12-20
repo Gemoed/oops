@@ -15,7 +15,6 @@
  */
 package com.common.oops.feature.onboarding.impl.components.steps
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,17 +22,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -41,41 +39,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.ui.DevicePreviews
-import com.common.oops.core.ui.adaptiveIconPainterResource
 import com.common.oops.feature.onboarding.impl.OnboardingStep
 import com.common.oops.feature.onboarding.impl.R
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
 import com.common.oops.feature.onboarding.impl.components.OnboardingBottomBar
+import com.common.oops.feature.onboarding.impl.components.OnboardingEmblemSticker
 import com.common.oops.feature.onboarding.impl.components.OnboardingTokens
 
 /**
- * Step 5 (`SET_DEFAULT`): Centered tilted adaptive app icon, emphasized display headline,
- * and subtitle over the pastel-to-white Figma backdrop.
+ * Step 4 (`SET_DEFAULT`): Centered tilted circular vinyl-sticker app icon matching Step 1's sticker
+ * finish, emphasized display headline, and subtitle over the pastel-to-white Figma backdrop.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SetDefaultStepContent(
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val emblemDesc = stringResource(R.string.feature_onboarding_impl_emblem_cd)
-    val appIconPainter = adaptiveIconPainterResource(
-        context = context,
-        id = OopsIcons.LauncherPreview,
-    )
 
     Box(
         modifier = modifier
@@ -95,24 +82,13 @@ internal fun SetDefaultStepContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(OnboardingTokens.SetDefaultAppIconSize)
-                    .graphicsLayer {
-                        rotationZ = OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES
-                    }
-                    .semantics { contentDescription = emblemDesc },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (appIconPainter != null) {
-                    Image(
-                        painter = appIconPainter,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+            OnboardingEmblemSticker(
+                size = OnboardingTokens.SetDefaultAppIconSize,
+                contentDescription = emblemDesc,
+                rotationZProvider = { OnboardingTokens.SET_DEFAULT_APP_ICON_TILT_DEGREES },
+                shape = CircleShape,
+                borderWidth = OnboardingTokens.SetDefaultAppIconBorderWidth,
+            )
 
             Spacer(modifier = Modifier.height(OnboardingTokens.SetDefaultIconToTitleGap))
 
