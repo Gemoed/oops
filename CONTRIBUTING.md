@@ -1,72 +1,43 @@
 # Contributing to Oops
 
-Thank you for taking the time to contribute to **Oops**! We welcome community participation across bug reports, discussions, testing, documentation, and code changes.
+Thanks for taking an interest in **Oops**! Contributions of all kinds—bug reports, discussions, documentation, and code—are welcome.
 
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
+By participating in this project, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Ways to Contribute
+## Reporting Issues
 
-### Report an Issue
-
-Bug reports help make Oops more stable and reliable. Before opening a new issue in the [issue tracker](https://github.com/am8x/lore/issues):
-
-1. Search existing issues to avoid duplicates.
-2. Include clear reproduction steps, expected vs. actual behavior, and relevant details (device model, Android version, app version/commit, and logs or screenshots when helpful).
-
-> **Security issues:** Please do **not** report security vulnerabilities in a public issue or pull request. Contact the project maintainers privately instead.
-
-### Suggest Feedback or Improvements
-
-Open an issue to discuss ideas, enhancements, or UX improvements before investing significant time in an implementation.
-
-## What to Expect
-
-When an issue is opened, maintainers review and categorize it using labels such as:
-
-- `needs triage` — awaiting initial review
-- `under investigation` — being reproduced or evaluated
-- `help wanted` — open for community contributions
-- `wontfix` — out of scope or will not be addressed
+- **Bugs**: Search existing issues first, then open one in the [issue tracker](https://github.com/am8x/lore/issues) with clear reproduction steps, expected vs. actual behavior, and your device/Android/app version (plus logs or screenshots if helpful).
+- **Security vulnerabilities**: Please do **not** open a public issue or pull request. Use GitHub's [private vulnerability reporting](https://github.com/am8x/lore/security/advisories/new) instead.
 
 ## Contributing Code
 
-### Before You Start
+- **Bug fixes** are always welcome—open or comment on an issue so we can track the fix.
+- **Larger changes, refactors, or new features** require opening an issue first so we can agree on scope and design before you invest time in a pull request.
 
-- For bug fixes, comment on or open an issue describing the problem and proposed fix.
-- For larger changes, refactors, or new features, open an issue first so maintainers can align on scope and architecture before you submit a pull request.
-- Looking for a place to start? Check open issues labeled [`help wanted`](https://github.com/am8x/lore/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
-
-### Submitting a Patch
+### Workflow
 
 1. Fork the repository and create a branch from `main`.
-2. Make sure your local build configuration (`oops.termsPrivacyUrl` and `oops.contactTeamEmail`) is set up as described in [README.md](README.md#required-configuration).
-3. Keep changes focused and minimal—avoid unrelated formatting or refactoring.
-4. Follow the project's architecture and conventions:
-   - Respect module boundaries (`:app`, `:core:*`, `:feature:<name>:{api,impl}`).
-   - Keep `:core:model` pure Kotlin/JVM and isolate GeckoView strictly inside `:core:browser`.
-   - Keep UI in Jetpack Compose / Material 3 with proper edge-to-edge inset handling and previews where appropriate.
+2. Keep changes focused and minimal; avoid unrelated edits.
+3. Follow the project's layered Clean Architecture boundaries:
+   - Keep `:core:model` pure Kotlin/JVM.
+   - Keep GeckoView strictly inside `:core:browser`.
+   - Build UI in Jetpack Compose / Material 3 with proper edge-to-edge insets.
    - Include the Apache 2.0 license header on new source files.
-5. Add or update unit tests covering your changes.
-6. Format code and verify your build locally before opening a PR:
+4. Add or update unit tests for your changes.
+5. Format your code and run checks locally:
 
    ```bash
    ./gradlew spotlessApply --no-daemon
    ./gradlew testDebugUnitTest :app:assembleDebug --no-daemon
    ```
 
-7. Write clear, concise commit messages using conventional prefixes (for example: `feat(...)`, `fix(...)`, `perf(...)`, `refactor(...)`, `docs(...)`, `chore(...)`).
-8. Open a pull request against `main` summarizing the change, linking any related issue, and noting how you verified it.
+6. Use clear, conventional commit prefixes (for example: `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).
+7. Open a pull request against `main` explaining what changed, linking any related issue, and noting how you verified it.
 
-## Code Formatting & Checks
+## Code Formatting
 
-Oops uses **Spotless** (with **ktlint**) to enforce consistent formatting and Apache 2.0 license headers across Kotlin, Gradle, and XML files.
-
-If checks fail due to formatting or missing license headers, run:
-
-```bash
-./gradlew spotlessApply --no-daemon
-```
+Oops uses **Spotless** (with **ktlint**) to enforce consistent formatting and Apache 2.0 license headers across Kotlin, Gradle, and XML files. Run `./gradlew spotlessApply --no-daemon` if formatting checks fail.
 
 ## License
 
-Unless explicitly stated otherwise, any contribution intentionally submitted for inclusion in Oops is licensed under the **Apache License, Version 2.0** (see [LICENSE](LICENSE)).
+No CLA is required. Under Section 5 of the [Apache License, Version 2.0](LICENSE), any contribution intentionally submitted for inclusion in Oops is licensed under those same terms unless you explicitly state otherwise.
