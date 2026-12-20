@@ -273,7 +273,9 @@ internal fun ActiveBrowserViewport(
                 }
             }
             val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
-            val cornerRadiusSpatialSpec = expressiveMotionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
+            val cornerRadiusSpatialSpec = remember(expressiveMotionScheme) {
+                expressiveMotionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
+            }
             val transitionCornerRadiusState = if (navVisibilityScope != null) {
                 navVisibilityScope.transition.animateDp(
                     transitionSpec = { cornerRadiusSpatialSpec },
@@ -306,8 +308,11 @@ internal fun ActiveBrowserViewport(
                 session.error == null &&
                 !session.isFullscreen
             val pullContentOffset = remember { Animatable(0f) }
-            val pullContentMaxOffsetPx = with(density) {
-                PullToRefreshDefaults.IndicatorMaxDistance.toPx()
+            val pullContentMaxOffsetPx = remember(density) {
+                with(density) { PullToRefreshDefaults.IndicatorMaxDistance.toPx() }
+            }
+            val pullRefreshEnterSpec = remember(expressiveMotionScheme) {
+                expressiveMotionScheme.fastSpatialSpec<Float>()
             }
             var suppressPullOffsetUntilIdle by remember { mutableStateOf(false) }
             LaunchedEffect(isUserPullRefreshing, pullToRefreshState) {
@@ -315,7 +320,7 @@ internal fun ActiveBrowserViewport(
                     suppressPullOffsetUntilIdle = true
                     pullContentOffset.animateTo(
                         targetValue = 0f,
-                        animationSpec = expressiveMotionScheme.fastSpatialSpec(),
+                        animationSpec = pullRefreshEnterSpec,
                     )
                 } else {
                     snapshotFlow { pullToRefreshState.distanceFraction }.collect { fraction ->

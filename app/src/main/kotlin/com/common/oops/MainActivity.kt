@@ -97,13 +97,15 @@ class MainActivity : ComponentActivity() {
         var uiState: MainActivityUiState by mutableStateOf(MainActivityUiState.Loading)
 
         lifecycleScope.launch {
-            viewModel.uiState.collect { uiState = it }
+            viewModel.isPrivateScreenshotBlockingActive.collect { shouldSecure ->
+                if (isPrivateSecurityActive != shouldSecure) {
+                    isPrivateSecurityActive = shouldSecure
+                    updatePrivateScreenshotProtection()
+                }
+            }
         }
         lifecycleScope.launch {
-            viewModel.isPrivateScreenshotBlockingActive.collect { shouldSecure ->
-                isPrivateSecurityActive = shouldSecure
-                updatePrivateScreenshotProtection()
-            }
+            viewModel.uiState.collect { uiState = it }
         }
 
         splashScreen.setKeepOnScreenCondition {

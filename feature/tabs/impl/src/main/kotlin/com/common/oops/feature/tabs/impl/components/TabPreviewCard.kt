@@ -93,12 +93,14 @@ import com.common.oops.core.ui.LocalTabThumbnailCache
 import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.OverviewTabCardMetrics
 import com.common.oops.core.ui.TabThumbnailCache
+import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberTabThumbnail
 import com.common.oops.core.ui.sharedTabViewportBounds
 import com.common.oops.feature.tabs.impl.R
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -120,6 +122,7 @@ internal fun TabPreviewCard(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     isLoadingProvider: () -> Boolean = { false },
+    activeLoadingTabIdFlow: StateFlow<String?>? = null,
     headerAlpha: () -> Float = { 1f },
     isPagerScrolling: () -> Boolean = { false },
     onInterruptGatherAnimation: () -> Unit = {},
@@ -171,16 +174,18 @@ internal fun TabPreviewCard(
     }
     val flingTargetPx = with(density) { (metrics.viewportHeight * 1.15f).toPx() }
     val offscreenEdgeMarginPx = with(density) { 24.dp.toPx() }
-    val dismissSpatialSpec = if (animationsEnabled) {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 950f,
-        )
-    } else {
-        motionScheme.fastSpatialSpec()
+    val dismissSpatialSpec = remember(animationsEnabled, motionScheme) {
+        if (animationsEnabled) {
+            spring<Float>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 950f,
+            )
+        } else {
+            motionScheme.fastSpatialSpec()
+        }
     }
-    val snapBackSpatialSpec = motionScheme.defaultSpatialSpec<Float>()
-    val cornerRadiusSpatialSpec = motionScheme.fastSpatialSpec<Dp>()
+    val snapBackSpatialSpec = remember(motionScheme) { motionScheme.defaultSpatialSpec<Float>() }
+    val cornerRadiusSpatialSpec = remember(motionScheme) { motionScheme.fastSpatialSpec<Dp>() }
 
     // Keep pointerInput on a stationary wrapper so vertical card translation never oscillates coordinates.
     Box(
@@ -415,8 +420,10 @@ internal fun TabPreviewCard(
                     }
 
                     TabCardLoadingIndicator(
+                        tabId = tab.id,
                         isPrivate = tab.isPrivate,
                         isLoadingProvider = isLoadingProvider,
+                        activeLoadingTabIdFlow = activeLoadingTabIdFlow,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
@@ -430,11 +437,18 @@ internal fun TabPreviewCard(
 
 @Composable
 private fun TabCardLoadingIndicator(
+    tabId: String,
     isPrivate: Boolean,
     isLoadingProvider: () -> Boolean,
+    activeLoadingTabIdFlow: StateFlow<String?>?,
     modifier: Modifier = Modifier,
 ) {
-    if (isLoadingProvider()) {
+    val isLoading = if (activeLoadingTabIdFlow != null) {
+        activeLoadingTabIdFlow.collectSliceWithLifecycle(key = tabId) { it == tabId }.value
+    } else {
+        isLoadingProvider()
+    }
+    if (isLoading) {
         val cs = MaterialTheme.colorScheme
         LinearProgressIndicator(
             modifier = modifier,

@@ -171,17 +171,24 @@ internal class EmblemFluidEffectHolder(
         buoyancyState: FluidBuoyancyState?,
         reducedMotion: Boolean,
     ) {
-        val sample = resolveEmblemBuoyancySample(buoyancyState, reducedMotion)
+        // Allocation-free hot path: called from Modifier.graphicsLayer on every frame.
+        val activeBuoyancy = if (!reducedMotion) buoyancyState else null
+        val offsetXDp = activeBuoyancy?.offsetXDp
+            ?.coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_X_DP, FLUID_MAX_BUOYANCY_OFFSET_X_DP) ?: 0f
+        val offsetYDp = activeBuoyancy?.offsetYDp
+            ?.coerceIn(-FLUID_MAX_BUOYANCY_OFFSET_Y_DP, FLUID_MAX_BUOYANCY_OFFSET_Y_DP) ?: 0f
+        val rotationDeg = activeBuoyancy?.rotationDeg
+            ?.coerceIn(-FLUID_MAX_BUOYANCY_ROTATION_DEG, FLUID_MAX_BUOYANCY_ROTATION_DEG) ?: 0f
+        val disturbance = activeBuoyancy?.disturbance?.coerceIn(0f, 1f) ?: 0f
         with(scope) {
-            translationX = baseTranslationX + sample.offsetXDp.dp.toPx()
-            translationY = baseTranslationY + sample.offsetYDp.dp.toPx()
-            rotationZ = baseRotationZ + sample.rotationDeg
+            translationX = baseTranslationX + offsetXDp.dp.toPx()
+            translationY = baseTranslationY + offsetYDp.dp.toPx()
+            rotationZ = baseRotationZ + rotationDeg
 
             val shader = refractionShader
             if (shader != null &&
-                !reducedMotion &&
-                buoyancyState != null &&
-                sample.disturbance > 0.005f &&
+                activeBuoyancy != null &&
+                disturbance > 0.005f &&
                 size.width > 0f &&
                 size.height > 0f &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -191,10 +198,10 @@ internal class EmblemFluidEffectHolder(
                     shader = shader,
                     width = size.width,
                     height = size.height,
-                    flowX = buoyancyState.flowX,
-                    flowY = buoyancyState.flowY,
-                    disturbance = sample.disturbance,
-                    elapsedSec = buoyancyState.elapsedSec,
+                    flowX = activeBuoyancy.flowX,
+                    flowY = activeBuoyancy.flowY,
+                    disturbance = disturbance,
+                    elapsedSec = activeBuoyancy.elapsedSec,
                 )
             } else {
                 renderEffect = null

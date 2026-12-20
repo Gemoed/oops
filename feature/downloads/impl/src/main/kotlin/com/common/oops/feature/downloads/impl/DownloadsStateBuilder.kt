@@ -48,8 +48,15 @@ internal fun buildDownloadsUiState(
             records = group.records,
         )
     }
-    val orderedRecords = sections.flatMap { it.records }
-    val activeSelectedIds = currentSelectedIds.intersect(organized.visibleIds)
+    var orderedRecordCount = 0
+    for (section in sections) orderedRecordCount += section.records.size
+    val orderedRecords = ArrayList<DownloadRecord>(orderedRecordCount)
+    for (section in sections) orderedRecords.addAll(section.records)
+    val activeSelectedIds = if (currentSelectedIds.isEmpty()) {
+        emptySet()
+    } else {
+        currentSelectedIds.intersect(organized.visibleIds)
+    }
     var hasActive = false
     var hasPaused = false
     var hasCompleted = false

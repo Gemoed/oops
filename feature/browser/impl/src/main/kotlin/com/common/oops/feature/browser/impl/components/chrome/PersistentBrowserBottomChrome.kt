@@ -150,6 +150,13 @@ internal fun PersistentBrowserBottomChrome(
         val morphProgress = remember {
             Animatable(if (isTwoButtonMode) 1f else 0f)
         }
+        val morphProgressProvider = remember(morphProgress) { { morphProgress.value } }
+        val stackedCardsScaleProvider = remember(morphProgress) {
+            { 1f - 0.5f * smoothStep(0f, 0.75f, morphProgress.value) }
+        }
+        val stackedCardsAlphaProvider = remember(morphProgress) {
+            { 1f - smoothStep(0f, 0.6f, morphProgress.value) }
+        }
 
         SideEffect {
             val effectiveH = if (measuredBarHeight.px > 0) {
@@ -157,7 +164,7 @@ internal fun PersistentBrowserBottomChrome(
             } else {
                 fallbackBarHeightPx
             }
-            activeScrollBehavior?.state?.heightOffsetLimit = -effectiveH
+            measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -effectiveH)
         }
 
         LaunchedEffect(isTwoButtonMode, animationsEnabled) {
@@ -179,7 +186,7 @@ internal fun PersistentBrowserBottomChrome(
                 .onSizeChanged { size ->
                     measuredBarHeight.px = size.height
                     if (size.height > 0) {
-                        activeScrollBehavior?.state?.heightOffsetLimit = -size.height.toFloat()
+                        measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -size.height.toFloat())
                     }
                 }
                 .graphicsLayer {
@@ -194,7 +201,7 @@ internal fun PersistentBrowserBottomChrome(
                 iconRes = OopsIcons.ArchiveFilled,
                 contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
                 isOverviewActive = isTwoButtonMode,
-                morphProgressProvider = { morphProgress.value },
+                morphProgressProvider = morphProgressProvider,
                 onClick = onOpenArchivedTabs,
             )
 
@@ -203,7 +210,7 @@ internal fun PersistentBrowserBottomChrome(
                 iconRes = OopsIcons.SettingsFilled,
                 contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
                 isOverviewActive = isTwoButtonMode,
-                morphProgressProvider = { morphProgress.value },
+                morphProgressProvider = morphProgressProvider,
                 onClick = onOpenSettings,
             )
 
@@ -216,12 +223,8 @@ internal fun PersistentBrowserBottomChrome(
                 onOpenPageOptions = onOpenPageOptions,
                 controlsEnabled = !isTwoButtonMode,
                 showCenterPlusButton = false,
-                stackedCardsScaleProvider = {
-                    1f - 0.5f * smoothStep(0f, 0.75f, morphProgress.value)
-                },
-                stackedCardsAlphaProvider = {
-                    1f - smoothStep(0f, 0.6f, morphProgress.value)
-                },
+                stackedCardsScaleProvider = stackedCardsScaleProvider,
+                stackedCardsAlphaProvider = stackedCardsAlphaProvider,
                 progressStateFlow = progressStateFlow,
                 modifier = Modifier
                     .graphicsLayer {
@@ -315,7 +318,19 @@ private fun OverviewSideButtonSlot(
     }
 }
 
-private class BarHeightHolder(var px: Int = 0)
+private class BarHeightHolder(var px: Int = 0) {
+    private var lastAppliedHeightOffsetLimit = Float.NaN
+
+    fun applyHeightOffsetLimit(
+        scrollBehavior: BottomAppBarScrollBehavior?,
+        limit: Float,
+    ) {
+        if (scrollBehavior == null) return
+        if (lastAppliedHeightOffsetLimit == limit) return
+        lastAppliedHeightOffsetLimit = limit
+        scrollBehavior.state.heightOffsetLimit = limit
+    }
+}
 
 private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f

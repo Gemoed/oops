@@ -110,6 +110,8 @@ internal fun DownloadsListContent(
     val longClickHint = stringResource(R.string.feature_downloads_impl_select_item_hint)
     val deleteContentDescription = stringResource(R.string.feature_downloads_impl_delete)
     val deletePainter = painterResource(OopsIcons.Delete)
+    val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val dismissColor = MaterialTheme.colorScheme.errorContainer
 
     Box(modifier = modifier.fillMaxSize()) {
         // Placed first for accessibility focus order before scrolling content.
@@ -241,8 +243,6 @@ internal fun DownloadsListContent(
                             index = index,
                             count = section.records.size,
                         ).shape
-                        val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                        val dismissColor = MaterialTheme.colorScheme.errorContainer
                         val dismissDirection by remember(dismissState) {
                             derivedStateOf { dismissState.dismissDirection }
                         }
@@ -306,8 +306,8 @@ internal fun DownloadsListContent(
                                 index = index,
                                 count = section.records.size,
                                 context = context,
-                                isSelectedProvider = { record.id in selectedIds },
-                                isSelectionModeProvider = { isSelectionMode },
+                                isSelected = record.id in selectedIds,
+                                isSelectionMode = isSelectionMode,
                                 longClickLabel = longClickHint,
                                 progressFlow = progressFlow,
                                 onClick = {

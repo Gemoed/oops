@@ -23,6 +23,31 @@ import androidx.test.uiautomator.Until
 internal const val TARGET_PACKAGE = "com.common.oops"
 internal const val UI_TIMEOUT_MS = 5_000L
 
+/**
+ * Broadcasts the benchmark-only stress seeder when this benchmark APK exposes it.
+ * Safe no-op for builds without the benchmark-only receiver (e.g. other variants).
+ */
+internal fun MacrobenchmarkScope.seedBenchmarkStressDatasetIfAvailable() {
+    val command = "am broadcast " +
+        "-a com.common.oops.benchmark.ACTION_SEED_STRESS_DATASET " +
+        "-n $TARGET_PACKAGE/com.common.oops.benchmark.BenchmarkDatasetSeederReceiver " +
+        "--ei open_tabs 50 --ei history_entries 1000 --ei archive_items 100 " +
+        "--ei downloads 50 --ei port 8765 --es seed oops-stress-50-1000-100-50"
+    val output = runCatching { device.executeShellCommand(command) }.getOrNull().orEmpty()
+    if (output.contains("Broadcast completed")) {
+        Thread.sleep(2_500L)
+    }
+}
+
+internal fun MacrobenchmarkScope.scrollVisibleListDown(steps: Int = 2) {
+    repeat(steps) {
+        val scrollable = device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true)) ?: return@repeat
+        scrollable.setGestureMargin(device.displayWidth / 5)
+        scrollable.scroll(Direction.DOWN, 0.8f)
+        device.waitForIdle()
+    }
+}
+
 internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
     repeat(10) {
         if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Settings")) != null ||

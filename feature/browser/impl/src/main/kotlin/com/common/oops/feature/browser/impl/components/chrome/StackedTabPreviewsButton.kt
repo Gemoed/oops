@@ -120,7 +120,7 @@ internal fun StackedTabPreviewsButton(
         label = "StackedTabButtonContentColor",
     )
 
-    val showSettingsIconButton by remember(isSettingsMode) {
+    val showSettingsIconButton by remember(isSettingsMode, cardsAlphaProvider) {
         derivedStateOf { isSettingsMode && cardsAlphaProvider() <= 0.01f }
     }
 
