@@ -17,7 +17,6 @@ package com.common.oops.feature.onboarding.impl.components.steps
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,24 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -79,7 +66,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
-import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsOnboardingTheme
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
@@ -88,6 +74,7 @@ import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.onboarding.impl.R
 import com.common.oops.feature.onboarding.impl.components.OnboardingBackdrop
+import com.common.oops.feature.onboarding.impl.components.OnboardingEmblemSticker
 import com.common.oops.feature.onboarding.impl.components.OnboardingTokens
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -95,18 +82,12 @@ import kotlinx.coroutines.launch
 
 private const val WELCOME_BUTTON_DELAY_MS = 60L
 private const val WELCOME_EMBLEM_START_SCALE = 2.65f
-private const val WELCOME_EMBLEM_UNMASKED_SCALE = 1.38f
 private const val WELCOME_EMBLEM_START_TILT_DEGREES = 0f
 private const val WELCOME_EMBLEM_STICKER_TILT_DEGREES = -6.5f
 private const val WELCOME_HEADLINE_START_SCALE = 1.34f
-private val WelcomeEmblemStickerBorder = 3.5.dp
 private val WelcomeHeadlineStartOffset = 26.dp
 private val WelcomeButtonStartOffset = 14.dp
 private val WelcomeHeadlineOpticalAlignment = BiasAlignment(0f, -0.04f)
-private val WelcomeEmblemScuffWhiteHigh = Color.White.copy(alpha = 0.24f)
-private val WelcomeEmblemScuffWhiteLow = Color.White.copy(alpha = 0.20f)
-private val WelcomeEmblemScuffNavy = OnboardingTokens.InkOceanNavy.copy(alpha = 0.10f)
-private val WelcomeEmblemShadowColor = OnboardingTokens.InkOceanNavy.copy(alpha = 0.34f)
 
 /**
  * Step 1 (`WELCOME`): Standalone welcome screen without the shared bottom bar.
@@ -231,7 +212,8 @@ internal fun WelcomeStepContent(
                         },
                 )
 
-                WelcomeEmblemBadge(
+                OnboardingEmblemSticker(
+                    size = OnboardingTokens.WelcomeEmblemSize,
                     contentDescription = emblemDesc,
                     rotationZProvider = {
                         lerp(
@@ -290,7 +272,8 @@ internal fun WelcomeStepContent(
                     Alignment.CenterVertically,
                 ),
             ) {
-                WelcomeEmblemBadge(
+                OnboardingEmblemSticker(
+                    size = OnboardingTokens.WelcomeEmblemSize,
                     contentDescription = emblemDesc,
                     rotationZProvider = { WELCOME_EMBLEM_STICKER_TILT_DEGREES },
                 )
@@ -311,112 +294,6 @@ internal fun WelcomeStepContent(
                 )
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun WelcomeEmblemBadge(
-    contentDescription: String,
-    rotationZProvider: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    val stickerShape = MaterialTheme.shapes.extraLarge
-    val density = LocalDensity.current
-    Box(
-        modifier = modifier
-            .size(OnboardingTokens.WelcomeEmblemSize)
-            .graphicsLayer {
-                rotationZ = rotationZProvider()
-            }
-            .shadow(
-                elevation = 8.dp,
-                shape = stickerShape,
-                ambientColor = WelcomeEmblemShadowColor,
-                spotColor = WelcomeEmblemShadowColor,
-            )
-            .clip(stickerShape)
-            .drawWithCache {
-                val borderWidthPx = WelcomeEmblemStickerBorder.toPx()
-                val halfBorderPx = borderWidthPx * 0.5f
-                val cornerRadiusPx = stickerShape.topStart.toPx(size, density) - halfBorderPx
-                val borderCorner = CornerRadius(cornerRadiusPx.coerceAtLeast(0f))
-                val borderStroke = Stroke(width = borderWidthPx)
-                val borderTopLeft = Offset(halfBorderPx, halfBorderPx)
-                val borderSize = size.copy(
-                    width = (size.width - borderWidthPx).coerceAtLeast(0f),
-                    height = (size.height - borderWidthPx).coerceAtLeast(0f),
-                )
-                val w = size.width
-                val h = size.height
-                val scuff1Start = Offset(w * 0.16f, h * 0.20f)
-                val scuff1End = Offset(w * 0.26f, h * 0.13f)
-                val scuff1Width = 1.2.dp.toPx()
-                val scuff2Start = Offset(w * 0.19f, h * 0.84f)
-                val scuff2End = Offset(w * 0.30f, h * 0.78f)
-                val scuff2Width = 1.1.dp.toPx()
-                val scuff3Start = Offset(w * 0.74f, h * 0.82f)
-                val scuff3End = Offset(w * 0.83f, h * 0.73f)
-                val scuff3Width = 1.0.dp.toPx()
-
-                onDrawWithContent {
-                    drawContent()
-                    drawRoundRect(
-                        color = OnboardingTokens.PastelSurfaceBase,
-                        topLeft = borderTopLeft,
-                        size = borderSize,
-                        cornerRadius = borderCorner,
-                        style = borderStroke,
-                    )
-                    // Subtle edge-zone vinyl scuff marks (kept outside the central icon artwork)
-                    drawLine(
-                        color = WelcomeEmblemScuffWhiteHigh,
-                        start = scuff1Start,
-                        end = scuff1End,
-                        strokeWidth = scuff1Width,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = WelcomeEmblemScuffWhiteLow,
-                        start = scuff2Start,
-                        end = scuff2End,
-                        strokeWidth = scuff2Width,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = WelcomeEmblemScuffNavy,
-                        start = scuff3Start,
-                        end = scuff3End,
-                        strokeWidth = scuff3Width,
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(OopsIcons.LauncherBackground),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = WELCOME_EMBLEM_UNMASKED_SCALE
-                    scaleY = WELCOME_EMBLEM_UNMASKED_SCALE
-                },
-        )
-        Image(
-            painter = painterResource(OopsIcons.LauncherForeground),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = WELCOME_EMBLEM_UNMASKED_SCALE
-                    scaleY = WELCOME_EMBLEM_UNMASKED_SCALE
-                },
-        )
     }
 }
 

@@ -135,8 +135,7 @@ internal fun BlockAdsStepContent(
                     cleanRevealFraction.snapTo(0f)
                     cardEntryProgress.snapTo(0f)
                     cardTiltDegrees.snapTo(-4.5f)
-                    delay(60L)
-                    // Rise up from the bottom while tilted, then stabilize flat to 0 degrees
+                    // Rise up from the bottom immediately on arrival while tilted, then stabilize flat to 0 degrees
                     val riseJob = launch {
                         cardEntryProgress.animateTo(
                             targetValue = 1f,
@@ -144,7 +143,7 @@ internal fun BlockAdsStepContent(
                         )
                     }
                     val tiltJob = launch {
-                        delay(60L)
+                        delay(30L)
                         cardTiltDegrees.animateTo(
                             targetValue = 0f,
                             animationSpec = cardSpatialSpec,
@@ -153,7 +152,7 @@ internal fun BlockAdsStepContent(
                     riseJob.join()
                     tiltJob.join()
                     if (blockAdsEnabled) {
-                        delay(80L)
+                        delay(40L)
                         displayedSwitchOn = true
                     }
                 } else {
