@@ -1,0 +1,15 @@
+{
+  "uniqueId": "org.darkreader:darkreader",
+  "artifactVersion": "4.9.136",
+  "name": "Dark Reader",
+  "description": "Bundled GeckoView WebExtension for dark theme styling (unmodified aggregate distribution). Source available at https://github.com/darkreader/darkreader/tree/v4.9.136",
+  "website": "https://github.com/darkreader/darkreader/tree/v4.9.136",
+  "developers": [
+    {
+      "name": "Alexander Shutau / Dark Reader Ltd."
+    }
+  ],
+  "licenses": [
+    "MIT-darkreader"
+  ]
+}
