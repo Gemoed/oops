@@ -160,9 +160,12 @@ fun OopsSearchInputPill(
             unfocusedTrailingIconColor = pillContentColor,
         )
     }
-    val isFadingTextContent by remember(voiceActive) {
+    val hasText by remember(state) {
+        derivedStateOf { state.text.isNotEmpty() }
+    }
+    val isFadingTextContent by remember(voiceActive, idleContentAlphaState) {
         derivedStateOf {
-            state.text.isNotEmpty() && (voiceActive || idleContentAlphaState.value < 0.999f)
+            hasText && (voiceActive || idleContentAlphaState.value < 0.999f)
         }
     }
     val colors = if (isFadingTextContent) {
@@ -209,13 +212,13 @@ fun OopsSearchInputPill(
     val trailingMode = when {
         showPageActions -> CorePillTrailingMode.PAGE_ACTIONS
         voiceActive -> CorePillTrailingMode.IDLE_ACTIONS
-        state.text.isNotEmpty() || activeBang != null -> CorePillTrailingMode.CLEAR
+        hasText || activeBang != null -> CorePillTrailingMode.CLEAR
         canTogglePrivate || voiceActionButton != null -> CorePillTrailingMode.IDLE_ACTIONS
         else -> CorePillTrailingMode.NONE
     }
     val hasTrailingSlot = pageActions != null ||
         voiceActive ||
-        state.text.isNotEmpty() ||
+        hasText ||
         activeBang != null ||
         canTogglePrivate ||
         voiceActionButton != null

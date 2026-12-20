@@ -24,10 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -38,10 +34,7 @@ import com.common.oops.feature.browser.api.BrowserChromeBridge
 import com.common.oops.feature.browser.api.BrowserNavKey
 import com.common.oops.feature.browser.api.PostSplashEntryMode
 import com.common.oops.feature.browser.api.navigateToBrowser
-import com.common.oops.feature.settings.impl.components.prewarmSettingsBadgeColors
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,16 +71,6 @@ internal fun OopsAppSystemEffects(
 ) {
     val notConnectedMessage = stringResource(R.string.not_connected)
     val privateScreenshotBlockedMessage = stringResource(R.string.private_browsing_screenshot_blocked_snackbar)
-
-    var hasPrewarmedSettings by remember { mutableStateOf(false) }
-    LaunchedEffect(isSettingsOpen) {
-        if (isSettingsOpen && !hasPrewarmedSettings) {
-            hasPrewarmedSettings = true
-            withContext(Dispatchers.Default) {
-                prewarmSettingsBadgeColors()
-            }
-        }
-    }
 
     LaunchedEffect(
         isStartupLoaded,

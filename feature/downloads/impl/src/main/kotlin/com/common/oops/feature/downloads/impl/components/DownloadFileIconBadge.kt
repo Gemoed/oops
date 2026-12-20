@@ -16,20 +16,24 @@
 package com.common.oops.feature.downloads.impl.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
@@ -63,31 +67,10 @@ internal fun DownloadFileIconBadge(
     val category = remember(record.mimeType, record.fileName) {
         record.filterCategory()
     }
-    val morph = remember(category) {
-        CachedDownloadBadgeMorphs.getOrPut(category) {
-            Morph(start = downloadBadgePolygon(category = category), end = MaterialShapes.Circle)
-        }
-    }
-    val standardMotionScheme = OopsMotion.standard
-    val selectionProgress by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = standardMotionScheme.fastSpatialSpec(),
-        label = "badge_shape_morph",
-    )
-    val shape = remember(morph) {
-        MorphPolygonShape(morph = morph, progressProvider = { selectionProgress })
-    }
     val (unselectedContainer, unselectedContent) = downloadBadgeColors(
         category = category,
         isSelected = false,
     )
-    val (selectedContainer, selectedContent) = downloadBadgeColors(
-        category = category,
-        isSelected = true,
-    )
-    val colorFraction = selectionProgress.coerceIn(0f, 1f)
-    val containerColor = lerp(unselectedContainer, selectedContainer, colorFraction)
-    val contentColor = lerp(unselectedContent, selectedContent, colorFraction)
     val iconRes = if (isSelected) {
         OopsIcons.Check
     } else {
@@ -99,24 +82,67 @@ internal fun DownloadFileIconBadge(
         }
     }
 
-    Surface(
-        modifier = modifier.size(badgeSize),
-        shape = shape,
-        color = containerColor,
-        contentColor = contentColor,
+    if (!isSelected) {
+        val staticShape = CachedDownloadStaticShapes.getOrPut(category) {
+            MorphPolygonShape(
+                morph = CachedDownloadBadgeMorphs.getOrPut(category) {
+                    Morph(start = downloadBadgePolygon(category = category), end = MaterialShapes.Circle)
+                },
+                progressProvider = { 0f },
+            )
+        }
+        Box(
+            modifier = modifier
+                .size(badgeSize)
+                .background(color = unselectedContainer, shape = staticShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = unselectedContent,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        return
+    }
+
+    val morph = remember(category) {
+        CachedDownloadBadgeMorphs.getOrPut(category) {
+            Morph(start = downloadBadgePolygon(category = category), end = MaterialShapes.Circle)
+        }
+    }
+    val standardMotionScheme = OopsMotion.standard
+    val selectionProgress by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = standardMotionScheme.fastSpatialSpec(),
+        label = "badge_shape_morph",
+    )
+    val shape = remember(morph) {
+        MorphPolygonShape(morph = morph, progressProvider = { selectionProgress })
+    }
+    val (selectedContainer, selectedContent) = downloadBadgeColors(
+        category = category,
+        isSelected = true,
+    )
+    val colorFraction = selectionProgress.coerceIn(0f, 1f)
+    val containerColor = lerp(unselectedContainer, selectedContainer, colorFraction)
+    val contentColor = lerp(unselectedContent, selectedContent, colorFraction)
+    val resolvedShape: Shape = if (colorFraction >= 0.999f) CircleShape else shape
+
+    Box(
+        modifier = modifier
+            .size(badgeSize)
+            .clip(resolvedShape)
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Crossfade(
-                targetState = iconRes,
-                animationSpec = standardMotionScheme.fastEffectsSpec(),
-                label = "badge_icon_crossfade",
-            ) { targetIcon ->
-                Icon(
-                    painter = painterResource(targetIcon),
-                    contentDescription = null,
-                    modifier = Modifier.size(iconSize),
-                )
-            }
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }
@@ -139,6 +165,10 @@ private fun downloadBadgePolygon(
 }
 
 private val CachedDownloadBadgeMorphs = java.util.EnumMap<DownloadFilterCategory, Morph>(
+    DownloadFilterCategory::class.java,
+)
+
+private val CachedDownloadStaticShapes = java.util.EnumMap<DownloadFilterCategory, Shape>(
     DownloadFilterCategory::class.java,
 )
 

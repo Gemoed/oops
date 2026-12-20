@@ -27,6 +27,8 @@ import kotlin.math.sin
 private const val SIM_LONG_AXIS = 176
 private const val SIM_SHORT_AXIS_MIN = 88
 private const val PRESSURE_JACOBI_PASSES = 12
+private const val CALM_PRESSURE_JACOBI_PASSES = 8
+private const val ACTIVE_IMPULSE_HOLD_FRAMES = 90
 private const val VELOCITY_IMPULSE_GAIN = 14.0f
 private const val DISTURBANCE_IMPULSE_GAIN = 10.5f
 
@@ -70,6 +72,7 @@ internal class FluidGlSimulationPipeline(
     private var idlePhaseRad = 0f
     private var targetPrivateAlpha = 0f
     private var currentPrivateAlpha = 0f
+    private var activeImpulseFramesRemaining = ACTIVE_IMPULSE_HOLD_FRAMES
 
     fun compilePrograms(): Boolean {
         splatProg = buildGlProgram(FluidGlPrograms.SPLAT_FRAGMENT_SHADER) ?: return false
@@ -160,6 +163,16 @@ internal class FluidGlSimulationPipeline(
         for (i in 0 until count) {
             applyImpulse(vel, dist, scratchX[i], scratchY[i], scratchDx[i], scratchDy[i], scratchRadius[i], scratchPower[i], scratchIsSwirl[i], ratio)
         }
+        if (count > 0 || kotlin.math.abs(targetPrivateAlpha - currentPrivateAlpha) > 0.001f) {
+            activeImpulseFramesRemaining = ACTIVE_IMPULSE_HOLD_FRAMES
+        } else if (activeImpulseFramesRemaining > 0) {
+            activeImpulseFramesRemaining--
+        }
+        val jacobiPasses = if (activeImpulseFramesRemaining > 0) {
+            PRESSURE_JACOBI_PASSES
+        } else {
+            CALM_PRESSURE_JACOBI_PASSES
+        }
 
         if (config.idleSpeed > 0f) {
             idlePhaseRad = (idlePhaseRad + dt * config.idleSpeed) % (2.0 * Math.PI * 100.0).toFloat()
@@ -182,7 +195,7 @@ internal class FluidGlSimulationPipeline(
         }
 
         ensureColorSeeded(viewportWidth, viewportHeight, quadVao)
-        runFluidSolvers(vel, dist, press, div, crl, dt, texelX, texelY)
+        runFluidSolvers(vel, dist, press, div, crl, dt, texelX, texelY, jacobiPasses)
         stepColorAdvection(vel, dist, dt, texelX, texelY, viewportWidth, viewportHeight)
         currentPrivateAlpha += (targetPrivateAlpha - currentPrivateAlpha) * (dt * 7f).coerceIn(0f, 1f)
         drawDisplay(viewportWidth, viewportHeight, quadVao)
@@ -326,6 +339,7 @@ internal class FluidGlSimulationPipeline(
         dt: Float,
         texelX: Float,
         texelY: Float,
+        jacobiPasses: Int,
     ) {
         val cProg = curlProg!!
         GLES30.glUseProgram(cProg.id)
@@ -359,7 +373,7 @@ internal class FluidGlSimulationPipeline(
         GLES30.glUniform1i(pProg.uniform("u_divergence"), 1)
         GLES30.glUniform2f(pProg.uniform("u_texel"), texelX, texelY)
         val pressVelLoc = pProg.uniform("u_pressure")
-        for (pass in 0 until PRESSURE_JACOBI_PASSES) {
+        for (pass in 0 until jacobiPasses) {
             bindTexture(0, press.read.textureId)
             GLES30.glUniform1i(pressVelLoc, 0)
             drawToFbo(press.write.fboId)

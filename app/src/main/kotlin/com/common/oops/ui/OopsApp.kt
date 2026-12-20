@@ -198,9 +198,13 @@ fun OopsApp(
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonOverlayCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonOverlayCurrentKey == TabsNavKey
+        val isSearchSheetOpen by chromeBridge.isSearchSheetOpen.collectAsStateWithLifecycle(initialValue = false)
+        val isPageOptionsOpen by chromeBridge.isPageOptionsOpen.collectAsStateWithLifecycle(initialValue = false)
+        val isModalSheetObscuringBackdrop = isSearchSheetOpen || isPageOptionsOpen
         val isFluidBackdropVisible = !isOnboardingVisible &&
             (isTabSwitcherRoute || (!hasOpenTabs && isBrowserRoute)) &&
             !isOverlayKey &&
+            !isModalSheetObscuringBackdrop &&
             isLifecycleResumed
         val isPrivateVisible = !isOnboardingVisible &&
             !isOverlayKey &&

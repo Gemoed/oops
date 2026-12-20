@@ -37,6 +37,8 @@ class BaselineProfileGenerator {
     fun generateBaselineProfile() = baselineProfileRule.collect(
         packageName = TARGET_PACKAGE,
         includeInStartupProfile = true,
+        stableIterations = 2,
+        maxIterations = 5,
     ) {
         pressHome()
         startActivityAndWait()
@@ -64,13 +66,32 @@ class BaselineProfileGenerator {
         }
 
         openDownloadsScreen()
+        // Wait for Downloads screen to settle, then navigate back out before opening Settings.
         device.pressBack()
+        device.wait(Until.hasObject(By.desc("Page options")), UI_TIMEOUT_MS)
+        device.waitForIdle()
 
         openSettingsRoot()
-        for (category in listOf("Secure connections", "Privacy", "Appearance & behavior")) {
-            scrollToAndClickText(category)
+        if (device.findObject(By.pkg(TARGET_PACKAGE).text("Search settings")) != null ||
+            device.findObject(By.pkg(TARGET_PACKAGE).text("Privacy")) != null
+        ) {
+            for (category in listOf(
+                "Search",
+                "Address bar",
+                "Appearance & behavior",
+                "Privacy",
+                "Secure connections",
+                "Global Site Settings",
+                "Tabs & links",
+                "About",
+            )) {
+                if (scrollToAndClickText(category)) {
+                    device.waitForIdle()
+                    device.pressBack()
+                    device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Search settings")), UI_TIMEOUT_MS)
+                }
+            }
             device.pressBack()
         }
-        device.pressBack()
     }
 }

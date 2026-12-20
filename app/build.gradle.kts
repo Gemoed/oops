@@ -279,6 +279,7 @@ dependencies {
     kspTest(libs.hilt.compiler)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    "benchmarkImplementation"(libs.androidx.compose.runtime.tracing)
 
     testImplementation(projects.core.browserTest)
     testImplementation(projects.core.dataTest)

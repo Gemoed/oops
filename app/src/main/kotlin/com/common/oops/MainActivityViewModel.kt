@@ -59,7 +59,7 @@ class MainActivityViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             initialValue = Loading,
-            started = SharingStarted.Eagerly,
+            started = SharingStarted.WhileSubscribed(5_000),
         )
 
     val isPrivateScreenshotBlockingActive: StateFlow<Boolean> = combine(
@@ -75,7 +75,7 @@ class MainActivityViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         initialValue = false,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(5_000),
     )
 
     fun setPrivateSurfaceRouteVisible(visible: Boolean) {

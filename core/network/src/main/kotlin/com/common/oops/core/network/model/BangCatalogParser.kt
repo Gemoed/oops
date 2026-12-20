@@ -20,15 +20,28 @@ import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangCatalogSource
 import com.common.oops.core.model.data.BangCategory
 import com.common.oops.core.model.data.BangShortcut
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromStream
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.io.BufferedInputStream
+import java.io.InputStream
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+private data class RawBangEntry(
+    val s: String = "",
+    val u: String = "",
+    val ts: List<String> = emptyList(),
+    val sc: String? = null,
+)
 
 /**
  * Parses and validates Helium `bangs.json` payloads into [BangCatalogSnapshot].
@@ -37,6 +50,22 @@ import javax.inject.Singleton
 class BangCatalogParser @Inject constructor(
     private val json: Json,
 ) {
+    /**
+     * Streams and decodes a `bangs.json` payload directly from [inputStream] without buffering
+     * the entire response body as a UTF-8 `String` or building a DOM [JsonArray].
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun parseStreamToSnapshot(
+        inputStream: InputStream,
+        source: BangCatalogSource,
+    ): BangCatalogSnapshot? {
+        val entries = runCatching {
+            val buffered = if (inputStream is BufferedInputStream) inputStream else BufferedInputStream(inputStream, 16 * 1024)
+            json.decodeFromStream<List<RawBangEntry>>(buffered)
+        }.getOrNull() ?: return null
+        return buildSnapshotFromEntries(entries, source)
+    }
+
     fun parseToSnapshot(
         rawJson: String,
         source: BangCatalogSource,
@@ -79,6 +108,45 @@ class BangCatalogParser @Inject constructor(
             }
         }
 
+        if (shortcuts.isEmpty()) return null
+        return BangCatalogSnapshot(
+            shortcuts = shortcuts,
+            byTrigger = byTrigger,
+            source = source,
+        )
+    }
+
+    private fun buildSnapshotFromEntries(
+        entries: List<RawBangEntry>,
+        source: BangCatalogSource,
+    ): BangCatalogSnapshot? {
+        val shortcuts = ArrayList<BangShortcut>(entries.size)
+        val byTrigger = LinkedHashMap<String, BangShortcut>(entries.size)
+        var nextId = 0
+        for (entry in entries) {
+            val siteName = entry.s.trim()
+            if (siteName.isEmpty()) continue
+            val templateUrl = entry.u.trim()
+            if (!isValidTemplateUrl(templateUrl)) continue
+            if (entry.ts.isEmpty()) continue
+            val category = when (entry.sc?.trim()?.lowercase(Locale.ROOT)) {
+                "ai" -> BangCategory.AI
+                else -> BangCategory.SEARCH
+            }
+            for (rawTrigger in entry.ts) {
+                val normalizedTrigger = rawTrigger.trim().removePrefix("!").trim().lowercase(Locale.ROOT)
+                if (normalizedTrigger.isEmpty() || normalizedTrigger.any { it.isWhitespace() }) continue
+                val shortcut = BangShortcut(
+                    id = nextId++,
+                    trigger = normalizedTrigger,
+                    siteName = siteName,
+                    templateUrl = templateUrl,
+                    category = category,
+                )
+                shortcuts.add(shortcut)
+                byTrigger.putIfAbsent(normalizedTrigger, shortcut)
+            }
+        }
         if (shortcuts.isEmpty()) return null
         return BangCatalogSnapshot(
             shortcuts = shortcuts,

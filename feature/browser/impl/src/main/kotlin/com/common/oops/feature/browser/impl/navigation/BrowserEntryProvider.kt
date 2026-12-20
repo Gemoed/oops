@@ -51,40 +51,42 @@ private class ViewModelBrowserChromeBridge(
     private val _isSearchCommitActive = MutableStateFlow(false)
     private var isSearchCommitActiveSnapshot by mutableStateOf(false)
 
-    override val isFullscreen: Flow<Boolean> = viewModel.uiState
-        .map { (it as? BrowserUiState.Active)?.session?.isFullscreen == true }
+    override val isFullscreen: Flow<Boolean> = viewModel.coreUiState
+        .map { it.session.isFullscreen }
         .distinctUntilChanged()
 
-    override val scrollToHideToolbarEnabled: Flow<Boolean> = viewModel.uiState
-        .map { (it as? BrowserUiState.Active)?.scrollToHideToolbarEnabled == true }
+    override val scrollToHideToolbarEnabled: Flow<Boolean> = viewModel.coreUiState
+        .map { it.scrollToHideToolbarEnabled }
         .distinctUntilChanged()
 
-    override val isSearchSheetOpen: Flow<Boolean> = viewModel.uiState
-        .map { (it as? BrowserUiState.Active)?.searchSheet != null }
+    override val isSearchSheetOpen: Flow<Boolean> = viewModel.overlayUiState
+        .map { it.isSearchSheetOpen }
+        .distinctUntilChanged()
+
+    override val isPageOptionsOpen: Flow<Boolean> = viewModel.overlayUiState
+        .map { it.isPageOptionsOpen }
         .distinctUntilChanged()
 
     override val isSearchCommitActive: Flow<Boolean> = _isSearchCommitActive.asStateFlow()
 
-    override val hasOpenTabs: Flow<Boolean> = viewModel.uiState
-        .map { (it as? BrowserUiState.Active)?.hasOpenTabs == true }
+    override val hasOpenTabs: Flow<Boolean> = viewModel.coreUiState
+        .map { it.hasOpenTabs }
         .distinctUntilChanged()
 
     override val isPrivateSheetOpen: Flow<Boolean> = viewModel.uiState
         .map { (it as? BrowserUiState.Active)?.searchSheet?.isPrivate == true }
         .distinctUntilChanged()
 
-    override val hasPrivateTabs: Flow<Boolean> = viewModel.uiState
-        .map { state ->
-            (state as? BrowserUiState.Active)?.tabPreviews?.any { it.isPrivate } == true
-        }
+    override val hasPrivateTabs: Flow<Boolean> = viewModel.coreUiState
+        .map { state -> state.tabPreviews.any { it.isPrivate } }
         .distinctUntilChanged()
 
-    override val isActiveTabPrivate: Flow<Boolean> = viewModel.uiState
-        .map { (it as? BrowserUiState.Active)?.session?.isPrivate == true }
+    override val isActiveTabPrivate: Flow<Boolean> = viewModel.coreUiState
+        .map { it.session.isPrivate }
         .distinctUntilChanged()
 
     override val hasOpenTabsNow: Boolean
-        get() = (viewModel.uiState.value as? BrowserUiState.Active)?.hasOpenTabs == true
+        get() = viewModel.coreUiState.value.hasOpenTabs
 
     override val isSearchCommitActiveNow: Boolean
         get() = isSearchCommitActiveSnapshot
@@ -93,12 +95,10 @@ private class ViewModelBrowserChromeBridge(
         get() = (viewModel.uiState.value as? BrowserUiState.Active)?.searchSheet?.isPrivate == true
 
     override val isActiveTabPrivateNow: Boolean
-        get() = (viewModel.uiState.value as? BrowserUiState.Active)?.session?.isPrivate == true
+        get() = viewModel.coreUiState.value.session.isPrivate
 
     override val hasPrivateTabsNow: Boolean
-        get() = (viewModel.uiState.value as? BrowserUiState.Active)
-            ?.tabPreviews
-            ?.any { it.isPrivate } == true
+        get() = viewModel.coreUiState.value.tabPreviews.any { it.isPrivate }
 
     internal fun setSearchCommitActive(active: Boolean) {
         isSearchCommitActiveSnapshot = active

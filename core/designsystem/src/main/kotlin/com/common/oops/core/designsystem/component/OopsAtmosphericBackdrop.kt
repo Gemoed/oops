@@ -86,8 +86,12 @@ fun OopsAtmosphericBackdrop(
     isActive: Boolean = true,
 ) {
     val isInspectionMode = LocalInspectionMode.current
-    val grainBrush = remember(isInspectionMode) {
-        if (!isInspectionMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val renderFluid = !isInspectionMode &&
+        isActive &&
+        fluidController != null &&
+        fluidController.isFluidEnabled
+    val grainBrush = remember(isInspectionMode, renderFluid) {
+        if (!isInspectionMode && !renderFluid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Api33AtmosphericGrain.createBrush()
         } else {
             null
@@ -100,11 +104,6 @@ fun OopsAtmosphericBackdrop(
             grainBrush = grainBrush,
             modifier = Modifier.fillMaxSize(),
         )
-
-        val renderFluid = !isInspectionMode &&
-            isActive &&
-            fluidController != null &&
-            fluidController.isFluidEnabled
 
         var isFluidSurfaceReady by remember(renderFluid) { mutableStateOf(false) }
         LaunchedEffect(renderFluid) {

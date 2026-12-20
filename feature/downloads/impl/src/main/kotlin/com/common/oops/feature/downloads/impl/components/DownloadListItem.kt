@@ -20,6 +20,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,18 +36,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -98,6 +101,7 @@ internal fun DownloadListItem(
     context: Context,
     isSelectedProvider: () -> Boolean,
     isSelectionModeProvider: () -> Boolean,
+    longClickLabel: String? = null,
     progressFlow: StateFlow<Map<String, DownloadProgress>> = EmptyDownloadItemProgressFlow,
     progressProvider: (() -> DownloadProgress?)? = null,
     onClick: () -> Unit,
@@ -145,42 +149,49 @@ internal fun DownloadListItem(
     } else {
         colorScheme.onSurfaceVariant
     }
-    val selectionEffectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
-    val selectionProgress = remember { Animatable(if (isSelected) 1f else 0f) }
-    LaunchedEffect(isSelected) {
-        val target = if (isSelected) 1f else 0f
-        if (selectionProgress.value != target) {
+    val resolvedLongClickLabel = longClickLabel ?: stringResource(R.string.feature_downloads_impl_select_item_hint)
+    val rowModifier = if (!isSelected) {
+        modifier
+            .fillMaxWidth()
+            .background(color = unselectedContainerColor, shape = itemShape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = resolvedLongClickLabel,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    } else {
+        val selectionEffectsSpec = OopsMotion.standard.fastEffectsSpec<Float>()
+        val selectionProgress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
             selectionProgress.animateTo(
-                targetValue = target,
+                targetValue = 1f,
                 animationSpec = selectionEffectsSpec,
             )
         }
+        modifier
+            .fillMaxWidth()
+            .clip(itemShape)
+            .drawBehind {
+                drawRect(
+                    lerp(
+                        unselectedContainerColor,
+                        selectedContainerColor,
+                        selectionProgress.value,
+                    ),
+                )
+            }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = resolvedLongClickLabel,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = itemShape,
-        color = Color.Transparent,
-        contentColor = contentColor,
-    ) {
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        lerp(
-                            unselectedContainerColor,
-                            selectedContainerColor,
-                            selectionProgress.value,
-                        ),
-                    )
-                }
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onLongClickLabel = stringResource(R.string.feature_downloads_impl_select_item_hint),
-                )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = rowModifier,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(

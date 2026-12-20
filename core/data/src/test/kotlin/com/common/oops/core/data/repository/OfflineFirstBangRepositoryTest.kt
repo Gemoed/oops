@@ -160,6 +160,44 @@ class OfflineFirstBangRepositoryTest {
         assertEquals(1, fetchAttempts)
     }
 
+    @Test
+    fun `sync retries are bounded and trimMemory clears in-memory snapshot on critical pressure`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repoScope = TestScope(dispatcher)
+        val userDataRepository = FakeBangUserDataRepository().apply {
+            setHasCompletedOnboarding(true)
+        }
+        val diskCache = BangCatalogDiskCache(
+            cacheDirectory = tempFolder.newFolder("bangs_bounded_cache"),
+            ioDispatcher = dispatcher,
+            bundledSeedJson = seedJson,
+        )
+        var fetchAttempts = 0
+        val repository = OfflineFirstBangRepository(
+            userDataRepository = userDataRepository,
+            diskCache = diskCache,
+            parser = parser,
+            fetchRemoteCatalogJson = {
+                fetchAttempts++
+                Result.failure(IOException("offline"))
+            },
+            appScope = repoScope.backgroundScope,
+            defaultDispatcher = dispatcher,
+            jitterRandom = Random(0),
+        )
+        repoScope.runCurrent()
+        assertEquals(1, fetchAttempts)
+        assertEquals(BangCatalogSource.BUNDLED_SEED, repository.catalog.value.source)
+
+        repoScope.advanceTimeBy(1_000_000L)
+        repoScope.runCurrent()
+        assertEquals(OfflineFirstBangRepository.MAX_RETRY_ATTEMPTS, fetchAttempts)
+
+        repository.trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+        assertEquals(BangCatalogSource.DISABLED, repository.catalog.value.source)
+        assertTrue(repository.catalog.value.shortcuts.isEmpty())
+    }
+
     private class FakeBangUserDataRepository : UserDataRepository {
         private val state = MutableStateFlow(UserData())
         override val userData: Flow<UserData> = state.asStateFlow()

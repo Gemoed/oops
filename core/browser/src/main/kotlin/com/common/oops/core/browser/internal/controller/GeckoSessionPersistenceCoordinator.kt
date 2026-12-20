@@ -33,6 +33,7 @@ internal class GeckoSessionPersistenceCoordinator(
     private val sessionFactory: GeckoSessionFactory,
     private val tabOperationsCoordinator: GeckoTabOperationsCoordinator,
     downloadHandoffHandler: DownloadHandoffHandler,
+    private val onLowMemoryTrim: (Int) -> Unit = {},
 ) : BrowserSessionPersistenceBridge {
 
     override val persistedSnapshot: Flow<List<PersistedTab>> =
@@ -48,7 +49,10 @@ internal class GeckoSessionPersistenceCoordinator(
 
     override fun flushActiveSessionState() = tabOperationsCoordinator.flushActiveSessionState()
 
-    override fun trimMemory(level: Int) = tabOperationsCoordinator.trimMemory(level)
+    override fun trimMemory(level: Int) {
+        onLowMemoryTrim(level)
+        tabOperationsCoordinator.trimMemory(level)
+    }
 
     override fun warmUp() = sessionFactory.warmUp()
 

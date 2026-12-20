@@ -30,6 +30,14 @@ data class DownloadDateSection(
 )
 
 @Immutable
+data class DownloadsListChromeFlags(
+    val hasActive: Boolean = false,
+    val hasPaused: Boolean = false,
+    val hasCompleted: Boolean = false,
+    val hasLiveTransfers: Boolean = false,
+)
+
+@Immutable
 sealed interface DownloadsUiState {
     data object Loading : DownloadsUiState
 
@@ -44,6 +52,7 @@ sealed interface DownloadsUiState {
         val searchQuery: String = "",
         val isSearchActive: Boolean = false,
         val selectedIds: Set<String> = emptySet(),
+        val chromeFlags: DownloadsListChromeFlags = DownloadsListChromeFlags(),
     ) : DownloadsUiState {
         val isSelectionMode: Boolean get() = selectedIds.isNotEmpty()
     }

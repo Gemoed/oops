@@ -24,12 +24,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalInspectionMode
+import java.lang.ref.WeakReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -68,6 +70,29 @@ class FluidBackdropController @VisibleForTesting internal constructor(
     private var simulationActiveState: Boolean by mutableStateOf(false)
     val isSimulationActive: Boolean
         get() = simulationActiveState
+
+    private var buoyancyConsumerCountState: Int by mutableIntStateOf(0)
+    internal val hasBuoyancyConsumers: Boolean
+        get() = buoyancyConsumerCountState > 0
+
+    fun acquireBuoyancyConsumer() {
+        buoyancyConsumerCountState++
+    }
+
+    fun releaseBuoyancyConsumer() {
+        if (buoyancyConsumerCountState > 0) {
+            buoyancyConsumerCountState--
+        }
+    }
+
+    /**
+     * Releases idle offscreen EGL buffers when memory pressure is critical and the backdrop is
+     * not actively visible/simulating. Resources are recreated transparently on next attach.
+     */
+    fun releaseIdleGlResources() {
+        if (simulationActiveState) return
+        renderer?.releaseIdleResources()
+    }
 
     private var privateTintActiveState: Boolean = false
     internal val isPrivateTintActive: Boolean
@@ -381,6 +406,27 @@ class FluidBackdropController @VisibleForTesting internal constructor(
     fun advanceBuoyancyForTest(dtSec: Float) = stepBuoyancy(dtSec)
 
     companion object {
+        @Volatile
+        private var activeControllerRef: WeakReference<FluidBackdropController>? = null
+
+        internal fun registerActive(controller: FluidBackdropController) {
+            activeControllerRef = WeakReference(controller)
+        }
+
+        internal fun unregisterActive(controller: FluidBackdropController) {
+            if (activeControllerRef?.get() === controller) {
+                activeControllerRef = null
+            }
+        }
+
+        /**
+         * Releases idle offscreen GL buffers owned by the active backdrop controller (if any)
+         * when invoked from the single `OopsApplication.onTrimMemory` entry point.
+         */
+        fun releaseActiveIdleGlResources() {
+            activeControllerRef?.get()?.releaseIdleGlResources()
+        }
+
         @VisibleForTesting
         fun createForTest(
             config: FluidBackdropConfig = FluidBackdropConfig.Honey,
@@ -455,7 +501,9 @@ fun rememberFluidBackdropController(
         controller.updateReducedMotion(effectiveReducedMotion)
     }
 
-    val runBuoyancyLoop = controller.isFluidEnabled && controller.isSimulationActive
+    val runBuoyancyLoop = controller.isFluidEnabled &&
+        controller.isSimulationActive &&
+        controller.hasBuoyancyConsumers
     LaunchedEffect(controller, runBuoyancyLoop) {
         if (!runBuoyancyLoop) return@LaunchedEffect
         var lastFrameNs = 0L
@@ -471,7 +519,9 @@ fun rememberFluidBackdropController(
     }
 
     DisposableEffect(controller) {
+        FluidBackdropController.registerActive(controller)
         onDispose {
+            FluidBackdropController.unregisterActive(controller)
             controller.dispose()
         }
     }

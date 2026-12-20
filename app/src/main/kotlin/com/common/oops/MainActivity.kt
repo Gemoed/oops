@@ -203,11 +203,16 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private var lastAppliedSecureFlag: Boolean? = null
+
     private fun updatePrivateScreenshotProtection() {
-        if (isPrivateSecurityActive) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (lastAppliedSecureFlag != isPrivateSecurityActive) {
+            if (isPrivateSecurityActive) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            lastAppliedSecureFlag = isPrivateSecurityActive
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val callback = screenCaptureCallback ?: return

@@ -385,6 +385,10 @@ internal fun ArchiveScreen(
                     val effectsFloatSpec = OopsMotion.standard.fastEffectsSpec<Float>()
                     val hoistedContext = LocalContext.current
                     val hoistedDensity = LocalDensity.current
+                    val hoistedLongClickLabel = stringResource(R.string.feature_archive_impl_select_item_hint)
+                    val hoistedUntitledLabel = stringResource(R.string.feature_archive_impl_untitled)
+                    val hoistedDeleteLabel = stringResource(R.string.feature_archive_impl_delete)
+                    val hoistedDeletePainter = painterResource(OopsIcons.Delete)
                     val restColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     val dismissColor = MaterialTheme.colorScheme.errorContainer
 
@@ -507,10 +511,8 @@ internal fun ArchiveScreen(
                                             ) {
                                                 if (alignment != null) {
                                                     Icon(
-                                                        painter = painterResource(OopsIcons.Delete),
-                                                        contentDescription = stringResource(
-                                                            R.string.feature_archive_impl_delete,
-                                                        ),
+                                                        painter = hoistedDeletePainter,
+                                                        contentDescription = hoistedDeleteLabel,
                                                         tint = MaterialTheme.colorScheme.onErrorContainer,
                                                         modifier = Modifier
                                                             .fillMaxSize()
@@ -541,6 +543,8 @@ internal fun ArchiveScreen(
                                             onLongClick = onItemLongClick,
                                             context = hoistedContext,
                                             density = hoistedDensity,
+                                            longClickLabel = hoistedLongClickLabel,
+                                            untitledLabel = hoistedUntitledLabel,
                                         )
                                     }
                                 }

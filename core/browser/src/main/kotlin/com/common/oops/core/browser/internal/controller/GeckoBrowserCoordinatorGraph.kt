@@ -53,6 +53,7 @@ internal class GeckoBrowserCoordinatorGraph(
     ioDispatcher: CoroutineDispatcher,
     val downloadHandoffHandler: DownloadHandoffHandler,
     thumbnailStore: TabThumbnailStore,
+    private val onLowMemoryTrim: (Int) -> Unit = {},
 ) {
     lateinit var controllerProviderRef: GeckoBrowserController
 
@@ -169,7 +170,7 @@ internal class GeckoBrowserCoordinatorGraph(
         controllerProvider = { controllerProviderRef },
         appScope = appScope,
         ioDispatcher = ioDispatcher,
-        onSessionBecameLive = { tabOperationsCoordinator.enforceBackgroundSessionCap() },
+        onSessionBecameLive = {},
     )
 
     val navigationCoordinator: GeckoNavigationCoordinator = GeckoNavigationCoordinator(
@@ -229,6 +230,7 @@ internal class GeckoBrowserCoordinatorGraph(
         sessionFactory = sessionFactory,
         tabOperationsCoordinator = tabOperationsCoordinator,
         downloadHandoffHandler = downloadHandoffHandler,
+        onLowMemoryTrim = onLowMemoryTrim,
     )
 
     private fun bypassHttpsOnlyAndReload() {

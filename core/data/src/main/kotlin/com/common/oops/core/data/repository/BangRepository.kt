@@ -26,4 +26,6 @@ interface BangRepository {
     val catalog: StateFlow<BangCatalogSnapshot>
 
     suspend fun refreshCatalog(force: Boolean = false)
+
+    fun trimMemory(level: Int) = Unit
 }

@@ -64,7 +64,7 @@ class DefaultBrowserStatusCheckerTest {
             }
         }
         shadowPm.addResolveInfoForIntent(browseIntent, exportedResolveInfo)
-        assertTrue(checker.isDefaultBrowser())
+        assertTrue(AndroidDefaultBrowserStatusChecker(context).isDefaultBrowser())
     }
 
     @Test

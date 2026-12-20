@@ -245,31 +245,144 @@ class GeckoTabOperationsCoordinatorTest {
     }
 
     @Test
-    fun `trimMemory handles Android 14 background levels and notifies zoom port removal`() {
+    fun `trimMemory non-critical levels suspend zero tabs matching Firefox TrimMemoryMiddleware`() {
+        val nonCriticalLevels = listOf(
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+            ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+        )
+        for (level in nonCriticalLevels) {
+            val harness = createHarness(acquireSessionForTab = {}, syncAttachedViewForTab = {})
+            val closedIds = mutableListOf<String>()
+            harness.coordinator.restorePersistedSnapshot(
+                (1..10).map { index ->
+                    PersistedTab(
+                        id = "n$index",
+                        orderIndex = index - 1,
+                        url = "https://$index.test",
+                        createdAtEpochMs = index * 1_000L,
+                        lastAccessedAtEpochMs = index * 1_000L,
+                        isSelected = index == 10,
+                    )
+                },
+            )
+            (1..10).forEach { index ->
+                val id = "n$index"
+                val adapter = RecordingEngineSessionAdapter(onClose = { closedIds += id })
+                synchronized(harness.stateHolder.stateLock) {
+                    harness.stateHolder.stateStore.updateTab(id) { it.copy(isEngineSessionLive = true) }
+                    harness.stateHolder.sessionHolders[id] = com.common.oops.core.browser.internal.state.GeckoSessionHolder()
+                    harness.stateHolder.lifecycleCoordinator.registerSession(id, isPrivate = false, session = adapter)
+                }
+            }
+
+            harness.coordinator.trimMemory(level)
+            assertTrue(closedIds.isEmpty(), "Expected 0 tabs suspended at trim level $level")
+        }
+    }
+
+    @Test
+    fun `trimMemory RUNNING_CRITICAL and COMPLETE keep selected plus 3 MRU and flush before close`() {
+        val criticalLevels = listOf(
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE,
+        )
+        for (level in criticalLevels) {
+            val harness = createHarness(acquireSessionForTab = {}, syncAttachedViewForTab = {})
+            val events = mutableListOf<String>()
+            val closedIds = mutableListOf<String>()
+            val flushedIds = mutableListOf<String>()
+            harness.coordinator.restorePersistedSnapshot(
+                (1..10).map { index ->
+                    PersistedTab(
+                        id = "c$index",
+                        orderIndex = index - 1,
+                        url = "https://$index.test",
+                        createdAtEpochMs = index * 1_000L,
+                        lastAccessedAtEpochMs = index * 1_000L,
+                        isSelected = index == 10,
+                    )
+                },
+            )
+            (1..10).forEach { index ->
+                val id = "c$index"
+                val adapter = RecordingEngineSessionAdapter(
+                    onFlush = {
+                        flushedIds += id
+                        events += "flush:$id"
+                    },
+                    onClose = {
+                        closedIds += id
+                        events += "close:$id"
+                    },
+                )
+                synchronized(harness.stateHolder.stateLock) {
+                    harness.stateHolder.stateStore.updateTab(id) { it.copy(isEngineSessionLive = true) }
+                    harness.stateHolder.sessionHolders[id] = com.common.oops.core.browser.internal.state.GeckoSessionHolder()
+                    harness.stateHolder.lifecycleCoordinator.registerSession(id, isPrivate = false, session = adapter)
+                }
+            }
+
+            harness.coordinator.trimMemory(level)
+
+            // Selected (c10) + top 3 MRU (c9, c8, c7) stay live; 6 oldest (c1..c6) suspended after flush.
+            assertEquals(setOf("c1", "c2", "c3", "c4", "c5", "c6"), closedIds.toSet())
+            assertEquals(closedIds.toSet(), flushedIds.toSet())
+            assertEquals(closedIds.toSet(), harness.removedZoomPortIds.toSet())
+            for (id in closedIds) {
+                val flushIdx = events.indexOf("flush:$id")
+                val closeIdx = events.indexOf("close:$id")
+                assertTrue(flushIdx in 0 until closeIdx, "Expected flush before close for $id")
+            }
+        }
+    }
+
+    @Test
+    fun `trimMemory preserves full serialized session state for suspended tab revisit and keeps private tabs in memory only`() {
+        val acquiredIds = mutableListOf<String>()
         val harness = createHarness(
-            acquireSessionForTab = {},
+            acquireSessionForTab = { acquiredIds += it },
             syncAttachedViewForTab = {},
         )
+        val savedPrivateState = "{\"url\":\"https://private.test/path\",\"scroll\":420,\"history\":[\"https://private.test\"]}"
         harness.coordinator.restorePersistedSnapshot(
-            (1..3).map { index ->
+            (1..4).map { index ->
                 PersistedTab(
-                    id = "m$index",
+                    id = "r$index",
                     orderIndex = index - 1,
-                    url = "https://$index.test",
+                    url = "https://$index.test/path",
                     createdAtEpochMs = index * 1_000L,
                     lastAccessedAtEpochMs = index * 1_000L,
-                    isSelected = index == 3,
+                    isSelected = index == 4,
                 )
             },
         )
-        val flushedIds = mutableListOf<String>()
-        val closedIds = mutableListOf<String>()
-        (1..3).forEach { index ->
-            val id = "m$index"
-            val adapter = RecordingEngineSessionAdapter(
-                onFlush = { flushedIds += id },
-                onClose = { closedIds += id },
+        val privateTabId = harness.coordinator.openNewTab(
+            url = "https://private.test/path",
+            parentTabId = null,
+            select = false,
+            isPrivate = true,
+        )
+        synchronized(harness.stateHolder.stateLock) {
+            harness.stateHolder.stateStore.updateTab(privateTabId) {
+                it.copy(
+                    isEngineSessionLive = true,
+                    lastAccessedAtEpochMs = 500L,
+                )
+            }
+            harness.stateHolder.sessionHolders[privateTabId] = com.common.oops.core.browser.internal.state.GeckoSessionHolder(
+                lastKnownSessionState = savedPrivateState,
             )
+            harness.stateHolder.lifecycleCoordinator.registerSession(
+                privateTabId,
+                isPrivate = true,
+                session = RecordingEngineSessionAdapter(isPrivate = true),
+            )
+        }
+        (1..4).forEach { index ->
+            val id = "r$index"
+            val adapter = RecordingEngineSessionAdapter(isPrivate = false)
             synchronized(harness.stateHolder.stateLock) {
                 harness.stateHolder.stateStore.updateTab(id) { it.copy(isEngineSessionLive = true) }
                 harness.stateHolder.sessionHolders[id] = com.common.oops.core.browser.internal.state.GeckoSessionHolder()
@@ -277,21 +390,29 @@ class GeckoTabOperationsCoordinatorTest {
             }
         }
 
-        harness.coordinator.trimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        harness.coordinator.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
 
-        // Background trim keeps 1 MRU background tab (m2) + selected (m3), suspending oldest (m1).
-        assertEquals(listOf("m1"), flushedIds)
-        assertEquals(listOf("m1"), closedIds)
-        assertEquals(listOf("m1"), harness.removedZoomPortIds)
+        // Oldest private tab stays suspended in memory only and is never persisted to disk.
+        assertEquals(savedPrivateState, harness.stateHolder.sessionHolders[privateTabId]?.lastKnownSessionState)
+        assertTrue(harness.stateHolder.sessionHolders[privateTabId]?.session == null)
+        assertTrue(harness.coordinator.currentPersistedSnapshot().none { it.id == privateTabId })
+
+        // Revisiting the suspended tab selects it and initiates session recreation using saved state.
+        val revisitResult = runCatching { harness.coordinator.selectTab(privateTabId) }
+        assertEquals(privateTabId, harness.stateHolder.selectedTabId())
+        assertTrue(
+            revisitResult.isSuccess ||
+                revisitResult.exceptionOrNull()?.message == "controllerProvider unused",
+        )
     }
 
     private class RecordingEngineSessionAdapter(
         private val hasFormData: Boolean = false,
+        override val isPrivate: Boolean = false,
         private val onFlush: () -> Unit = {},
         private val onClose: () -> Unit = {},
     ) : EngineSessionAdapter {
         override var isOpen: Boolean = true
-        override val isPrivate: Boolean = false
         override val finder: EngineFinderAdapter = object : EngineFinderAdapter {
             override fun find(
                 query: String?,

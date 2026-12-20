@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -141,6 +142,12 @@ fun InteractiveOopsEmblem(
     val resolvedState = state ?: rememberInteractiveOopsEmblemState(
         initialEntryOffsetPx = if (animateLogoEntry) effectiveEntryOffsetPx else 0f,
     )
+    DisposableEffect(fluidController) {
+        fluidController?.acquireBuoyancyConsumer()
+        onDispose {
+            fluidController?.releaseBuoyancyConsumer()
+        }
+    }
     val effectHolder = rememberEmblemFluidEffectHolder(
         fluidController = fluidController,
         reducedMotion = reducedMotion,

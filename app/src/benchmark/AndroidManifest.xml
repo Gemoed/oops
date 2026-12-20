@@ -21,6 +21,15 @@
         <profileable
             android:shell="true"
             tools:targetApi="29" />
+
+        <receiver
+            android:name="com.common.oops.benchmark.BenchmarkDatasetSeederReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.common.oops.benchmark.ACTION_SEED_STRESS_DATASET" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -19,6 +19,7 @@ import com.common.oops.core.domain.downloads.DownloadCategory
 import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
 import com.common.oops.core.model.browser.DownloadRecord
+import com.common.oops.core.model.browser.DownloadStatus
 
 internal fun buildDownloadsUiState(
     downloads: List<DownloadRecord>,
@@ -49,6 +50,24 @@ internal fun buildDownloadsUiState(
     }
     val orderedRecords = sections.flatMap { it.records }
     val activeSelectedIds = currentSelectedIds.intersect(organized.visibleIds)
+    var hasActive = false
+    var hasPaused = false
+    var hasCompleted = false
+    for (record in orderedRecords) {
+        when (record.status) {
+            DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> hasActive = true
+            DownloadStatus.PAUSED -> hasPaused = true
+            DownloadStatus.COMPLETED -> hasCompleted = true
+            DownloadStatus.FAILED, DownloadStatus.CANCELLED -> Unit
+        }
+        if (hasActive && hasPaused && hasCompleted) break
+    }
+    val chromeFlags = DownloadsListChromeFlags(
+        hasActive = hasActive,
+        hasPaused = hasPaused,
+        hasCompleted = hasCompleted,
+        hasLiveTransfers = hasActive,
+    )
 
     return DownloadsUiState.Content(
         downloads = orderedRecords,
@@ -64,5 +83,6 @@ internal fun buildDownloadsUiState(
         searchQuery = currentQuery,
         isSearchActive = searchActive,
         selectedIds = activeSelectedIds,
+        chromeFlags = chromeFlags,
     )
 }
