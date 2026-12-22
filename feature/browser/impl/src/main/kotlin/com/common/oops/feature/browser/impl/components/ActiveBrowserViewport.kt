@@ -50,6 +50,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,19 +137,33 @@ internal fun ActiveBrowserViewport(
     }
     val isFindInPageActive = !session.isFullscreen && session.findInPage.isActive
 
-    LaunchedEffect(
-        activeState.selectedTabId,
-        isFindInPageActive,
-        session.isFullscreen,
-        activeState.scrollToHideToolbarEnabled,
-        activeState.hasActivePage,
-    ) {
-        if (!activeState.scrollToHideToolbarEnabled ||
-            isFindInPageActive ||
-            session.isFullscreen ||
-            !activeState.hasActivePage
-        ) {
-            bottomBarScrollBehavior?.state?.heightOffset = 0f
+    val shouldResetBottomBarOffset = !activeState.scrollToHideToolbarEnabled ||
+        isFindInPageActive ||
+        session.isFullscreen ||
+        !activeState.hasActivePage
+    val lastResetState = remember {
+        object {
+            var active: Boolean = false
+            var tabId: String? = null
+            var findActive: Boolean = false
+            var fullscreen: Boolean = false
+        }
+    }
+    SideEffect {
+        if (shouldResetBottomBarOffset) {
+            if (!lastResetState.active ||
+                lastResetState.tabId != activeState.selectedTabId ||
+                lastResetState.findActive != isFindInPageActive ||
+                lastResetState.fullscreen != session.isFullscreen
+            ) {
+                lastResetState.active = true
+                lastResetState.tabId = activeState.selectedTabId
+                lastResetState.findActive = isFindInPageActive
+                lastResetState.fullscreen = session.isFullscreen
+                bottomBarScrollBehavior?.state?.heightOffset = 0f
+            }
+        } else {
+            lastResetState.active = false
         }
     }
 
@@ -227,11 +242,6 @@ internal fun ActiveBrowserViewport(
             val isSharedTransitionActive =
                 LocalBrowserSharedTransitionScope.current?.isTransitionActive == true
             val selectedTabId = activeState.selectedTabId
-            val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId) {
-                activeState.tabPreviews
-                    .firstOrNull { it.id == selectedTabId }
-                    ?.thumbnailPath
-            }
             val showColdStartCover = session.error == null && !isFirstFrameReady
             var keepPostTransitionCover by remember(activeState.selectedTabId) {
                 mutableStateOf(false)
@@ -248,6 +258,11 @@ internal fun ActiveBrowserViewport(
                 !session.isPrivate &&
                 (showColdStartCover || isSharedTransitionActive || keepPostTransitionCover)
             val thumbnailBitmap = if (needTransitionBitmap) {
+                val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId) {
+                    activeState.tabPreviews
+                        .firstOrNull { it.id == selectedTabId }
+                        ?.thumbnailPath
+                }
                 val thumbnailCache = LocalTabThumbnailCache.current
                 val thumbnailFlow = remember(selectedTabId, thumbnailCache) {
                     selectedTabId?.takeIf { it.isNotBlank() }?.let(thumbnailCache::observeThumbnail)
@@ -267,7 +282,7 @@ internal fun ActiveBrowserViewport(
             val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
             val mediumShape = MaterialTheme.shapes.medium
             val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
-            LaunchedEffect(session.isFullscreen, surfaceStateHolder) {
+            SideEffect {
                 if (session.isFullscreen) {
                     surfaceStateHolder.setCornerRadiusPx(0f)
                 }
@@ -307,6 +322,24 @@ internal fun ActiveBrowserViewport(
             val isPullToRefreshEnabled = activeState.pullToRefreshEnabled &&
                 session.error == null &&
                 !session.isFullscreen
+            val pullIndicatorContainerColor = if (isPullToRefreshEnabled) {
+                if (session.isPrivate) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    PullToRefreshDefaults.loadingIndicatorContainerColor
+                }
+            } else {
+                Color.Unspecified
+            }
+            val pullIndicatorColor = if (isPullToRefreshEnabled) {
+                if (session.isPrivate) {
+                    MaterialTheme.colorScheme.tertiary
+                } else {
+                    PullToRefreshDefaults.loadingIndicatorColor
+                }
+            } else {
+                Color.Unspecified
+            }
             val pullContentOffset = remember { Animatable(0f) }
             val pullContentMaxOffsetPx = remember(density) {
                 with(density) { PullToRefreshDefaults.IndicatorMaxDistance.toPx() }
@@ -359,16 +392,8 @@ internal fun ActiveBrowserViewport(
                         PullToRefreshDefaults.LoadingIndicator(
                             state = pullToRefreshState,
                             isRefreshing = isUserPullRefreshing,
-                            containerColor = if (session.isPrivate) {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            } else {
-                                PullToRefreshDefaults.loadingIndicatorContainerColor
-                            },
-                            color = if (session.isPrivate) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                PullToRefreshDefaults.loadingIndicatorColor
-                            },
+                            containerColor = pullIndicatorContainerColor,
+                            color = pullIndicatorColor,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .graphicsLayer {

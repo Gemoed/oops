@@ -36,7 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -93,9 +93,6 @@ fun BrowserPersistentChromeHost(
     val isFindInPageVisible = isBrowserRoute && !coreState.session.isFullscreen && coreState.session.findInPage.isActive
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
-    val siteSettingsState =
-        viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle().value
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
 
@@ -105,8 +102,13 @@ fun BrowserPersistentChromeHost(
             onSearchCommitActiveChanged(false)
         }
     }
-    LaunchedEffect(commitCoordinator.isVeilActive, onSearchCommitActiveChanged) {
-        onSearchCommitActiveChanged(commitCoordinator.isVeilActive)
+    var lastReportedVeilActive by remember { mutableStateOf<Boolean?>(null) }
+    val currentVeilActive = commitCoordinator.isVeilActive
+    SideEffect {
+        if (lastReportedVeilActive != currentVeilActive) {
+            lastReportedVeilActive = currentVeilActive
+            onSearchCommitActiveChanged(currentVeilActive)
+        }
     }
     SearchCommitTransitionEffect(
         coordinator = commitCoordinator,
@@ -115,8 +117,8 @@ fun BrowserPersistentChromeHost(
         progressStateFlow = viewModel.activeProgressState,
     )
 
-    LaunchedEffect(isTabSwitcherOpen) {
-        if (!isTabSwitcherOpen) {
+    SideEffect {
+        if (!isTabSwitcherOpen && isPreparingTabsTransition) {
             isPreparingTabsTransition = false
         }
     }
@@ -167,6 +169,13 @@ fun BrowserPersistentChromeHost(
         )
 
         val bottomChromeClearance = if (isChromeVisible) BrowserBottomBarHeight else 0.dp
+        val imeInsets = WindowInsets.ime
+        val navBarInsets = WindowInsets.navigationBars
+        val findInPageInsets = remember(bottomChromeClearance, imeInsets, navBarInsets) {
+            imeInsets.union(
+                navBarInsets.add(WindowInsets(bottom = bottomChromeClearance)),
+            )
+        }
         val expressiveMotionScheme = OopsMotion.expressive
         AnimatedVisibility(
             visible = isFindInPageVisible,
@@ -185,11 +194,7 @@ fun BrowserPersistentChromeHost(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.ime.union(
-                        WindowInsets.navigationBars.add(WindowInsets(bottom = bottomChromeClearance)),
-                    ),
-                ),
+                .windowInsetsPadding(findInPageInsets),
         ) {
             FindInPageBar(
                 state = coreState.session.findInPage,
@@ -214,8 +219,6 @@ fun BrowserPersistentChromeHost(
             onOpenBookmarks = onOpenBookmarks,
             onOpenDownloads = onOpenDownloads,
             onOpenSettings = onOpenSettings,
-            isSiteSettingsOpen = isSiteSettingsOpen,
-            siteSettingsState = siteSettingsState,
             onShowSnackbar = onShowSnackbar,
         )
 
@@ -323,15 +326,14 @@ private fun BrowserChromeOverlayLayerSlot(
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit,
-    isSiteSettingsOpen: Boolean,
-    siteSettingsState: com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState?,
     onShowSnackbar: suspend (String) -> Unit,
 ) {
     val overlayState by viewModel.overlayUiState.collectAsStateWithLifecycle()
     var keepOverlayMountedForExit by remember { mutableStateOf(false) }
-    val shouldMountOverlay = overlayState.hasModalSheetOpen || keepOverlayMountedForExit
-    LaunchedEffect(overlayState.hasModalSheetOpen) {
-        if (overlayState.hasModalSheetOpen) {
+    val hasModalSheetOpen = overlayState.hasModalSheetOpen
+    val shouldMountOverlay = hasModalSheetOpen || keepOverlayMountedForExit
+    SideEffect {
+        if (hasModalSheetOpen && !keepOverlayMountedForExit) {
             keepOverlayMountedForExit = true
         }
     }
@@ -346,8 +348,6 @@ private fun BrowserChromeOverlayLayerSlot(
         onOpenBookmarks = onOpenBookmarks,
         onOpenDownloads = onOpenDownloads,
         onOpenSettings = onOpenSettings,
-        isSiteSettingsOpen = isSiteSettingsOpen,
-        siteSettingsState = siteSettingsState,
         onShowSnackbar = onShowSnackbar,
         onAllOverlayExitsFinished = {
             if (!overlayState.hasModalSheetOpen) {
@@ -368,12 +368,16 @@ private fun BrowserChromeOverlayLayerContent(
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit,
-    isSiteSettingsOpen: Boolean,
-    siteSettingsState: com.common.oops.feature.browser.impl.components.security.SiteSettingsUiState?,
     onShowSnackbar: suspend (String) -> Unit,
     onAllOverlayExitsFinished: () -> Unit,
 ) {
     val activeState = viewModel.uiState.collectAsStateWithLifecycle().value as? BrowserUiState.Active ?: return
+    val isSiteSettingsOpen by viewModel.siteSecurityCoordinator.isSiteSettingsOpen.collectAsStateWithLifecycle()
+    val siteSettingsState = if (isSiteSettingsOpen) {
+        viewModel.siteSecurityCoordinator.siteSettingsState.collectAsStateWithLifecycle().value
+    } else {
+        null
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copiedUrlMessage = stringResource(R.string.feature_browser_impl_copied_url)

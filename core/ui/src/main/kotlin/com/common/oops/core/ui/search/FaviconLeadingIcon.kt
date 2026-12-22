@@ -39,6 +39,8 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 
+private val FaviconCornerShape = RoundedCornerShape(6.dp)
+
 @Composable
 fun FaviconLeadingIcon(
     faviconUrl: String?,
@@ -54,7 +56,7 @@ fun FaviconLeadingIcon(
     val request = remember(context, faviconUrl) {
         ImageRequest.Builder(context)
             .data(faviconUrl)
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
     val rawFallbackPainter = painterResource(fallbackIcon)
@@ -70,7 +72,7 @@ fun FaviconLeadingIcon(
         contentScale = ContentScale.Fit,
         modifier = Modifier
             .size(iconSize)
-            .clip(RoundedCornerShape(6.dp)),
+            .clip(FaviconCornerShape),
     )
 }
 

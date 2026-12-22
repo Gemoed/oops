@@ -51,6 +51,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,7 +121,8 @@ internal fun SettingsIconBadge(
     val resolvedContainerColor: Color
     val resolvedContentColor: Color
     if (seedColor != null) {
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val backgroundColor = MaterialTheme.colorScheme.background
+        val isDark = remember(backgroundColor) { backgroundColor.luminance() < 0.5f }
         val pair = SettingsBadgeSeeds.pairFor(seedColor)
         resolvedContainerColor = pair?.containerColor(isDark) ?: containerColor
         resolvedContentColor = pair?.contentColor(isDark) ?: contentColor

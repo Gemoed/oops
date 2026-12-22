@@ -35,7 +35,6 @@ import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.data.browser.TabSessionSynchronizer
 import com.common.oops.core.data.repository.BangRepository
 import com.common.oops.core.data.repository.UserDataRepository
-import com.common.oops.core.designsystem.component.fluid.FluidBackdropController
 import com.common.oops.core.ui.trimAdaptiveIconBitmapCache
 import com.common.oops.util.ProfileVerifierLogger
 import com.common.oops.util.VisualCompletenessQueue
@@ -127,11 +126,6 @@ class OopsApplication :
             entryPoint.imageLoader().get().memoryCache?.trimMemory(level)
             entryPoint.bangRepository().get().trimMemory(level)
             trimAdaptiveIconBitmapCache(level)
-            if (level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
-                level == ComponentCallbacks2.TRIM_MEMORY_COMPLETE
-            ) {
-                FluidBackdropController.releaseActiveIdleGlResources()
-            }
         }
     }
 

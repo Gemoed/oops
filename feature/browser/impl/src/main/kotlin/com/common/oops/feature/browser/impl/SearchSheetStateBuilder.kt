@@ -344,7 +344,6 @@ internal fun buildSearchSuggestionsFlow(
                 retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
                 getAddressBarSuggestions(
                     query = draft.query,
-                    isPrivate = draft.isPrivate,
                     userData = userData,
                     previousQuery = draft.previousQuery,
                     activeBang = null,
@@ -375,7 +374,6 @@ internal fun buildSearchSuggestionsFlow(
                         )
                 getAddressBarSuggestions(
                     query = draft.query,
-                    isPrivate = draft.isPrivate,
                     userData = userData,
                     previousQuery = draft.previousQuery,
                     initialSearchSuggestions = if (canReusePriorRemote) {

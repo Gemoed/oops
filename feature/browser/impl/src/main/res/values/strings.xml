@@ -76,7 +76,6 @@
     <string name="feature_browser_impl_page_options_button">Page options</string>
     <string name="feature_browser_impl_pinned_header">Pinned</string>
     <string name="feature_browser_impl_recent_history_header">Recent history</string>
-    <string name="feature_browser_impl_gone_incognito_title">You\'re browsing privately</string>
     <string name="feature_browser_impl_go_to_url">Go to %1$s</string>
     <string name="feature_browser_impl_untitled_page">Untitled page</string>
     <string name="feature_browser_impl_page_options_empty_url">New tab</string>

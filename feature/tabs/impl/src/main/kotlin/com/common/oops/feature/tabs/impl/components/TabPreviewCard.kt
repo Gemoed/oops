@@ -83,9 +83,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.common.oops.core.common.url.OopsUrlUtils
-import com.common.oops.core.designsystem.component.fluid.FluidBackdropController
-import com.common.oops.core.designsystem.component.fluid.LocalFluidBackdropController
+import com.common.oops.core.designsystem.component.rememberIsDarkThemeSurface
 import com.common.oops.core.designsystem.icon.OopsIcons
+import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
@@ -123,14 +123,14 @@ internal fun TabPreviewCard(
     modifier: Modifier = Modifier,
     isLoadingProvider: () -> Boolean = { false },
     activeLoadingTabIdFlow: StateFlow<String?>? = null,
+    activeLoadingTabIdProvider: (() -> String?)? = null,
+    useDarkBackdrop: Boolean = rememberIsDarkThemeSurface(),
     headerAlpha: () -> Float = { 1f },
     isPagerScrolling: () -> Boolean = { false },
     onInterruptGatherAnimation: () -> Unit = {},
     onGatherStart: () -> Unit = {},
     onGatherDrag: (Float) -> Unit = {},
     onGatherRelease: (shouldClearAll: Boolean) -> Unit = {},
-    fluidController: FluidBackdropController? = LocalFluidBackdropController.current,
-    tabsFluidCoupling: TabsFluidCouplingState? = null,
     context: Context = LocalContext.current,
     density: Density = LocalDensity.current,
     haptic: HapticFeedback = LocalHapticFeedback.current,
@@ -146,8 +146,6 @@ internal fun TabPreviewCard(
     val singleDragOffsetY = remember(tab.id) { Animatable(0f) }
     var activeSwipeJob by remember(tab.id) { mutableStateOf<Job?>(null) }
     var rawSingleDragY by remember(tab.id) { mutableFloatStateOf(0f) }
-    var lastEmittedSingleY by remember(tab.id) { mutableFloatStateOf(0f) }
-    var cardCenterX by remember { mutableFloatStateOf(0f) }
     var cardBaseCenterY by remember { mutableFloatStateOf(0f) }
     var isActivelySingleDragging by remember(tab.id) { mutableStateOf(false) }
     var isSingleSwipeInProgress by remember(tab.id) { mutableStateOf(false) }
@@ -212,15 +210,13 @@ internal fun TabPreviewCard(
                     }
                     if (liveY != 0f) {
                         rawSingleDragY = liveY
-                        lastEmittedSingleY = liveY
                         isActivelySingleDragging = true
                     } else {
                         isSingleSwipeInProgress = false
                     }
                     liveY
                 },
-                onCardBoundsResolved = { centerX, baseCenterY ->
-                    cardCenterX = centerX
+                onCardBoundsResolved = { _, baseCenterY ->
                     cardBaseCenterY = baseCenterY
                 },
                 onSingleSwipeStart = {
@@ -229,22 +225,12 @@ internal fun TabPreviewCard(
                 },
                 onSingleSwipeDrag = { dragY ->
                     rawSingleDragY = dragY
-                    val dy = dragY - lastEmittedSingleY
-                    lastEmittedSingleY = dragY
-                    tabsFluidCoupling?.emitSingleCardDelta(
-                        fluidController = fluidController,
-                        cardCenterX = cardCenterX,
-                        cardCenterY = cardBaseCenterY + dragY,
-                        deltaY = dy,
-                        isDismissing = false,
-                    )
                 },
                 onSingleSwipeRelease = { releaseOffsetY, velocityY, shouldDismiss ->
                     activeSwipeJob?.cancel()
                     isSingleSwipeInProgress = true
                     activeSwipeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         singleDragOffsetY.snapTo(releaseOffsetY)
-                        lastEmittedSingleY = releaseOffsetY
                         isActivelySingleDragging = false
                         if (shouldDismiss) {
                             val offscreenClearancePx = if (cardBaseCenterY > 0f) {
@@ -258,15 +244,6 @@ internal fun TabPreviewCard(
                                 initialVelocity = velocityY.coerceAtMost(-900f),
                                 animationSpec = dismissSpatialSpec,
                             ) {
-                                val dy = value - lastEmittedSingleY
-                                lastEmittedSingleY = value
-                                tabsFluidCoupling?.emitSingleCardDelta(
-                                    fluidController = fluidController,
-                                    cardCenterX = cardCenterX,
-                                    cardCenterY = cardBaseCenterY + value,
-                                    deltaY = dy,
-                                    isDismissing = true,
-                                )
                                 // Dispatch close immediately once the card clears the top edge so
                                 // neighboring cards reflow without waiting on off-screen settle.
                                 if (!closeDispatched && value <= -offscreenClearancePx) {
@@ -282,17 +259,7 @@ internal fun TabPreviewCard(
                                 targetValue = 0f,
                                 initialVelocity = velocityY,
                                 animationSpec = snapBackSpatialSpec,
-                            ) {
-                                val dy = value - lastEmittedSingleY
-                                lastEmittedSingleY = value
-                                tabsFluidCoupling?.emitSingleCardDelta(
-                                    fluidController = fluidController,
-                                    cardCenterX = cardCenterX,
-                                    cardCenterY = cardBaseCenterY + value,
-                                    deltaY = dy,
-                                    isDismissing = false,
-                                )
-                            }
+                            )
                             isSingleSwipeInProgress = false
                         }
                     }
@@ -319,6 +286,7 @@ internal fun TabPreviewCard(
                 host = host,
                 navVisibilityScope = activeNavVisibilityScope,
                 alphaProvider = headerAlpha,
+                useDarkBackdrop = useDarkBackdrop,
                 context = context,
                 density = density,
                 motionScheme = motionScheme,
@@ -410,12 +378,10 @@ internal fun TabPreviewCard(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            TabPreviewFallback(
-                                tab = tab,
-                                host = host,
-                                context = context,
-                                density = density,
-                            )
+                            val errorType = tab.errorType
+                            if (errorType != null) {
+                                TabErrorFallback(errorType = errorType)
+                            }
                         }
                     }
 
@@ -424,6 +390,7 @@ internal fun TabPreviewCard(
                         isPrivate = tab.isPrivate,
                         isLoadingProvider = isLoadingProvider,
                         activeLoadingTabIdFlow = activeLoadingTabIdFlow,
+                        activeLoadingTabIdProvider = activeLoadingTabIdProvider,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
@@ -441,12 +408,13 @@ private fun TabCardLoadingIndicator(
     isPrivate: Boolean,
     isLoadingProvider: () -> Boolean,
     activeLoadingTabIdFlow: StateFlow<String?>?,
+    activeLoadingTabIdProvider: (() -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val isLoading = if (activeLoadingTabIdFlow != null) {
-        activeLoadingTabIdFlow.collectSliceWithLifecycle(key = tabId) { it == tabId }.value
-    } else {
-        isLoadingProvider()
+    val isLoading = when {
+        activeLoadingTabIdProvider != null -> activeLoadingTabIdProvider() == tabId
+        activeLoadingTabIdFlow != null -> activeLoadingTabIdFlow.collectSliceWithLifecycle(key = tabId) { it == tabId }.value
+        else -> isLoadingProvider()
     }
     if (isLoading) {
         val cs = MaterialTheme.colorScheme
@@ -476,12 +444,7 @@ private fun PrivateTabCardContent(cardWidth: Dp) {
 }
 
 @Composable
-private fun TabPreviewFallback(
-    tab: TabSummary,
-    host: String,
-    context: Context,
-    density: Density,
-) {
+private fun TabErrorFallback(errorType: BrowserErrorType) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
@@ -494,40 +457,18 @@ private fun TabPreviewFallback(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val errorType = tab.errorType
-            if (errorType != null) {
-                TabErrorPlaceholder(
-                    size = 56.dp,
-                    color = cs.onSurfaceVariant.copy(alpha = 0.42f),
-                )
-                Text(
-                    text = stringResource(tabErrorTitleRes(errorType)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                TabFaviconBadge(
-                    faviconUrl = tab.faviconUrl,
-                    host = host,
-                    isPrivate = tab.isPrivate,
-                    size = 56.dp,
-                    context = context,
-                    density = density,
-                )
-                if (host.isNotBlank()) {
-                    Text(
-                        text = host,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            TabErrorPlaceholder(
+                size = 56.dp,
+                color = cs.onSurfaceVariant.copy(alpha = 0.42f),
+            )
+            Text(
+                text = stringResource(tabErrorTitleRes(errorType)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

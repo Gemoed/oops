@@ -26,10 +26,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,26 +123,42 @@ class MainActivity : ComponentActivity() {
             val autoOpenKeyboardOnLaunch = startupUserData?.autoOpenKeyboardOnLaunch ?: true
             val isOnboardingVisible = isStartupLoaded && !hasCompletedOnboarding
 
-            LaunchedEffect(isStartupLoaded) {
-                if (isStartupLoaded) {
+            val visualQueuePosted = remember { mutableStateOf(false) }
+            SideEffect {
+                if (isStartupLoaded && !visualQueuePosted.value) {
+                    visualQueuePosted.value = true
                     window.decorView.post {
                         visualCompletenessQueue.get().attachVisualCompletenessReady()
                     }
                 }
             }
 
-            DisposableEffect(darkTheme, isOnboardingVisible) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        Color.TRANSPARENT,
-                        Color.TRANSPARENT,
-                    ) { darkTheme && !isOnboardingVisible },
-                    navigationBarStyle = SystemBarStyle.auto(
-                        lightScrim,
-                        darkScrim,
-                    ) { darkTheme },
-                )
-                onDispose {}
+            val lastAppliedSystemBars = remember {
+                object {
+                    var initialized: Boolean = false
+                    var darkTheme: Boolean = false
+                    var isOnboardingVisible: Boolean = false
+                }
+            }
+            SideEffect {
+                if (!lastAppliedSystemBars.initialized ||
+                    lastAppliedSystemBars.darkTheme != darkTheme ||
+                    lastAppliedSystemBars.isOnboardingVisible != isOnboardingVisible
+                ) {
+                    lastAppliedSystemBars.initialized = true
+                    lastAppliedSystemBars.darkTheme = darkTheme
+                    lastAppliedSystemBars.isOnboardingVisible = isOnboardingVisible
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(
+                            Color.TRANSPARENT,
+                            Color.TRANSPARENT,
+                        ) { darkTheme && !isOnboardingVisible },
+                        navigationBarStyle = SystemBarStyle.auto(
+                            lightScrim,
+                            darkScrim,
+                        ) { darkTheme },
+                    )
+                }
             }
 
             val pendingExternalUrl by viewModel.pendingExternalUrl.collectAsStateWithLifecycle()

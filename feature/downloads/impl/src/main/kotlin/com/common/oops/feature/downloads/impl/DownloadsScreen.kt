@@ -37,6 +37,7 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,12 +88,6 @@ internal fun DownloadsRoute(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val copiedLinkMsg = stringResource(R.string.feature_downloads_impl_copied_link)
-    val copiedLinksMsg = stringResource(R.string.feature_downloads_impl_copied_links)
-    val openFailedMsg = stringResource(R.string.feature_downloads_impl_open_failed)
-    val shareFailedMsg = stringResource(R.string.feature_downloads_impl_share_failed)
-    val openFolderFailedMsg = stringResource(R.string.feature_downloads_impl_open_folder_failed)
-    val undoLabel = stringResource(R.string.feature_downloads_impl_undo)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -102,6 +97,7 @@ internal fun DownloadsRoute(
                         R.string.feature_downloads_impl_deleted_item,
                         event.fileName,
                     )
+                    val undoLabel = resources.getString(R.string.feature_downloads_impl_undo)
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val undone = withContext(NonCancellable) {
                             onShowSnackbar(deletedMsg, undoLabel)
@@ -140,7 +136,13 @@ internal fun DownloadsRoute(
         onClearCompleted = viewModel::onClearCompleted,
         onCopyLinks = { urls ->
             viewModel.onCopyLinks(urls)
-            val msg = if (urls.size > 1) copiedLinksMsg else copiedLinkMsg
+            val msg = resources.getString(
+                if (urls.size > 1) {
+                    R.string.feature_downloads_impl_copied_links
+                } else {
+                    R.string.feature_downloads_impl_copied_link
+                },
+            )
             scope.launch { onShowSnackbar(msg, null) }
         },
         onOpenFile = { record ->
@@ -155,7 +157,7 @@ internal fun DownloadsRoute(
                 val msg = if (ext.isNotEmpty()) {
                     resources.getString(R.string.feature_downloads_impl_open_failed_extension, ext)
                 } else {
-                    openFailedMsg
+                    resources.getString(R.string.feature_downloads_impl_open_failed)
                 }
                 scope.launch { onShowSnackbar(msg, null) }
             }
@@ -169,12 +171,16 @@ internal fun DownloadsRoute(
                 chooserTitle = records.singleOrNull()?.fileName,
             )
             if (!launched) {
-                scope.launch { onShowSnackbar(shareFailedMsg, null) }
+                scope.launch {
+                    onShowSnackbar(resources.getString(R.string.feature_downloads_impl_share_failed), null)
+                }
             }
         },
         onOpenDownloadsFolder = {
             if (!openDownloadsFolder(context)) {
-                scope.launch { onShowSnackbar(openFolderFailedMsg, null) }
+                scope.launch {
+                    onShowSnackbar(resources.getString(R.string.feature_downloads_impl_open_folder_failed), null)
+                }
             }
         },
         onOpenSourcePage = onOpenSourcePage,
@@ -294,14 +300,16 @@ internal fun DownloadsScreen(
         }
     }
 
-    LaunchedEffect(hasAnyDownloads, isSelectionMode) {
+    SideEffect {
         if (!hasAnyDownloads || isSelectionMode) {
-            showOverflowMenu = false
+            if (showOverflowMenu) {
+                showOverflowMenu = false
+            }
             if (isSearchActive) {
                 onSearchActiveChange(false)
             }
         }
-        if (isSelectionMode) {
+        if (isSelectionMode && sheetRecord != null) {
             sheetRecord = null
         }
     }

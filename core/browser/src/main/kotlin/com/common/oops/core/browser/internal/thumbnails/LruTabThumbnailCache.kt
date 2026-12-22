@@ -132,6 +132,9 @@ internal class LruTabThumbnailCache internal constructor(
                 existing
             }
         }
+        if (stored !== decoded && !decoded.isRecycled) {
+            decoded.recycle()
+        }
         slot.bitmapFlow.value = stored
     }
 

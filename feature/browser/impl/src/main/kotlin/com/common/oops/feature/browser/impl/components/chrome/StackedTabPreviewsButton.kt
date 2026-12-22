@@ -179,37 +179,7 @@ internal fun StackedTabPreviewsButton(
                 )
             }
 
-            if (showSettingsIconButton) {
-                IconButton(
-                    onClick = onClick,
-                    enabled = enabled,
-                    modifier = modifier
-                        .size(
-                            IconButtonDefaults.mediumContainerSize(
-                                IconButtonDefaults.IconButtonWidthOption.Uniform,
-                            ),
-                        )
-                        .semantics {
-                            this.contentDescription = description
-                        },
-                    shape = IconButtonDefaults.mediumRoundShape,
-                ) {
-                    Icon(
-                        painter = painterResource(OopsIcons.SettingsFilled),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(IconButtonDefaults.mediumIconSize)
-                            .graphicsLayer {
-                                val settingsAlpha = settingsAlphaProvider()
-                                alpha = settingsAlpha
-                                val scale = 0.65f + 0.35f * settingsAlpha
-                                scaleX = scale
-                                scaleY = scale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    )
-                }
-            } else if (showContainerBackground) {
+            if (!showSettingsIconButton && showContainerBackground) {
                 Icon(
                     painter = painterResource(OopsIcons.SettingsFilled),
                     contentDescription = null,

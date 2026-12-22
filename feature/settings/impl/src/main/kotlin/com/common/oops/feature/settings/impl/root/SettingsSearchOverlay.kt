@@ -275,6 +275,10 @@ internal fun SettingsSearchResultsContent(
 
             is SettingsSearchUiState.Results -> {
                 val itemColors = settingsSegmentedColors()
+                val breadcrumbSeparator = stringResource(
+                    R.string.feature_settings_impl_breadcrumb_separator,
+                )
+                val context = LocalContext.current
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -315,12 +319,11 @@ internal fun SettingsSearchResultsContent(
                                 colors = itemColors,
                                 contentPadding = SettingsSegmentedContentPadding,
                                 supportingContent = {
-                                    val separator = stringResource(
-                                        R.string.feature_settings_impl_breadcrumb_separator,
-                                    )
-                                    val breadcrumb = entry.breadcrumbRes
-                                        .map { stringResource(it) }
-                                        .joinToString(separator)
+                                    val breadcrumb = remember(entry.id, breadcrumbSeparator, context) {
+                                        entry.breadcrumbRes.joinToString(breadcrumbSeparator) { resId ->
+                                            context.getString(resId)
+                                        }
+                                    }
                                     Text(text = breadcrumb)
                                 },
                                 modifier = Modifier.animateItem(),

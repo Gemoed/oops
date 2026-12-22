@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -108,10 +109,16 @@ internal fun PersistentBrowserBottomChrome(
     val isTwoButtonMode = state.isTwoButtonMode
     val animationsEnabled = rememberAreAnimationsEnabled()
 
-    LaunchedEffect(isTwoButtonMode, scrollBehavior) {
-        if (isTwoButtonMode) {
+    val lastResetTwoButton = remember {
+        object {
+            var active: Boolean = false
+        }
+    }
+    SideEffect {
+        if (isTwoButtonMode && !lastResetTwoButton.active) {
             scrollBehavior?.state?.heightOffset = 0f
         }
+        lastResetTwoButton.active = isTwoButtonMode
     }
 
     val sharedTransitionScope = LocalBrowserSharedTransitionScope.current
@@ -196,23 +203,28 @@ internal fun PersistentBrowserBottomChrome(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            OverviewSideButtonSlot(
-                alignment = Alignment.CenterStart,
-                iconRes = OopsIcons.ArchiveFilled,
-                contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
-                isOverviewActive = isTwoButtonMode,
-                morphProgressProvider = morphProgressProvider,
-                onClick = onOpenArchivedTabs,
-            )
+            val showOverviewButtons by remember(isTwoButtonMode, morphProgress) {
+                derivedStateOf { isTwoButtonMode || morphProgress.value > 0.001f }
+            }
+            if (showOverviewButtons) {
+                OverviewSideButtonSlot(
+                    alignment = Alignment.CenterStart,
+                    iconRes = OopsIcons.ArchiveFilled,
+                    contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
+                    isOverviewActive = isTwoButtonMode,
+                    morphProgressProvider = morphProgressProvider,
+                    onClick = onOpenArchivedTabs,
+                )
 
-            OverviewSideButtonSlot(
-                alignment = Alignment.CenterEnd,
-                iconRes = OopsIcons.SettingsFilled,
-                contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                isOverviewActive = isTwoButtonMode,
-                morphProgressProvider = morphProgressProvider,
-                onClick = onOpenSettings,
-            )
+                OverviewSideButtonSlot(
+                    alignment = Alignment.CenterEnd,
+                    iconRes = OopsIcons.SettingsFilled,
+                    contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
+                    isOverviewActive = isTwoButtonMode,
+                    morphProgressProvider = morphProgressProvider,
+                    onClick = onOpenSettings,
+                )
+            }
 
             DockedBrowserBottomBar(
                 activeTabCount = state.activeTabCount,
