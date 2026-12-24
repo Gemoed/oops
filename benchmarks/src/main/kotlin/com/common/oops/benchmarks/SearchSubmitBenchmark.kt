@@ -52,7 +52,11 @@ class SearchSubmitBenchmark {
         pressHome()
         startActivityAndWait()
         openSearchSheet()
-        measureStep("empty_start_first_search", "submit_to_feedback") {
+        measureGuardedStep(
+            "empty_start_first_search",
+            "submit_to_feedback",
+            listOf("Search or enter an address"),
+        ) {
             submitSearchQuery("oops browser benchmark")
             device.waitForIdle()
         }

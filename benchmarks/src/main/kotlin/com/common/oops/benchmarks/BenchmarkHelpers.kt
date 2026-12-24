@@ -22,12 +22,14 @@ import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
+import java.security.MessageDigest
 
 internal const val TARGET_PACKAGE = "com.common.oops"
 internal const val UI_TIMEOUT_MS = 5_000L
 internal const val FIXTURE_PORT = 8765
 internal const val FIXTURE_BASE_URL = "http://127.0.0.1:$FIXTURE_PORT"
 internal const val BENCHMARK_TIMING_TAG = "OopsBenchmarkTiming"
+internal const val CAPTURE_VALIDITY_TAG = "OopsCaptureValidity"
 
 internal data class BenchmarkDeviceMetadata(
     val manufacturer: String = Build.MANUFACTURER,
@@ -58,6 +60,111 @@ internal inline fun <T> MacrobenchmarkScope.measureStep(flow: String, step: Stri
     } finally {
         recordBenchmarkStep(flow, step, startNs, SystemClock.elapsedRealtimeNanos())
     }
+}
+
+/**
+ * Benchmark-only capture-validity metadata recorded before a measured step.
+ * Mirrors the `CaptureValidityRecord` fields emitted by the real-device pack.
+ */
+internal data class BenchmarkCaptureValidity(
+    val captureId: String,
+    val flow: String,
+    val phase: String,
+    val expectedForegroundPackage: String,
+    val observedForegroundPackage: String,
+    val requiredMarkers: List<String>,
+    val missingMarkers: List<String>,
+    val layoutFingerprintSha256: String,
+    val result: String,
+    val startedAtEpochMs: Long,
+    val evidenceRefs: List<String>,
+)
+
+private fun sha256Hex(value: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it) }
+}
+
+private fun jsonEscape(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+private fun captureValidityJson(validity: BenchmarkCaptureValidity): String {
+    val markers = validity.requiredMarkers.joinToString(",") { "\"${jsonEscape(it)}\"" }
+    val refs = validity.evidenceRefs.joinToString(",") { "\"${jsonEscape(it)}\"" }
+    return "{\"capture_id\":\"${jsonEscape(validity.captureId)}\"," +
+        "\"flow\":\"${jsonEscape(validity.flow)}\",\"phase\":\"${jsonEscape(validity.phase)}\"," +
+        "\"expected_foreground_package\":\"${jsonEscape(validity.expectedForegroundPackage)}\"," +
+        "\"observed_foreground_package\":\"${jsonEscape(validity.observedForegroundPackage)}\"," +
+        "\"required_markers\":[$markers],\"layout_fingerprint_sha256\":\"${validity.layoutFingerprintSha256}\"," +
+        "\"result\":\"${jsonEscape(validity.result)}\",\"started_at_epoch_ms\":${validity.startedAtEpochMs}," +
+        "\"evidence_refs\":[$refs]}"
+}
+
+/**
+ * Verifies the target app is foregrounded on the exact expected screen/state
+ * before a measured benchmark step. Throws (no timing claim recorded) on any
+ * mismatch; a valid result logs a capture-validity record with evidence refs.
+ */
+internal fun MacrobenchmarkScope.verifyCaptureValidity(
+    flow: String,
+    phase: String,
+    requiredMarkers: List<String>,
+    expectedPackage: String = TARGET_PACKAGE,
+): BenchmarkCaptureValidity {
+    val observedPackage = runCatching { device.currentPackageName }.getOrNull().orEmpty()
+    val missing = requiredMarkers.filter { marker ->
+        device.findObject(By.pkg(expectedPackage).text(marker)) == null &&
+            device.findObject(By.pkg(expectedPackage).desc(marker)) == null &&
+            device.findObject(By.pkg(expectedPackage).textContains(marker)) == null &&
+            device.findObject(By.pkg(expectedPackage).descContains(marker)) == null
+    }
+    val result = when {
+        observedPackage != expectedPackage -> "not_foreground"
+        missing.isNotEmpty() -> "wrong_screen"
+        else -> "valid"
+    }
+    val markerState = requiredMarkers.joinToString("|") { "$it=${it !in missing}" }
+    val fingerprintSource = "$expectedPackage|$observedPackage|$markerState|" +
+        "${device.displayWidth}x${device.displayHeight}"
+    val fingerprint = sha256Hex(fingerprintSource)
+    val stamp = System.currentTimeMillis()
+    val safeFlow = flow.uppercase().replace(Regex("[^A-Z0-9]+"), "-").trim('-')
+    val captureId = "BENCH-$safeFlow-${phase.uppercase()}-$stamp"
+    val validity = BenchmarkCaptureValidity(
+        captureId = captureId,
+        flow = flow,
+        phase = phase,
+        expectedForegroundPackage = expectedPackage,
+        observedForegroundPackage = observedPackage,
+        requiredMarkers = requiredMarkers.toList(),
+        missingMarkers = missing,
+        layoutFingerprintSha256 = fingerprint,
+        result = result,
+        startedAtEpochMs = stamp,
+        evidenceRefs = listOf(
+            "$CAPTURE_VALIDITY_TAG/$captureId/logcat",
+            "layout://$fingerprint",
+            "benchmark://$flow/$phase",
+        ),
+    )
+    Log.i(CAPTURE_VALIDITY_TAG, captureValidityJson(validity))
+    if (result != "valid") {
+        throw AssertionError(
+            "Capture validity failed for $flow ($phase): $result; observed=$observedPackage " +
+                "expected=$expectedPackage missingMarkers=$missing",
+        )
+    }
+    return validity
+}
+
+internal inline fun <T> MacrobenchmarkScope.measureGuardedStep(
+    flow: String,
+    step: String,
+    requiredMarkers: List<String>,
+    phase: String = "baseline",
+    block: () -> T,
+): T {
+    verifyCaptureValidity(flow, phase, requiredMarkers)
+    return measureStep(flow, step, block)
 }
 
 internal fun MacrobenchmarkScope.submitSearchQuery(query: String) {

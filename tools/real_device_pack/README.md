@@ -211,3 +211,66 @@ python -m tools.real_device_pack latency-scorecard `
   `floor_explanations.json`.
 - Device-free validation: `python -m unittest discover -s tools/real_device_pack/tests -t . -v`
   and `python -m tools.real_device_pack inventory validate`.
+
+## Spec 043 Mandate Governance & Scorecard
+
+`043-extreme-perf-optimization` adds a typed governance package under
+`tools/real_device_pack/mandate/` and three device-free CLI gates. Raw evidence stays in
+`artifacts/real-device-runs/<run-id>/`; governed records live in
+`specs/043-extreme-perf-optimization/governance/`.
+
+Run bundle layout extension:
+
+```text
+artifacts/real-device-runs/<run-id>/
+└── mandate/
+    ├── captures.json   # CaptureValidityRecord[] written from passed pre-action gates
+    └── samples.json    # MeasurementSample[] + scenarios/captures/baseline_records
+```
+
+Every capture validates expected/observed foreground package, expected screen/state predicates,
+starting layout fingerprint, and starting evidence refs. Invalid captures
+(`wrong_screen`/`out_of_app`/`not_foreground`/`stale_state`/`capture_tooling_error`) require
+`invalid_reason` and `superseded_by_capture_id`; a valid rerun backlinks with
+`rerun_of_capture_id`, and samples may reference only valid matching captures.
+
+Ledger gate (whole-app scope, 11 journey classes, 9 `042` flows + 4 `040` CEIL ids mapped,
+sealed baseline records, planned initial limiting-belief reviews, approval gate):
+
+```powershell
+python -m tools.real_device_pack mandate validate-ledger `
+  --ledger specs/043-extreme-perf-optimization/governance/opportunity-ledger.json `
+  --samples artifacts/real-device-runs/<w0-run-id>/mandate/samples.json `
+  --require-approved
+```
+
+Capture/sample gate:
+
+```powershell
+python -m tools.real_device_pack mandate validate-captures `
+  --captures artifacts/real-device-runs/<run-id>/mandate/captures.json `
+  --samples artifacts/real-device-runs/<run-id>/mandate/samples.json
+```
+
+Matched scorecard + closure gate (recomputes medians/p90s/multipliers from raw samples, requires
+clean low-overhead confirmation when after app-controlled < 5 ms / claimed >= 25x, enforces
+ClarificationRecord + effective supported LimitingBeliefReview per <50x dimension, and
+HardFloorProof + personal project-owner ExceptionApproval per <10x dimension; verifies evidence
+paths/hashes; exits non-zero while `valid != true`):
+
+```powershell
+python -m tools.real_device_pack mandate scorecard `
+  --ledger specs/043-extreme-perf-optimization/governance/opportunity-ledger.json `
+  --baseline artifacts/real-device-runs/<w0-run-id>/mandate/samples.json `
+  --after artifacts/real-device-runs/<exit-run-id>/mandate/samples.json `
+  --clarifications specs/043-extreme-perf-optimization/governance/clarification-records.json `
+  --limiting-beliefs specs/043-extreme-perf-optimization/governance/limiting-belief-reviews.json `
+  --hard-floor-proofs specs/043-extreme-perf-optimization/governance/hard-floor-proofs.json `
+  --exception-approvals specs/043-extreme-perf-optimization/governance/exception-approvals.json `
+  --output specs/043-extreme-perf-optimization/governance/scorecard.json `
+  --markdown specs/043-extreme-perf-optimization/governance/scorecard.md
+```
+
+Profiling capture metadata helpers and skill invocation notes live in
+`tools/real_device_pack/mandate/profiling.py` and `tools/real_device_pack/mandate/PROFILING.md`.
+Legacy `042` `latency-scorecard` behavior remains unchanged.

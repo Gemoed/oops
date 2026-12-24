@@ -373,7 +373,62 @@ class StepExecutionMixin:
                           passed=passed, failure_reason=failure_reason, attempt=attempt_no,
                           snapshot_ref=snapshot_ref, checks=[c.to_dict() for c in checks],
                           baseline=baseline_mode)
+        self._record_mandate_capture(
+            item_id=item_id, step_index=step_index, attempt_no=attempt_no,
+            expected_pkg=expected_pkg, gate=gate, snap=snap, raw=raw, preds=preds,
+            shot_art=shot_art, lay_art=lay_art,
+        )
         return GateData(gate, snap, raw, shot, pre_artifacts, target_node)
+
+    def _record_mandate_capture(self, *, item_id: str, step_index: int, attempt_no: int,
+                                expected_pkg: str, gate: PreActionGateResult, snap: LayoutSnapshot,
+                                raw: str, preds: list[StatePredicate], shot_art: Any,
+                                lay_art: Any) -> None:
+        """Persist a CaptureValidityRecord for a passed pre-action gate that
+        declared both foreground and expected screen/state markers."""
+        recorder = getattr(self, "capture_recorder", None)
+        if recorder is None or not gate.passed:
+            return
+        non_foreground = [p.to_dict() for p in preds if p.kind != "foreground_app"]
+        if not non_foreground:
+            return
+        if getattr(shot_art, "capture_status", "") != "ok" or getattr(lay_art, "capture_status", "") != "ok":
+            return
+        if getattr(shot_art, "sha256", "") and getattr(lay_art, "sha256", ""):
+            pass
+        else:
+            return
+        markers = [m for m in snap.all_text(expected_pkg) if isinstance(m, str) and m.strip()][:12]
+        if not markers:
+            return
+        from .mandate.capture import sha256_text
+        from .mandate.models import EvidenceReference
+        refs = []
+        for art, kind in ((shot_art, "screenshot"), (lay_art, "layout")):
+            path = getattr(art, "path", "")
+            digest = getattr(art, "sha256", "")
+            if path and digest:
+                refs.append(EvidenceReference(
+                    path=path, sha256=digest, run_id=self.run_id, kind=kind,
+                    description=f"pre-action {kind} for {item_id} step {step_index}",
+                ))
+        if not refs:
+            return
+        start_preds = [{"kind": "foreground_app", "package": expected_pkg}] + non_foreground
+        try:
+            capture_id = recorder.next_capture_id(f"{item_id}-S{step_index:03d}-A{attempt_no}")
+            recorder.record_valid(
+                scenario_id=item_id, opportunity_id="PACK-COVERAGE",
+                expected_foreground_package=expected_pkg,
+                observed_foreground_package=snap.focused_package or "",
+                start_screen_predicate=start_preds,
+                observed_screen_markers=markers,
+                layout_fingerprint_sha256=sha256_text(raw),
+                evidence_refs=refs, validated_by="real_device_pack_pre_action_gate",
+                capture_id=capture_id, phase="baseline",
+            )
+        except Exception:
+            pass
 
     def _swipe_points(self, step: ScenarioStep, node: LayoutNode | None,
                       app_rect: tuple[int, int, int, int]) -> list[tuple[int, int]]:

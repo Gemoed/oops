@@ -112,6 +112,8 @@ def _write_preflight_aborted_bundle(repo_root: str, inv: Any, preflight: Preflig
     run_id, bundle_root = _run_bundle_dir(repo_root, label)
     for rel in ("logs", "fixtures", "evidence"):
         (bundle_root / rel).mkdir(parents=True, exist_ok=True)
+    from .mandate.capture import write_empty_mandate_bundle
+    write_empty_mandate_bundle(bundle_root, run_id)
     reason = "; ".join(preflight.reasons) or "preflight_failed"
     preflight_path = bundle_root / "logs" / "preflight.json"
     preflight.preflight_path = str(preflight_path)
@@ -337,6 +339,115 @@ def cmd_latency_scorecard(args: argparse.Namespace) -> int:
     return 0 if scorecard["valid"] else 1
 
 
+def _load_optional_json(path: str | None) -> Any:
+    if not path:
+        return None
+    import json as _json
+    from pathlib import Path as _Path
+    return _json.loads(_Path(path).read_text(encoding="utf-8"))
+
+
+def _load_bundle_dataset(samples_path: str, extra_captures: str | None = None):
+    from pathlib import Path as _Path
+    from .mandate.capture import load_dataset_file
+    captures_path = extra_captures
+    if captures_path is None:
+        sibling = _Path(samples_path).with_name("captures.json")
+        if sibling.is_file():
+            captures_path = str(sibling)
+    return load_dataset_file(samples_path, captures_path)
+
+
+def cmd_mandate_validate_captures(args: argparse.Namespace) -> int:
+    from .mandate.capture import load_dataset_file, validate_capture_collection
+    if args.captures:
+        dataset = load_dataset_file(args.samples, args.captures)
+    else:
+        dataset = load_dataset_file(args.samples)
+    errors = validate_capture_collection(
+        dataset.captures.values(), samples=dataset.samples,
+        scenarios=dataset.scenarios, ctx="captures")
+    payload = {
+        "valid": not errors,
+        "errors": errors,
+        "captures": len(dataset.captures),
+        "samples": len(dataset.samples),
+    }
+    _print_json(payload)
+    return 0 if not errors else 1
+
+
+def cmd_mandate_validate_ledger(args: argparse.Namespace) -> int:
+    from pathlib import Path as _Path
+    from .mandate.capture import load_dataset_file
+    from .mandate.ledger import load_ledger_file, validate_ledger
+    ledger = load_ledger_file(args.ledger)
+    dataset = load_dataset_file(args.samples, getattr(args, "captures", None))
+    reviews = _load_optional_json(args.limiting_beliefs)
+    if reviews is None:
+        sibling = _Path(args.ledger).with_name("limiting-belief-reviews.json")
+        if sibling.is_file():
+            reviews = _load_optional_json(str(sibling))
+    roots: list[str] = []
+    if args.repo_root:
+        roots.append(args.repo_root)
+    roots.extend(args.evidence_root or [])
+    if not roots:
+        roots.append(_default_repo_root())
+    result = validate_ledger(
+        ledger, dataset=dataset, reviews=reviews,
+        require_approved=args.require_approved,
+        verify_evidence=args.verify_evidence, evidence_roots=roots,
+    )
+    payload = result.to_dict()
+    payload["ledger"] = str(args.ledger)
+    _print_json(payload)
+    return 0 if result.valid else 1
+
+
+def cmd_mandate_scorecard(args: argparse.Namespace) -> int:
+    from pathlib import Path as _Path
+    from .mandate.ledger import load_ledger_file
+    from .mandate.scorecard import build_scorecard, render_scorecard_markdown
+    ledger = load_ledger_file(args.ledger)
+    baseline_ds = _load_bundle_dataset(args.baseline, getattr(args, "baseline_captures", None))
+    after_ds = _load_bundle_dataset(args.after, getattr(args, "after_captures", None))
+    roots: list[str] = []
+    repo_root = args.repo_root or _default_repo_root()
+    roots.append(repo_root)
+    roots.extend(args.evidence_root or [])
+    for samples_path in (args.baseline, args.after):
+        bundle_root = _Path(samples_path).resolve().parent.parent
+        if bundle_root.is_dir():
+            roots.append(str(bundle_root))
+    scorecard = build_scorecard(
+        ledger, baseline_ds, after_ds,
+        clarifications=_load_optional_json(args.clarifications),
+        limiting_beliefs=_load_optional_json(args.limiting_beliefs),
+        hard_floor_proofs=_load_optional_json(args.hard_floor_proofs),
+        exception_approvals=_load_optional_json(args.exception_approvals),
+        evidence_roots=roots, repo_root=repo_root,
+        verify_evidence=not args.no_verify_evidence,
+    )
+    output_path = _Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        __import__("json").dumps(scorecard, indent=2, ensure_ascii=False), encoding="utf-8")
+    if args.markdown:
+        md_path = _Path(args.markdown)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(render_scorecard_markdown(scorecard), encoding="utf-8")
+    summary = {
+        "valid": scorecard["valid"],
+        "output": str(output_path),
+        "markdown": str(args.markdown) if args.markdown else None,
+        "summary": scorecard.get("summary"),
+        "validation_error_count": len(scorecard.get("validation_errors") or []),
+    }
+    _print_json(summary)
+    return 0 if scorecard["valid"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m tools.real_device_pack",
                                      description="Real-device exhaustive E2E verification pack")
@@ -378,6 +489,42 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("--output", default=None, help="Write scorecard JSON to path")
     score.add_argument("--floor-output", default=None, help="Mirror floor explanation JSON to path")
     score.set_defaults(func=cmd_latency_scorecard)
+
+    mandate = sub.add_parser("mandate", help="043 governance gates and scorecard")
+    mandate_sub = mandate.add_subparsers(dest="mandate_command", required=True)
+
+    m_captures = mandate_sub.add_parser("validate-captures", help="Validate capture validity records and samples")
+    m_captures.add_argument("--captures", default=None, help="captures.json (list or object)")
+    m_captures.add_argument("--samples", default=None, help="samples.json (samples/scenarios/captures)")
+    m_captures.set_defaults(func=cmd_mandate_validate_captures)
+
+    m_ledger = mandate_sub.add_parser("validate-ledger", help="Validate the opportunity ledger and coverage")
+    m_ledger.add_argument("--ledger", required=True, help="opportunity-ledger.json")
+    m_ledger.add_argument("--samples", required=True, help="W0 samples.json (with scenarios/captures/baseline_records)")
+    m_ledger.add_argument("--captures", default=None, help="Optional captures.json")
+    m_ledger.add_argument("--limiting-beliefs", default=None, help="limiting-belief-reviews.json")
+    m_ledger.add_argument("--require-approved", action="store_true", help="Fail unless ledger approval is approved")
+    m_ledger.add_argument("--verify-evidence", action="store_true", help="Resolve and hash-verify evidence refs")
+    m_ledger.add_argument("--repo-root", default=None, help="Repository/evidence root")
+    m_ledger.add_argument("--evidence-root", action="append", default=None, help="Additional evidence root (repeatable)")
+    m_ledger.set_defaults(func=cmd_mandate_validate_ledger)
+
+    m_score = mandate_sub.add_parser("scorecard", help="Build the 043 per-opportunity scorecard and closure gate")
+    m_score.add_argument("--ledger", required=True, help="opportunity-ledger.json")
+    m_score.add_argument("--baseline", required=True, help="W0 samples.json")
+    m_score.add_argument("--after", required=True, help="Wave/EXIT after samples.json")
+    m_score.add_argument("--baseline-captures", default=None, help="Optional W0 captures.json")
+    m_score.add_argument("--after-captures", default=None, help="Optional after captures.json")
+    m_score.add_argument("--clarifications", default=None, help="clarification-records.json")
+    m_score.add_argument("--limiting-beliefs", default=None, help="limiting-belief-reviews.json")
+    m_score.add_argument("--hard-floor-proofs", default=None, help="hard-floor-proofs.json")
+    m_score.add_argument("--exception-approvals", default=None, help="exception-approvals.json")
+    m_score.add_argument("--output", required=True, help="Output scorecard JSON path")
+    m_score.add_argument("--markdown", default=None, help="Output scorecard Markdown path")
+    m_score.add_argument("--no-verify-evidence", action="store_true", help="Skip evidence path/hash verification")
+    m_score.add_argument("--repo-root", default=None, help="Repository/evidence root")
+    m_score.add_argument("--evidence-root", action="append", default=None, help="Additional evidence root (repeatable)")
+    m_score.set_defaults(func=cmd_mandate_scorecard)
     return parser
 
 

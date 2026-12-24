@@ -623,7 +623,8 @@ class VerificationEvidenceBundle:
 # Scorecard aggregation (US4)
 # ---------------------------------------------------------------------------
 
-def _percentile(values: list[float], fraction: float) -> float:
+def percentile(values: list[float], fraction: float) -> float:
+    """Canonical nearest-rank percentile helper shared by 042 and 043 tooling."""
     if not values:
         return 0.0
     ordered = sorted(values)
@@ -631,6 +632,10 @@ def _percentile(values: list[float], fraction: float) -> float:
         return float(ordered[0])
     index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * fraction))))
     return float(ordered[index])
+
+
+def _percentile(values: list[float], fraction: float) -> float:
+    return percentile(values, fraction)
 
 
 def compute_aggregates(samples: Iterable[LatencySample]) -> dict[str, Any]:

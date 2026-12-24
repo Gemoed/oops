@@ -91,6 +91,8 @@ class ScenarioRunner(StepExecutionMixin, SurfaceExecutionMixin):
                 },
             }
         self.baseline = BaselineManager(self, baseline_ui_hook)
+        from .mandate.capture import CaptureValidityRecorder
+        self.capture_recorder = CaptureValidityRecorder(self.bundle_root, run_id, phase="baseline")
         self._incidental_selectors: list[Selector] = []
         self._inventory_selectors: list[Selector] = self._collect_inventory_selectors()
         if inventory.surface_manifest:
@@ -498,6 +500,10 @@ class ScenarioRunner(StepExecutionMixin, SurfaceExecutionMixin):
             self.run_manifest["abort_reason"] = self.aborted_reason
         self.run_manifest["cleanup"] = cleanup_summary
         self.run_manifest["baselines_applied"] = list(self.baseline.transitions)
+        try:
+            self.capture_recorder.flush()
+        except Exception as exc:
+            self.ledger.event("mandate_capture_flush_error", error=str(exc))
         report = build_report_bundle(
             self.bundle_root,
             run_manifest=self.run_manifest,
