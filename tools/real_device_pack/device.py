@@ -211,7 +211,8 @@ class DeviceTransport:
 
     def android_cmd(self, args: list[str]) -> list[str]:
         base = [self.android_cli_path] + list(args)
-        if self.serial:
+        command = next((arg for arg in args if not arg.startswith("-")), "")
+        if self.serial and command != "analyze" and "--version" not in args:
             base.append(f"--device={self.serial}")
         return base
 
@@ -288,7 +289,7 @@ class DeviceTransport:
         last_error: Exception | None = None
         for attempt in range(2):
             try:
-                result = self.android(["layout", f"--device={self.serial}", "--flat", "--full"], timeout=15)
+                result = self.android(["layout", "--flat", "--full"], timeout=15)
                 if result.returncode == 0 and result.text.strip():
                     return result.text
                 last_error = DeviceError(f"android layout failed: {result.stderr or result.text}")
