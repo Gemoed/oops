@@ -234,7 +234,7 @@ internal fun TabsSheetScreen(
         displayTabs.firstOrNull { it.id == activeTransitionTabId }?.isPrivate == true
     }
     val isDarkSurface = rememberIsDarkThemeSurface()
-    val useDarkBackdrop = isDarkSurface || isPrivateActive
+    val useDarkBackdrop = isDarkSurface
 
     val isInspectionMode = LocalInspectionMode.current
     if (!isInspectionMode) {

@@ -77,8 +77,12 @@ internal class TabsViewModel @Inject constructor(
         val selectedId = partitioned.selectedTabId
         val selectedTab = snapshot.tabs.firstOrNull { it.id == selectedId }
         val isPrivateSession = selectedTab?.isPrivate == true
-        val visibleTabs = if (isPrivateSession) partitioned.privateTabs else partitioned.activeTabs
-        val orderedTabs = if (selectedTab != null && visibleTabs.any { it.id == selectedTab.id }) {
+        val visibleIds = buildSet {
+            partitioned.activeTabs.forEach { add(it.id) }
+            partitioned.privateTabs.forEach { add(it.id) }
+        }
+        val visibleTabs = snapshot.tabs.filter { it.id in visibleIds }
+        val orderedTabs = if (selectedTab != null && selectedTab.id in visibleIds) {
             visibleTabs.filterNot { it.id == selectedTab.id } + selectedTab
         } else {
             visibleTabs
@@ -117,8 +121,7 @@ internal class TabsViewModel @Inject constructor(
 
     fun onTabClick(tabId: String) {
         val ready = currentReadyState()
-        val target = ready.tabs.firstOrNull { it.id == tabId } ?: return
-        if (target.isPrivate != ready.isPrivateSession) return
+        if (ready.tabs.none { it.id == tabId }) return
         controller.selectTab(tabId)
         _events.tryEmit(TabsEvent.DismissSheet)
     }
@@ -126,8 +129,6 @@ internal class TabsViewModel @Inject constructor(
     fun onCloseTab(tabId: String) {
         val ready = currentReadyState()
         val target = ready.tabs.firstOrNull { it.id == tabId } ?: return
-        val isPrivateMode = ready.isPrivateSession
-        if (target.isPrivate != isPrivateMode) return
         if (!controller.archiveTab(tabId)) return
         if (!target.isPrivate) {
             _events.tryEmit(TabsEvent.ShowUndoSnackbar)
@@ -136,11 +137,11 @@ internal class TabsViewModel @Inject constructor(
             snapshot = controller.tabsState.value,
             autoArchiveDuration = latestAutoArchiveDuration,
         )
-        val sameModeRemaining = if (isPrivateMode) remaining.privateTabs else remaining.activeTabs
-        if (sameModeRemaining.isEmpty()) {
+        val remainingOpenTabs = remaining.activeTabs + remaining.privateTabs
+        if (remainingOpenTabs.isEmpty()) {
             _events.tryEmit(TabsEvent.DismissSheet)
         } else if (controller.tabsState.value.selectedTabId == null) {
-            sameModeRemaining.lastOrNull()?.id?.let(controller::selectTab)
+            remainingOpenTabs.lastOrNull()?.id?.let(controller::selectTab)
         }
     }
 

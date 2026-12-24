@@ -15,11 +15,13 @@
  */
 package com.common.oops
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -87,6 +89,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val isSameProcessActivityRelaunch =
+            (application as? OopsApplication)?.markMainActivityLaunched() == true
 
         val hasColdStartExternalViewIntent = savedInstanceState == null &&
             ExternalIntentHandler.extractSanitizedWebUrl(intent) != null
@@ -94,7 +98,7 @@ class MainActivity : ComponentActivity() {
             handleIncomingIntent(intent)
         }
 
-        var uiState: MainActivityUiState by mutableStateOf(MainActivityUiState.Loading)
+        var uiState: MainActivityUiState by mutableStateOf(viewModel.uiState.value)
 
         lifecycleScope.launch {
             viewModel.isPrivateScreenshotBlockingActive.collect { shouldSecure ->
@@ -110,6 +114,24 @@ class MainActivity : ComponentActivity() {
 
         splashScreen.setKeepOnScreenCondition {
             uiState.shouldKeepSplashScreen()
+        }
+        splashScreen.setOnExitAnimationListener { provider ->
+            val animationsDisabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !ValueAnimator.areAnimatorsEnabled()
+            if (isSameProcessActivityRelaunch || animationsDisabled) {
+                // The process was already alive (or motion is reduced); skip a partial replay
+                // of the cold-launch vector animation and land directly on the app content.
+                provider.remove()
+            } else {
+                // Dissolve from whatever splash frame is visible so fast launches never cut the
+                // animated icon mid-flight into a hard jump.
+                provider.view.animate()
+                    .alpha(0f)
+                    .setDuration(SPLASH_EXIT_FADE_DURATION_MS)
+                    .setInterpolator(SPLASH_EXIT_INTERPOLATOR)
+                    .withEndAction(provider::remove)
+                    .start()
+            }
         }
 
         setContent {
@@ -202,6 +224,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         isActivityStarted = true
         updatePrivateScreenshotProtection()
+        browserController.get().onAppForegrounded()
     }
 
     override fun onPause() {
@@ -212,6 +235,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         isActivityStarted = false
         updatePrivateScreenshotProtection()
+        browserController.get().onAppStopped()
         super.onStop()
         tabSessionSynchronizer.get().onAppBackgrounded()
     }
@@ -293,3 +317,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Short crossfade when the system splash exits into the already-drawn app frame. */
+private const val SPLASH_EXIT_FADE_DURATION_MS = 160L
+
+/** Expressive fast-effects standout decelerate curve (`0.2f, 0f, 0f, 1f`). */
+private val SPLASH_EXIT_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0f, 1f)

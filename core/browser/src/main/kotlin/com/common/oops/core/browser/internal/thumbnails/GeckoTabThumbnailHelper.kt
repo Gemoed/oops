@@ -26,6 +26,7 @@ internal class GeckoTabThumbnailHelper(
     private val getAttachedView: () -> OopsGeckoView?,
     private val isTabEligible: (tabId: String, view: OopsGeckoView, requireIdle: Boolean) -> Boolean,
     private val onThumbnailSaved: (tabId: String, path: String) -> Unit,
+    private val shouldPersistToDisk: (tabId: String) -> Boolean = { true },
 ) {
     fun capture(
         tabId: String,
@@ -40,6 +41,7 @@ internal class GeckoTabThumbnailHelper(
         thumbnailStore.captureThumbnail(
             view = view,
             tabId = tabId,
+            persistToDisk = shouldPersistToDisk(tabId),
             onCapturedInMemory = onCapturedInMemory,
         ) { path ->
             if (path != null) {
@@ -73,7 +75,6 @@ internal class GeckoTabThumbnailHelper(
         ): Boolean = session != null &&
             view.session === session &&
             record != null &&
-            !record.isPrivate &&
             hasPaintedFirstFrame &&
             record.sessionState.error == null &&
             record.sessionState.currentUrl.isNotBlank() &&

@@ -32,6 +32,7 @@ import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
+import com.common.oops.core.model.browser.NavigationTrigger
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.testing.util.TestDispatcherRule
@@ -213,7 +214,7 @@ class BrowserViewModelTest {
     }
 
     @Test
-    fun `tabPreviews orders most recent background tab behind selected tab and isolates private mode`() = runTest {
+    fun `tabPreviews orders most recent background tab behind selected tab across normal and private tabs`() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
@@ -242,8 +243,8 @@ class BrowserViewModelTest {
                 TabSummary(
                     id = "p1",
                     url = "https://priv.test",
-                    createdAtEpochMs = now,
-                    lastAccessedAtEpochMs = now,
+                    createdAtEpochMs = now - 30_000L,
+                    lastAccessedAtEpochMs = now - 30_000L,
                     isPrivate = true,
                 ),
             ),
@@ -253,12 +254,14 @@ class BrowserViewModelTest {
 
         val normalState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("n3", "n1"), normalState.tabPreviews.map { it.id })
+        assertEquals(4, normalState.activeTabCount)
 
         controller.mutableTabsState.value = controller.mutableTabsState.value.copy(selectedTabId = "p1")
         controller.mutableActiveNavigationState.value = ActiveTabNavigationState(url = "https://priv.test", isPrivate = true)
 
         val privateState = assertIs<BrowserUiState.Active>(viewModel.uiState.value)
         assertEquals(listOf("p1"), privateState.tabPreviews.map { it.id })
+        assertEquals(4, privateState.activeTabCount)
     }
 
     @Test
@@ -455,6 +458,10 @@ class BrowserViewModelTest {
         viewModel.onSearchQueryChanged("oops.app")
         viewModel.onSubmitSearchInput()
         assertEquals(listOf("https://oops.app"), controller.openedUrls)
+        assertEquals(
+            listOf("https://oops.app" to NavigationTrigger.SearchCommit),
+            controller.navigationTriggers,
+        )
         assertTrue(controller.openedTabs.isEmpty())
         assertNull(assertIs<BrowserUiState.Active>(viewModel.uiState.value).searchSheet)
     }

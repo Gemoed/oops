@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.component.rememberIsDarkThemeSurface
 import com.common.oops.core.designsystem.theme.CandyLandSkyColors
 import com.common.oops.core.designsystem.theme.OopsTheme
@@ -125,8 +126,12 @@ internal fun TabPreviewCardHeader(
                     color = errorPlaceholderColor,
                 )
             } else {
+                val resolvedFaviconUrl = remember(tab.faviconUrl, tab.url) {
+                    tab.faviconUrl?.takeIf { it.isNotBlank() }
+                        ?: OopsUrlUtils.deriveDefaultFaviconUrl(tab.url)
+                }
                 TabFaviconBadge(
-                    faviconUrl = tab.faviconUrl,
+                    faviconUrl = resolvedFaviconUrl,
                     host = host,
                     isPrivate = tab.isPrivate,
                     size = 22.dp,

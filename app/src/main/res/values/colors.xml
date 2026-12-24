@@ -15,5 +15,7 @@
      limitations under the License.
 -->
 <resources>
-    <color name="splash_background">#FFA2D2FF</color>
+    <!-- Option T Aurora Twilight mid-plum (gradient midpoint): harmonizes the full-screen splash
+         with the launcher background and is the exact color the circular icon medallion blends into. -->
+    <color name="splash_background">#FF5D427A</color>
 </resources>

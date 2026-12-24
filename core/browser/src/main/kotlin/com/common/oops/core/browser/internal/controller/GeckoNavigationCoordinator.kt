@@ -19,14 +19,19 @@ import android.net.Uri
 import com.common.oops.core.browser.BrowserNavigationController
 import com.common.oops.core.browser.internal.engine.GeckoSessionBridge
 import com.common.oops.core.browser.internal.engine.GeckoSessionFactory
+import com.common.oops.core.browser.internal.engine.GeckoSessionStatePolicy
 import com.common.oops.core.browser.internal.engine.GeckoTabSessionCoordinator
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
+import com.common.oops.core.browser.internal.navigation.BarHiddenMode
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.model.browser.ActiveTabNavigationState
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserErrorType
+import com.common.oops.core.model.browser.NavigationPhase
+import com.common.oops.core.model.browser.NavigationTrigger
+import com.common.oops.core.model.browser.isSameDocumentFragmentNavigation
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.mozilla.geckoview.GeckoSession
@@ -63,15 +68,38 @@ internal class GeckoNavigationCoordinator(
     }
 
     override fun loadUrl(url: String) {
+        loadUrlInternal(url, triggerHint = null)
+    }
+
+    override fun navigate(url: String, trigger: NavigationTrigger) {
+        loadUrlInternal(url, triggerHint = trigger)
+    }
+
+    private fun loadUrlInternal(url: String, triggerHint: NavigationTrigger?) {
         if (url.isBlank()) return
-        val targetId = synchronized(stateHolder.stateLock) {
-            val isNewTab = stateHolder.stateStore.selectedTabId == null
-            val id = stateHolder.stateStore.selectedTabId
+        val (targetId, resolvedTrigger) = synchronized(stateHolder.stateLock) {
+            val previousId = stateHolder.stateStore.selectedTabId
+            val previousUrl = previousId?.let { stateHolder.stateStore.getTab(it)?.sessionState?.currentUrl }.orEmpty()
+            val isNewTab = previousId == null
+            val id = previousId
                 ?: stateHolder.stateStore.openNewTab(url = url, select = true).id
             stateHolder.sessionHolders.getOrPut(id) { GeckoSessionHolder() }
             val tabRecord = stateHolder.stateStore.getTab(id)
             val hadError = tabRecord?.sessionState?.error != null
             val wasCrashed = tabRecord?.isCrashed == true
+            val resolvedTrigger = when {
+                isNewTab -> NavigationTrigger.NewTabOpen
+
+                previousUrl.isNotBlank() && isSameDocumentFragmentNavigation(previousUrl, url) -> {
+                    NavigationTrigger.InPageFragment
+                }
+
+                triggerHint != null -> triggerHint
+
+                hadError || wasCrashed -> NavigationTrigger.RetryLoad
+
+                else -> NavigationTrigger.AddressBarCommit
+            }
             if (hadError || wasCrashed) {
                 stateHolder.stateStore.updateTab(id) { record ->
                     record.copy(
@@ -91,27 +119,66 @@ internal class GeckoNavigationCoordinator(
             } else {
                 null
             }
-            id to emission
-        }.let { (id, emission) ->
+            Triple(id, resolvedTrigger, emission)
+        }.let { (id, trigger, emission) ->
             emission?.let(stateHolder::publishSnapshotEmission)
-            id
+            id to trigger
         }
+        onNavigationRequested(targetId, resolvedTrigger)
         val session = sessionFactory.acquireOrCreateSession(targetId, skipFallbackLoad = true) ?: return
         mainThreadDispatcher.run { session.loadUri(url) }
     }
 
+    fun onNavigationRequested(tabId: String, trigger: NavigationTrigger) {
+        val snapshot = stateHolder.progressPublisher.snapshotFor(tabId)
+        val hasLiveRenderedSurface = snapshot.hasPaintedFirstFrame && stateHolder.getSession(tabId) != null
+        val hasEngineProgress = snapshot.feedback.phase == NavigationPhase.EngineLoading || snapshot.isLoading
+        stateHolder.progressPublisher.onNavigationActivated(
+            tabId = tabId,
+            trigger = trigger,
+            hasLiveRenderedSurface = hasLiveRenderedSurface,
+            hasEngineProgress = hasEngineProgress,
+            barHiddenMode = BarHiddenMode.ScrollHidden,
+            isPrivate = stateHolder.isTabPrivate(tabId),
+            isSelectedTab = {
+                synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            },
+        )
+    }
+
+    fun onNonPageAction(tabId: String) {
+        stateHolder.progressPublisher.onNavigationActivated(
+            tabId = tabId,
+            trigger = NavigationTrigger.NonPageAction,
+            hasLiveRenderedSurface = true,
+            isSelectedTab = {
+                synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            },
+        )
+    }
+
+    override fun onNavigationFrameRendered() {
+        stateHolder.selectedTabId()?.let { tabId ->
+            stateHolder.progressPublisher.onNavigationFrameRendered(tabId)
+        }
+    }
+
     override fun reload() {
         var emission: GeckoTabStateHolder.SnapshotEmission? = null
-        val (targetId, failingUrl, wasCrashed) = synchronized(stateHolder.stateLock) {
+        val (targetId, failingUrl, wasCrashed, currentUrl) = synchronized(stateHolder.stateLock) {
             val id = stateHolder.stateStore.selectedTabId ?: return
             val tabRecord = stateHolder.stateStore.getTab(id)
             val errUrl = tabRecord?.sessionState?.error?.failingUrl
             val crashed = tabRecord?.isCrashed == true
+            val url = tabRecord?.sessionState?.currentUrl.orEmpty()
             if ((errUrl.isNullOrBlank() && tabRecord?.sessionState?.error != null) || crashed) {
                 stateHolder.stateStore.updateTab(id) {
                     it.copy(
                         isCrashed = false,
-                        sessionState = it.sessionState.copy(error = null),
+                        sessionState = it.sessionState.copy(
+                            isCrashed = false,
+                            error = null,
+                        ),
                     )
                 }
                 emission = stateHolder.prepareSnapshotEmissionLocked()
@@ -119,16 +186,44 @@ internal class GeckoNavigationCoordinator(
             if (crashed) {
                 stateHolder.lifecycleCoordinator.clearCrashState(id)
             }
-            Triple(id, errUrl, crashed)
+            ReloadTarget(tabId = id, failingUrl = errUrl, wasCrashed = crashed, currentUrl = url)
         }
         emission?.let(stateHolder::publishSnapshotEmission)
         if (!failingUrl.isNullOrBlank()) {
+            onNavigationRequested(targetId, NavigationTrigger.RetryLoad)
             loadUrl(failingUrl)
             return
         }
-        val session = sessionFactory.acquireOrCreateSession(targetId) ?: return
+        onNavigationRequested(
+            targetId,
+            when {
+                wasCrashed -> NavigationTrigger.CrashRecovery
+
+                stateHolder.currentUrlForTab(targetId).isNotBlank() && failingUrl.isNullOrBlank() &&
+                    stateHolder.progressPublisher.snapshotFor(targetId).feedback.trigger == null -> NavigationTrigger.RetryLoad
+
+                else -> NavigationTrigger.Reload
+            },
+        )
+        if (wasCrashed) {
+            stateHolder.progressPublisher.setHasPaintedFirstFrame(targetId, false) {
+                stateHolder.selectedTabId() == targetId
+            }
+        }
+        val session = sessionFactory.acquireOrCreateSession(
+            tabId = targetId,
+            skipFallbackLoad = wasCrashed,
+            restoreSavedState = !wasCrashed,
+        ) ?: return
         if (wasCrashed) {
             sessionCoordinator.syncAttachedView(targetId)
+            if (currentUrl.isNotBlank()) {
+                mainThreadDispatcher.run {
+                    if (session.isOpen) {
+                        session.loadUri(currentUrl)
+                    }
+                }
+            }
             return
         }
         mainThreadDispatcher.run { session.reload() }
@@ -140,12 +235,16 @@ internal class GeckoNavigationCoordinator(
     }
 
     override fun goBack() {
+        val tabId = stateHolder.selectedTabId() ?: return
         val session = stateHolder.activeLiveSession() ?: return
+        onNavigationRequested(tabId, NavigationTrigger.BackForward)
         mainThreadDispatcher.run { session.goBack() }
     }
 
     override fun goForward() {
+        val tabId = stateHolder.selectedTabId() ?: return
         val session = stateHolder.activeLiveSession() ?: return
+        onNavigationRequested(tabId, NavigationTrigger.BackForward)
         mainThreadDispatcher.run { session.goForward() }
     }
 
@@ -306,7 +405,7 @@ internal class GeckoNavigationCoordinator(
     }
 
     fun updateSerializedSessionState(tabId: String, serializedState: String) {
-        if (serializedState.isBlank()) return
+        if (!GeckoSessionStatePolicy.hasRestorableContent(serializedState)) return
         stateHolder.lifecycleCoordinator.updateLastKnownState(tabId, serializedState)
         val shouldEmit = synchronized(stateHolder.stateLock) {
             val record = stateHolder.stateStore.getTab(tabId) ?: return@synchronized false
@@ -324,6 +423,13 @@ internal class GeckoNavigationCoordinator(
             stateHolder.persistedSnapshotFlow.tryEmit(snapshot)
         }
     }
+
+    private data class ReloadTarget(
+        val tabId: String,
+        val failingUrl: String?,
+        val wasCrashed: Boolean,
+        val currentUrl: String,
+    )
 
     private data class Quadruple<A, B, C, D>(
         val first: A,

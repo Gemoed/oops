@@ -388,7 +388,7 @@ class GetAddressBarSuggestionsUseCaseTest {
         assertEquals(2, result.recentSearches.size)
         assertEquals(6, result.bookmarkMatches.size)
         assertEquals(
-            listOf("kotlin 1", "kotlin 2", "kotlin 3"),
+            listOf("kotlin 1", "kotlin 2", "kotlin 3", "kotlin 4"),
             result.searchSuggestions.map { it.query },
         )
     }

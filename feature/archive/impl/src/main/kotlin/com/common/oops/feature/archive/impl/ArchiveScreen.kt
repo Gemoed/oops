@@ -92,11 +92,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.OopsEmptyStatePlaceholder
 import com.common.oops.core.ui.OopsEmptyStateShape
 import com.common.oops.core.ui.OopsMotion
+import com.common.oops.core.ui.search.FaviconImageRequests
 import com.common.oops.feature.archive.impl.components.ArchiveClearConfirmDialog
 import com.common.oops.feature.archive.impl.components.ArchiveInlineSearchBar
 import com.common.oops.feature.archive.impl.components.ArchiveListItem
@@ -119,6 +121,22 @@ internal fun ArchiveRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val context = LocalContext.current
+
+    val archivedFaviconUrls = remember(uiState) {
+        val ready = uiState as? ArchiveUiState.Ready ?: return@remember emptyList()
+        ready.sections.flatMap { section ->
+            section.tabs.mapNotNull { tab ->
+                tab.faviconUrl?.takeIf { it.isNotBlank() }
+                    ?: OopsUrlUtils.deriveDefaultFaviconUrl(tab.url)
+            }
+        }
+    }
+    LaunchedEffect(archivedFaviconUrls, context) {
+        if (archivedFaviconUrls.isNotEmpty()) {
+            FaviconImageRequests.prefetchFavicons(context, archivedFaviconUrls)
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->

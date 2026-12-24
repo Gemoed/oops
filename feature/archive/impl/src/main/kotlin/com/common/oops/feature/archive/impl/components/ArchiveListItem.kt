@@ -154,8 +154,12 @@ internal fun ArchiveListItem(
                     )
                 }
             } else {
+                val resolvedFaviconUrl = remember(tab.faviconUrl, tab.url) {
+                    tab.faviconUrl?.takeIf { it.isNotBlank() }
+                        ?: OopsUrlUtils.deriveDefaultFaviconUrl(tab.url)
+                }
                 SiteFaviconBadge(
-                    faviconUrl = tab.faviconUrl,
+                    faviconUrl = resolvedFaviconUrl,
                     host = domain,
                     isPrivate = tab.isPrivate,
                     size = ArchiveFaviconSize,

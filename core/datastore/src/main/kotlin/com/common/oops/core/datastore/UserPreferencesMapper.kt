@@ -256,7 +256,7 @@ internal fun UserPreferences.toUserData(): UserData {
         blockPrivateScreenshotsEnabled = if (this.hasBlockPrivateScreenshotsEnabled()) {
             this.blockPrivateScreenshotsEnabled
         } else {
-            true
+            false
         },
         cookieBannerModeNormal = this.cookieBannerModeNormal.toDomain(),
         cookieBannerModePrivate = this.cookieBannerModePrivate.toDomain(),

@@ -43,6 +43,7 @@ import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.BrowserExternalUriEvent
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
+import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.UserData
@@ -169,6 +170,24 @@ class BrowserViewModel private constructor(
     private var latestUserData = UserData()
     private var latestBangCatalog = bangRepository?.catalog?.value ?: BangCatalogSnapshot.EmptyDisabled
     private var coldLaunchHandled = false
+    private var lastNavigationFrameRenderedEventId = 0L
+
+    init {
+        viewModelScope.launch {
+            navigationController.activeProgressState.collect { progressState ->
+                val feedback = progressState.feedback
+                if (feedback.eventId > lastNavigationFrameRenderedEventId &&
+                    (
+                        feedback.phase == com.common.oops.core.model.browser.NavigationPhase.Activated ||
+                            feedback.phase == com.common.oops.core.model.browser.NavigationPhase.EngineLoading
+                        )
+                ) {
+                    lastNavigationFrameRenderedEventId = feedback.eventId
+                    navigationController.onNavigationFrameRendered()
+                }
+            }
+        }
+    }
 
     val tabsState: StateFlow<BrowserTabsSnapshot> = tabController.tabsState
     val activeProgressState: StateFlow<ActiveTabProgressState> = navigationController.activeProgressState
@@ -315,6 +334,9 @@ class BrowserViewModel private constructor(
     }
 
     fun onOpenNewTabSearch() {
+        // Refresh the active tab's thumbnail while the user types so leaving this tab into the
+        // new tab keeps future swipe previews in sync with its current scroll position.
+        tabController.captureActiveThumbnail()
         val isPrivate = navigationController.activeNavigationState.value.isPrivate
         isPageOptionsOpen.value = false
         siteSecurityCoordinator.closeSiteSettings()
@@ -594,14 +616,27 @@ class BrowserViewModel private constructor(
 
     fun onRetryLoad() = navigationController.reload()
 
+    fun resolveAdjacentTabForSwipe(next: Boolean): TabSummary? = resolveAdjacentTab(
+        snapshot = tabController.tabsState.value,
+        autoArchiveDuration = latestUserData.autoArchiveDuration,
+        currentIsPrivate = navigationController.activeNavigationState.value.isPrivate,
+        next = next,
+        getPartitionedTabs = getPartitionedTabs,
+    )
+
     fun onSwitchToAdjacentTab(next: Boolean) {
-        selectAdjacentTabId(
-            snapshot = tabController.tabsState.value,
-            autoArchiveDuration = latestUserData.autoArchiveDuration,
-            isPrivate = navigationController.activeNavigationState.value.isPrivate,
-            next = next,
-            getPartitionedTabs = getPartitionedTabs,
-        )?.let(tabController::selectTab)
+        resolveAdjacentTabForSwipe(next)?.let { onSelectTabForSwipe(it.id) }
+    }
+
+    fun onSelectTabForSwipe(tabId: String) {
+        viewModelScope.launch {
+            // Capture the current tab's scrolled content before switching sessions so returning
+            // to this tab later shows an in-sync preview instead of a stale load-time thumbnail.
+            tabController.captureActiveThumbnailBeforeTransition(
+                timeoutMs = SWIPE_THUMBNAIL_CAPTURE_TIMEOUT_MS,
+            )
+            tabController.selectTabWithoutThumbnailCapture(tabId)
+        }
     }
 
     fun onExitFullscreen() = navigationController.exitFullscreen()
@@ -630,3 +665,6 @@ class BrowserViewModel private constructor(
         )
     }
 }
+
+/** Maximum time to await the outgoing tab's fresh thumbnail capture before switching. */
+private const val SWIPE_THUMBNAIL_CAPTURE_TIMEOUT_MS = 120L

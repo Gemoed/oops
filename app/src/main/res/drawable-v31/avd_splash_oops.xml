@@ -16,37 +16,23 @@
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/vd_splash_oops">
-    <target
-        android:name="gooey_root"
-        android:animation="@animator/splash_gooey_scale" />
-    <target
-        android:name="gooey_base"
-        android:animation="@animator/splash_gooey_base_reveal" />
-    <target
-        android:name="shadow_ambient_group"
-        android:animation="@animator/splash_shadow_ambient_lift" />
-    <target
-        android:name="shadow_ambient"
-        android:animation="@animator/splash_shadow_reveal" />
-    <target
-        android:name="shadow_contact_group"
-        android:animation="@animator/splash_shadow_contact_lift" />
-    <target
-        android:name="shadow_contact"
-        android:animation="@animator/splash_shadow_reveal" />
-    <target
-        android:name="pillow_occlusion_group"
-        android:animation="@animator/splash_pillow_occlusion_shift" />
-    <target
-        android:name="pillow_occlusion"
-        android:animation="@animator/splash_pillow_occlusion_reveal" />
-    <target
-        android:name="pillow_contour_group"
-        android:animation="@animator/splash_pillow_contour_shift" />
-    <target
-        android:name="pillow_bottom_contour"
-        android:animation="@animator/splash_pillow_contour_reveal" />
-    <target
-        android:name="gooey_crisp_rim"
-        android:animation="@animator/splash_rim_reveal" />
+    <target android:name="pearl_root" android:animation="@animator/splash_pearl_enter" />
+    <target android:name="shadow_bloom_group" android:animation="@animator/splash_shadow_bloom_lift" />
+    <target android:name="shadow_main_group" android:animation="@animator/splash_shadow_main_lift" />
+    <target android:name="shadow_contact_group" android:animation="@animator/splash_shadow_contact_lift" />
+    <target android:name="pearl_bloom_top_group" android:animation="@animator/splash_bloom_top_group" />
+    <target android:name="pearl_bloom_top" android:animation="@animator/splash_bloom_top" />
+    <target android:name="pearl_bloom_bottom_group" android:animation="@animator/splash_bloom_bottom_group" />
+    <target android:name="pearl_bloom_bottom" android:animation="@animator/splash_bloom_bottom" />
+    <target android:name="pearl_top_spec_group" android:animation="@animator/splash_top_spec_group" />
+    <target android:name="pearl_inner_shadow_group" android:animation="@animator/splash_inner_shadow_group" />
+    <target android:name="pearl_perimeter_group" android:animation="@animator/splash_perimeter_group" />
+    <target android:name="pearl_contour_group" android:animation="@animator/splash_contour_group" />
+    <target android:name="pearl_shoulder_group" android:animation="@animator/splash_shoulder_group" />
+    <target android:name="pearl_shoulder_glow" android:animation="@animator/splash_shoulder_alpha" />
+    <target android:name="pearl_heel_group" android:animation="@animator/splash_heel_group" />
+    <target android:name="pearl_heel_glow" android:animation="@animator/splash_heel_alpha" />
+    <target android:name="pearl_sheen_group" android:animation="@animator/splash_sheen_sweep" />
+    <target android:name="rim_trace_glow" android:animation="@animator/splash_rim_trace_glow" />
+    <target android:name="rim_trace_core" android:animation="@animator/splash_rim_trace_core" />
 </animated-vector>

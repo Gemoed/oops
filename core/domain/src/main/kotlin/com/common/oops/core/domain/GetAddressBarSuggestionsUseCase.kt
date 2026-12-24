@@ -199,7 +199,6 @@ class GetAddressBarSuggestionsUseCase private constructor(
                                 val filteredRemote = remote
                                     .asSequence()
                                     .filterNot { it.equals(trimmed, ignoreCase = true) }
-                                    .take(TYPED_SEARCH_SUGGESTION_LIMIT)
                                     .map { AddressBarSuggestion.SearchSuggestion(it) }
                                     .toList()
                                 emit(filteredRemote)
@@ -343,8 +342,5 @@ class GetAddressBarSuggestionsUseCase private constructor(
 
         // Firefox `SearchTermSuggestionsProvider.DEFAULT_SUGGESTION_LIMIT`
         const val TYPED_RECENT_SEARCH_SUGGESTION_LIMIT = 2
-
-        // Firefox Fenix `AwesomeBarView` `SearchSuggestionProvider` limit
-        const val TYPED_SEARCH_SUGGESTION_LIMIT = 3
     }
 }

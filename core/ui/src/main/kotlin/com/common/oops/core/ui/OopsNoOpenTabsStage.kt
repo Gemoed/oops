@@ -65,7 +65,7 @@ fun OopsNoOpenTabsStage(
 ) {
     val isInspectionMode = LocalInspectionMode.current
     val isDarkSurface = rememberIsDarkThemeSurface()
-    val useDarkBackdrop = isDarkSurface || isPrivateTintActive
+    val useDarkBackdrop = isDarkSurface
     if (applySystemBarsEffect && !isInspectionMode) {
         AtmosphericSystemBarsEffect(useDarkBackdrop = useDarkBackdrop)
     }

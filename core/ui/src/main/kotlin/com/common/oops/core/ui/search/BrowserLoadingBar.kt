@@ -71,9 +71,16 @@ fun BrowserLoadingBar(
 ) {
     if (progressStateFlow == null) return
     val slice by progressStateFlow.collectSliceWithLifecycle { state ->
+        val feedback = state.feedback
+        val hasFeedbackLifecycle = feedback.phase != com.common.oops.core.model.browser.NavigationPhase.Idle
+        val visible = if (hasFeedbackLifecycle) {
+            feedback.showLoadingIndicator && !feedback.suppressIndicatorForSubFrame
+        } else {
+            state.isLoading
+        }
         LoadingBarSlice(
-            isLoading = enabled && state.isLoading,
-            progress = state.progress,
+            isLoading = enabled && visible,
+            progress = if (hasFeedbackLifecycle) feedback.progress else state.progress,
         )
     }
     BrowserLoadingBar(

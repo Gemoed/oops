@@ -156,6 +156,9 @@ internal class GeckoBrowserCoordinatorGraph(
         onThumbnailSaved = { tabId, path ->
             tabStateHolder.updateTabRecord(tabId) { it.copy(thumbnailPath = path) }
         },
+        shouldPersistToDisk = { tabId ->
+            !tabStateHolder.isTabPrivate(tabId)
+        },
     )
 
     val sessionFactory: GeckoSessionFactory = GeckoSessionFactory(

@@ -45,7 +45,7 @@ data class UserData(
     val globalPrivacyControlEnabled: Boolean = true,
     val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
     val sitePermissions: SitePermissionSettings = SitePermissionSettings(),
-    val blockPrivateScreenshotsEnabled: Boolean = true,
+    val blockPrivateScreenshotsEnabled: Boolean = false,
     val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val bangsEnabled: Boolean = true,

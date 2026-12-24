@@ -209,13 +209,23 @@ internal fun mapToBrowserUiState(
         snapshot = tabsSnapshot,
         autoArchiveDuration = userData.autoArchiveDuration,
     )
-    val hasOpenTabs = partitioned.activeTabs.isNotEmpty() || partitioned.privateTabs.isNotEmpty()
-    val currentModeTabs = if (session.isPrivate) partitioned.privateTabs else partitioned.activeTabs
-    val tabPreviews = selectBottomBarPreviews(
-        tabs = currentModeTabs,
+    val visibleIds = buildSet {
+        partitioned.activeTabs.forEach { add(it.id) }
+        partitioned.privateTabs.forEach { add(it.id) }
+    }
+    val allOpenTabs = tabsSnapshot.tabs.filter { it.id in visibleIds }
+    val hasOpenTabs = allOpenTabs.isNotEmpty()
+    val stackedPreviewSlots = selectBottomBarPreviews(
+        tabs = allOpenTabs,
         selectedTabId = partitioned.selectedTabId,
+        isPrivateMode = session.isPrivate,
     )
-    val selectedTab = currentModeTabs
+    val tabsById = allOpenTabs.associateBy { it.id }
+    val tabPreviews = listOfNotNull(
+        stackedPreviewSlots.back.tabId?.let(tabsById::get),
+        stackedPreviewSlots.front.tabId?.let(tabsById::get),
+    )
+    val selectedTab = allOpenTabs
         .firstOrNull { it.id == partitioned.selectedTabId }
         ?.takeIf { it.url == session.url }
     val currentUrl = session.url
@@ -243,8 +253,9 @@ internal fun mapToBrowserUiState(
         selectedTabId = tabsSnapshot.selectedTabId,
         activeInteraction = activeInteraction,
         hasOpenTabs = hasOpenTabs,
-        activeTabCount = currentModeTabs.size,
+        activeTabCount = allOpenTabs.size,
         tabPreviews = tabPreviews,
+        stackedPreviewSlots = stackedPreviewSlots,
         isCurrentPageBookmarked = isBookmarked,
         searchSheet = searchSheet,
         isPageOptionsOpen = isPageOptionsOpen,
@@ -269,11 +280,6 @@ internal fun executeSearchDraftNavigation(
     val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
     when (draft.target) {
         SearchSheetTarget.NEW_TAB -> {
-            closePrivateSessionTabsIfLeavingPrivateMode(
-                tabController = tabController,
-                activeIsPrivate = activeIsPrivate,
-                targetIsPrivate = draft.isPrivate,
-            )
             tabController.openNewTab(
                 url = resolvedUrl,
                 parentTabId = null,
@@ -285,11 +291,6 @@ internal fun executeSearchDraftNavigation(
         SearchSheetTarget.EDIT_CURRENT_TAB -> {
             tabController.clearSpeculativeSession()
             if (draft.isPrivate != activeIsPrivate) {
-                closePrivateSessionTabsIfLeavingPrivateMode(
-                    tabController = tabController,
-                    activeIsPrivate = activeIsPrivate,
-                    targetIsPrivate = draft.isPrivate,
-                )
                 tabController.openNewTab(
                     url = resolvedUrl,
                     parentTabId = null,
@@ -297,23 +298,9 @@ internal fun executeSearchDraftNavigation(
                     isPrivate = draft.isPrivate,
                 )
             } else {
-                navigationController.openUrlInActiveOrNewTab(resolvedUrl)
+                navigationController.navigate(resolvedUrl, com.common.oops.core.model.browser.NavigationTrigger.SearchCommit)
             }
         }
-    }
-}
-
-private fun closePrivateSessionTabsIfLeavingPrivateMode(
-    tabController: BrowserTabController,
-    activeIsPrivate: Boolean,
-    targetIsPrivate: Boolean,
-) {
-    if (!activeIsPrivate || targetIsPrivate) return
-    val privateTabIds = tabController.tabsState.value.tabs
-        .filter { it.isPrivate && !it.isArchived }
-        .mapTo(mutableSetOf()) { it.id }
-    if (privateTabIds.isNotEmpty()) {
-        tabController.closeTabs(privateTabIds)
     }
 }
 

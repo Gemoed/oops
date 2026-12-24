@@ -25,6 +25,53 @@ let activePort = null;
 let latestPolicy = null;
 let reconnectAttempts = 0;
 let reconnectTimer = null;
+let badgeHookInstalled = false;
+const lastReportedByTab = new Map();
+
+function reportBlockedCountForTab(tabId) {
+    if (activePort === null || typeof tabId !== 'number') {
+        return;
+    }
+    const pageStore = typeof µb.pageStoreFromTabId === 'function'
+        ? µb.pageStoreFromTabId(tabId)
+        : null;
+    if (!pageStore) {
+        return;
+    }
+    const rawUrl = pageStore.rawURL || (pageStore.tabContext && pageStore.tabContext.normalURL) || '';
+    if (!rawUrl || (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://'))) {
+        return;
+    }
+    const count = pageStore.isNotTrusted()
+        ? ((pageStore.counts && pageStore.counts.blocked && pageStore.counts.blocked.any) || 0)
+        : 0;
+    const prev = lastReportedByTab.get(tabId);
+    if (prev && prev.url === rawUrl && prev.count === count) {
+        return;
+    }
+    lastReportedByTab.set(tabId, { url: rawUrl, count });
+    try {
+        activePort.postMessage({
+            type: 'blockedCount',
+            url: rawUrl,
+            count,
+        });
+    } catch (_) {
+        // Port disconnected; reconnect handler will recover.
+    }
+}
+
+function installBadgeHook() {
+    if (badgeHookInstalled || typeof µb.updateToolbarIcon !== 'function') {
+        return;
+    }
+    badgeHookInstalled = true;
+    const originalUpdateToolbarIcon = µb.updateToolbarIcon.bind(µb);
+    µb.updateToolbarIcon = function(tabId, newParts) {
+        originalUpdateToolbarIcon(tabId, newParts);
+        reportBlockedCountForTab(tabId);
+    };
+}
 
 function normalizeHosts(hosts) {
     if (!Array.isArray(hosts)) {
@@ -81,6 +128,7 @@ async function applyPolicy(policy) {
     if (typeof µb.saveWhitelist === 'function') {
         µb.saveWhitelist();
     }
+    installBadgeHook();
 }
 
 function scheduleReconnect() {

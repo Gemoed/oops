@@ -202,7 +202,8 @@ fun OopsAtmosphericBackdrop(
     isDarkSurface: Boolean = rememberIsDarkThemeSurface(),
 ) {
     val isInspectionMode = LocalInspectionMode.current
-    val effectiveDarkSurface = isDarkSurface || isPrivateTintActive
+    val effectiveDarkSurface = isDarkSurface
+    val applyPrivateDarkTint = isDarkSurface && isPrivateTintActive
     val shouldAnimate = isActive &&
         (flowController?.isActive ?: true) &&
         !reducedMotion &&
@@ -237,7 +238,7 @@ fun OopsAtmosphericBackdrop(
     }
 
     val darkFactor = if (effectiveDarkSurface) 1f else 0f
-    val privateAlpha = if (isPrivateTintActive) 1f else 0f
+    val privateAlpha = if (applyPrivateDarkTint) 1f else 0f
 
     if (runtimeShader != null && shaderBrush != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val lastUniforms = remember(runtimeShader) {
@@ -289,7 +290,7 @@ fun OopsAtmosphericBackdrop(
     } else {
         FallbackFlowingGradientBackdrop(
             isDarkSurface = effectiveDarkSurface,
-            isPrivateTintActive = isPrivateTintActive,
+            isPrivateTintActive = applyPrivateDarkTint,
             timeProvider = { timeState.floatValue },
             flowController = flowController,
             modifier = modifier.fillMaxSize(),

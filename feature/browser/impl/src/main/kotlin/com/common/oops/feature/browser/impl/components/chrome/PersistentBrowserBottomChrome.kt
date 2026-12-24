@@ -23,6 +23,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,13 +67,17 @@ import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.ui.LocalBrowserSharedTransitionScope
 import com.common.oops.core.ui.OopsMotion
+import com.common.oops.core.ui.collectSliceWithLifecycle
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
 import com.common.oops.feature.browser.impl.components.BrowserChromeVisibilityState
+import com.common.oops.feature.browser.impl.components.BrowserLoadingBar
 import com.common.oops.feature.browser.impl.components.DockedBarHorizontalPadding
 import com.common.oops.feature.browser.impl.components.DockedBrowserBottomBar
 import com.common.oops.feature.browser.impl.components.DockedCenterPlusButton
+import com.common.oops.feature.browser.impl.components.DockedPlusButtonHeight
+import com.common.oops.feature.browser.impl.components.DockedPlusButtonWidth
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
@@ -101,13 +107,30 @@ internal fun PersistentBrowserBottomChrome(
     onOpenPageOptions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenArchivedTabs: () -> Unit = {},
-    onSwipeToAdjacentTab: ((Boolean) -> Unit)? = null,
+    swipeController: TabSwipeController? = null,
     scrollBehavior: BottomAppBarScrollBehavior? = null,
     progressStateFlow: StateFlow<ActiveTabProgressState>? = null,
     modifier: Modifier = Modifier,
 ) {
     val isTwoButtonMode = state.isTwoButtonMode
     val animationsEnabled = rememberAreAnimationsEnabled()
+    val revealProgressIndicator = if (progressStateFlow != null) {
+        val reveal by progressStateFlow.collectSliceWithLifecycle { progressState ->
+            val feedback = progressState.feedback
+            feedback.revealBottomBar &&
+                feedback.showLoadingIndicator &&
+                !feedback.suppressIndicatorForSubFrame
+        }
+        reveal
+    } else {
+        false
+    }
+
+    LaunchedEffect(revealProgressIndicator, scrollBehavior) {
+        if (revealProgressIndicator) {
+            scrollBehavior?.state?.heightOffset = 0f
+        }
+    }
 
     val lastResetTwoButton = remember {
         object {
@@ -136,148 +159,199 @@ internal fun PersistentBrowserBottomChrome(
     val motionScheme = OopsMotion.expressive
     val morphSpatialSpec = motionScheme.fastSpatialSpec<Float>()
 
-    AnimatedVisibility(
-        visible = state.isVisible,
-        enter = slideInVertically(
-            animationSpec = motionScheme.fastSpatialSpec(),
-        ) { it } + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
-        exit = slideOutVertically(
-            animationSpec = motionScheme.fastSpatialSpec(),
-        ) { it } + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
-        modifier = modifier
-            .fillMaxWidth()
-            .then(overlayModifier),
-    ) {
-        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val fallbackBarHeightPx = with(LocalDensity.current) {
-            (BottomAppBarDefaults.FlexibleBottomAppBarHeight + navBottomPadding).toPx()
-        }
-        val measuredBarHeight = remember { BarHeightHolder() }
-        val activeScrollBehavior = if (isTwoButtonMode) null else scrollBehavior
-        val morphProgress = remember {
-            Animatable(if (isTwoButtonMode) 1f else 0f)
-        }
-        val morphProgressProvider = remember(morphProgress) { { morphProgress.value } }
-        val stackedCardsScaleProvider = remember(morphProgress) {
-            { 1f - 0.5f * smoothStep(0f, 0.75f, morphProgress.value) }
-        }
-        val stackedCardsAlphaProvider = remember(morphProgress) {
-            { 1f - smoothStep(0f, 0.6f, morphProgress.value) }
-        }
-
-        SideEffect {
-            val effectiveH = if (measuredBarHeight.px > 0) {
-                measuredBarHeight.px.toFloat()
-            } else {
-                fallbackBarHeightPx
-            }
-            measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -effectiveH)
-        }
-
-        LaunchedEffect(isTwoButtonMode, animationsEnabled) {
-            val target = if (isTwoButtonMode) 1f else 0f
-            if (!animationsEnabled) {
-                morphProgress.snapTo(target)
-            } else if (morphProgress.value != target || morphProgress.isRunning) {
-                morphProgress.animateTo(
-                    targetValue = target,
-                    animationSpec = morphSpatialSpec,
-                )
-            }
-        }
-
-        Box(
+    Box(modifier = modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = state.isVisible,
+            enter = slideInVertically(
+                animationSpec = motionScheme.fastSpatialSpec(),
+            ) { it } + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
+            exit = slideOutVertically(
+                animationSpec = motionScheme.fastSpatialSpec(),
+            ) { it } + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
             modifier = Modifier
                 .fillMaxWidth()
-                .clipToBounds()
-                .onSizeChanged { size ->
-                    measuredBarHeight.px = size.height
-                    if (size.height > 0) {
-                        measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -size.height.toFloat())
-                    }
-                }
-                .graphicsLayer {
-                    translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
-                        .roundToInt()
-                        .toFloat()
-                },
-            contentAlignment = Alignment.BottomCenter,
+                .then(overlayModifier),
         ) {
-            val showOverviewButtons by remember(isTwoButtonMode, morphProgress) {
-                derivedStateOf { isTwoButtonMode || morphProgress.value > 0.001f }
+            val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val fallbackBarHeightPx = with(LocalDensity.current) {
+                (BottomAppBarDefaults.FlexibleBottomAppBarHeight + navBottomPadding).toPx()
             }
-            if (showOverviewButtons) {
-                OverviewSideButtonSlot(
-                    alignment = Alignment.CenterStart,
-                    iconRes = OopsIcons.ArchiveFilled,
-                    contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
-                    isOverviewActive = isTwoButtonMode,
-                    morphProgressProvider = morphProgressProvider,
-                    onClick = onOpenArchivedTabs,
-                )
-
-                OverviewSideButtonSlot(
-                    alignment = Alignment.CenterEnd,
-                    iconRes = OopsIcons.SettingsFilled,
-                    contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
-                    isOverviewActive = isTwoButtonMode,
-                    morphProgressProvider = morphProgressProvider,
-                    onClick = onOpenSettings,
-                )
+            val measuredBarHeight = remember { BarHeightHolder() }
+            val activeScrollBehavior = if (isTwoButtonMode) null else scrollBehavior
+            val morphProgress = remember {
+                Animatable(if (isTwoButtonMode) 1f else 0f)
+            }
+            val morphProgressProvider = remember(morphProgress) { { morphProgress.value } }
+            val stackedCardsScaleProvider = remember(morphProgress) {
+                { 1f - 0.5f * smoothStep(0f, 0.75f, morphProgress.value) }
+            }
+            val stackedCardsAlphaProvider = remember(morphProgress) {
+                { 1f - smoothStep(0f, 0.6f, morphProgress.value) }
             }
 
-            DockedBrowserBottomBar(
-                activeTabCount = state.activeTabCount,
-                tabPreviews = state.tabPreviews,
-                isPrivate = state.isPrivate,
-                onOpenTabs = onOpenTabs,
-                onOpenNewTabSearch = onOpenNewTabSearch,
-                onOpenPageOptions = onOpenPageOptions,
-                controlsEnabled = !isTwoButtonMode,
-                showCenterPlusButton = false,
-                stackedCardsScaleProvider = stackedCardsScaleProvider,
-                stackedCardsAlphaProvider = stackedCardsAlphaProvider,
-                progressStateFlow = progressStateFlow,
-                modifier = Modifier
-                    .graphicsLayer {
-                        val effectiveH = if (measuredBarHeight.px > 0) {
-                            measuredBarHeight.px.toFloat()
-                        } else {
-                            fallbackBarHeightPx
-                        }
-                        translationY = effectiveH * morphProgress.value
-                    }
-                    .then(
-                        if (isTwoButtonMode) {
-                            Modifier.clearAndSetSemantics {}
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
+            SideEffect {
+                val effectiveH = if (measuredBarHeight.px > 0) {
+                    measuredBarHeight.px.toFloat()
+                } else {
+                    fallbackBarHeightPx
+                }
+                measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -effectiveH)
+            }
+
+            LaunchedEffect(isTwoButtonMode, animationsEnabled) {
+                val target = if (isTwoButtonMode) 1f else 0f
+                if (!animationsEnabled) {
+                    morphProgress.snapTo(target)
+                } else if (morphProgress.value != target || morphProgress.isRunning) {
+                    morphProgress.animateTo(
+                        targetValue = target,
+                        animationSpec = morphSpatialSpec,
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                    .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
-                    .padding(horizontal = DockedBarHorizontalPadding),
-                contentAlignment = Alignment.Center,
+                    .clipToBounds()
+                    .onSizeChanged { size ->
+                        measuredBarHeight.px = size.height
+                        if (size.height > 0) {
+                            measuredBarHeight.applyHeightOffsetLimit(activeScrollBehavior, -size.height.toFloat())
+                        }
+                    }
+                    .graphicsLayer {
+                        translationY = -(activeScrollBehavior?.state?.heightOffset ?: 0f)
+                            .roundToInt()
+                            .toFloat()
+                    },
+                contentAlignment = Alignment.BottomCenter,
             ) {
-                DockedCenterPlusButton(
-                    onClick = onOpenNewTabSearch,
-                    onOpenPageOptions = if (isTwoButtonMode) null else onOpenPageOptions,
-                    onSwipeToAdjacentTab = if (isTwoButtonMode) null else onSwipeToAdjacentTab,
+                val showOverviewButtons by remember(isTwoButtonMode, morphProgress) {
+                    derivedStateOf { isTwoButtonMode || morphProgress.value > 0.001f }
+                }
+                if (showOverviewButtons) {
+                    OverviewSideButtonsRow(
+                        isOverviewActive = isTwoButtonMode,
+                        morphProgressProvider = morphProgressProvider,
+                        onOpenArchivedTabs = onOpenArchivedTabs,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
+
+                DockedBrowserBottomBar(
+                    activeTabCount = state.activeTabCount,
+                    tabPreviews = state.tabPreviews,
+                    stackedPreviewSlots = state.stackedPreviewSlots,
+                    isPrivate = state.isPrivate,
+                    onOpenTabs = onOpenTabs,
+                    onOpenNewTabSearch = onOpenNewTabSearch,
+                    onOpenPageOptions = onOpenPageOptions,
+                    controlsEnabled = !isTwoButtonMode,
+                    showCenterPlusButton = false,
+                    swipeController = if (isTwoButtonMode) null else swipeController,
+                    stackedCardsScaleProvider = stackedCardsScaleProvider,
+                    stackedCardsAlphaProvider = stackedCardsAlphaProvider,
+                    progressStateFlow = progressStateFlow,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val effectiveH = if (measuredBarHeight.px > 0) {
+                                measuredBarHeight.px.toFloat()
+                            } else {
+                                fallbackBarHeightPx
+                            }
+                            translationY = effectiveH * morphProgress.value
+                        }
+                        .then(
+                            if (isTwoButtonMode) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                        .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+                        .padding(horizontal = DockedBarHorizontalPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DockedCenterPlusButton(
+                        onClick = onOpenNewTabSearch,
+                        onOpenPageOptions = if (isTwoButtonMode) null else onOpenPageOptions,
+                    )
+                }
             }
+        }
+        if (progressStateFlow != null && shouldShowUnobstructedLoadingOverlay(
+                revealBottomBar = revealProgressIndicator,
+                chromeVisible = state.isVisible,
+                twoButtonMode = isTwoButtonMode,
+            )
+        ) {
+            BrowserLoadingBar(
+                progressStateFlow = progressStateFlow,
+                isPrivate = state.isPrivate,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars),
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun OverviewSideButtonSlot(
-    alignment: Alignment,
+private fun OverviewSideButtonsRow(
+    isOverviewActive: Boolean,
+    morphProgressProvider: () -> Float,
+    onOpenArchivedTabs: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    // Match DockedBrowserBottomBar's FlexibleBottomAppBar horizontal padding, arrangement, and
+    // center slot width so Archive and Settings align pixel-for-pixel with the stacked preview
+    // and chevron-up buttons.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+            .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
+            .padding(horizontal = DockedBarHorizontalPadding),
+        horizontalArrangement = BottomAppBarDefaults.FlexibleHorizontalArrangement,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OverviewSideIconButton(
+            iconRes = OopsIcons.ArchiveFilled,
+            contentDescription = stringResource(R.string.feature_browser_impl_archived_tabs),
+            isOverviewActive = isOverviewActive,
+            morphProgressProvider = morphProgressProvider,
+            onClick = onOpenArchivedTabs,
+        )
+
+        Spacer(
+            modifier = Modifier.size(
+                width = DockedPlusButtonWidth,
+                height = DockedPlusButtonHeight,
+            ),
+        )
+
+        OverviewSideIconButton(
+            iconRes = OopsIcons.SettingsFilled,
+            contentDescription = stringResource(R.string.feature_browser_impl_menu_settings),
+            isOverviewActive = isOverviewActive,
+            morphProgressProvider = morphProgressProvider,
+            onClick = onOpenSettings,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewSideIconButton(
     iconRes: Int,
     contentDescription: String,
     isOverviewActive: Boolean,
@@ -286,47 +360,38 @@ private fun OverviewSideButtonSlot(
 ) {
     val chromeHaptics = rememberOopsChromeHaptics()
 
-    Box(
+    IconButton(
+        onClick = {
+            chromeHaptics.performSecondaryActionClick()
+            onClick()
+        },
+        enabled = isOverviewActive,
         modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .height(BottomAppBarDefaults.FlexibleBottomAppBarHeight)
-            .padding(horizontal = DockedBarHorizontalPadding),
-        contentAlignment = alignment,
-    ) {
-        IconButton(
-            onClick = {
-                chromeHaptics.performSecondaryActionClick()
-                onClick()
-            },
-            enabled = isOverviewActive,
-            modifier = Modifier
-                .size(
-                    IconButtonDefaults.mediumContainerSize(
-                        IconButtonDefaults.IconButtonWidthOption.Uniform,
-                    ),
-                )
-                .graphicsLayer {
-                    alpha = if (isOverviewActive || morphProgressProvider() > 0.001f) 1f else 0f
-                }
-                .then(
-                    if (isOverviewActive) {
-                        Modifier.semantics { this.contentDescription = contentDescription }
-                    } else {
-                        Modifier.clearAndSetSemantics {}
-                    },
+            .size(
+                IconButtonDefaults.mediumContainerSize(
+                    IconButtonDefaults.IconButtonWidthOption.Uniform,
                 ),
-            shape = IconButtonDefaults.mediumRoundShape,
-            colors = IconButtonDefaults.iconButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
             )
-        }
+            .graphicsLayer {
+                alpha = if (isOverviewActive || morphProgressProvider() > 0.001f) 1f else 0f
+            }
+            .then(
+                if (isOverviewActive) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                },
+            ),
+        shape = IconButtonDefaults.mediumRoundShape,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+        )
     }
 }
 
@@ -343,6 +408,12 @@ private class BarHeightHolder(var px: Int = 0) {
         scrollBehavior.state.heightOffsetLimit = limit
     }
 }
+
+internal fun shouldShowUnobstructedLoadingOverlay(
+    revealBottomBar: Boolean,
+    chromeVisible: Boolean,
+    twoButtonMode: Boolean,
+): Boolean = revealBottomBar && (!chromeVisible || twoButtonMode)
 
 private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f

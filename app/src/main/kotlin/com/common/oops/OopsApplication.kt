@@ -46,7 +46,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -83,6 +82,16 @@ class OopsApplication :
     @Volatile
     private var mainProcessEntryPoint: MainProcessEntryPoint? = null
 
+    @Volatile
+    private var mainActivityLaunches: Int = 0
+
+    /** Records a MainActivity launch, returning true when this process already launched it before. */
+    internal fun markMainActivityLaunched(): Boolean {
+        val alreadyLaunched = mainActivityLaunches > 0
+        mainActivityLaunches += 1
+        return alreadyLaunched
+    }
+
     override fun onCreate() {
         super.onCreate()
         // GeckoView spawns child service processes (e.g. :tab*, :gpu*, :crashhelper*);
@@ -95,25 +104,41 @@ class OopsApplication :
     @VisibleForTesting
     internal fun initializeMainProcess(entryPoint: MainProcessEntryPoint) {
         setStrictModePolicy()
-        val synchronizer = entryPoint.tabSessionSynchronizer().get()
-        synchronizer.startObserving()
         val visualCompletenessQueue = entryPoint.visualCompletenessQueue()
-        visualCompletenessQueue.runIfReadyOrQueue {
-            entryPoint.profileVerifierLogger().get().invoke()
-        }
-        entryPoint.appScope().launch(entryPoint.ioDispatcher()) {
-            val userData = entryPoint.userDataRepository().get().userData.first()
-            if (userData.hasCompletedOnboarding) {
-                synchronizer.isRestored.first { it }
-            }
-            visualCompletenessQueue.runIfReadyOrQueue {
-                entryPoint.browserController().get().warmUp()
-            }
-        }
-        entryPoint.appScope().launch {
-            delay(VISUAL_COMPLETENESS_FALLBACK_MS)
-            visualCompletenessQueue.attachVisualCompletenessReady()
-        }
+        val synchronizer = entryPoint.tabSessionSynchronizer().get()
+        runMainProcessStartup(
+            warmUpEngine = {
+                if (!isRobolectricRuntime()) {
+                    entryPoint.browserController().get().warmUp()
+                }
+            },
+            startSessionObserving = synchronizer::startObserving,
+            scheduleDeferredVisualWork = {
+                visualCompletenessQueue.runIfReadyOrQueue {
+                    entryPoint.profileVerifierLogger().get().invoke()
+                }
+                entryPoint.appScope().launch {
+                    delay(VISUAL_COMPLETENESS_FALLBACK_MS)
+                    visualCompletenessQueue.attachVisualCompletenessReady()
+                }
+            },
+        )
+    }
+
+    /**
+     * Matches Firefox for Android `FenixApplication.setupInMainProcessOnly()`: warm up the Gecko
+     * runtime synchronously during main-process initialization, before and independent of
+     * onboarding state, tab-session restoration, and visual-completeness queues.
+     */
+    @VisibleForTesting
+    internal fun runMainProcessStartup(
+        warmUpEngine: () -> Unit,
+        startSessionObserving: () -> Unit,
+        scheduleDeferredVisualWork: () -> Unit,
+    ) {
+        warmUpEngine()
+        startSessionObserving()
+        scheduleDeferredVisualWork()
     }
 
     @Suppress("DEPRECATION")
@@ -153,6 +178,13 @@ class OopsApplication :
     }
 
     private fun isDebuggable(): Boolean = 0 != (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)
+
+    private fun isRobolectricRuntime(): Boolean {
+        val fingerprint = Build.FINGERPRINT.orEmpty()
+        val hardware = Build.HARDWARE.orEmpty()
+        return fingerprint.startsWith("robolectric", ignoreCase = true) ||
+            hardware.equals("robolectric", ignoreCase = true)
+    }
 
     private fun setStrictModePolicy() {
         if (isDebuggable()) {
