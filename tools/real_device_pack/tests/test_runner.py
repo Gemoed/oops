@@ -504,6 +504,33 @@ class BaselineCleanupRepeatabilityTests(RunnerTestBase):
         self.assertIn("baseline_fresh_install", baseline_items)
         self.assertIn("baseline_fixture_ready", baseline_items)
 
+    def test_onboarding_recipe_dismisses_open_search_sheet_before_home(self):
+        device = FakeDevice(PKG)
+        device.set_onboarding()
+
+        def on_input(dev, kind, payload):
+            if kind == "tap":
+                dev.nodes = [layout_node(
+                    text="Search or enter an address",
+                    desc="Search or enter an address",
+                    cls="android.widget.EditText",
+                    bounds=(42, 766, 1042, 913), editable=True)]
+                dev.ime_visible = True
+                dev.fresh_state = False
+            elif kind == "press_key" and payload == "back":
+                dev.set_home()
+
+        device.on_input = on_input
+        item = make_item("TEST-BASE-SHEET-001", baseline="onboarded", steps=[
+            {"label": "s01-assert", "action": "assert", "expect_after": [fg(), vis(PAGE_OPTIONS)]},
+        ])
+        runner, device = self.make_runner([item], device=device)
+        runner.baseline.ui_recipe_hook = None
+        report = runner.execute()
+        self.assertEqual(report["coverage_matrix"][0]["outcome"], "passed")
+        self.assertTrue(any(i["type"] == "press_key" and i["payload"] == "back"
+                            for i in device.inputs))
+
     def test_failed_home_reset_does_not_reinstall_or_reonboard(self):
         from tools.real_device_pack.runner_core import BaselineManager
 

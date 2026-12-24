@@ -247,7 +247,7 @@ class BaselineManager:
                         "Oops logo", "Page options")
 
         def _home_snapshot(snap) -> bool:
-            if snap.focused_package != runner.package:
+            if snap.focused_package != runner.package or snap.ime_visible:
                 return False
             joined = "\n".join(snap.all_text(runner.package))
             return any(m in joined for m in home_markers)
@@ -262,19 +262,31 @@ class BaselineManager:
             runner.device.launch_app(runner.package)
         except Exception:
             return False
-        polls = 12
-        for _ in range(polls):
-            try:
-                state = runner.device.device_state()
-                if not state.get("awake") or state.get("keyguard_showing"):
-                    return False
-                if _home_snapshot(parse_layout(runner.device.layout_raw())):
-                    return True
-            except Exception:
-                pass
-            if runner.settle_poll_interval > 0:
-                time.sleep(runner.settle_poll_interval)
-        return False
+        prior_item = getattr(runner, "baseline_item", None)
+        if prior_item is None:
+            runner.baseline_item = _BaselineItemStub(runner.package, "baseline_reset")
+        backs = 0
+        try:
+            polls = 16
+            for _ in range(polls):
+                try:
+                    state = runner.device.device_state()
+                    if not state.get("awake") or state.get("keyguard_showing"):
+                        return False
+                    snap = parse_layout(runner.device.layout_raw())
+                    if snap.focused_package == runner.package and snap.ime_visible and backs < 2:
+                        if self._baseline_press_back("baseline_reset", f"baseline-reset-back-{backs + 1}"):
+                            backs += 1
+                            continue
+                    if _home_snapshot(snap):
+                        return True
+                except Exception:
+                    pass
+                if runner.settle_poll_interval > 0:
+                    time.sleep(runner.settle_poll_interval)
+            return False
+        finally:
+            runner.baseline_item = prior_item
 
     def _apply(self, profile: str) -> tuple[bool, str, list[str]]:
         runner = self.runner
@@ -388,10 +400,21 @@ class BaselineManager:
         try:
             self._capture_evidence(item_id, f"baseline-{label}-start", reset=False)
             buttons = ["Let me in", "Go on", "Onward", "Not now", "Set default", "Done", "Continue", "Get started"]
-            for idx in range(10):
+            home_markers = ("Search or enter an address", "Page options", "New tab or search", "Oops logo")
+            backs = 0
+            for idx in range(12):
                 snap = parse_layout(runner.device.layout_raw())
                 if snap.focused_package != runner.package:
                     return False, "target app lost foreground during onboarding baseline"
+                joined = "\n".join(snap.all_text(runner.package))
+                if any(m in joined for m in home_markers):
+                    if snap.ime_visible and backs < 2:
+                        if self._baseline_press_back(item_id, f"baseline-onboarding-dismiss-{backs + 1}"):
+                            backs += 1
+                            continue
+                        return False, "failed to dismiss keyboard/search sheet after onboarding"
+                    if not snap.ime_visible:
+                        return True, "onboarding markers absent; returning-user/home screen verified"
                 tapped = False
                 for text in buttons:
                     candidate_selectors = [
@@ -412,18 +435,26 @@ class BaselineManager:
                         tapped = True
                         break
                 if not tapped:
-                    joined = "\n".join(snap.all_text(runner.package))
-                    home_markers = ("Search or enter an address", "Page options", "New tab or search", "Oops logo")
-                    if any(m in joined for m in home_markers):
-                        return True, "onboarding markers absent; returning-user/home screen verified"
                     return False, "no onboarding CTA found and home markers are absent"
-            return False, "onboarding did not complete within 10 steps"
+            return False, "onboarding did not complete within 12 steps"
         finally:
             runner.baseline_item = prior_item
 
+    def _baseline_press_back(self, item_id: str, label: str) -> bool:
+        runner = self.runner
+        step = ScenarioStep(label="s01-step", action="press_key", key=KeyName.back,
+                            expect_after=[StatePredicate(kind="foreground_app")], timeout_ms=4000)
+        attempt = AttemptState()
+        runner._execute_step(runner.baseline_item, step, 0, 1, attempt,
+                             evidence_label_override=label, logical_label=label,
+                             baseline_item_id=item_id, baseline_mode=True)
+        return not attempt.stop and attempt.plan_outcome() == "passed"
+
     def _baseline_tap_node(self, item_id: str, label: str, node: LayoutNode) -> bool:
         runner = self.runner
-        step = ScenarioStep(label="s01-step", action="tap", target=Selector(resource_id=node.resource_id or "unknown"), expect_after=[StatePredicate(kind="foreground_app")])
+        step = ScenarioStep(label="s01-step", action="tap",
+                            target=Selector(resource_id=node.resource_id or "unknown"),
+                            expect_after=[StatePredicate(kind="foreground_app")])
         attempt = AttemptState()
         # Resolve by exact node bounds via synthetic selector matching text/resource; fall back to selectors.
         selector = Selector(text=node.text) if node.text else (Selector(content_desc=node.content_desc) if node.content_desc else (Selector(resource_id=node.resource_id) if node.resource_id else None))
