@@ -68,7 +68,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -90,7 +89,6 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.TabSummary
-import com.common.oops.core.ui.AtmosphericSystemBarsEffect
 import com.common.oops.core.ui.DevicePreviews
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
@@ -108,11 +106,9 @@ import com.common.oops.feature.tabs.impl.components.TabsGatherClearAllHintOverla
 import com.common.oops.feature.tabs.impl.components.directionalTabCardEnterExitModifier
 import com.common.oops.feature.tabs.impl.components.rememberTabGatherCoordinator
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private val SwitcherBottomChromeClearance = 64.dp
@@ -137,9 +133,7 @@ internal fun TabsRoute(
 
                 TabsEvent.ShowUndoSnackbar -> {
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        val undone = withContext(NonCancellable) {
-                            latestOnShowUndoSnackbar(tabClosedMessage, undoLabel)
-                        }
+                        val undone = latestOnShowUndoSnackbar(tabClosedMessage, undoLabel)
                         if (undone) {
                             viewModel.onUndoClose()
                         } else {
@@ -236,10 +230,8 @@ internal fun TabsSheetScreen(
     val isDarkSurface = rememberIsDarkThemeSurface()
     val useDarkBackdrop = isDarkSurface
 
-    val isInspectionMode = LocalInspectionMode.current
-    if (!isInspectionMode) {
-        AtmosphericSystemBarsEffect(useDarkBackdrop = useDarkBackdrop)
-    }
+    // Status and navigation bar icon appearance is owned centrally by MainActivity so transient
+    // route changes never restore a stale light/dark icon style.
     val flowController = LocalAtmosphereFlowController.current
     var viewportWidthPx by remember { mutableIntStateOf(0) }
     var viewportHeightPx by remember { mutableIntStateOf(0) }
@@ -271,7 +263,6 @@ internal fun TabsSheetScreen(
                     emblemContentDescription = stringResource(R.string.feature_tabs_impl_oops_emblem_description),
                     bottomChromeClearance = SwitcherBottomChromeClearance * 0.5f,
                     renderBackdrop = false,
-                    applySystemBarsEffect = false,
                     isPrivateTintActive = isPrivateActive,
                     onEmblemEntryConsumed = { animateEmptyEmblemEntry = false },
                 )

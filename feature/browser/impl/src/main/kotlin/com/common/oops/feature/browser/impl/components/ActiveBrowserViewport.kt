@@ -78,6 +78,8 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
+import com.common.oops.core.model.browser.NavigationPhase
+import com.common.oops.core.model.browser.NavigationTrigger
 import com.common.oops.core.ui.BrowserSurfaceStateHolder
 import com.common.oops.core.ui.LocalBrowserNavAnimatedVisibilityScope
 import com.common.oops.core.ui.LocalBrowserSharedTransitionScope
@@ -125,7 +127,39 @@ internal fun ActiveBrowserViewport(
     val allowColdStartCover by progressFlow.collectSliceWithLifecycle { state ->
         state.feedback.allowColdStartCover && !state.feedback.suppressIndicatorForSubFrame
     }
+    val showInPlaceContinuityRequested by progressFlow.collectSliceWithLifecycle { state ->
+        val feedback = state.feedback
+        val isActive = feedback.phase == NavigationPhase.Activated ||
+            feedback.phase == NavigationPhase.EngineLoading
+        val hasPaintedNewDocument = feedback.phase == NavigationPhase.EngineLoading &&
+            state.hasPaintedFirstFrame
+        isActive &&
+            !hasPaintedNewDocument &&
+            feedback.progress < 100 &&
+            !feedback.suppressIndicatorForSubFrame &&
+            when (feedback.trigger) {
+                NavigationTrigger.LinkTap,
+                NavigationTrigger.AddressBarCommit,
+                NavigationTrigger.Reload,
+                NavigationTrigger.BackForward,
+                NavigationTrigger.RetryLoad,
+                -> true
+
+                else -> false
+            }
+    }
     val animationsEnabled = rememberAreAnimationsEnabled()
+    var continuityCoverTimedOut by remember(activeState.selectedTabId) { mutableStateOf(false) }
+    LaunchedEffect(showInPlaceContinuityRequested, activeState.selectedTabId) {
+        if (showInPlaceContinuityRequested) {
+            delay(IN_PLACE_COVER_SAFETY_TIMEOUT_MS)
+            continuityCoverTimedOut = true
+        } else {
+            continuityCoverTimedOut = false
+        }
+    }
+    val showInPlaceContinuityCover =
+        showInPlaceContinuityRequested && !continuityCoverTimedOut
     val expressiveMotionScheme = OopsMotion.expressive
     val density = LocalDensity.current
     val viewportCoverColor = MaterialTheme.colorScheme.surface
@@ -254,7 +288,10 @@ internal fun ActiveBrowserViewport(
                 }
             }
             val needTransitionBitmap = session.error == null &&
-                (showColdStartCover || isSharedTransitionActive || keepPostTransitionCover)
+                (
+                    showColdStartCover || isSharedTransitionActive || keepPostTransitionCover ||
+                        showInPlaceContinuityCover
+                    )
             val thumbnailBitmap = if (needTransitionBitmap) {
                 val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId) {
                     activeState.tabPreviews
@@ -277,7 +314,8 @@ internal fun ActiveBrowserViewport(
             val transitionBitmap = thumbnailBitmap
             val isSharedCoverActive = (isSharedTransitionActive || keepPostTransitionCover) &&
                 transitionBitmap != null
-            val showSnapshotCover = session.error == null && (showColdStartCover || isSharedCoverActive)
+            val showSnapshotCover = session.error == null &&
+                (showColdStartCover || isSharedCoverActive || showInPlaceContinuityCover)
             val mediumShape = MaterialTheme.shapes.medium
             val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
             SideEffect {
@@ -609,6 +647,7 @@ private fun scaleErrorPreviewBitmap(source: Bitmap): Bitmap {
 
 private const val ERROR_PREVIEW_MAX_WIDTH_PX = 540
 private const val COLD_START_COVER_SAFETY_TIMEOUT_MS = 8_000L
+private const val IN_PLACE_COVER_SAFETY_TIMEOUT_MS = 5_000L
 
 @Composable
 private fun StatusBarFill(

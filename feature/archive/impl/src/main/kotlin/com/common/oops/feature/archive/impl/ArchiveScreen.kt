@@ -107,9 +107,7 @@ import com.common.oops.feature.archive.impl.components.ArchiveSelectionFloatingT
 import com.common.oops.feature.archive.impl.components.ArchiveSelectionTopBar
 import com.common.oops.feature.archive.impl.components.ArchiveTooltipIconButton
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ArchiveRoute(
@@ -159,9 +157,7 @@ internal fun ArchiveRoute(
                         else -> resources.getString(R.string.feature_archive_impl_item_deleted_fallback)
                     }
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        val undone = withContext(NonCancellable) {
-                            onShowSnackbar(message, undoLabel)
-                        }
+                        val undone = onShowSnackbar(message, undoLabel)
                         if (undone) {
                             viewModel.onUndoDelete()
                         }

@@ -15,7 +15,11 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.ui.ClipboardFeedbackPolicy
@@ -109,6 +114,33 @@ fun BrowserPersistentChromeHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val contextMenuTarget by viewModel.contextMenuCoordinator.contextMenuRequest.collectAsStateWithLifecycle()
+    val downloadStartedMessage = stringResource(R.string.feature_browser_impl_download_started)
+    var pendingContextMenuDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        val action = pendingContextMenuDownload
+        pendingContextMenuDownload = null
+        action?.invoke()
+    }
+    val startContextMenuDownload: (String, Boolean) -> Unit = { url, isPrivate ->
+        val launchDownload: () -> Unit = {
+            viewModel.contextMenuCoordinator.downloadUrl(url, isPrivate)
+            scope.launch { onShowSnackbar(downloadStartedMessage) }
+            Unit
+        }
+        val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsNotificationPermission) {
+            pendingContextMenuDownload = launchDownload
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            launchDownload()
+        }
+    }
     var isPreparingTabsTransition by remember { mutableStateOf(false) }
     val swipeController = rememberTabSwipeController(
         resolveAdjacentTab = viewModel::resolveAdjacentTabForSwipe,
@@ -359,10 +391,10 @@ fun BrowserPersistentChromeHost(
                         }
 
                         is WebContextMenuAction.SaveImage ->
-                            viewModel.contextMenuCoordinator.downloadUrl(action.imageUrl, target.isPrivate)
+                            startContextMenuDownload(action.imageUrl, target.isPrivate)
 
                         is WebContextMenuAction.SaveFileToDevice ->
-                            viewModel.contextMenuCoordinator.downloadUrl(action.mediaUrl, target.isPrivate)
+                            startContextMenuDownload(action.mediaUrl, target.isPrivate)
 
                         is WebContextMenuAction.AddToContact -> {
                             viewModel.contextMenuCoordinator.dismiss()
@@ -533,6 +565,7 @@ private fun BrowserChromeOverlayLayerContent(
             onOpenDownloads()
         },
         onOpenSettings = {
+            viewModel.siteSecurityCoordinator.closeSiteSettings()
             viewModel.onDismissPageOptions()
             onOpenSettings()
         },

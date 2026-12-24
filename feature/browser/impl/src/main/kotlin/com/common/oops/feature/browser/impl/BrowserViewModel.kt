@@ -329,11 +329,14 @@ class BrowserViewModel private constructor(
         if (coldLaunchHandled) return
         coldLaunchHandled = true
         if (shouldAutoOpen && searchDraft.value == null) {
-            onOpenNewTabSearch()
+            // Cold launch auto-opens the search sheet without a direct user gesture; avoid
+            // reading the clipboard until the user interacts so Android 13+ doesn't show a
+            // system clipboard toast on app launch.
+            onOpenNewTabSearch(allowClipboardLookup = false)
         }
     }
 
-    fun onOpenNewTabSearch() {
+    fun onOpenNewTabSearch(allowClipboardLookup: Boolean = true) {
         // Refresh the active tab's thumbnail while the user types so leaving this tab into the
         // new tab keeps future swipe previews in sync with its current scroll position.
         tabController.captureActiveThumbnail()
@@ -344,6 +347,7 @@ class BrowserViewModel private constructor(
             target = SearchSheetTarget.NEW_TAB,
             query = "",
             isPrivate = isPrivate,
+            allowClipboardLookup = allowClipboardLookup,
         )
         tabController.prepareSpeculativeSession(isPrivate = isPrivate)
     }
@@ -383,7 +387,12 @@ class BrowserViewModel private constructor(
 
     fun onClearSearchQuery() {
         searchDraft.update { current ->
-            current?.copy(previousQuery = current.query, query = "", activeBang = null)
+            current?.copy(
+                previousQuery = current.query,
+                query = "",
+                activeBang = null,
+                allowClipboardLookup = true,
+            )
         }
     }
 
@@ -396,7 +405,7 @@ class BrowserViewModel private constructor(
 
     fun onClearActiveBang() {
         searchDraft.update { current ->
-            current?.copy(activeBang = null)
+            current?.copy(activeBang = null, allowClipboardLookup = true)
         }
     }
 
@@ -408,7 +417,7 @@ class BrowserViewModel private constructor(
             } else {
                 val toggled = !current.isPrivate
                 nextPrivate = toggled
-                current.copy(isPrivate = toggled)
+                current.copy(isPrivate = toggled, allowClipboardLookup = true)
             }
         }
         nextPrivate?.let { isPrivate ->

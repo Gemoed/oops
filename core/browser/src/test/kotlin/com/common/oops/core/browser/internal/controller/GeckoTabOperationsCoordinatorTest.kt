@@ -43,6 +43,7 @@ import com.common.oops.core.browser.internal.thumbnails.LruTabThumbnailCache
 import com.common.oops.core.browser.internal.thumbnails.TabThumbnailStore
 import com.common.oops.core.model.browser.PersistedTab
 import dagger.Lazy
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -618,6 +619,7 @@ class GeckoTabOperationsCoordinatorTest {
             zoomExtensionBridge = zoomBridge,
             privacyCoordinator = privacyCoordinator,
             mainThreadDispatcher = dispatcher,
+            appScope = CoroutineScope(Dispatchers.Unconfined),
         )
         val removedZoomPortIds = mutableListOf<String>()
         val coordinator = GeckoTabOperationsCoordinator(

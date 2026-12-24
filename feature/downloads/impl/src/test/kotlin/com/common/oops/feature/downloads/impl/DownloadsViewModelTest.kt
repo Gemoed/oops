@@ -18,6 +18,7 @@ package com.common.oops.feature.downloads.impl
 import app.cash.turbine.test
 import com.common.oops.core.data.test.repository.FakeDownloadRepository
 import com.common.oops.core.data.test.repository.TestClipboardRepository
+import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.domain.downloads.DownloadCategory
 import com.common.oops.core.domain.downloads.DownloadDateBucket
 import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
@@ -59,6 +60,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -91,6 +93,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -165,6 +168,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -196,6 +200,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -237,6 +242,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -263,6 +269,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -310,6 +317,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -423,6 +431,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = clipboard,
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
@@ -454,6 +463,7 @@ class DownloadsViewModelTest {
         val viewModel = DownloadsViewModel(
             downloadRepository = repo,
             clipboardRepository = TestClipboardRepository(),
+            userDataRepository = TestUserDataRepository(),
             defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 

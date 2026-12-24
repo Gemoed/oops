@@ -32,10 +32,15 @@ import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.NavigationPhase
 import com.common.oops.core.model.browser.NavigationTrigger
 import com.common.oops.core.model.browser.isSameDocumentFragmentNavigation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.mozilla.geckoview.GeckoSession
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /**
@@ -50,8 +55,12 @@ internal class GeckoNavigationCoordinator(
     private val zoomExtensionBridge: GeckoZoomExtensionBridge,
     private val privacyCoordinator: GeckoPrivacyPolicyCoordinator,
     private val mainThreadDispatcher: MainThreadDispatcher,
+    private val appScope: CoroutineScope,
+    private val captureNavigationPreview: (String) -> Unit = {},
     private val onOpenNewTabUrl: (String) -> Unit = {},
 ) : BrowserNavigationController {
+    private val activationWatchdogs = ConcurrentHashMap<String, Job>()
+
     override val activeProgressState: StateFlow<ActiveTabProgressState> =
         stateHolder.progressPublisher.activeProgressState
 
@@ -133,7 +142,10 @@ internal class GeckoNavigationCoordinator(
         val snapshot = stateHolder.progressPublisher.snapshotFor(tabId)
         val hasLiveRenderedSurface = snapshot.hasPaintedFirstFrame && stateHolder.getSession(tabId) != null
         val hasEngineProgress = snapshot.feedback.phase == NavigationPhase.EngineLoading || snapshot.isLoading
-        stateHolder.progressPublisher.onNavigationActivated(
+        if (hasLiveRenderedSurface && shouldPreservePreviousPageDuring(trigger)) {
+            captureNavigationPreview(tabId)
+        }
+        val feedback = stateHolder.progressPublisher.onNavigationActivated(
             tabId = tabId,
             trigger = trigger,
             hasLiveRenderedSurface = hasLiveRenderedSurface,
@@ -144,6 +156,48 @@ internal class GeckoNavigationCoordinator(
                 synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
             },
         )
+        if (trigger == NavigationTrigger.NonPageAction) {
+            cancelActivationWatchdog(tabId)
+        } else {
+            scheduleActivationWatchdog(tabId, feedback.eventId)
+        }
+    }
+
+    /**
+     * Clears an optimistic-only activation indicator when the engine never reports a page load
+     * (for example a script-handled/SPA action that still produced a load-request callback), so
+     * the bottom bar never shows an indefinite loading indicator. Real engine loads keep driving
+     * progress from `onPageStarted` onward.
+     */
+    private fun scheduleActivationWatchdog(tabId: String, eventId: Long) {
+        cancelActivationWatchdog(tabId)
+        if (eventId <= 0L) return
+        activationWatchdogs[tabId] = appScope.launch {
+            delay(OPTIMISTIC_ACTIVATION_WATCHDOG_MS)
+            val snapshot = stateHolder.progressPublisher.snapshotFor(tabId)
+            if (snapshot.feedback.phase == NavigationPhase.Activated &&
+                snapshot.feedback.eventId == eventId
+            ) {
+                stateHolder.progressPublisher.settleNavigationFeedback(tabId, eventId) {
+                    synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+                }
+            }
+        }
+    }
+
+    private fun cancelActivationWatchdog(tabId: String) {
+        activationWatchdogs.remove(tabId)?.cancel()
+    }
+
+    internal fun shouldPreservePreviousPageDuring(trigger: NavigationTrigger): Boolean = when (trigger) {
+        NavigationTrigger.LinkTap,
+        NavigationTrigger.AddressBarCommit,
+        NavigationTrigger.Reload,
+        NavigationTrigger.BackForward,
+        NavigationTrigger.RetryLoad,
+        -> true
+
+        else -> false
     }
 
     fun onNonPageAction(tabId: String) {
@@ -345,6 +399,7 @@ internal class GeckoNavigationCoordinator(
     }
 
     fun onPageStarted(tabId: String, progressStart: Int) {
+        cancelActivationWatchdog(tabId)
         stateHolder.progressPublisher.onPageStart(tabId, progressStart) {
             synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
         }
@@ -368,6 +423,7 @@ internal class GeckoNavigationCoordinator(
         hasRealPage: Boolean,
         progressStop: Int,
     ) {
+        cancelActivationWatchdog(tabId)
         stateHolder.progressPublisher.onPageStop(
             tabId = tabId,
             success = success,
@@ -384,6 +440,7 @@ internal class GeckoNavigationCoordinator(
         uri: String?,
         errorType: BrowserErrorType,
     ) {
+        cancelActivationWatchdog(tabId)
         stateHolder.progressPublisher.onLoadError(tabId) {
             synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
         }
@@ -441,6 +498,7 @@ internal class GeckoNavigationCoordinator(
     internal companion object {
         private const val MOBILE_PREFIX_M = "m."
         private const val MOBILE_PREFIX_MOBILE = "mobile."
+        private const val OPTIMISTIC_ACTIVATION_WATCHDOG_MS = 1_500L
 
         /**
          * Matches Firefox `GeckoEngineSession.checkForMobileSite(url)` by stripping leading

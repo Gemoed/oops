@@ -271,6 +271,10 @@ internal fun PageOptionsBottomSheet(
                         onToggleBlockAds = onToggleBlockAds,
                         onToggleForceDarkTheme = onToggleForceDarkTheme,
                         onClearSiteData = onClearSiteData,
+                        onOpenSettings = {
+                            onCloseSiteSettings()
+                            onOpenSettings()
+                        },
                     )
                 }
             } else {

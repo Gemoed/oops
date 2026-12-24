@@ -39,6 +39,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,6 +191,12 @@ fun OopsApp(
             mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         }
         val currentKey = appState.navigationState.currentKey
+        LaunchedEffect(currentKey) {
+            val current = snackbarHostState.currentSnackbarData ?: return@LaunchedEffect
+            if (current.visuals.duration != SnackbarDuration.Indefinite) {
+                current.dismiss()
+            }
+        }
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val isArchiveKey = currentKey == ArchiveNavKey
         val isOverlayKey = isSettingsKey || isArchiveKey

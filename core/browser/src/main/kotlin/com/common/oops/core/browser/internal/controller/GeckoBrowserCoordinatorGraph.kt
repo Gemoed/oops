@@ -184,6 +184,8 @@ internal class GeckoBrowserCoordinatorGraph(
         zoomExtensionBridge = zoomExtensionBridge,
         privacyCoordinator = privacyCoordinator,
         mainThreadDispatcher = mainThreadDispatcher,
+        appScope = appScope,
+        captureNavigationPreview = thumbnailHelper::captureTransientPreview,
         onOpenNewTabUrl = { url ->
             tabOperationsCoordinator.openNewTab(
                 url = url,

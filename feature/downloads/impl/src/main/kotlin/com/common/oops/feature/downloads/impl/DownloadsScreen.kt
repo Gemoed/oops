@@ -70,11 +70,9 @@ import com.common.oops.feature.downloads.impl.components.DownloadsListContent
 import com.common.oops.feature.downloads.impl.components.DownloadsTopBar
 import com.common.oops.feature.downloads.impl.components.DownloadsTopBarMode
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun DownloadsRoute(
@@ -85,6 +83,7 @@ internal fun DownloadsRoute(
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val deleteFilesOnRemove by viewModel.deleteDownloadedFilesFromDevice.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -99,9 +98,7 @@ internal fun DownloadsRoute(
                     )
                     val undoLabel = resources.getString(R.string.feature_downloads_impl_undo)
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        val undone = withContext(NonCancellable) {
-                            onShowSnackbar(deletedMsg, undoLabel)
-                        }
+                        val undone = onShowSnackbar(deletedMsg, undoLabel)
                         if (undone) {
                             viewModel.onUndoDelete(event.ids)
                         } else {
@@ -184,6 +181,7 @@ internal fun DownloadsRoute(
             }
         },
         onOpenSourcePage = onOpenSourcePage,
+        deleteFilesOnRemove = deleteFilesOnRemove,
         modifier = modifier,
     )
 }
@@ -216,6 +214,7 @@ internal fun DownloadsScreen(
     onOpenSourcePage: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDownloadsFolder: () -> Unit = {},
+    deleteFilesOnRemove: Boolean = false,
     progressFlow: StateFlow<Map<String, DownloadProgress>> = EmptyDownloadProgressFlow,
 ) {
     val context = LocalContext.current
@@ -413,6 +412,7 @@ internal fun DownloadsScreen(
         sheetRecord = sheetRecord,
         deleteDialogIds = deleteDialogIds,
         renameTarget = renameTarget,
+        deleteFilesOnRemove = deleteFilesOnRemove,
         onDismissSheet = { sheetRecord = null },
         onDismissDeleteDialog = { deleteDialogIds = null },
         onDismissRenameDialog = { renameTarget = null },

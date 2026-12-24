@@ -67,6 +67,7 @@ internal class TabThumbnailStore @Inject constructor(
         view: OopsGeckoView,
         tabId: String,
         persistToDisk: Boolean = true,
+        isPrivate: Boolean = !persistToDisk,
         onCapturedInMemory: (() -> Unit)? = null,
         onSaved: (String?) -> Unit,
     ) {
@@ -99,7 +100,7 @@ internal class TabThumbnailStore @Inject constructor(
                             candidate
                         }
                     }
-                    thumbnailCache.markTabPrivate(tabId, isPrivate = !persistToDisk)
+                    thumbnailCache.markTabPrivate(tabId, isPrivate = isPrivate)
                     thumbnailCache.putPreallocated(tabId, scaledForCache)
                     onCapturedInMemory?.invoke()
                     if (persistToDisk) {

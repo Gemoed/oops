@@ -72,7 +72,6 @@ import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.core.ui.rememberOopsChromeHaptics
 import com.common.oops.feature.browser.impl.R
 import com.common.oops.feature.browser.impl.components.BrowserChromeVisibilityState
-import com.common.oops.feature.browser.impl.components.BrowserLoadingBar
 import com.common.oops.feature.browser.impl.components.DockedBarHorizontalPadding
 import com.common.oops.feature.browser.impl.components.DockedBrowserBottomBar
 import com.common.oops.feature.browser.impl.components.DockedCenterPlusButton
@@ -286,21 +285,9 @@ internal fun PersistentBrowserBottomChrome(
                 }
             }
         }
-        if (progressStateFlow != null && shouldShowUnobstructedLoadingOverlay(
-                revealBottomBar = revealProgressIndicator,
-                chromeVisible = state.isVisible,
-                twoButtonMode = isTwoButtonMode,
-            )
-        ) {
-            BrowserLoadingBar(
-                progressStateFlow = progressStateFlow,
-                isPrivate = state.isPrivate,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-            )
-        }
+        // The loading indicator is rendered inside DockedBrowserBottomBar so it slides, morphs,
+        // and exits together with the bottom bar container instead of lingering as a detached
+        // bottom-edge line when the bar is hidden, in overview, or on another screen.
     }
 }
 
@@ -408,12 +395,6 @@ private class BarHeightHolder(var px: Int = 0) {
         scrollBehavior.state.heightOffsetLimit = limit
     }
 }
-
-internal fun shouldShowUnobstructedLoadingOverlay(
-    revealBottomBar: Boolean,
-    chromeVisible: Boolean,
-    twoButtonMode: Boolean,
-): Boolean = revealBottomBar && (!chromeVisible || twoButtonMode)
 
 private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f

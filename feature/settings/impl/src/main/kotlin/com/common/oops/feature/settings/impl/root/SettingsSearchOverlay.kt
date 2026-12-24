@@ -16,6 +16,7 @@
 package com.common.oops.feature.settings.impl.root
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -212,16 +213,23 @@ internal fun SettingsSearchBarWithOverlay(
         },
         colors = searchBarColors,
     ) {
-        SettingsSearchResultsContent(
-            searchUiState = searchUiState,
-            onSelectEntry = { entry ->
-                coroutineScope.launch {
-                    searchBarState.animateToCollapsed()
-                    textFieldState.clearText()
-                    onSearchAction(entry.action)
-                }
-            },
-        )
+        AnimatedVisibility(
+            visible = isSearchExpanded,
+            enter = fadeIn(animationSpec = OopsMotion.standard.defaultEffectsSpec()),
+            exit = fadeOut(animationSpec = OopsMotion.standard.fastEffectsSpec()),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            SettingsSearchResultsContent(
+                searchUiState = searchUiState,
+                onSelectEntry = { entry ->
+                    coroutineScope.launch {
+                        searchBarState.animateToCollapsed()
+                        textFieldState.clearText()
+                        onSearchAction(entry.action)
+                    }
+                },
+            )
+        }
     }
 }
 

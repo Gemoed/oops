@@ -98,6 +98,7 @@ internal data class SearchDraft(
     val previousQuery: String = "",
     val isPrivate: Boolean,
     val activeBang: ActiveBangSelection? = null,
+    val allowClipboardLookup: Boolean = true,
 )
 
 internal fun applySearchQueryChange(
@@ -111,6 +112,7 @@ internal fun applySearchQueryChange(
             previousQuery = current.query,
             query = newQuery,
             activeBang = null,
+            allowClipboardLookup = true,
         )
     }
     if (current.activeBang == null) {
@@ -120,10 +122,15 @@ internal fun applySearchQueryChange(
                 previousQuery = "",
                 query = activated.remainingQuery,
                 activeBang = activated.shortcut.toActiveSelection(),
+                allowClipboardLookup = true,
             )
         }
     }
-    return current.copy(previousQuery = current.query, query = newQuery)
+    return current.copy(
+        previousQuery = current.query,
+        query = newQuery,
+        allowClipboardLookup = true,
+    )
 }
 
 internal fun applyBangSelection(
@@ -135,6 +142,7 @@ internal fun applyBangSelection(
         previousQuery = "",
         query = remaining,
         activeBang = shortcut.toActiveSelection(),
+        allowClipboardLookup = true,
     )
 }
 
@@ -329,9 +337,14 @@ internal fun buildSearchSuggestionsFlow(
                 // non-blank results before emitting local-only results, and defensively strip any
                 // remote entries that could arrive from an in-flight prior request.
                 retainedNonBlankSuggestions.set(AddressBarSuggestionsResult())
+                val effectiveUserData = if (draft.allowClipboardLookup) {
+                    userData
+                } else {
+                    userData.copy(showClipboardSuggestions = false)
+                }
                 getAddressBarSuggestions(
                     query = draft.query,
-                    userData = userData,
+                    userData = effectiveUserData,
                     previousQuery = draft.previousQuery,
                     activeBang = null,
                 ).map { suggestions ->

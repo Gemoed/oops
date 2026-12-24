@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +35,9 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import com.common.oops.core.designsystem.component.LocalAtmosphereFlowController
 import com.common.oops.core.designsystem.component.OopsAtmosphericBackdrop
 import com.common.oops.core.designsystem.component.rememberIsDarkThemeSurface
@@ -59,16 +56,15 @@ fun OopsNoOpenTabsStage(
     modifier: Modifier = Modifier,
     bottomChromeClearance: Dp = 32.dp,
     renderBackdrop: Boolean = true,
-    applySystemBarsEffect: Boolean = true,
     isPrivateTintActive: Boolean = false,
     onEmblemEntryConsumed: () -> Unit = {},
 ) {
     val isInspectionMode = LocalInspectionMode.current
     val isDarkSurface = rememberIsDarkThemeSurface()
     val useDarkBackdrop = isDarkSurface
-    if (applySystemBarsEffect && !isInspectionMode) {
-        AtmosphericSystemBarsEffect(useDarkBackdrop = useDarkBackdrop)
-    }
+    // Status and navigation bar icon appearance is owned centrally by MainActivity based on the
+    // active app theme (and onboarding visibility) so transient route changes never leave stale
+    // light/dark icons behind.
 
     val flowController = LocalAtmosphereFlowController.current
     val context = LocalContext.current
@@ -178,37 +174,6 @@ fun OopsNoOpenTabsStage(
                 .windowInsetsPadding(navBottomInsets)
                 .padding(bottom = bottomChromeClearance),
         )
-    }
-}
-
-/**
- * Adapts status and navigation bar icon appearance to match the active Light or Dark
- * Candy Land Sky backdrop, restoring the previous icon appearance when leaving the screen.
- */
-@Composable
-fun AtmosphericSystemBarsEffect(
-    useDarkBackdrop: Boolean = rememberIsDarkThemeSurface(),
-) {
-    val context = LocalContext.current
-    val view = LocalView.current
-
-    DisposableEffect(view, useDarkBackdrop) {
-        val window = context.findActivityOrNull()?.window
-        if (window == null) {
-            onDispose {}
-        } else {
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            val originalLightStatusBars = insetsController.isAppearanceLightStatusBars
-            val originalLightNavBars = insetsController.isAppearanceLightNavigationBars
-            val useDarkSystemIcons = !useDarkBackdrop
-            insetsController.isAppearanceLightStatusBars = useDarkSystemIcons
-            insetsController.isAppearanceLightNavigationBars = useDarkSystemIcons
-
-            onDispose {
-                insetsController.isAppearanceLightStatusBars = originalLightStatusBars
-                insetsController.isAppearanceLightNavigationBars = originalLightNavBars
-            }
-        }
     }
 }
 

@@ -55,6 +55,7 @@ data class UserData(
     val forceDarkThemeEnabled: Boolean = false,
     val adBlockAllowlistedHosts: Set<String> = emptySet(),
     val adBlockEnabledHosts: Set<String> = emptySet(),
+    val deleteDownloadedFilesFromDevice: Boolean = false,
 ) {
     /**
      * Selected custom search engine when [selectedCustomSearchEngineId] resolves to an entry.

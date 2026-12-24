@@ -283,6 +283,11 @@ internal fun UserPreferences.toUserData(): UserData {
             .map(AdBlockerPolicy::normalizeHost)
             .filter { it.isNotBlank() }
             .toSet(),
+        deleteDownloadedFilesFromDevice = if (this.hasDeleteDownloadedFilesFromDevice()) {
+            this.deleteDownloadedFilesFromDevice
+        } else {
+            false
+        },
     )
 }
 

@@ -21,6 +21,7 @@ import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.downloads.DownloadRepository
 import com.common.oops.core.data.repository.ClipboardRepository
+import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.downloads.GetOrganizedDownloadsUseCase
 import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,11 +53,21 @@ import javax.inject.Inject
 class DownloadsViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val clipboardRepository: ClipboardRepository,
+    private val userDataRepository: UserDataRepository,
     private val getOrganizedDownloads: GetOrganizedDownloadsUseCase = GetOrganizedDownloadsUseCase(),
     @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     val progressMap: StateFlow<Map<String, DownloadProgress>> = downloadRepository.downloadProgress
+
+    val deleteDownloadedFilesFromDevice: StateFlow<Boolean> = userDataRepository.userData
+        .map { it.deleteDownloadedFilesFromDevice }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = userDataRepository.cachedUserData?.deleteDownloadedFilesFromDevice ?: false,
+        )
 
     private val pendingDeletionIds = MutableStateFlow<Set<String>>(emptySet())
     private val selectedFilter = MutableStateFlow(DownloadFilterCategory.ALL)
@@ -231,7 +243,10 @@ class DownloadsViewModel @Inject constructor(
         val remaining = pendingDeletionIds.value
         if (remaining.isNotEmpty()) {
             pendingDeletionIds.value = emptySet()
-            downloadRepository.commitPendingDeletions(remaining, deleteFile = false)
+            downloadRepository.commitPendingDeletions(
+                remaining,
+                deleteFile = deleteDownloadedFilesFromDevice.value,
+            )
         }
         super.onCleared()
     }
@@ -240,7 +255,10 @@ class DownloadsViewModel @Inject constructor(
         val toDelete = pendingDeletionIds.value.intersect(ids)
         if (toDelete.isEmpty()) return
         pendingDeletionIds.update { it - toDelete }
-        downloadRepository.deleteDownloads(toDelete, deleteFile = false)
+        downloadRepository.deleteDownloads(
+            toDelete,
+            deleteFile = deleteDownloadedFilesFromDevice.value,
+        )
     }
 
     private companion object {

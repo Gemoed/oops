@@ -153,6 +153,7 @@ internal fun DownloadListItem(
     val rowModifier = if (!isSelectionMode) {
         modifier
             .fillMaxWidth()
+            .clip(itemShape)
             .background(color = unselectedContainerColor, shape = itemShape)
             .combinedClickable(
                 onClick = onClick,
