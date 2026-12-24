@@ -243,8 +243,7 @@ class BaselineManager:
 
     def _reset_app_home(self) -> bool:
         runner = self.runner
-        home_markers = ("Search or enter an address", "Private mode off", "New tab or search",
-                        "Oops logo", "Page options")
+        home_markers = ("Search or enter an address", "New tab or search", "Page options")
 
         def _home_snapshot(snap) -> bool:
             if snap.focused_package != runner.package or snap.ime_visible:
@@ -400,7 +399,7 @@ class BaselineManager:
         try:
             self._capture_evidence(item_id, f"baseline-{label}-start", reset=False)
             buttons = ["Let me in", "Go on", "Onward", "Not now", "Set default", "Done", "Continue", "Get started"]
-            home_markers = ("Search or enter an address", "Page options", "New tab or search", "Oops logo")
+            home_markers = ("Search or enter an address", "Page options", "New tab or search")
             backs = 0
             for idx in range(12):
                 snap = parse_layout(runner.device.layout_raw())

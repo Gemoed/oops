@@ -507,15 +507,26 @@ class BaselineCleanupRepeatabilityTests(RunnerTestBase):
     def test_onboarding_recipe_dismisses_open_search_sheet_before_home(self):
         device = FakeDevice(PKG)
         device.set_onboarding()
+        taps = {"n": 0}
+        screens = [
+            [layout_node(text="Go on", bounds=(200, 1700, 880, 1860))],
+            [layout_node(text="Onward", bounds=(200, 1700, 880, 1860))],
+            [layout_node(text="Oops logo", bounds=(60, 60, 300, 180)),
+             layout_node(text="Set default", bounds=(200, 1650, 880, 1740)),
+             layout_node(text="Not now", bounds=(200, 1780, 880, 1860))],
+            [layout_node(
+                text="Search or enter an address",
+                desc="Search or enter an address",
+                cls="android.widget.EditText",
+                bounds=(42, 766, 1042, 913), editable=True)],
+        ]
 
         def on_input(dev, kind, payload):
             if kind == "tap":
-                dev.nodes = [layout_node(
-                    text="Search or enter an address",
-                    desc="Search or enter an address",
-                    cls="android.widget.EditText",
-                    bounds=(42, 766, 1042, 913), editable=True)]
-                dev.ime_visible = True
+                idx = taps["n"]
+                taps["n"] += 1
+                dev.nodes = list(screens[min(idx, len(screens) - 1)])
+                dev.ime_visible = idx >= 3
                 dev.fresh_state = False
             elif kind == "press_key" and payload == "back":
                 dev.set_home()
@@ -528,6 +539,7 @@ class BaselineCleanupRepeatabilityTests(RunnerTestBase):
         runner.baseline.ui_recipe_hook = None
         report = runner.execute()
         self.assertEqual(report["coverage_matrix"][0]["outcome"], "passed")
+        self.assertEqual(taps["n"], 4)
         self.assertTrue(any(i["type"] == "press_key" and i["payload"] == "back"
                             for i in device.inputs))
 
