@@ -76,6 +76,7 @@ class OpportunityEntry:
     status: OpportunityStatus | str = OpportunityStatus.proposed
     reopened_from: list[str] = field(default_factory=list)
     change_refs: list[str] = field(default_factory=list)
+    p90_regression_justification: str = ""
     created_at: str = ""
     updated_at: str = ""
     evidence_refs: list[EvidenceReference] = field(default_factory=list)
@@ -144,6 +145,7 @@ class OpportunityEntry:
             "initial_limiting_belief": dict(self.initial_limiting_belief),
             "rank": self.rank, "status": _to_enum_value(self.status),
             "reopened_from": list(self.reopened_from), "change_refs": list(self.change_refs),
+            "p90_regression_justification": self.p90_regression_justification,
             "created_at": self.created_at, "updated_at": self.updated_at,
             "evidence_refs": [r.to_dict() if isinstance(r, EvidenceReference) else r
                               for r in self.evidence_refs],
@@ -165,6 +167,7 @@ class OpportunityEntry:
             rank=_get_int(data, "rank"), status=_get_str(data, "status"),
             reopened_from=[str(x) for x in _get_list(data, "reopened_from")],
             change_refs=[str(x) for x in _get_list(data, "change_refs")],
+            p90_regression_justification=_get_str(data, "p90_regression_justification"),
             created_at=_get_str(data, "created_at"), updated_at=_get_str(data, "updated_at"),
             evidence_refs=_coerce_evidence_refs(data.get("evidence_refs")),
         )

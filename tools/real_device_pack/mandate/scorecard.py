@@ -225,16 +225,18 @@ def _confirmation_samples(dataset: MeasurementDataset, opportunity_id: str,
 
 
 def _p90_regression(entry: OpportunityEntry, base: dict[str, int], aft: dict[str, int]) -> list[str]:
-    errors: list[str] = []
+    regression_errors: list[str] = []
     if base["p90_app_controlled"] > 0 and aft["p90_app_controlled"] > base["p90_app_controlled"]:
-        errors.append(
+        regression_errors.append(
             f"{entry.id}: after p90 regression on app_controlled "
             f"({aft['p90_app_controlled']} > {base['p90_app_controlled']})")
     if base["p90_end_to_end"] > 0 and aft["p90_end_to_end"] > base["p90_end_to_end"]:
-        errors.append(
+        regression_errors.append(
             f"{entry.id}: after p90 regression on end_to_end "
             f"({aft['p90_end_to_end']} > {base['p90_end_to_end']})")
-    return errors
+    if regression_errors and non_empty_str(getattr(entry, "p90_regression_justification", "")):
+        return []
+    return regression_errors
 
 
 def _check_clarification(
@@ -726,6 +728,13 @@ def build_scorecard(
                 status = OpportunityStatus.unresolved_failing.value
                 entry_errors.extend(evidence_refs_errors)
         row_notes = ""
+        p90_regressed = (
+            (base["p90_app_controlled"] > 0 and aft["p90_app_controlled"] > base["p90_app_controlled"])
+            or (base["p90_end_to_end"] > 0 and aft["p90_end_to_end"] > base["p90_end_to_end"])
+        )
+        justification = getattr(entry, "p90_regression_justification", "")
+        if p90_regressed and non_empty_str(justification) and not entry_errors:
+            row_notes = f"p90 regression justified: {justification}"
         if entry_errors:
             row_notes = "; ".join(entry_errors[:4])
         result = ResultRecord(

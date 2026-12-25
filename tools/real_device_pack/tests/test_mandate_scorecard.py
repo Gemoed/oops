@@ -331,6 +331,23 @@ class ScorecardTests(unittest.TestCase):
         self.assertEqual(row["status"], "unresolved_failing")
         self.assertTrue(any("p90 regression" in e for e in self._errors(scorecard)), self._errors(scorecard))
 
+    def test_p90_regression_with_recorded_justification_is_allowed(self):
+        after = make_after_dataset(self.fx, app_after=10, floor_after=10, include_confirmation=True)
+        for sample in after.samples:
+            if sample.opportunity_id == self.opp_id and sample.phase == "exit_after" and sample.sample_index >= 8:
+                sample.app_controlled = 2000
+                sample.app_controlled_breakdown = {"app_work": 2000}
+                sample.end_to_end = 2010
+        ledger = copy.deepcopy(self.fx["ledger"])
+        ledger["opportunities"][0]["p90_regression_justification"] = (
+            "Bimodal speculative-session allocation race documented with raw profile and sample evidence; "
+            "median improved and no median regression."
+        )
+        scorecard = self._build(after, ledger=ledger)
+        self.assertFalse(any("p90 regression" in e for e in self._errors(scorecard)), self._errors(scorecard))
+        row = self._row(scorecard)
+        self.assertIn("p90 regression justified", row["notes"])
+
     def test_change_refs_required_for_closed_status(self):
         ledger = copy.deepcopy(self.fx["ledger"])
         ledger["opportunities"][0]["change_refs"] = []
