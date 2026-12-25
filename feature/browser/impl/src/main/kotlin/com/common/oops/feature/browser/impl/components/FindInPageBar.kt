@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.browser.impl.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,16 +31,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
@@ -187,6 +185,11 @@ internal fun FindInPageBar(
         )
     }
     val isMatchNavigationEnabled = status is FindInPageStatus.Matches
+    val statusColor = if (status == FindInPageStatus.NoMatches) {
+        MaterialTheme.colorScheme.error
+    } else {
+        subtleContentColor
+    }
 
     Row(
         modifier = modifier
@@ -219,26 +222,35 @@ internal fun FindInPageBar(
                 trailingIcon = {
                     Row(
                         modifier = Modifier.padding(end = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (statusText != null && statusDescription != null) {
                             Text(
                                 text = statusText,
-                                modifier = Modifier.clearAndSetSemantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                    contentDescription = statusDescription
-                                },
+                                modifier = Modifier
+                                    .padding(end = 2.dp)
+                                    .clearAndSetSemantics {
+                                        liveRegion = LiveRegionMode.Polite
+                                        contentDescription = statusDescription
+                                    },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = subtleContentColor,
+                                color = statusColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )
                         }
-                        FindMatchSplitButton(
+                        FindNavigationIconButton(
+                            icon = OopsIcons.ChevronUp,
+                            contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
                             enabled = isMatchNavigationEnabled,
-                            onFindPrevious = onFindPrevious,
-                            onFindNext = onFindNext,
+                            onClick = onFindPrevious,
+                        )
+                        FindNavigationIconButton(
+                            icon = OopsIcons.ChevronDown,
+                            contentDescription = stringResource(R.string.feature_browser_impl_find_next),
+                            enabled = isMatchNavigationEnabled,
+                            onClick = onFindNext,
                         )
                     }
                 },
@@ -278,48 +290,28 @@ internal fun FindInPageBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FindMatchSplitButton(
+private fun FindNavigationIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
     enabled: Boolean,
-    onFindPrevious: () -> Unit,
-    onFindNext: () -> Unit,
-    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
-    val buttonHeight = SplitButtonDefaults.ExtraSmallContainerHeight
-    SplitButtonLayout(
-        modifier = modifier,
-        leadingButton = {
-            SplitButtonDefaults.TonalLeadingButton(
-                onClick = onFindPrevious,
-                enabled = enabled,
-                modifier = Modifier.height(buttonHeight),
-                shapes = SplitButtonDefaults.leadingButtonShapesFor(buttonHeight),
-                contentPadding = SplitButtonDefaults.ExtraSmallLeadingButtonContentPadding,
-            ) {
-                Icon(
-                    painter = painterResource(OopsIcons.ChevronUp),
-                    contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
-                    modifier = Modifier.size(SplitButtonDefaults.leadingButtonIconSizeFor(buttonHeight)),
-                )
-            }
-        },
-        trailingButton = {
-            SplitButtonDefaults.TrailingButton(
-                onClick = onFindNext,
-                enabled = enabled,
-                modifier = Modifier.height(buttonHeight),
-                shapes = SplitButtonDefaults.trailingButtonShapesFor(buttonHeight),
-                colors = ButtonDefaults.filledTonalButtonColors(),
-                elevation = ButtonDefaults.filledTonalButtonElevation(),
-                contentPadding = SplitButtonDefaults.ExtraSmallTrailingButtonContentPadding,
-            ) {
-                Icon(
-                    painter = painterResource(OopsIcons.ChevronDown),
-                    contentDescription = stringResource(R.string.feature_browser_impl_find_next),
-                    modifier = Modifier.size(SplitButtonDefaults.trailingButtonIconSizeFor(buttonHeight)),
-                )
-            }
-        },
-    )
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(
+            IconButtonDefaults.smallContainerSize(
+                IconButtonDefaults.IconButtonWidthOption.Uniform,
+            ),
+        ),
+        shape = IconButtonDefaults.smallRoundShape,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+        )
+    }
 }
 
 internal class FindInPagePreviewParameterProvider : PreviewParameterProvider<FindInPageState> {
