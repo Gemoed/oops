@@ -77,35 +77,43 @@ class DownloadsViewModel @Inject constructor(
     private val _events = MutableSharedFlow<DownloadsEvent>(extraBufferCapacity = 8)
     val events: Flow<DownloadsEvent> = _events.asSharedFlow()
 
-    val uiState: StateFlow<DownloadsUiState> = combine(
+    private val debouncedSearchQuery = searchQuery
+        .debounce { query -> if (query.isBlank()) 0L else SEARCH_DEBOUNCE_MS }
+        .distinctUntilChanged()
+
+    private val contentFlow: Flow<DownloadsUiState.Content> = combine(
         downloadRepository.downloads,
         pendingDeletionIds,
         selectedFilter,
-        searchQuery.debounce { query -> if (query.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged(),
+        debouncedSearchQuery,
         isSearchActive,
-        selectedIds,
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val downloads = values[0] as List<DownloadRecord>
-
-        @Suppress("UNCHECKED_CAST")
-        val pendingIds = values[1] as Set<String>
-        val currentFilter = values[2] as DownloadFilterCategory
-        val currentQuery = values[3] as String
-        val searchActive = values[4] as Boolean
-
-        @Suppress("UNCHECKED_CAST")
-        val currentSelectedIds = values[5] as Set<String>
-
+    ) { downloads, pendingIds, currentFilter, currentQuery, searchActive ->
         buildDownloadsUiState(
             downloads = downloads,
             pendingIds = pendingIds,
             currentFilter = currentFilter,
             currentQuery = currentQuery,
             searchActive = searchActive,
-            currentSelectedIds = currentSelectedIds,
+            currentSelectedIds = emptySet(),
             getOrganizedDownloads = getOrganizedDownloads,
         )
+    }
+
+    val uiState: StateFlow<DownloadsUiState> = combine(
+        contentFlow,
+        selectedIds,
+    ) { content, currentSelectedIds ->
+        if (currentSelectedIds.isEmpty()) {
+            content
+        } else {
+            val visibleIds = content.downloads.mapTo(HashSet(content.downloads.size)) { it.id }
+            val activeSelectedIds = currentSelectedIds.intersect(visibleIds)
+            if (activeSelectedIds == content.selectedIds) {
+                content
+            } else {
+                content.copy(selectedIds = activeSelectedIds)
+            }
+        }
     }
         .flowOn(defaultDispatcher)
         .stateIn(

@@ -92,6 +92,29 @@ internal fun composeBrowserUiState(
     )
 }
 
+internal fun applyBrowserOverlayState(
+    coreState: BrowserUiState.Active,
+    overlay: BrowserOverlayInputs,
+    userData: UserData,
+    bangCatalog: BangCatalogSnapshot,
+    resolveNavigationInput: ResolveNavigationInputUseCase,
+): BrowserUiState.Active {
+    val searchSheetState = overlay.searchDraft?.let { draft ->
+        buildSearchSheetState(
+            draft = draft,
+            suggestions = overlay.suggestions,
+            userData = userData,
+            bangCatalog = bangCatalog,
+            resolveNavigationInput = resolveNavigationInput,
+        )
+    }
+    return coreState.copy(
+        searchSheet = searchSheetState,
+        isPageOptionsOpen = overlay.isPageOptionsOpen,
+        isCurrentPageBookmarked = overlay.isBookmarked,
+    )
+}
+
 internal data class SearchDraft(
     val target: SearchSheetTarget,
     val query: String,

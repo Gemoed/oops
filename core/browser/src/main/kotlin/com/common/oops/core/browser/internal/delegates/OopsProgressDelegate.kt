@@ -23,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoSession
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 internal class OopsProgressDelegate(
     private val tabId: String,
@@ -30,6 +32,10 @@ internal class OopsProgressDelegate(
     private val appScope: CoroutineScope? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : GeckoSession.ProgressDelegate {
+
+    private val pendingSessionState =
+        AtomicReference<GeckoSession.SessionState?>(null)
+    private val sessionStateDrainScheduled = AtomicBoolean(false)
 
     override fun onPageStart(session: GeckoSession, url: String) {
         controller.setPageLoadingUrl(tabId, url)
@@ -100,18 +106,7 @@ internal class OopsProgressDelegate(
         sessionState: GeckoSession.SessionState,
     ) {
         if (appScope != null) {
-            appScope.launch(defaultDispatcher) {
-                val serialized = sessionState.toString()
-                if (GeckoSessionStatePolicy.shouldIgnoreSessionStateUpdate(
-                        serializedState = serialized,
-                        currentTabUrl = controller.currentUrlForTab(tabId),
-                        isInitialLoad = controller.isInitialLoad(tabId),
-                    )
-                ) {
-                    return@launch
-                }
-                controller.updateSerializedSessionState(tabId, serialized)
-            }
+            scheduleSerializedSessionState(appScope, sessionState)
         } else {
             val serialized = sessionState.toString()
             if (GeckoSessionStatePolicy.shouldIgnoreSessionStateUpdate(
@@ -123,6 +118,43 @@ internal class OopsProgressDelegate(
                 return
             }
             controller.updateSerializedSessionState(tabId, serialized)
+        }
+    }
+
+    /**
+     * Coalesces bursts of session-state snapshots into a single latest-state serialization pass
+     * so rapid title/scroll/progress callbacks do not allocate a coroutine and stringify every
+     * intermediate state off the main thread.
+     */
+    private fun scheduleSerializedSessionState(
+        scope: CoroutineScope,
+        sessionState: GeckoSession.SessionState,
+    ) {
+        pendingSessionState.set(sessionState)
+        if (!sessionStateDrainScheduled.compareAndSet(false, true)) return
+        scope.launch(defaultDispatcher) {
+            while (true) {
+                val next = pendingSessionState.getAndSet(null)
+                if (next == null) {
+                    sessionStateDrainScheduled.set(false)
+                    if (pendingSessionState.get() == null ||
+                        !sessionStateDrainScheduled.compareAndSet(false, true)
+                    ) {
+                        return@launch
+                    }
+                    continue
+                }
+                val serialized = next.toString()
+                if (GeckoSessionStatePolicy.shouldIgnoreSessionStateUpdate(
+                        serializedState = serialized,
+                        currentTabUrl = controller.currentUrlForTab(tabId),
+                        isInitialLoad = controller.isInitialLoad(tabId),
+                    )
+                ) {
+                    continue
+                }
+                controller.updateSerializedSessionState(tabId, serialized)
+            }
         }
     }
 

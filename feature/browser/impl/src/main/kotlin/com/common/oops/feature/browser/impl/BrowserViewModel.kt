@@ -282,14 +282,36 @@ class BrowserViewModel private constructor(
             ),
         )
 
-    val coreUiState: StateFlow<BrowserUiState.Active> = coreInputsFlow
+    private data class MappedBrowserCore(
+        val state: BrowserUiState.Active,
+        val userData: UserData,
+        val bangCatalog: BangCatalogSnapshot,
+    )
+
+    private val initialMappedCore = MappedBrowserCore(
+        state = mapToBrowserUiState(
+            session = navigationController.activeNavigationState.value,
+            tabsSnapshot = tabController.tabsState.value,
+            activeInteraction = interactionController.interactionRequest.value,
+            userData = latestUserData,
+            getPartitionedTabs = getPartitionedTabs,
+        ),
+        userData = latestUserData,
+        bangCatalog = latestBangCatalog,
+    )
+
+    private val mappedCoreUiState: StateFlow<MappedBrowserCore> = coreInputsFlow
         .map { core ->
-            mapToBrowserUiState(
-                session = core.session,
-                tabsSnapshot = core.tabsSnapshot,
-                activeInteraction = core.interaction,
+            MappedBrowserCore(
+                state = mapToBrowserUiState(
+                    session = core.session,
+                    tabsSnapshot = core.tabsSnapshot,
+                    activeInteraction = core.interaction,
+                    userData = core.userData,
+                    getPartitionedTabs = getPartitionedTabs,
+                ),
                 userData = core.userData,
-                getPartitionedTabs = getPartitionedTabs,
+                bangCatalog = core.bangCatalog,
             )
         }
         .distinctUntilChanged()
@@ -297,32 +319,36 @@ class BrowserViewModel private constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = mapToBrowserUiState(
-                session = navigationController.activeNavigationState.value,
-                tabsSnapshot = tabController.tabsState.value,
-                activeInteraction = interactionController.interactionRequest.value,
-                userData = latestUserData,
-                getPartitionedTabs = getPartitionedTabs,
-            ),
+            initialValue = initialMappedCore,
+        )
+
+    val coreUiState: StateFlow<BrowserUiState.Active> = mappedCoreUiState
+        .map { it.state }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = initialMappedCore.state,
         )
 
     val uiState: StateFlow<BrowserUiState> = combine(
-        coreInputsFlow,
+        mappedCoreUiState,
         overlayInputsFlow,
-    ) { core, overlay ->
-        composeBrowserUiState(core, overlay, resolveNavigationInput, getPartitionedTabs)
+    ) { mappedCore, overlay ->
+        applyBrowserOverlayState(
+            coreState = mappedCore.state,
+            overlay = overlay,
+            userData = mappedCore.userData,
+            bangCatalog = mappedCore.bangCatalog,
+            resolveNavigationInput = resolveNavigationInput,
+        )
     }
+        .distinctUntilChanged()
         .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = mapToBrowserUiState(
-                session = navigationController.activeNavigationState.value,
-                tabsSnapshot = tabController.tabsState.value,
-                activeInteraction = interactionController.interactionRequest.value,
-                userData = latestUserData,
-                getPartitionedTabs = getPartitionedTabs,
-            ),
+            initialValue = initialMappedCore.state,
         )
 
     fun prepareColdLaunchSearchSheetIfNeeded(shouldAutoOpen: Boolean) {

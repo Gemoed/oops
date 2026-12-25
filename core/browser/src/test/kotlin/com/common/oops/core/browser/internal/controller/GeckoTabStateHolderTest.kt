@@ -21,8 +21,10 @@ import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.security.GeckoSiteSecurityController
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
 import com.common.oops.core.browser.internal.state.ActiveTabProgressPublisher
+import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.browser.internal.state.MultiTabStateStore
 import com.common.oops.core.browser.internal.state.TabScopedInteractionQueue
+import com.common.oops.core.browser.internal.state.sessionStateSignature
 import com.common.oops.core.model.browser.PersistedTab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +36,7 @@ import org.junit.Test
 import org.mozilla.geckoview.ContentBlockingController
 import org.mozilla.geckoview.GeckoSession
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -132,5 +135,22 @@ class GeckoTabStateHolderTest {
         assertEquals(2, persistedEmissions.size)
         assertEquals("/tmp/tab.jpg", persistedEmissions.last().single().thumbnailPath)
         job.cancel()
+    }
+
+    @Test
+    fun `session state signature cache tracks latest state and clears on reset`() {
+        val holder = GeckoSessionHolder()
+        assertNull(holder.lastKnownSessionStateSignature)
+
+        holder.lastKnownSessionState = "state-alpha"
+        assertEquals("state-alpha", holder.lastKnownSessionState)
+        assertEquals(sessionStateSignature("state-alpha"), holder.lastKnownSessionStateSignature)
+
+        holder.lastKnownSessionState = "state-beta"
+        assertEquals(sessionStateSignature("state-beta"), holder.lastKnownSessionStateSignature)
+
+        holder.lastKnownSessionState = null
+        assertNull(holder.lastKnownSessionState)
+        assertNull(holder.lastKnownSessionStateSignature)
     }
 }

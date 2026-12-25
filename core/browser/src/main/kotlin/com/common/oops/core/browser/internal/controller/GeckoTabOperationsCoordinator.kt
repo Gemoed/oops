@@ -521,7 +521,7 @@ internal class GeckoTabOperationsCoordinator(
             for (item in items) {
                 deferredUndoThumbnailIds.remove(item.id)
                 stateHolder.sessionHolders[item.id] = GeckoSessionHolder(
-                    lastKnownSessionState = item.serializedSessionState,
+                    initialLastKnownSessionState = item.serializedSessionState,
                 )
             }
             val targetId = stateHolder.stateStore.selectedTabId
@@ -711,7 +711,7 @@ internal class GeckoTabOperationsCoordinator(
             for (tab in stateHolder.stateStore.tabs) {
                 if (!tab.serializedSessionState.isNullOrBlank()) {
                     stateHolder.sessionHolders[tab.id] = GeckoSessionHolder(
-                        lastKnownSessionState = tab.serializedSessionState,
+                        initialLastKnownSessionState = tab.serializedSessionState,
                     )
                 }
             }

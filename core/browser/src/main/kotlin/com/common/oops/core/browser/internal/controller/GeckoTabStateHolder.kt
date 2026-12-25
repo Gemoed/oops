@@ -158,7 +158,7 @@ internal class GeckoTabStateHolder(
             val summaryChanged = before?.cachedSummary != after?.cachedSummary
             val persistedChanged = before != null &&
                 after != null &&
-                persistedRelevantFields(before) != persistedRelevantFields(after)
+                persistedFieldsChanged(before, after)
             if (summaryChanged) {
                 prepareSnapshotEmissionLocked(notifyPersistence = persistedChanged)
             } else {
@@ -168,19 +168,17 @@ internal class GeckoTabStateHolder(
         emission?.let(::publishSnapshotEmission)
     }
 
-    private fun persistedRelevantFields(record: TabRecord): List<Any?> = listOf(
-        record.id,
-        record.createdAtEpochMs,
-        record.lastAccessedAtEpochMs,
-        record.parentTabId,
-        record.faviconUrl,
-        record.thumbnailPath,
-        record.serializedSessionState,
-        record.isPrivate,
-        record.isArchived,
-        record.sessionState.currentUrl,
-        record.sessionState.title,
-    )
+    private fun persistedFieldsChanged(before: TabRecord, after: TabRecord): Boolean = before.id != after.id ||
+        before.createdAtEpochMs != after.createdAtEpochMs ||
+        before.lastAccessedAtEpochMs != after.lastAccessedAtEpochMs ||
+        before.parentTabId != after.parentTabId ||
+        before.faviconUrl != after.faviconUrl ||
+        before.thumbnailPath != after.thumbnailPath ||
+        before.serializedSessionState != after.serializedSessionState ||
+        before.isPrivate != after.isPrivate ||
+        before.isArchived != after.isArchived ||
+        before.sessionState.currentUrl != after.sessionState.currentUrl ||
+        before.sessionState.title != after.sessionState.title
 
     /**
      * Builds a navigation-only emission reusing the already-published tabs snapshot, avoiding a
@@ -233,7 +231,8 @@ internal class GeckoTabStateHolder(
         val holder = sessionHolders[persisted.id]
         val latestState = holder?.lastKnownSessionState
         if (!latestState.isNullOrBlank()) {
-            val latestSig = sessionStateSignature(latestState)
+            val latestSig = holder.lastKnownSessionStateSignature
+                ?: sessionStateSignature(latestState)
             if (holder.persistedSessionStateSignature != latestSig) {
                 persisted.copy(serializedSessionState = latestState)
             } else {
@@ -255,7 +254,9 @@ internal class GeckoTabStateHolder(
                 holder.persistedSessionStateSignature = signature
                 if (clearSuspendedInMemoryCopy && holder.session == null) {
                     val current = holder.lastKnownSessionState
-                    if (current != null && sessionStateSignature(current) == signature) {
+                    val currentSig = holder.lastKnownSessionStateSignature
+                        ?: current?.let(::sessionStateSignature)
+                    if (current != null && currentSig == signature) {
                         holder.lastKnownSessionState = null
                     }
                 }

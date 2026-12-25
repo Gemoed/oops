@@ -373,7 +373,7 @@ class GeckoTabOperationsCoordinatorTest {
                 )
             }
             harness.stateHolder.sessionHolders[privateTabId] = com.common.oops.core.browser.internal.state.GeckoSessionHolder(
-                lastKnownSessionState = savedPrivateState,
+                initialLastKnownSessionState = savedPrivateState,
             )
             harness.stateHolder.lifecycleCoordinator.registerSession(
                 privateTabId,
