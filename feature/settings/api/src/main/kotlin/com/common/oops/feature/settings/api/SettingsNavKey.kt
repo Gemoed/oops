@@ -92,6 +92,12 @@ data object DataAndStorageSettingsNavKey : SettingsDestinationNavKey
 data object ClearBrowsingDataSettingsNavKey : SettingsDestinationNavKey
 
 /**
+ * Navigation 3 destination key for the Data collection settings destination.
+ */
+@Serializable
+data object DataCollectionSettingsNavKey : SettingsDestinationNavKey
+
+/**
  * Navigation 3 destination key for the About & support settings destination.
  */
 @Serializable
@@ -115,3 +121,8 @@ data class OpenSourceLicenseDetailNavKey(
  * Navigates to the root browser settings destination.
  */
 fun Navigator.navigateToSettings() = navigate(SettingsNavKey)
+
+/**
+ * Navigates to the Data collection telemetry settings destination.
+ */
+fun Navigator.navigateToDataCollectionSettings() = navigate(DataCollectionSettingsNavKey)

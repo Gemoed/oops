@@ -21,9 +21,12 @@ import androidx.lifecycle.viewModelScope
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.CustomSearchValidationResult
 import com.common.oops.core.domain.SearchEngineValidator
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.data.CustomSearchEngine
 import com.common.oops.core.model.data.SearchEngineId
 import com.common.oops.core.model.data.UserData
+import com.common.oops.core.model.telemetry.SettingsPane
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,7 +85,12 @@ internal data class SearchSettingsUiState(
 @HiltViewModel
 internal class SearchSettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
+
+    fun onPaneOpened(pane: SettingsPane) {
+        telemetryRecorder.recordSettingsPaneOpened(pane)
+    }
 
     private data class DialogState(
         val isOpen: Boolean = false,

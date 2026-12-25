@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.core.data
+package com.common.oops.browser
 
 import com.common.oops.core.browser.testing.FakeBrowserController
-import com.common.oops.core.data.browser.DefaultTabSessionSynchronizer
 import com.common.oops.core.data.repository.TabRepository
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.model.browser.PersistedTab

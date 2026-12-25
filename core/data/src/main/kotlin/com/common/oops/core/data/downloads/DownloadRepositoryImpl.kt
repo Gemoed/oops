@@ -25,6 +25,9 @@ import com.common.oops.core.model.browser.DownloadProgress
 import com.common.oops.core.model.browser.DownloadRecord
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.model.browser.EnqueueDownloadRequest
+import com.common.oops.core.model.telemetry.NoOpTelemetryRecorder
+import com.common.oops.core.model.telemetry.TelemetryMetric
+import com.common.oops.core.model.telemetry.TelemetryRecorder
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,6 +65,7 @@ internal class DownloadRepositoryImpl internal constructor(
     private val renameDestinationUri: (String?, String) -> String? = { uri, _ -> uri },
     private val clock: () -> Long,
     private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : DownloadRepository {
 
     @Inject
@@ -71,6 +75,7 @@ internal class DownloadRepositoryImpl internal constructor(
         transferPort: Lazy<Optional<DownloadTransferPort>>,
         @Dispatcher(OopsDispatchers.IO) ioDispatcher: CoroutineDispatcher,
         @ApplicationScope applicationScope: CoroutineScope,
+        telemetryRecorder: TelemetryRecorder,
     ) : this(
         downloadDao = downloadDao,
         transferPort = transferPort,
@@ -83,6 +88,7 @@ internal class DownloadRepositoryImpl internal constructor(
         },
         clock = System::currentTimeMillis,
         applicationScope = applicationScope,
+        telemetryRecorder = telemetryRecorder,
     )
 
     private val privateDownloads = MutableStateFlow<Map<String, DownloadRecord>>(emptyMap())
@@ -157,6 +163,7 @@ internal class DownloadRepositoryImpl internal constructor(
             withContext(ioDispatcher) {
                 downloadDao.upsert(record.toEntity())
             }
+            telemetryRecorder.recordUsage(TelemetryMetric.DownloadsSaved)
         }
     }
 
@@ -186,6 +193,7 @@ internal class DownloadRepositoryImpl internal constructor(
             withContext(ioDispatcher) {
                 downloadDao.upsert(record.toEntity())
             }
+            telemetryRecorder.recordUsage(TelemetryMetric.DownloadsFailed)
         }
     }
 
@@ -304,6 +312,7 @@ internal class DownloadRepositoryImpl internal constructor(
                     updatedAtEpochMs = now,
                 ),
             )
+            telemetryRecorder.recordUsage(TelemetryMetric.DownloadsSaved)
         }
     }
 
@@ -312,7 +321,11 @@ internal class DownloadRepositoryImpl internal constructor(
         reason: DownloadFailureReason,
     ) {
         flushPendingProgressCheckpoint(downloadId)
+        val isPrivate = privateDownloads.value.containsKey(downloadId)
         updateRecordStatus(downloadId, DownloadStatus.FAILED, reason)
+        if (!isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.DownloadsFailed)
+        }
     }
 
     override suspend fun pauseDownload(downloadId: String) {
@@ -340,8 +353,12 @@ internal class DownloadRepositoryImpl internal constructor(
         _downloadProgress.update { it - downloadId }
         lastDbProgressCheckpointMs.remove(downloadId)
         val current = getDownload(downloadId)
+        val isPrivate = current?.isPrivate ?: privateDownloads.value.containsKey(downloadId)
         deletePartialFile(current?.partialFilePath)
         updateRecordStatus(downloadId, DownloadStatus.CANCELLED, null)
+        if (!isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.DownloadsCancelled)
+        }
     }
 
     override suspend fun markQueuedInStore(downloadId: String): Boolean {

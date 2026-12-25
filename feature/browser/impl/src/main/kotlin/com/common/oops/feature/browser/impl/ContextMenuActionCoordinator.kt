@@ -19,7 +19,10 @@ import com.common.oops.core.browser.BrowserInteractionController
 import com.common.oops.core.browser.BrowserTabController
 import com.common.oops.core.data.repository.ClipboardRepository
 import com.common.oops.core.domain.CleanLinkUrlUseCase
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.browser.ContextMenuTarget
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -34,6 +37,7 @@ internal class ContextMenuActionCoordinator(
     private val clipboardRepository: ClipboardRepository?,
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     private val scope: CoroutineScope,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) {
     val contextMenuRequest: StateFlow<ContextMenuTarget?> = interactionController.contextMenuRequest
 
@@ -48,6 +52,9 @@ internal class ContextMenuActionCoordinator(
             select = false,
             isPrivate = isPrivate,
         )
+        if (!isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.TabsOpened)
+        }
     }
 
     fun copyRawUrl(url: String, label: String = "URL") {

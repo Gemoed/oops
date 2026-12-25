@@ -271,4 +271,53 @@
     <string name="feature_settings_impl_help_open_source_license_unavailable">Full license text isn’t included for this library.</string>
     <string name="feature_settings_impl_help_app_info">App info</string>
     <string name="feature_settings_impl_help_app_info_version">%1$s (%2$d)</string>
+
+    <!-- Data collection -->
+    <string name="feature_settings_impl_data_collection_title">Data collection</string>
+    <string name="feature_settings_impl_data_collection_subtitle">Choose whether to share anonymous usage and technical data</string>
+    <string name="feature_settings_impl_data_collection_page_subtitle">Anonymous usage and technical data</string>
+    <string name="feature_settings_impl_data_collection_usage_data_title">Usage and technical data</string>
+    <string name="feature_settings_impl_data_collection_usage_data_description">Share anonymous data about how you use Oops, such as feature usage counts, launch performance, and crash or background-exit reports, to help make the browser better. No browsing content is ever included: no URLs, page titles, search queries, downloads, private-browsing activity, or personal identifiers.</string>
+    <string name="feature_settings_impl_data_collection_privacy_section">Privacy</string>
+    <string name="feature_settings_impl_data_collection_privacy_link_title">Terms and privacy policy</string>
+    <string name="feature_settings_impl_data_collection_privacy_link_subtitle">Read how Oops handles data collection and privacy</string>
+
+    <!-- Self-update -->
+    <string name="feature_settings_impl_update_section_title">App updates</string>
+    <string name="feature_settings_impl_update_check_title">Check for updates</string>
+    <string name="feature_settings_impl_update_idle_supporting">Installed version %1$s</string>
+    <string name="feature_settings_impl_update_up_to_date_title">Up to date</string>
+    <string name="feature_settings_impl_update_up_to_date_supporting">You\'re on the latest version</string>
+    <string name="feature_settings_impl_update_checking_title">Checking for updates…</string>
+    <string name="feature_settings_impl_update_checking_supporting">Looking for a newer release</string>
+    <string name="feature_settings_impl_update_available_title">Update available</string>
+    <string name="feature_settings_impl_update_available_supporting">v%1$s</string>
+    <string name="feature_settings_impl_update_downloading_title">Downloading update…</string>
+    <string name="feature_settings_impl_update_downloading_supporting">Version %1$s · %2$d%%</string>
+    <string name="feature_settings_impl_update_downloading_supporting_indeterminate">Version %1$s</string>
+    <string name="feature_settings_impl_update_downloading_cancel_hint">Tap to cancel</string>
+    <string name="feature_settings_impl_update_verifying_title">Verifying update…</string>
+    <string name="feature_settings_impl_update_verifying_supporting">Checking the downloaded file</string>
+    <string name="feature_settings_impl_update_needs_permission_title">Allow updates from Oops</string>
+    <string name="feature_settings_impl_update_needs_permission_supporting">Allow installing unknown apps for Oops, then return to finish the update</string>
+    <string name="feature_settings_impl_update_installing_title">Installing update…</string>
+    <string name="feature_settings_impl_update_installing_supporting">Confirm the update in the system prompt if shown</string>
+    <string name="feature_settings_impl_update_no_compatible_title">No compatible update available</string>
+    <string name="feature_settings_impl_update_no_compatible_supporting">The latest release isn\'t compatible with this device</string>
+    <string name="feature_settings_impl_update_failed_title">Update failed</string>
+    <string name="feature_settings_impl_update_error_offline">You\'re offline. Check your connection and try again.</string>
+    <string name="feature_settings_impl_update_error_rate_limited">GitHub is rate limiting update checks. Try again later.</string>
+    <string name="feature_settings_impl_update_error_server_error">The update server couldn\'t be reached. Try again later.</string>
+    <string name="feature_settings_impl_update_error_malformed_metadata">The release information couldn\'t be read. Try again later.</string>
+    <string name="feature_settings_impl_update_error_download_failed">The update download failed. Tap to try again.</string>
+    <string name="feature_settings_impl_update_error_checksum_missing">The update checksum was missing, so the download was discarded. Tap to download again.</string>
+    <string name="feature_settings_impl_update_error_checksum_mismatch">The downloaded update failed verification and was deleted. Tap to download again.</string>
+    <string name="feature_settings_impl_update_error_permission_denied">Install permission is needed to update Oops.</string>
+    <string name="feature_settings_impl_update_error_installer_rejected">Android couldn\'t install the update. It may be signed with a different key or incompatible.</string>
+    <string name="feature_settings_impl_update_error_unknown">Something went wrong. Tap to try again.</string>
+    <string name="feature_settings_impl_update_error_check_unknown">Couldn\'t check for updates. Tap to try again.</string>
+    <string name="feature_settings_impl_update_error_download_unknown">Couldn\'t download the update. Tap to try again.</string>
+    <string name="feature_settings_impl_update_error_verify_unknown">Couldn\'t verify the update. Tap to try again.</string>
+    <string name="feature_settings_impl_update_error_install_unknown">Couldn\'t install the update. Tap to try again.</string>
+    <string name="feature_settings_impl_update_progress_description">Update download progress</string>
 </resources>

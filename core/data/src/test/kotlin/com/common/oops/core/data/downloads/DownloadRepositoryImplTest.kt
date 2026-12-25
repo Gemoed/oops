@@ -20,6 +20,7 @@ import com.common.oops.core.database.model.DownloadEntity
 import com.common.oops.core.model.browser.DownloadFailureReason
 import com.common.oops.core.model.browser.DownloadStatus
 import com.common.oops.core.model.browser.EnqueueDownloadRequest
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.Lazy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -304,5 +305,96 @@ class DownloadRepositoryImplTest {
         repo.pauseDownload("dl-progress")
         assertEquals(3, dao.updateProgressCallCount)
         assertEquals(5_500L, dao.getById("dl-progress")?.bytesDownloaded)
+    }
+
+    @Test
+    fun `download terminal transitions record counters only for non-private downloads`() = runTest {
+        val dao = FakeDownloadDao()
+        val metrics = mutableListOf<TelemetryMetric>()
+        val recorder = object : com.common.oops.core.model.telemetry.TelemetryRecorder {
+            override fun recordUsage(metric: TelemetryMetric) {
+                metrics += metric
+            }
+        }
+        val repo = DownloadRepositoryImpl(
+            downloadDao = dao,
+            transferPort = Lazy { Optional.empty() },
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            deleteDestinationUri = {},
+            clock = { 1_000L },
+            telemetryRecorder = recorder,
+        )
+
+        repo.recordDirectCompletion(
+            id = "normal-saved",
+            fileName = "a.pdf",
+            url = "https://example.org/a.pdf",
+            mimeType = "application/pdf",
+            destinationUri = "file:///a.pdf",
+            bytesDownloaded = 1L,
+            isPrivate = false,
+        )
+        repo.recordDirectCompletion(
+            id = "private-saved",
+            fileName = "b.pdf",
+            url = "https://example.org/b.pdf",
+            mimeType = "application/pdf",
+            destinationUri = "file:///b.pdf",
+            bytesDownloaded = 1L,
+            isPrivate = true,
+        )
+        repo.recordDirectFailure(
+            id = "normal-failed",
+            fileName = "c.pdf",
+            url = "https://example.org/c.pdf",
+            mimeType = "application/pdf",
+            reason = DownloadFailureReason.NETWORK_ERROR,
+            isPrivate = false,
+        )
+        repo.recordDirectFailure(
+            id = "private-failed",
+            fileName = "d.pdf",
+            url = "https://example.org/d.pdf",
+            mimeType = "application/pdf",
+            reason = DownloadFailureReason.NETWORK_ERROR,
+            isPrivate = true,
+        )
+        repo.enqueueDownload(
+            EnqueueDownloadRequest(
+                id = "normal-cancel",
+                fileName = "e.pdf",
+                url = "https://example.org/e.pdf",
+                isPrivate = false,
+            ),
+        )
+        repo.cancelDownload("normal-cancel")
+        repo.enqueueDownload(
+            EnqueueDownloadRequest(
+                id = "private-cancel",
+                fileName = "f.pdf",
+                url = "https://example.org/f.pdf",
+                isPrivate = true,
+            ),
+        )
+        repo.cancelDownload("private-cancel")
+        repo.enqueueDownload(
+            EnqueueDownloadRequest(
+                id = "normal-mark-complete",
+                fileName = "g.pdf",
+                url = "https://example.org/g.pdf",
+                isPrivate = false,
+            ),
+        )
+        repo.markCompleted("normal-mark-complete", "file:///g.pdf", 10L, 10L)
+
+        assertEquals(
+            listOf(
+                TelemetryMetric.DownloadsSaved,
+                TelemetryMetric.DownloadsFailed,
+                TelemetryMetric.DownloadsCancelled,
+                TelemetryMetric.DownloadsSaved,
+            ),
+            metrics,
+        )
     }
 }

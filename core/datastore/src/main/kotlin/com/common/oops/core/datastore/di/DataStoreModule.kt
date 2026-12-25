@@ -18,10 +18,13 @@ package com.common.oops.core.datastore.di
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers.IO
 import com.common.oops.core.common.network.di.ApplicationScope
+import com.common.oops.core.datastore.TelemetryUpdatePreferences
+import com.common.oops.core.datastore.TelemetryUpdatePreferencesSerializer
 import com.common.oops.core.datastore.UserPreferences
 import com.common.oops.core.datastore.UserPreferencesSerializer
 import dagger.Module
@@ -31,7 +34,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class TelemetryUpdateDataStore
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -48,5 +56,23 @@ object DataStoreModule {
         scope = CoroutineScope(scope.coroutineContext + ioDispatcher),
     ) {
         context.dataStoreFile("user_preferences.pb")
+    }
+
+    @Provides
+    @Singleton
+    @TelemetryUpdateDataStore
+    internal fun providesTelemetryUpdateDataStore(
+        @ApplicationContext context: Context,
+        @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
+        @ApplicationScope scope: CoroutineScope,
+        serializer: TelemetryUpdatePreferencesSerializer,
+    ): DataStore<TelemetryUpdatePreferences> = DataStoreFactory.create(
+        serializer = serializer,
+        corruptionHandler = ReplaceFileCorruptionHandler {
+            TelemetryUpdatePreferences.getDefaultInstance()
+        },
+        scope = CoroutineScope(scope.coroutineContext + ioDispatcher),
+    ) {
+        context.dataStoreFile("telemetry_update.pb")
     }
 }

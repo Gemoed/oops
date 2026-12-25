@@ -25,3 +25,6 @@
     <fields>;
 }
 -keep class com.common.oops.core.datastore.** extends com.google.protobuf.GeneratedMessageLite { *; }
+
+# PackageInstaller status broadcasts target this explicit component class by name.
+-keep class com.common.oops.update.AppUpdateInstallReceiver { *; }

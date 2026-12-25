@@ -28,7 +28,6 @@ dependencies {
     api(projects.core.common)
     api(projects.core.model)
 
-    implementation(projects.core.browser)
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.network)
@@ -39,7 +38,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.robolectric)
-    testImplementation(projects.core.browserTest)
     testImplementation(projects.core.datastoreTest)
     testImplementation(projects.core.testing)
 }

@@ -19,7 +19,9 @@ import android.graphics.Bitmap
 import com.common.oops.browser.BrowserBrowsingDataCleanupPort
 import com.common.oops.browser.BrowserOpenUrlPort
 import com.common.oops.browser.BrowserTabControlPort
+import com.common.oops.browser.DefaultTabSessionSynchronizer
 import com.common.oops.core.browser.BrowserThumbnailCache
+import com.common.oops.core.data.browser.TabSessionSynchronizer
 import com.common.oops.core.domain.port.BrowsingDataCleanupPort
 import com.common.oops.core.domain.port.OpenUrlPort
 import com.common.oops.core.domain.port.TabControlPort
@@ -43,6 +45,9 @@ internal abstract class BrowserDomainPortsModule {
 
     @Binds
     abstract fun bindTabControlPort(impl: BrowserTabControlPort): TabControlPort
+
+    @Binds
+    abstract fun bindTabSessionSynchronizer(impl: DefaultTabSessionSynchronizer): TabSessionSynchronizer
 
     companion object {
         @Provides

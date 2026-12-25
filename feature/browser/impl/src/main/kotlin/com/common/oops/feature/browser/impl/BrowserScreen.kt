@@ -173,6 +173,7 @@ internal fun BrowserRoute(
         onZoomOut = viewModel::onZoomOut,
         onResetZoom = viewModel::onResetZoom,
         onRetryLoad = viewModel::onRetryLoad,
+        onPullToRefreshTimeout = viewModel::onPullToRefreshTimeout,
         onSwitchToAdjacentTab = viewModel::onSwitchToAdjacentTab,
         onExitFullscreen = viewModel::onExitFullscreen,
         onProcessBackPressed = viewModel::processBackPressed,
@@ -240,6 +241,7 @@ internal fun BrowserScreen(
     onZoomOut: () -> Unit = {},
     onResetZoom: () -> Unit = {},
     onRetryLoad: () -> Unit,
+    onPullToRefreshTimeout: () -> Unit = {},
     onSwitchToAdjacentTab: (Boolean) -> Unit = {},
     onExitFullscreen: () -> Unit,
     onProcessBackPressed: suspend () -> Boolean,
@@ -365,6 +367,7 @@ internal fun BrowserScreen(
                 onFindNextInPage = onFindNextInPage,
                 onClearFindInPage = onClearFindInPage,
                 onRetryLoad = onRetryLoad,
+                onPullToRefreshTimeout = onPullToRefreshTimeout,
             )
         }
 

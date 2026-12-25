@@ -19,10 +19,15 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.data.CookieBannerMode
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.core.model.data.UserData
+import com.common.oops.core.model.telemetry.ProtectionSetting
+import com.common.oops.core.model.telemetry.SettingsPane
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +50,7 @@ internal data class PrivacySlice(
 @HiltViewModel
 internal class PrivacySettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
 
     val uiState: StateFlow<PrivacySlice> = userDataRepository.userData
@@ -56,29 +62,63 @@ internal class PrivacySettingsViewModel @Inject constructor(
             initialValue = (userDataRepository.cachedUserData ?: UserData()).toSlice(),
         )
 
+    fun onPaneOpened(pane: SettingsPane) {
+        telemetryRecorder.recordSettingsPaneOpened(pane)
+    }
+
     fun onToggleAdBlock(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setAdBlockEnabled(enabled) }
+        viewModelScope.launch {
+            userDataRepository.setAdBlockEnabled(enabled)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.AD_BLOCK),
+            )
+        }
     }
 
     fun onSelectTrackingProtectionLevel(level: TrackingProtectionLevel) {
-        viewModelScope.launch { userDataRepository.setTrackingProtectionLevel(level) }
+        viewModelScope.launch {
+            userDataRepository.setTrackingProtectionLevel(level)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.TRACKING_PROTECTION),
+            )
+        }
     }
 
     fun onSelectHttpsOnlyMode(mode: HttpsOnlyMode) {
-        viewModelScope.launch { userDataRepository.setHttpsOnlyMode(mode) }
+        viewModelScope.launch {
+            userDataRepository.setHttpsOnlyMode(mode)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.HTTPS_ONLY),
+            )
+        }
     }
 
     fun onToggleCookieBanners(enabled: Boolean) {
         val mode = if (enabled) CookieBannerMode.REJECT_ALL else CookieBannerMode.DISABLED
-        viewModelScope.launch { userDataRepository.setCookieBannerModes(mode, mode) }
+        viewModelScope.launch {
+            userDataRepository.setCookieBannerModes(mode, mode)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.COOKIE_BANNERS),
+            )
+        }
     }
 
     fun onToggleGlobalPrivacyControl(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setGlobalPrivacyControlEnabled(enabled) }
+        viewModelScope.launch {
+            userDataRepository.setGlobalPrivacyControlEnabled(enabled)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.GPC),
+            )
+        }
     }
 
     fun onToggleBlockPrivateScreenshots(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setBlockPrivateScreenshotsEnabled(enabled) }
+        viewModelScope.launch {
+            userDataRepository.setBlockPrivateScreenshotsEnabled(enabled)
+            telemetryRecorder.recordUsage(
+                TelemetryMetric.ProtectionSettingChanged(ProtectionSetting.BLOCK_PRIVATE_SCREENSHOTS),
+            )
+        }
     }
 
     private fun UserData.toSlice(): PrivacySlice = PrivacySlice(

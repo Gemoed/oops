@@ -18,6 +18,9 @@ package com.common.oops.feature.settings.impl.about
 import androidx.annotation.RawRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
+import com.common.oops.core.model.telemetry.SettingsPane
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +37,12 @@ internal data class OpenSourceLicensesUiState(
 @HiltViewModel
 internal class OpenSourceLicensesViewModel @Inject constructor(
     private val repository: OpenSourceLicensesRepository,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
+
+    init {
+        telemetryRecorder.recordSettingsPaneOpened(SettingsPane.OPEN_SOURCE_LICENSES)
+    }
 
     private var loadedResId: Int? = null
 

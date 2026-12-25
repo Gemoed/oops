@@ -47,6 +47,7 @@ internal object DatabaseModule {
             OopsDatabaseMigrations.MIGRATION_6_7,
             OopsDatabaseMigrations.MIGRATION_7_8,
             OopsDatabaseMigrations.MIGRATION_8_9,
+            OopsDatabaseMigrations.MIGRATION_9_10,
         )
         .build()
 }

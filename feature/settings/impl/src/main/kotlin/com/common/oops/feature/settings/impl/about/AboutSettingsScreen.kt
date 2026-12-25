@@ -40,6 +40,7 @@ import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
+import com.common.oops.core.model.update.UpdateState
 import com.common.oops.core.ui.ClipboardFeedbackPolicy
 import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.impl.R
@@ -101,6 +102,8 @@ internal fun AboutSettingsRoute(
     launchEmailIntent: (Context, Intent) -> Unit = { context, intent ->
         context.startActivity(intent)
     },
+    updateState: UpdateState = UpdateState.NotOffered,
+    onUpdateRowClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -161,6 +164,9 @@ internal fun AboutSettingsRoute(
                 }
             }
         },
+        installedVersionName = versionInfo.versionName,
+        updateState = updateState,
+        onUpdateRowClick = onUpdateRowClick,
         modifier = modifier,
     )
 }
@@ -174,6 +180,9 @@ internal fun AboutSettingsScreen(
     onOpenTermsAndPrivacy: () -> Unit,
     onOpenLicenses: () -> Unit,
     onCopyVersionInfo: () -> Unit = {},
+    installedVersionName: String = "",
+    updateState: UpdateState = UpdateState.NotOffered,
+    onUpdateRowClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -207,6 +216,18 @@ internal fun AboutSettingsScreen(
                     },
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_help_contact_team))
+                }
+            }
+
+            if (updateState !is UpdateState.NotOffered) {
+                SettingsSectionGroup(
+                    title = stringResource(R.string.feature_settings_impl_update_section_title),
+                ) {
+                    AppUpdateRow(
+                        state = updateState,
+                        installedVersionName = installedVersionName,
+                        onClick = onUpdateRowClick,
+                    )
                 }
             }
 

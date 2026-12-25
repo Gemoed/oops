@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.core.data.browser
+package com.common.oops.browser
 
 import com.common.oops.core.browser.BrowserController
 import com.common.oops.core.browser.BrowserThumbnailCache
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
+import com.common.oops.core.data.browser.TabSessionSynchronizer
 import com.common.oops.core.data.downloads.DownloadRepository
 import com.common.oops.core.data.repository.HistoryRepository
 import com.common.oops.core.data.repository.TabRepository

@@ -20,6 +20,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +30,7 @@ import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.core.model.telemetry.SettingsPane
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.oops.feature.settings.impl.components.SettingsSectionGroup
@@ -47,6 +49,9 @@ internal fun PrivacySettingsRoute(
     viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.onPaneOpened(SettingsPane.PRIVACY)
+    }
 
     PrivacySettingsScreen(
         slice = slice,

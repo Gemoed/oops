@@ -38,6 +38,8 @@ import com.common.oops.core.domain.GetAddressBarSuggestionsUseCase
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
 import com.common.oops.core.domain.ResolveNavigationInputUseCase
 import com.common.oops.core.domain.SearchEngineCatalog
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.BrowserExternalUriEvent
@@ -47,6 +49,7 @@ import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangShortcut
 import com.common.oops.core.model.data.UserData
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +93,7 @@ class BrowserViewModel private constructor(
     private val cleanLinkUrlUseCase: CleanLinkUrlUseCase,
     private val bangRepository: BangRepository?,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
     @Suppress("UNUSED_PARAMETER") diMarker: Boolean,
 ) : ViewModel() {
 
@@ -113,6 +117,7 @@ class BrowserViewModel private constructor(
         cleanLinkUrlUseCase: CleanLinkUrlUseCase,
         bangRepository: BangRepository,
         @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher,
+        telemetryRecorder: TelemetryRecorder,
     ) : this(
         navigationController = navigationController,
         tabController = tabController,
@@ -132,6 +137,7 @@ class BrowserViewModel private constructor(
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         bangRepository = bangRepository,
         defaultDispatcher = defaultDispatcher,
+        telemetryRecorder = telemetryRecorder,
         diMarker = true,
     )
 
@@ -214,6 +220,7 @@ class BrowserViewModel private constructor(
         clipboardRepository = clipboardRepository,
         cleanLinkUrlUseCase = cleanLinkUrlUseCase,
         scope = viewModelScope,
+        telemetryRecorder = telemetryRecorder,
     )
 
     private val isCurrentPageBookmarkedFlow = navigationController.activeNavigationState
@@ -484,6 +491,9 @@ class BrowserViewModel private constructor(
             activeBang = draft.activeBang,
             bangCatalog = catalog,
         ) ?: return
+        if (searchQuery != null && !draft.isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.Searches)
+        }
         navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
         if (searchQuery != null) {
             val engineId = latestUserData.searchEngineId
@@ -607,6 +617,15 @@ class BrowserViewModel private constructor(
     fun onStartFindInPage() {
         isPageOptionsOpen.value = false
         findInPageController.startFindInPage()
+        if (!navigationController.activeNavigationState.value.isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.FindInPageOpened)
+        }
+    }
+
+    fun onPullToRefreshTimeout() {
+        if (!navigationController.activeNavigationState.value.isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.PullToRefreshTimeout)
+        }
     }
 
     fun onFindInPageQueryChanged(query: String) {
@@ -699,6 +718,12 @@ class BrowserViewModel private constructor(
     fun dismissActiveInteraction() = interactionController.dismissActiveInteractionRequest()
 
     private fun navigateFromSheet(draft: SearchDraft, resolvedUrl: String) {
+        val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
+        val createsNewTab = draft.target == SearchSheetTarget.NEW_TAB ||
+            (draft.target == SearchSheetTarget.EDIT_CURRENT_TAB && draft.isPrivate != activeIsPrivate)
+        if (createsNewTab && !draft.isPrivate) {
+            telemetryRecorder.recordUsage(TelemetryMetric.TabsOpened)
+        }
         searchDraft.value = null
         isPageOptionsOpen.value = false
         executeSearchDraftNavigation(

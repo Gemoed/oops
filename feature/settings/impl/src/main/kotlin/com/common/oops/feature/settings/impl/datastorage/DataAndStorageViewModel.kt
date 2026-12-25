@@ -19,7 +19,10 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.data.UserData
+import com.common.oops.core.model.telemetry.SettingsPane
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +40,12 @@ internal data class DataAndStorageSlice(
 @HiltViewModel
 internal class DataAndStorageViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
+
+    init {
+        telemetryRecorder.recordSettingsPaneOpened(SettingsPane.DATA_STORAGE)
+    }
 
     val uiState: StateFlow<DataAndStorageSlice> = userDataRepository.userData
         .map { it.toSlice() }

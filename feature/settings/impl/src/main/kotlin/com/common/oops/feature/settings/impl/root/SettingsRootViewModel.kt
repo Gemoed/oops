@@ -22,6 +22,9 @@ import androidx.lifecycle.viewModelScope
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.platform.DefaultBrowserStatusChecker
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
+import com.common.oops.core.model.telemetry.SettingsPane
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +46,12 @@ internal data class SettingsRootUiState(
 internal class SettingsRootViewModel @Inject constructor(
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
     @Dispatcher(OopsDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
+
+    init {
+        telemetryRecorder.recordSettingsPaneOpened(SettingsPane.ROOT)
+    }
 
     private val supportsDynamicColor: Boolean = defaultBrowserChecker.supportsDynamicColor()
 

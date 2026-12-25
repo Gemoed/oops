@@ -19,6 +19,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -36,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.common.oops.core.browser.BrowserController
 import com.common.oops.core.data.browser.TabSessionSynchronizer
+import com.common.oops.core.data.telemetry.TelemetrySessionTracker
+import com.common.oops.core.data.update.AppUpdateRepository
 import com.common.oops.core.data.util.NetworkMonitor
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.ui.TabThumbnailCache
@@ -69,7 +74,14 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var tabThumbnailCache: dagger.Lazy<TabThumbnailCache>
 
+    @Inject
+    lateinit var telemetrySessionTracker: dagger.Lazy<TelemetrySessionTracker>
+
+    @Inject
+    lateinit var appUpdateRepository: dagger.Lazy<AppUpdateRepository>
+
     private val viewModel: MainActivityViewModel by viewModels()
+    private var firstFrameDrawListener: ViewTreeObserver.OnDrawListener? = null
     private val externalLinkOpenedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     private val privateScreenshotAttemptEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     private var isPrivateSecurityActive = false
@@ -190,6 +202,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        registerLaunchPerfFirstFrameListener()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -203,6 +216,12 @@ class MainActivity : ComponentActivity() {
         isActivityStarted = true
         updatePrivateScreenshotProtection()
         browserController.get().onAppForegrounded()
+        telemetrySessionTracker.get().onForegrounded()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appUpdateRepository.get().onAppResumed()
     }
 
     override fun onPause() {
@@ -214,13 +233,37 @@ class MainActivity : ComponentActivity() {
         isActivityStarted = false
         updatePrivateScreenshotProtection()
         browserController.get().onAppStopped()
+        telemetrySessionTracker.get().onBackgrounded()
         super.onStop()
         tabSessionSynchronizer.get().onAppBackgrounded()
     }
 
     override fun onDestroy() {
+        removeFirstFrameDrawListener()
         unregisterScreenCaptureCallbackSafely()
         super.onDestroy()
+    }
+
+    private fun registerLaunchPerfFirstFrameListener() {
+        val decorView = window.decorView
+        val listener = ViewTreeObserver.OnDrawListener {
+            removeFirstFrameDrawListener()
+            decorView.post {
+                val durationMs = (SystemClock.uptimeMillis() - Process.getStartUptimeMillis()).coerceAtLeast(0L)
+                telemetrySessionTracker.get().recordFirstFrame(durationMs)
+            }
+        }
+        firstFrameDrawListener = listener
+        decorView.viewTreeObserver.addOnDrawListener(listener)
+    }
+
+    private fun removeFirstFrameDrawListener() {
+        val listener = firstFrameDrawListener ?: return
+        firstFrameDrawListener = null
+        val decorView = window?.decorView ?: return
+        if (decorView.viewTreeObserver.isAlive) {
+            decorView.viewTreeObserver.removeOnDrawListener(listener)
+        }
     }
 
     private var lastAppliedSecureFlag: Boolean? = null

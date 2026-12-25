@@ -21,6 +21,9 @@ import com.common.oops.core.browser.internal.controller.GeckoTabStateHolder
 import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
 import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +53,7 @@ internal class GeckoSessionFactory(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val onSessionBecameLive: () -> Unit = {},
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) {
     @Volatile
     private var sessionStateLoader: (suspend (String) -> String?)? = null
@@ -411,7 +415,10 @@ internal class GeckoSessionFactory(
             val isValidScheme = iconUrl.startsWith("https://", ignoreCase = true) ||
                 iconUrl.startsWith("http://", ignoreCase = true) ||
                 iconUrl.startsWith("data:image/", ignoreCase = true)
-            if (!isValidScheme) return@attachFaviconExtension
+            if (!isValidScheme) {
+                recordFaviconSkippedIfNormal(tabId)
+                return@attachFaviconExtension
+            }
             val currentUrl = stateHolder.currentUrlForTab(tabId)
             val currentOrigin = runCatching {
                 val uri = URI(currentUrl)
@@ -421,11 +428,19 @@ internal class GeckoSessionFactory(
                     ""
                 }
             }.getOrDefault("")
-            if (pageOrigin.isNotBlank() &&
+            val originMatches = pageOrigin.isNotBlank() &&
                 (currentOrigin.isBlank() || pageOrigin.equals(currentOrigin, ignoreCase = true))
-            ) {
+            if (originMatches) {
                 stateHolder.updateTabRecord(tabId) { it.copy(faviconUrl = iconUrl) }
+            } else if (pageOrigin.isNotBlank() && currentOrigin.isNotBlank()) {
+                recordFaviconSkippedIfNormal(tabId)
             }
+        }
+    }
+
+    private fun recordFaviconSkippedIfNormal(tabId: String) {
+        if (!stateHolder.isTabPrivate(tabId)) {
+            telemetryRecorder.recordUsage(TelemetryMetric.FaviconsSkipped)
         }
     }
 

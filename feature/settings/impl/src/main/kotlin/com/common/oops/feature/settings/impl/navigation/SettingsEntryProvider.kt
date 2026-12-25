@@ -23,6 +23,7 @@ import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.oops.feature.settings.api.DataAndStorageSettingsNavKey
+import com.common.oops.feature.settings.api.DataCollectionSettingsNavKey
 import com.common.oops.feature.settings.api.GesturesSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicenseDetailNavKey
@@ -33,10 +34,11 @@ import com.common.oops.feature.settings.api.SearchSettingsNavKey
 import com.common.oops.feature.settings.api.SettingsNavKey
 import com.common.oops.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.oops.feature.settings.api.TrackingProtectionSettingsNavKey
-import com.common.oops.feature.settings.impl.about.AboutSettingsRoute
+import com.common.oops.feature.settings.impl.about.AboutSettingsRouteWithUpdate
 import com.common.oops.feature.settings.impl.about.OpenSourceLicenseDetailRoute
 import com.common.oops.feature.settings.impl.about.OpenSourceLicensesRoute
 import com.common.oops.feature.settings.impl.appearance.AppearanceSettingsRoute
+import com.common.oops.feature.settings.impl.datacollection.DataCollectionSettingsRoute
 import com.common.oops.feature.settings.impl.datastorage.DataAndStorageSettingsRoute
 import com.common.oops.feature.settings.impl.gestures.GesturesSettingsRoute
 import com.common.oops.feature.settings.impl.privacy.ClearBrowsingDataSettingsRoute
@@ -133,8 +135,15 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 
+    entry<DataCollectionSettingsNavKey> {
+        DataCollectionSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenTermsAndPrivacy = { onOpenUrlInNewTab(appLinksConfig.termsPrivacyUrl) },
+        )
+    }
+
     entry<AboutSettingsNavKey> {
-        AboutSettingsRoute(
+        AboutSettingsRouteWithUpdate(
             appLinksConfig = appLinksConfig,
             onNavigateBack = onNavigateBack,
             onOpenTermsAndPrivacy = onOpenUrlInNewTab,

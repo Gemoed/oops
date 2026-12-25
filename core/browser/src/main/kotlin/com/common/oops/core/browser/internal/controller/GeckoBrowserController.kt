@@ -40,6 +40,7 @@ import com.common.oops.core.browser.internal.thumbnails.TabThumbnailStore
 import com.common.oops.core.common.network.Dispatcher
 import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.common.network.di.ApplicationScope
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.browser.BrowserDownloadEvent
 import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.BrowserSessionState
@@ -85,6 +86,7 @@ internal class GeckoBrowserController private constructor(
         downloadHandoffHandler: DownloadHandoffHandler,
         thumbnailStore: TabThumbnailStore,
         lowMemoryStateProvider: LowMemoryStateProvider,
+        telemetryRecorder: TelemetryRecorder,
     ) : this(
         graph = GeckoBrowserCoordinatorGraph(
             appContext = appContext,
@@ -97,6 +99,7 @@ internal class GeckoBrowserController private constructor(
             ioDispatcher = ioDispatcher,
             downloadHandoffHandler = downloadHandoffHandler,
             thumbnailStore = thumbnailStore,
+            telemetryRecorder = telemetryRecorder,
             onLowMemoryTrim = lowMemoryStateProvider::onTrimMemory,
         ),
         mainThreadDispatcher = mainThreadDispatcher,

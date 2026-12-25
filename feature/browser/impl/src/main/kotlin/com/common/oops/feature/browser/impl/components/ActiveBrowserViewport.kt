@@ -122,6 +122,7 @@ internal fun ActiveBrowserViewport(
     onFindNextInPage: (Boolean) -> Unit,
     onClearFindInPage: () -> Unit,
     onRetryLoad: () -> Unit,
+    onPullToRefreshTimeout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val session = activeState.session
@@ -217,6 +218,7 @@ internal fun ActiveBrowserViewport(
         var sawLoadingSincePullRefresh = false
         val timeoutJob = launch {
             delay(ActiveBrowserViewportRefreshState.REFRESH_TIMEOUT_MS)
+            onPullToRefreshTimeout()
             isUserPullRefreshing = false
         }
         try {

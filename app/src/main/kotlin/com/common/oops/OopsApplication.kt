@@ -17,7 +17,12 @@ package com.common.oops
 
 import android.app.ActivityManager
 import android.app.Application
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Process
@@ -35,6 +40,10 @@ import com.common.oops.core.common.network.di.ApplicationScope
 import com.common.oops.core.data.browser.TabSessionSynchronizer
 import com.common.oops.core.data.repository.BangRepository
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.data.telemetry.TelemetrySessionTracker
+import com.common.oops.core.data.telemetry.TelemetryUploadScheduler
+import com.common.oops.core.data.update.AppUpdateRepository
+import com.common.oops.core.data.update.AppUpdateRepositoryImpl
 import com.common.oops.core.ui.trimAdaptiveIconBitmapCache
 import com.common.oops.util.ProfileVerifierLogger
 import com.common.oops.util.VisualCompletenessQueue
@@ -70,6 +79,9 @@ class OopsApplication :
         fun browserController(): dagger.Lazy<BrowserController>
         fun bangRepository(): dagger.Lazy<BangRepository>
         fun userDataRepository(): dagger.Lazy<UserDataRepository>
+        fun telemetrySessionTracker(): dagger.Lazy<TelemetrySessionTracker>
+        fun telemetryUploadScheduler(): dagger.Lazy<TelemetryUploadScheduler>
+        fun appUpdateRepository(): dagger.Lazy<AppUpdateRepository>
 
         @ApplicationScope
         fun appScope(): CoroutineScope
@@ -87,6 +99,8 @@ class OopsApplication :
 
     @Volatile
     private var mainActivityLaunches: Int = 0
+
+    private var updateDownloadCompleteReceiver: BroadcastReceiver? = null
 
     /** Records a MainActivity launch, returning true when this process already launched it before. */
     internal fun markMainActivityLaunched(): Boolean {
@@ -109,6 +123,18 @@ class OopsApplication :
         setStrictModePolicy()
         val visualCompletenessQueue = entryPoint.visualCompletenessQueue()
         val synchronizer = entryPoint.tabSessionSynchronizer().get()
+        val telemetrySessionTracker = entryPoint.telemetrySessionTracker().get()
+        val telemetryUploadScheduler = entryPoint.telemetryUploadScheduler().get()
+        val appUpdateRepository = entryPoint.appUpdateRepository().get()
+        telemetryUploadScheduler.start()
+        registerUpdateDownloadCompleteReceiver(entryPoint)
+        entryPoint.appScope().launch {
+            telemetrySessionTracker.onMainProcessStarted(launchKind = "cold")
+            telemetryUploadScheduler.onProcessStarted()
+            appUpdateRepository.reconcilePendingUpdate()
+            delay(AppUpdateRepositoryImpl.LAUNCH_CHECK_DELAY_MS)
+            appUpdateRepository.autoCheckIfDue()
+        }
         runMainProcessStartup(
             warmUpEngine = {
                 if (!isRobolectricRuntime()) {
@@ -156,10 +182,34 @@ class OopsApplication :
             imageLoaderInstance?.memoryCache?.trimMemory(level)
             entryPoint.bangRepository().get().trimMemory(level)
             trimAdaptiveIconBitmapCache(level)
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                entryPoint.telemetrySessionTracker().get().onBackgrounded()
+            }
         }
     }
 
     override fun newImageLoader(): ImageLoader = resolveMainProcessEntryPoint().imageLoader().get().also { imageLoaderInstance = it }
+
+    private fun registerUpdateDownloadCompleteReceiver(entryPoint: MainProcessEntryPoint) {
+        if (updateDownloadCompleteReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val downloadId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (downloadId > 0L) {
+                    entryPoint.appUpdateRepository().get().onDownloadComplete(downloadId)
+                }
+            }
+        }
+        updateDownloadCompleteReceiver = receiver
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            receiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
 
     private fun resolveMainProcessEntryPoint(): MainProcessEntryPoint {
         mainProcessEntryPoint?.let { return it }

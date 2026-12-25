@@ -15,8 +15,6 @@
  */
 package com.common.oops.core.data.di
 
-import com.common.oops.core.data.browser.DefaultTabSessionSynchronizer
-import com.common.oops.core.data.browser.TabSessionSynchronizer
 import com.common.oops.core.data.downloads.DownloadRepository
 import com.common.oops.core.data.downloads.DownloadRepositoryImpl
 import com.common.oops.core.data.downloads.DownloadTransferPort
@@ -38,6 +36,16 @@ import com.common.oops.core.data.repository.RecentSearchRepository
 import com.common.oops.core.data.repository.SearchSuggestionsRepository
 import com.common.oops.core.data.repository.TabRepository
 import com.common.oops.core.data.repository.UserDataRepository
+import com.common.oops.core.data.telemetry.TelemetryRepository
+import com.common.oops.core.data.telemetry.TelemetryRepositoryImpl
+import com.common.oops.core.data.update.AppUpdateDownloadManager
+import com.common.oops.core.data.update.AppUpdateInstaller
+import com.common.oops.core.data.update.AppUpdateRepository
+import com.common.oops.core.data.update.AppUpdateRepositoryImpl
+import com.common.oops.core.data.update.AppUpdateVerifier
+import com.common.oops.core.data.update.UpdateDownloadPort
+import com.common.oops.core.data.update.UpdateInstallPort
+import com.common.oops.core.data.update.UpdateVerifierPort
 import com.common.oops.core.data.util.ConnectivityManagerNetworkMonitor
 import com.common.oops.core.data.util.NetworkMonitor
 import dagger.Binds
@@ -85,11 +93,6 @@ abstract class DataModule {
     ): ClipboardRepository
 
     @Binds
-    internal abstract fun bindsTabSessionSynchronizer(
-        tabSessionSynchronizer: DefaultTabSessionSynchronizer,
-    ): TabSessionSynchronizer
-
-    @Binds
     internal abstract fun bindsSearchSuggestionsRepository(
         searchSuggestionsRepository: NetworkSearchSuggestionsRepository,
     ): SearchSuggestionsRepository
@@ -111,4 +114,29 @@ abstract class DataModule {
     internal abstract fun bindsBangRepository(
         impl: OfflineFirstBangRepository,
     ): BangRepository
+
+    @Binds
+    internal abstract fun bindsTelemetryRepository(
+        impl: TelemetryRepositoryImpl,
+    ): TelemetryRepository
+
+    @Binds
+    internal abstract fun bindsAppUpdateRepository(
+        impl: AppUpdateRepositoryImpl,
+    ): AppUpdateRepository
+
+    @Binds
+    internal abstract fun bindsUpdateDownloadPort(
+        impl: AppUpdateDownloadManager,
+    ): UpdateDownloadPort
+
+    @Binds
+    internal abstract fun bindsUpdateInstallPort(
+        impl: AppUpdateInstaller,
+    ): UpdateInstallPort
+
+    @Binds
+    internal abstract fun bindsUpdateVerifierPort(
+        impl: AppUpdateVerifier,
+    ): UpdateVerifierPort
 }

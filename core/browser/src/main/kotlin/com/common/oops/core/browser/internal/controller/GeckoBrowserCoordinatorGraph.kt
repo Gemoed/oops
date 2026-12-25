@@ -33,6 +33,7 @@ import com.common.oops.core.browser.internal.state.ActiveTabProgressPublisher
 import com.common.oops.core.browser.internal.state.TabScopedInteractionQueue
 import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
 import com.common.oops.core.browser.internal.thumbnails.TabThumbnailStore
+import com.common.oops.core.domain.port.TelemetryRecorder
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,7 @@ internal class GeckoBrowserCoordinatorGraph(
     ioDispatcher: CoroutineDispatcher,
     val downloadHandoffHandler: DownloadHandoffHandler,
     thumbnailStore: TabThumbnailStore,
+    telemetryRecorder: TelemetryRecorder,
     private val onLowMemoryTrim: (Int) -> Unit = {},
 ) {
     lateinit var controllerProviderRef: GeckoBrowserController
@@ -174,6 +176,7 @@ internal class GeckoBrowserCoordinatorGraph(
         appScope = appScope,
         ioDispatcher = ioDispatcher,
         onSessionBecameLive = {},
+        telemetryRecorder = telemetryRecorder,
     )
 
     val navigationCoordinator: GeckoNavigationCoordinator = GeckoNavigationCoordinator(

@@ -19,7 +19,11 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.domain.ClearBrowsingDataUseCase
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.data.BrowsingDataCategory
+import com.common.oops.core.model.telemetry.SettingsPane
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,7 +54,12 @@ internal sealed interface ClearBrowsingDataEvent {
 @HiltViewModel
 internal class ClearBrowsingDataViewModel @Inject constructor(
     private val clearBrowsingData: ClearBrowsingDataUseCase,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
+
+    init {
+        telemetryRecorder.recordSettingsPaneOpened(SettingsPane.CLEAR_BROWSING_DATA)
+    }
 
     private data class ClearDataSelectionState(
         val selectedCategories: Set<BrowsingDataCategory> = BrowsingDataCategory.entries.toSet(),
@@ -115,6 +124,9 @@ internal class ClearBrowsingDataViewModel @Inject constructor(
         selectionState.update { it.copy(isClearingData = true) }
         viewModelScope.launch {
             val result = clearBrowsingData(categories)
+            if (result.isSuccess) {
+                telemetryRecorder.recordUsage(TelemetryMetric.ClearBrowsingData)
+            }
             selectionState.value = ClearDataSelectionState(
                 selectedCategories = categories,
                 isClearingData = false,

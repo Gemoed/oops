@@ -20,6 +20,7 @@ import com.common.oops.feature.settings.api.AboutSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
 import com.common.oops.feature.settings.api.DataAndStorageSettingsNavKey
+import com.common.oops.feature.settings.api.DataCollectionSettingsNavKey
 import com.common.oops.feature.settings.api.GesturesSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicensesNavKey
@@ -610,6 +611,30 @@ internal object SettingsSearchIndex {
                     "hide private tabs",
                 ),
                 action = SettingsSearchAction.Navigate(PrivacySettingsNavKey),
+            ),
+        )
+
+        add(
+            SettingsSearchEntry(
+                id = "privacy.data_collection",
+                titleRes = R.string.feature_settings_impl_data_collection_title,
+                subtitleRes = R.string.feature_settings_impl_data_collection_subtitle,
+                section = SettingsRootSection.PRIVACY,
+                breadcrumbRes = listOf(PRIVACY),
+                keywords = listOf(
+                    "data",
+                    "collection",
+                    "usage",
+                    "technical",
+                    "telemetry",
+                    "analytics",
+                    "sharing",
+                    "anonymous",
+                    "opt out",
+                    "usage and technical data",
+                    "diagnostics",
+                ),
+                action = SettingsSearchAction.Navigate(DataCollectionSettingsNavKey),
             ),
         )
 

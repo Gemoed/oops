@@ -24,8 +24,11 @@ import com.common.oops.core.common.network.OopsDispatchers
 import com.common.oops.core.data.platform.DefaultBrowserStatusChecker
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.ApplyOnboardingProtectionPreferenceUseCase
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.core.model.data.UserData
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +58,7 @@ class OnboardingViewModel @Inject constructor(
     private val applyOnboardingProtectionPreference: ApplyOnboardingProtectionPreferenceUseCase,
     private val defaultBrowserChecker: DefaultBrowserStatusChecker,
     @Dispatcher(OopsDispatchers.IO) private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
 
     private val currentStepIndexFlow = savedStateHandle.getStateFlow(
@@ -195,6 +199,7 @@ class OnboardingViewModel @Inject constructor(
             ?: (currentUserData.trackingProtectionLevel != TrackingProtectionLevel.OFF)
         applyOnboardingProtectionPreference(blockAdsEnabled)
         userDataRepository.setHasCompletedOnboarding(true)
+        telemetryRecorder.recordUsage(TelemetryMetric.OnboardingCompleted)
     }
 
     private fun buildReadyState(

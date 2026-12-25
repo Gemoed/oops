@@ -21,6 +21,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.HttpsOnlyMode
+import com.common.oops.core.model.telemetry.SettingsPane
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.oops.feature.settings.impl.components.SettingsSectionGroup
@@ -57,6 +59,9 @@ internal fun HttpsOnlySettingsRoute(
     viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.onPaneOpened(SettingsPane.HTTPS_ONLY)
+    }
 
     HttpsOnlySettingsScreen(
         currentMode = slice.httpsOnlyMode,

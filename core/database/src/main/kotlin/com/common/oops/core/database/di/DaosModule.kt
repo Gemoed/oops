@@ -21,6 +21,7 @@ import com.common.oops.core.database.dao.DownloadDao
 import com.common.oops.core.database.dao.HistoryDao
 import com.common.oops.core.database.dao.RecentSearchDao
 import com.common.oops.core.database.dao.TabDao
+import com.common.oops.core.database.dao.TelemetryDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -53,4 +54,9 @@ internal object DaosModule {
     fun providesDownloadDao(
         database: OopsDatabase,
     ): DownloadDao = database.downloadDao()
+
+    @Provides
+    fun providesTelemetryDao(
+        database: OopsDatabase,
+    ): TelemetryDao = database.telemetryDao()
 }

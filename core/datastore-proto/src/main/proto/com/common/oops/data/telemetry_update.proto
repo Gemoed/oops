@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+option java_package = "com.common.oops.core.datastore";
+option java_multiple_files = true;
+
+// Root message persisted in telemetry_update.pb. Keeps operational telemetry and
+// updater state out of UserPreferences while sharing a single dedicated DataStore.
+message TelemetryUpdatePreferences {
+  TelemetryPreferences telemetry = 1;
+  UpdatePreferences update = 2;
+}
+
+message TelemetryPreferences {
+  optional bool sharing_enabled = 1;              // absent => default true in official builds
+  optional string last_change_source = 2;         // "settings" | "onboarding"
+  optional int64 last_changed_at_ms = 3;
+  string install_id = 4;                          // UUID v4, generated on first read when blank
+  optional string open_session_id = 5;            // set while a main-process session is live
+  optional int64 open_session_started_at_ms = 6;
+  optional string open_session_launch_kind = 7;   // "cold" | "warm"
+  optional bool open_session_backgrounded = 8;
+  optional string open_session_previous_outcome = 9; // "clean" | "unclean" pending report
+  optional string pending_previous_session_id = 10;  // session id to attribute crash/eviction exit to
+  optional int64 last_telemetry_flush_attempt_ms = 11;
+  optional int64 telemetry_backoff_ms = 12;
+}
+
+message UpdatePreferences {
+  optional int64 last_check_epoch_ms = 1;
+  optional string pending_download_id = 2;
+  optional string pending_version_name = 3;
+  optional string pending_abi = 4;
+  optional string pending_apk_asset_name = 5;
+  optional string pending_apk_path = 6;
+  optional string pending_sha256 = 7;
+  optional string pending_release_url = 8;
+  optional int64 pending_enqueued_at_ms = 9;
+  optional string pending_stage = 10;             // "downloading" | "verifying" | "needs_permission" | "installing"
+}

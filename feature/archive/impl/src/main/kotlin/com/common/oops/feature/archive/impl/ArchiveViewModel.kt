@@ -23,10 +23,13 @@ import com.common.oops.core.common.url.OopsUrlUtils
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.domain.GetPartitionedTabsUseCase
 import com.common.oops.core.domain.archive.GetArchivedTabsUseCase
+import com.common.oops.core.domain.port.NoOpTelemetryRecorder
 import com.common.oops.core.domain.port.TabControlPort
+import com.common.oops.core.domain.port.TelemetryRecorder
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.AutoArchiveDuration
+import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +63,7 @@ class ArchiveViewModel internal constructor(
     private val getArchivedTabs: GetArchivedTabsUseCase = GetArchivedTabsUseCase(getPartitionedTabs),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val calendarProvider: () -> Calendar = { Calendar.getInstance() },
+    private val telemetryRecorder: TelemetryRecorder = NoOpTelemetryRecorder,
 ) : ViewModel() {
 
     @Inject
@@ -69,6 +73,7 @@ class ArchiveViewModel internal constructor(
         getPartitionedTabs: GetPartitionedTabsUseCase,
         getArchivedTabs: GetArchivedTabsUseCase,
         @Dispatcher(OopsDispatchers.Default) defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        telemetryRecorder: TelemetryRecorder,
     ) : this(
         browserController = browserController,
         userDataRepository = userDataRepository,
@@ -76,7 +81,12 @@ class ArchiveViewModel internal constructor(
         getArchivedTabs = getArchivedTabs,
         defaultDispatcher = defaultDispatcher,
         calendarProvider = { Calendar.getInstance() },
+        telemetryRecorder = telemetryRecorder,
     )
+
+    init {
+        telemetryRecorder.recordUsage(TelemetryMetric.ArchiveOpened)
+    }
 
     private var latestAutoArchiveDuration: AutoArchiveDuration =
         userDataRepository.cachedUserData?.autoArchiveDuration ?: AutoArchiveDuration.HOURS_24

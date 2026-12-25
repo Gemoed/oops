@@ -36,6 +36,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.core.model.data.CustomSearchEngine
 import com.common.oops.core.model.data.SearchEngineId
+import com.common.oops.core.model.telemetry.SettingsPane
 import com.common.oops.feature.settings.impl.PRESET_ENGINES
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.AddSearchEngineDialog
@@ -79,6 +81,9 @@ internal fun SearchEngineSettingsRoute(
     viewModel: SearchSettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.onPaneOpened(SettingsPane.SEARCH_ENGINE)
+    }
 
     SearchEngineSettingsScreen(
         uiState = uiState,
