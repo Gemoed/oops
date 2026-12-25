@@ -19,10 +19,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +36,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -205,25 +206,26 @@ internal fun WebContextMenuGroups(
     modifier: Modifier = Modifier,
 ) {
     val hasHeader = headerText.isNotBlank()
+    val headerGroupOffset = if (hasHeader) 1 else 0
+    val totalGroupCount = headerGroupOffset + actionGroups.size
     val containerColor = if (isPrivate) {
         MaterialTheme.colorScheme.surfaceDim
     } else {
         MenuDefaults.groupStandardContainerColor
     }
-    val allActions = remember(actionGroups) { actionGroups.flatten() }
 
     Column(
         modifier = modifier
             .widthIn(min = 180.dp, max = 280.dp)
             .width(IntrinsicSize.Max),
     ) {
-        DropdownMenuGroup(
-            shapes = MenuDefaults.groupShape(0, 1),
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = containerColor,
-        ) {
-            if (hasHeader) {
-                ZeroIntrinsicWidthBox(modifier = Modifier.fillMaxWidth()) {
+        if (hasHeader) {
+            ZeroIntrinsicWidthBox(modifier = Modifier.fillMaxWidth()) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShape(0, totalGroupCount),
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = containerColor,
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -241,16 +243,20 @@ internal fun WebContextMenuGroups(
                     }
                 }
             }
+            if (actionGroups.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
+            }
+        }
 
-            var globalIndex = 0
-            actionGroups.fastForEachIndexed { groupIndex, groupActions ->
-                if (hasHeader || groupIndex > 0) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    )
-                }
-                groupActions.fastForEachIndexed { _, action ->
+        actionGroups.fastForEachIndexed { groupIndex, groupActions ->
+            val effectiveGroupIndex = groupIndex + headerGroupOffset
+            DropdownMenuGroup(
+                shapes = MenuDefaults.groupShape(effectiveGroupIndex, totalGroupCount),
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = containerColor,
+            ) {
+                val groupItemCount = groupActions.size
+                groupActions.fastForEachIndexed { itemIndex, action ->
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -259,8 +265,7 @@ internal fun WebContextMenuGroups(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        shape = MenuDefaults.itemShape(globalIndex, allActions.size).shape,
-                        onClick = { onAction(action) },
+                        shape = MenuDefaults.itemShape(itemIndex, groupItemCount).shape,
                         leadingIcon = {
                             Icon(
                                 painter = painterResource(action.icon),
@@ -268,9 +273,13 @@ internal fun WebContextMenuGroups(
                                 modifier = Modifier.size(MenuDefaults.LeadingIconSize),
                             )
                         },
+                        onClick = { onAction(action) },
                     )
-                    globalIndex++
                 }
+            }
+
+            if (groupIndex != actionGroups.lastIndex) {
+                Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
             }
         }
     }

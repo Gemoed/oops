@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -39,6 +40,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
@@ -240,17 +242,10 @@ internal fun FindInPageBar(
                                 softWrap = false,
                             )
                         }
-                        FindNavigationIconButton(
-                            icon = OopsIcons.ChevronUp,
-                            contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
+                        FindMatchSplitButton(
                             enabled = isMatchNavigationEnabled,
-                            onClick = onFindPrevious,
-                        )
-                        FindNavigationIconButton(
-                            icon = OopsIcons.ChevronDown,
-                            contentDescription = stringResource(R.string.feature_browser_impl_find_next),
-                            enabled = isMatchNavigationEnabled,
-                            onClick = onFindNext,
+                            onFindPrevious = onFindPrevious,
+                            onFindNext = onFindNext,
                         )
                     }
                 },
@@ -290,27 +285,73 @@ internal fun FindInPageBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FindNavigationIconButton(
-    @DrawableRes icon: Int,
-    contentDescription: String,
+private fun FindMatchSplitButton(
     enabled: Boolean,
-    onClick: () -> Unit,
+    onFindPrevious: () -> Unit,
+    onFindNext: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(
-            IconButtonDefaults.smallContainerSize(
-                IconButtonDefaults.IconButtonWidthOption.Uniform,
-            ),
+    val buttonSize = IconButtonDefaults.smallContainerSize(
+        IconButtonDefaults.IconButtonWidthOption.Uniform,
+    )
+    val leadingShapes = IconButtonDefaults.shapes(
+        shape = RoundedCornerShape(
+            topStart = SplitButtonDefaults.OuterCornerSize,
+            bottomStart = SplitButtonDefaults.OuterCornerSize,
+            topEnd = SplitButtonDefaults.SmallInnerCornerSize,
+            bottomEnd = SplitButtonDefaults.SmallInnerCornerSize,
         ),
-        shape = IconButtonDefaults.smallRoundShape,
+        pressedShape = RoundedCornerShape(
+            topStart = SplitButtonDefaults.OuterCornerSize,
+            bottomStart = SplitButtonDefaults.OuterCornerSize,
+            topEnd = SplitButtonDefaults.SmallInnerCornerSizePressed,
+            bottomEnd = SplitButtonDefaults.SmallInnerCornerSizePressed,
+        ),
+    )
+    val trailingShapes = IconButtonDefaults.shapes(
+        shape = RoundedCornerShape(
+            topStart = SplitButtonDefaults.SmallInnerCornerSize,
+            bottomStart = SplitButtonDefaults.SmallInnerCornerSize,
+            topEnd = SplitButtonDefaults.OuterCornerSize,
+            bottomEnd = SplitButtonDefaults.OuterCornerSize,
+        ),
+        pressedShape = RoundedCornerShape(
+            topStart = SplitButtonDefaults.SmallInnerCornerSizePressed,
+            bottomStart = SplitButtonDefaults.SmallInnerCornerSizePressed,
+            topEnd = SplitButtonDefaults.OuterCornerSize,
+            bottomEnd = SplitButtonDefaults.OuterCornerSize,
+        ),
+    )
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(IconButtonDefaults.smallIconSize),
-        )
+        FilledTonalIconButton(
+            onClick = onFindPrevious,
+            enabled = enabled,
+            shapes = leadingShapes,
+            modifier = Modifier.size(buttonSize),
+        ) {
+            Icon(
+                painter = painterResource(OopsIcons.ChevronUp),
+                contentDescription = stringResource(R.string.feature_browser_impl_find_previous),
+                modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+            )
+        }
+        FilledTonalIconButton(
+            onClick = onFindNext,
+            enabled = enabled,
+            shapes = trailingShapes,
+            modifier = Modifier.size(buttonSize),
+        ) {
+            Icon(
+                painter = painterResource(OopsIcons.ChevronDown),
+                contentDescription = stringResource(R.string.feature_browser_impl_find_next),
+                modifier = Modifier.size(IconButtonDefaults.smallIconSize),
+            )
+        }
     }
 }
 
