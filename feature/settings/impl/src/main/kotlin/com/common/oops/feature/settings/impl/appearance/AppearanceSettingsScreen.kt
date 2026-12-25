@@ -52,10 +52,7 @@ internal fun AppearanceSettingsRoute(
         onNavigateBack = onNavigateBack,
         onSelectDarkThemeConfig = viewModel::onSelectDarkThemeConfig,
         onToggleDynamicColor = viewModel::onToggleDynamicColor,
-        onTogglePullToRefresh = viewModel::onTogglePullToRefresh,
-        onToggleScrollToHideToolbar = viewModel::onToggleScrollToHideToolbar,
-        onToggleSwipeAddressBarToSwitchTabs = viewModel::onToggleSwipeAddressBarToSwitchTabs,
-        onToggleDeleteDownloadedFilesFromDevice = viewModel::onToggleDeleteDownloadedFilesFromDevice,
+        onToggleForceDarkTheme = viewModel::onToggleForceDarkTheme,
         modifier = modifier,
     )
 }
@@ -67,10 +64,7 @@ internal fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onSelectDarkThemeConfig: (DarkThemeConfig) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
-    onTogglePullToRefresh: (Boolean) -> Unit = {},
-    onToggleScrollToHideToolbar: (Boolean) -> Unit = {},
-    onToggleSwipeAddressBarToSwitchTabs: (Boolean) -> Unit = {},
-    onToggleDeleteDownloadedFilesFromDevice: (Boolean) -> Unit = {},
+    onToggleForceDarkTheme: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -81,6 +75,8 @@ internal fun AppearanceSettingsScreen(
     ) { padding ->
         val itemColors = settingsSegmentedColors()
         val themes = DarkThemeConfig.entries
+        val displayCount = if (slice.supportsDynamicColor) 2 else 1
+
         SettingsScrollableColumn(padding = padding) {
             SettingsSectionGroup(
                 title = stringResource(R.string.feature_settings_impl_theme_mode),
@@ -113,13 +109,14 @@ internal fun AppearanceSettingsScreen(
                 }
             }
 
-            if (slice.supportsDynamicColor) {
-                SettingsSectionGroup(
-                    title = stringResource(R.string.feature_settings_impl_dynamic_color),
-                ) {
+            SettingsSectionGroup(
+                title = stringResource(R.string.feature_settings_impl_appearance_subsection_display),
+            ) {
+                var displayIndex = 0
+                if (slice.supportsDynamicColor) {
                     SegmentedListItem(
                         onClick = { onToggleDynamicColor(!slice.useDynamicColor) },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        shapes = ListItemDefaults.segmentedShapes(index = displayIndex, count = displayCount),
                         colors = itemColors,
                         contentPadding = SettingsSegmentedContentPadding,
                         trailingContent = {
@@ -134,102 +131,33 @@ internal fun AppearanceSettingsScreen(
                     ) {
                         Text(text = stringResource(R.string.feature_settings_impl_dynamic_color))
                     }
-                }
-            }
-
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_appearance_subsection_gestures),
-            ) {
-                SegmentedListItem(
-                    onClick = { onTogglePullToRefresh(!slice.pullToRefreshEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh_subtitle))
-                    },
-                    trailingContent = {
-                        SettingsSwitch(
-                            checked = slice.pullToRefreshEnabled,
-                            onCheckedChange = onTogglePullToRefresh,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_pull_to_refresh))
+                    displayIndex++
                 }
 
                 SegmentedListItem(
-                    onClick = { onToggleScrollToHideToolbar(!slice.scrollToHideToolbarEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                    onClick = { onToggleForceDarkTheme(!slice.forceDarkThemeEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = displayIndex, count = displayCount),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
                         Text(
                             text = stringResource(
-                                R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
+                                R.string.feature_settings_impl_global_site_settings_force_dark_subtitle,
                             ),
                         )
                     },
                     trailingContent = {
                         SettingsSwitch(
-                            checked = slice.scrollToHideToolbarEnabled,
-                            onCheckedChange = onToggleScrollToHideToolbar,
+                            checked = slice.forceDarkThemeEnabled,
+                            onCheckedChange = onToggleForceDarkTheme,
                         )
                     },
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_scroll_to_hide_toolbar))
-                }
-
-                SegmentedListItem(
-                    onClick = {
-                        onToggleSwipeAddressBarToSwitchTabs(!slice.swipeAddressBarToSwitchTabsEnabled)
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(
-                            text = stringResource(R.string.feature_settings_impl_swipe_address_bar_subtitle),
-                        )
-                    },
-                    trailingContent = {
-                        SettingsSwitch(
-                            checked = slice.swipeAddressBarToSwitchTabsEnabled,
-                            onCheckedChange = onToggleSwipeAddressBarToSwitchTabs,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_swipe_address_bar))
-                }
-            }
-
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_appearance_subsection_downloads),
-            ) {
-                SegmentedListItem(
-                    onClick = {
-                        onToggleDeleteDownloadedFilesFromDevice(
-                            !slice.deleteDownloadedFilesFromDevice,
-                        )
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(
-                            text = stringResource(
-                                R.string.feature_settings_impl_delete_downloads_subtitle,
-                            ),
-                        )
-                    },
-                    trailingContent = {
-                        SettingsSwitch(
-                            checked = slice.deleteDownloadedFilesFromDevice,
-                            onCheckedChange = onToggleDeleteDownloadedFilesFromDevice,
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_delete_downloads_title))
+                    Text(
+                        text = stringResource(
+                            R.string.feature_settings_impl_global_site_settings_force_dark_title,
+                        ),
+                    )
                 }
             }
         }

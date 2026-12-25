@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,12 +42,11 @@ import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
-import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
-import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
+import com.common.oops.feature.settings.api.DataAndStorageSettingsNavKey
+import com.common.oops.feature.settings.api.GesturesSettingsNavKey
 import com.common.oops.feature.settings.api.PrivacySettingsNavKey
 import com.common.oops.feature.settings.api.SearchSettingsNavKey
-import com.common.oops.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.oops.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.SettingsBadgeSeeds
@@ -70,63 +66,59 @@ private data class RootDestinationSpec(
     val navKey: NavKey,
 )
 
-private val EVERYDAY_SETTINGS_DESTINATIONS = listOf(
+private val BROWSING_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_search_title,
         subtitleRes = R.string.feature_settings_impl_root_search_subtitle,
-        iconRes = OopsIcons.ManageSearchFilled,
+        iconRes = OopsIcons.ManageSearch,
         seedColor = SettingsBadgeSeeds.Search,
         navKey = SearchSettingsNavKey,
     ),
     RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_address_bar_title,
-        subtitleRes = R.string.feature_settings_impl_root_address_bar_subtitle,
-        iconRes = OopsIcons.InputSearchFilled,
-        seedColor = SettingsBadgeSeeds.AddressBar,
-        navKey = AddressBarSettingsNavKey,
-    ),
-    RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_appearance_title,
         subtitleRes = R.string.feature_settings_impl_root_appearance_subtitle,
-        iconRes = OopsIcons.PaletteFilled,
+        iconRes = OopsIcons.Palette,
         seedColor = SettingsBadgeSeeds.Appearance,
         navKey = AppearanceSettingsNavKey,
     ),
     RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_privacy_title,
-        subtitleRes = R.string.feature_settings_impl_root_privacy_subtitle,
-        iconRes = OopsIcons.ShieldFilled,
-        seedColor = SettingsBadgeSeeds.Privacy,
-        navKey = PrivacySettingsNavKey,
-    ),
-    RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_global_site_settings_title,
-        subtitleRes = R.string.feature_settings_impl_root_global_site_settings_subtitle,
-        iconRes = OopsIcons.Tune,
-        seedColor = SettingsBadgeSeeds.Websites,
-        navKey = GlobalSiteSettingsNavKey,
-    ),
-    RootDestinationSpec(
-        titleRes = R.string.feature_settings_impl_root_connections_title,
-        subtitleRes = R.string.feature_settings_impl_root_connections_subtitle,
-        iconRes = OopsIcons.LockFilled,
-        seedColor = SettingsBadgeSeeds.SecureConnections,
-        navKey = SecureConnectionsSettingsNavKey,
+        titleRes = R.string.feature_settings_impl_root_gestures_title,
+        subtitleRes = R.string.feature_settings_impl_root_gestures_subtitle,
+        iconRes = OopsIcons.SwipeVertical,
+        seedColor = SettingsBadgeSeeds.Gestures,
+        navKey = GesturesSettingsNavKey,
     ),
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_root_tabs_title,
         subtitleRes = R.string.feature_settings_impl_root_tabs_subtitle,
-        iconRes = OopsIcons.TabFilled,
+        iconRes = OopsIcons.Tab,
         seedColor = SettingsBadgeSeeds.TabsAndLinks,
         navKey = TabsAndLinksSettingsNavKey,
     ),
 )
 
-private val UTILITY_SETTINGS_DESTINATIONS = listOf(
+private val PRIVACY_AND_DATA_DESTINATIONS = listOf(
+    RootDestinationSpec(
+        titleRes = R.string.feature_settings_impl_root_privacy_title,
+        subtitleRes = R.string.feature_settings_impl_root_privacy_subtitle,
+        iconRes = OopsIcons.Shield,
+        seedColor = SettingsBadgeSeeds.Privacy,
+        navKey = PrivacySettingsNavKey,
+    ),
+    RootDestinationSpec(
+        titleRes = R.string.feature_settings_impl_root_data_storage_title,
+        subtitleRes = R.string.feature_settings_impl_root_data_storage_subtitle,
+        iconRes = OopsIcons.FolderOpen,
+        seedColor = SettingsBadgeSeeds.Websites,
+        navKey = DataAndStorageSettingsNavKey,
+    ),
+)
+
+private val ABOUT_DESTINATIONS = listOf(
     RootDestinationSpec(
         titleRes = R.string.feature_settings_impl_help_and_settings,
         subtitleRes = R.string.feature_settings_impl_help_and_settings_subtitle,
-        iconRes = OopsIcons.HelpFilled,
+        iconRes = OopsIcons.Help,
         seedColor = SettingsBadgeSeeds.About,
         navKey = AboutSettingsNavKey,
     ),
@@ -190,7 +182,6 @@ internal fun SettingsScreen(
         isRoot = true,
         modifier = modifier,
     ) { padding ->
-        val itemColors = settingsSegmentedColors()
         val defaultBrowserColors = settingsPrimarySegmentedColors()
 
         LazyColumn(
@@ -221,7 +212,7 @@ internal fun SettingsScreen(
                         contentPadding = SettingsSegmentedContentPadding,
                         leadingContent = {
                             SettingsIconBadge(
-                                iconRes = OopsIcons.LanguageFilled,
+                                iconRes = OopsIcons.Language,
                                 seedColor = SettingsBadgeSeeds.DefaultBrowser,
                             )
                         },
@@ -242,18 +233,31 @@ internal fun SettingsScreen(
                 }
             }
 
-            item(key = "group-everyday-settings", contentType = "destination_group") {
-                RootDestinationGroup(
-                    destinations = EVERYDAY_SETTINGS_DESTINATIONS,
-                    onNavigateTo = onNavigateTo,
-                )
+            item(key = "group-browsing", contentType = "destination_group") {
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    RootDestinationRows(
+                        destinations = BROWSING_DESTINATIONS,
+                        onNavigateTo = onNavigateTo,
+                    )
+                }
             }
 
-            item(key = "group-advanced-about", contentType = "destination_group") {
-                RootDestinationGroup(
-                    destinations = UTILITY_SETTINGS_DESTINATIONS,
-                    onNavigateTo = onNavigateTo,
-                )
+            item(key = "group-privacy-data", contentType = "destination_group") {
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    RootDestinationRows(
+                        destinations = PRIVACY_AND_DATA_DESTINATIONS,
+                        onNavigateTo = onNavigateTo,
+                    )
+                }
+            }
+
+            item(key = "group-about", contentType = "destination_group") {
+                Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                    RootDestinationRows(
+                        destinations = ABOUT_DESTINATIONS,
+                        onNavigateTo = onNavigateTo,
+                    )
+                }
             }
         }
     }
@@ -261,30 +265,28 @@ internal fun SettingsScreen(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RootDestinationGroup(
+private fun RootDestinationRows(
     destinations: List<RootDestinationSpec>,
     onNavigateTo: (NavKey) -> Unit,
 ) {
     val itemColors = settingsSegmentedColors()
-    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        destinations.forEachIndexed { index, spec ->
-            SegmentedListItem(
-                onClick = { onNavigateTo(spec.navKey) },
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = destinations.size),
-                colors = itemColors,
-                contentPadding = SettingsSegmentedContentPadding,
-                leadingContent = {
-                    SettingsIconBadge(
-                        iconRes = spec.iconRes,
-                        seedColor = spec.seedColor,
-                    )
-                },
-                supportingContent = {
-                    Text(text = stringResource(spec.subtitleRes))
-                },
-            ) {
-                Text(text = stringResource(spec.titleRes))
-            }
+    destinations.forEachIndexed { index, spec ->
+        SegmentedListItem(
+            onClick = { onNavigateTo(spec.navKey) },
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = destinations.size),
+            colors = itemColors,
+            contentPadding = SettingsSegmentedContentPadding,
+            leadingContent = {
+                SettingsIconBadge(
+                    iconRes = spec.iconRes,
+                    seedColor = spec.seedColor,
+                )
+            },
+            supportingContent = {
+                Text(text = stringResource(spec.subtitleRes))
+            },
+        ) {
+            Text(text = stringResource(spec.titleRes))
         }
     }
 }

@@ -147,6 +147,9 @@ object OopsIcons {
     val Handshake = R.drawable.core_designsystem_ic_handshake
 
     @DrawableRes
+    val Help = R.drawable.core_designsystem_ic_help
+
+    @DrawableRes
     val HelpFilled = R.drawable.core_designsystem_ic_help_filled
 
     @DrawableRes
@@ -172,6 +175,9 @@ object OopsIcons {
 
     @DrawableRes
     val KeepFilled = R.drawable.core_designsystem_ic_keep_filled
+
+    @DrawableRes
+    val Language = R.drawable.core_designsystem_ic_language
 
     @DrawableRes
     val LanguageFilled = R.drawable.core_designsystem_ic_language_filled
@@ -216,6 +222,9 @@ object OopsIcons {
     val Mail = R.drawable.core_designsystem_ic_mail
 
     @DrawableRes
+    val ManageSearch = R.drawable.core_designsystem_ic_manage_search
+
+    @DrawableRes
     val ManageSearchFilled = R.drawable.core_designsystem_ic_manage_search_filled
 
     @DrawableRes
@@ -232,6 +241,9 @@ object OopsIcons {
 
     @DrawableRes
     val OpenInNew = R.drawable.core_designsystem_ic_open_in_new
+
+    @DrawableRes
+    val Palette = R.drawable.core_designsystem_ic_palette
 
     @DrawableRes
     val PaletteFilled = R.drawable.core_designsystem_ic_palette_filled
@@ -271,6 +283,9 @@ object OopsIcons {
 
     @DrawableRes
     val Share = R.drawable.core_designsystem_ic_share
+
+    @DrawableRes
+    val Shield = R.drawable.core_designsystem_ic_shield
 
     @DrawableRes
     val ShieldCheckFilled = R.drawable.core_designsystem_ic_shield_check_filled

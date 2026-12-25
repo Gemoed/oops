@@ -438,7 +438,7 @@ private fun SettingsSearchBarExpandedResultsPreview() {
                 searchBarState = rememberContainedSearchBarState(
                     initialValue = SearchBarValue.Expanded,
                 ),
-                textFieldState = rememberTextFieldState(initialText = "dns"),
+                textFieldState = rememberTextFieldState(initialText = "https"),
             )
         }
     }

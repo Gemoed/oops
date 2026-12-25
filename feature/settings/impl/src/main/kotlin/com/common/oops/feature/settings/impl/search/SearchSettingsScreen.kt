@@ -54,6 +54,10 @@ internal fun SearchSettingsRoute(
         onToggleShowSearchSuggestions = viewModel::onToggleShowSearchSuggestions,
         onToggleShowRecentSearches = viewModel::onToggleShowRecentSearches,
         onToggleBangsEnabled = viewModel::onToggleBangsEnabled,
+        onToggleSearchBrowsingHistory = viewModel::onToggleSearchBrowsingHistory,
+        onToggleShowClipboardSuggestions = viewModel::onToggleShowClipboardSuggestions,
+        onToggleAutocompleteUrls = viewModel::onToggleAutocompleteUrls,
+        onToggleAutoOpenKeyboardOnLaunch = viewModel::onToggleAutoOpenKeyboardOnLaunch,
         modifier = modifier,
     )
 }
@@ -67,6 +71,10 @@ internal fun SearchSettingsScreen(
     onToggleShowSearchSuggestions: (Boolean) -> Unit,
     onToggleShowRecentSearches: (Boolean) -> Unit,
     onToggleBangsEnabled: (Boolean) -> Unit = {},
+    onToggleSearchBrowsingHistory: (Boolean) -> Unit = {},
+    onToggleShowClipboardSuggestions: (Boolean) -> Unit = {},
+    onToggleAutocompleteUrls: (Boolean) -> Unit = {},
+    onToggleAutoOpenKeyboardOnLaunch: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -85,20 +93,16 @@ internal fun SearchSettingsScreen(
         }
 
         SettingsScrollableColumn(padding = padding) {
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_search_subsection_engine),
+            SegmentedListItem(
+                onClick = onNavigateToSearchEngine,
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                colors = itemColors,
+                contentPadding = SettingsSegmentedContentPadding,
+                supportingContent = {
+                    Text(text = activeEngineLabel)
+                },
             ) {
-                SegmentedListItem(
-                    onClick = onNavigateToSearchEngine,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(text = activeEngineLabel)
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_default_search_engine))
-                }
+                Text(text = stringResource(R.string.feature_settings_impl_default_search_engine))
             }
 
             SettingsSectionGroup(
@@ -106,7 +110,7 @@ internal fun SearchSettingsScreen(
             ) {
                 SegmentedListItem(
                     onClick = { onToggleShowSearchSuggestions(!slice.showSearchSuggestions) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 4),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -128,7 +132,7 @@ internal fun SearchSettingsScreen(
 
                 SegmentedListItem(
                     onClick = { onToggleShowRecentSearches(!slice.showRecentSearches) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 4),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -147,6 +151,50 @@ internal fun SearchSettingsScreen(
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_show_recent_searches))
                 }
+
+                SegmentedListItem(
+                    onClick = { onToggleSearchBrowsingHistory(!slice.searchBrowsingHistory) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 4),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_search_browsing_history_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.searchBrowsingHistory,
+                            onCheckedChange = onToggleSearchBrowsingHistory,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_search_browsing_history))
+                }
+
+                SegmentedListItem(
+                    onClick = { onToggleShowClipboardSuggestions(!slice.showClipboardSuggestions) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 3, count = 4),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.showClipboardSuggestions,
+                            onCheckedChange = onToggleShowClipboardSuggestions,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_show_clipboard_suggestions))
+                }
             }
 
             SettingsSectionGroup(
@@ -154,7 +202,7 @@ internal fun SearchSettingsScreen(
             ) {
                 SegmentedListItem(
                     onClick = { onToggleBangsEnabled(!slice.bangsEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -172,6 +220,50 @@ internal fun SearchSettingsScreen(
                     },
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_enable_bangs))
+                }
+
+                SegmentedListItem(
+                    onClick = { onToggleAutocompleteUrls(!slice.autocompleteUrls) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_autocomplete_urls_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.autocompleteUrls,
+                            onCheckedChange = onToggleAutocompleteUrls,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_autocomplete_urls))
+                }
+
+                SegmentedListItem(
+                    onClick = { onToggleAutoOpenKeyboardOnLaunch(!slice.autoOpenKeyboardOnLaunch) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_auto_open_keyboard_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.autoOpenKeyboardOnLaunch,
+                            onCheckedChange = onToggleAutoOpenKeyboardOnLaunch,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_auto_open_keyboard))
                 }
             }
         }

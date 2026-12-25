@@ -32,7 +32,7 @@ sealed interface SettingsDestinationNavKey : NavKey
 data object SettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the Search settings destination.
+ * Navigation 3 destination key for the Search & address bar settings destination.
  */
 @Serializable
 data object SearchSettingsNavKey : SettingsDestinationNavKey
@@ -44,63 +44,16 @@ data object SearchSettingsNavKey : SettingsDestinationNavKey
 data object SearchEngineSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the Address bar settings destination.
- */
-@Serializable
-data object AddressBarSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Appearance & behavior settings destination.
+ * Navigation 3 destination key for the Appearance (theme, display) settings destination.
  */
 @Serializable
 data object AppearanceSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the Privacy settings destination.
+ * Navigation 3 destination key for the Gestures & toolbar settings destination.
  */
 @Serializable
-data object PrivacySettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Global Site Settings sub-page.
- */
-@Serializable
-data object GlobalSiteSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigates to the Global Site Settings destination.
- */
-fun Navigator.navigateToGlobalSiteSettings() = navigate(GlobalSiteSettingsNavKey)
-
-/**
- * Navigation 3 destination key for the tracking protection settings sub-page.
- */
-@Serializable
-data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Cookie Banner Handling settings sub-page.
- */
-@Serializable
-data object CookieBannerSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the clear browsing data settings sub-page.
- */
-@Serializable
-data object ClearBrowsingDataSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the Secure connections settings destination.
- */
-@Serializable
-data object SecureConnectionsSettingsNavKey : SettingsDestinationNavKey
-
-/**
- * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
- */
-@Serializable
-data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
+data object GesturesSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the Tabs & links settings destination.
@@ -109,10 +62,34 @@ data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
 data object TabsAndLinksSettingsNavKey : SettingsDestinationNavKey
 
 /**
- * Navigation 3 destination key for the open links in apps settings sub-page.
+ * Navigation 3 destination key for the Privacy & security settings destination.
  */
 @Serializable
-data object OpenLinksInAppsSettingsNavKey : SettingsDestinationNavKey
+data object PrivacySettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the tracking protection settings sub-page.
+ */
+@Serializable
+data object TrackingProtectionSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the HTTPS-Only Mode settings sub-page.
+ */
+@Serializable
+data object HttpsOnlySettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the Data & storage settings destination.
+ */
+@Serializable
+data object DataAndStorageSettingsNavKey : SettingsDestinationNavKey
+
+/**
+ * Navigation 3 destination key for the clear browsing data settings sub-page.
+ */
+@Serializable
+data object ClearBrowsingDataSettingsNavKey : SettingsDestinationNavKey
 
 /**
  * Navigation 3 destination key for the About & support settings destination.

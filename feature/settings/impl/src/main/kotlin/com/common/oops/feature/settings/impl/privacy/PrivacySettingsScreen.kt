@@ -34,6 +34,7 @@ import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.oops.feature.settings.impl.components.SettingsSectionGroup
 import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.oops.feature.settings.impl.components.SettingsSwitch
 import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
 import com.common.oops.feature.settings.impl.labelRes
 
@@ -41,8 +42,7 @@ import com.common.oops.feature.settings.impl.labelRes
 internal fun PrivacySettingsRoute(
     onNavigateBack: () -> Unit,
     onOpenTrackingProtection: () -> Unit,
-    onOpenCookieBannerSettings: () -> Unit,
-    onOpenClearBrowsingData: () -> Unit,
+    onOpenHttpsOnly: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
@@ -51,11 +51,12 @@ internal fun PrivacySettingsRoute(
     PrivacySettingsScreen(
         slice = slice,
         onNavigateBack = onNavigateBack,
+        onToggleAdBlock = viewModel::onToggleAdBlock,
         onOpenTrackingProtection = onOpenTrackingProtection,
+        onOpenHttpsOnly = onOpenHttpsOnly,
+        onToggleCookieBanners = viewModel::onToggleCookieBanners,
         onToggleGlobalPrivacyControl = viewModel::onToggleGlobalPrivacyControl,
-        onOpenCookieBannerSettings = onOpenCookieBannerSettings,
         onToggleBlockPrivateScreenshots = viewModel::onToggleBlockPrivateScreenshots,
-        onOpenClearBrowsingData = onOpenClearBrowsingData,
         modifier = modifier,
     )
 }
@@ -65,11 +66,12 @@ internal fun PrivacySettingsRoute(
 internal fun PrivacySettingsScreen(
     slice: PrivacySlice,
     onNavigateBack: () -> Unit,
+    onToggleAdBlock: (Boolean) -> Unit = {},
     onOpenTrackingProtection: () -> Unit = {},
+    onOpenHttpsOnly: () -> Unit = {},
+    onToggleCookieBanners: (Boolean) -> Unit = {},
     onToggleGlobalPrivacyControl: (Boolean) -> Unit = {},
-    onOpenCookieBannerSettings: () -> Unit = {},
     onToggleBlockPrivateScreenshots: (Boolean) -> Unit = {},
-    onOpenClearBrowsingData: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
@@ -79,17 +81,44 @@ internal fun PrivacySettingsScreen(
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
+        val trackingLabelRes = when (slice.trackingProtectionLevel) {
+            TrackingProtectionLevel.OFF -> R.string.feature_settings_impl_etp_status_off
+            else -> slice.trackingProtectionLevel.labelRes()
+        }
+
         SettingsScrollableColumn(padding = padding) {
             SettingsSectionGroup(
                 title = stringResource(R.string.feature_settings_impl_privacy_subsection_tracking),
             ) {
-                val trackingLabelRes = when (slice.trackingProtectionLevel) {
-                    TrackingProtectionLevel.OFF -> R.string.feature_settings_impl_etp_status_off
-                    else -> slice.trackingProtectionLevel.labelRes()
+                SegmentedListItem(
+                    onClick = { onToggleAdBlock(!slice.adBlockEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_global_site_settings_block_ads_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.adBlockEnabled,
+                            onCheckedChange = onToggleAdBlock,
+                        )
+                    },
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.feature_settings_impl_global_site_settings_block_ads_title,
+                        ),
+                    )
                 }
+
                 SegmentedListItem(
                     onClick = onOpenTrackingProtection,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -98,21 +127,51 @@ internal fun PrivacySettingsScreen(
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_tracking_protection))
                 }
+
+                SegmentedListItem(
+                    onClick = onOpenHttpsOnly,
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(text = stringResource(slice.httpsOnlyMode.labelRes()))
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
+                }
             }
 
             SettingsSectionGroup(
                 title = stringResource(R.string.feature_settings_impl_privacy_subsection_preferences),
             ) {
                 SegmentedListItem(
+                    onClick = { onToggleCookieBanners(!slice.rejectCookieBannersEnabled) },
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(text = stringResource(R.string.feature_settings_impl_cookie_banner_subtitle))
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.rejectCookieBannersEnabled,
+                            onCheckedChange = onToggleCookieBanners,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_cookie_banner_title))
+                }
+
+                SegmentedListItem(
                     onClick = { onToggleGlobalPrivacyControl(!slice.globalPrivacyControlEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
                         Text(text = stringResource(R.string.feature_settings_impl_gpc_subtitle))
                     },
                     trailingContent = {
-                        com.common.oops.feature.settings.impl.components.SettingsSwitch(
+                        SettingsSwitch(
                             checked = slice.globalPrivacyControlEnabled,
                             onCheckedChange = onToggleGlobalPrivacyControl,
                         )
@@ -122,24 +181,8 @@ internal fun PrivacySettingsScreen(
                 }
 
                 SegmentedListItem(
-                    onClick = onOpenCookieBannerSettings,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(text = stringResource(slice.cookieBannerModeNormal.labelRes()))
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_cookie_banner_title))
-                }
-            }
-
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_privacy_subsection_private_browsing),
-            ) {
-                SegmentedListItem(
                     onClick = { onToggleBlockPrivateScreenshots(!slice.blockPrivateScreenshotsEnabled) },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
@@ -150,33 +193,13 @@ internal fun PrivacySettingsScreen(
                         )
                     },
                     trailingContent = {
-                        com.common.oops.feature.settings.impl.components.SettingsSwitch(
+                        SettingsSwitch(
                             checked = slice.blockPrivateScreenshotsEnabled,
                             onCheckedChange = onToggleBlockPrivateScreenshots,
                         )
                     },
                 ) {
                     Text(text = stringResource(R.string.feature_settings_impl_block_private_screenshots))
-                }
-            }
-
-            SettingsSectionGroup(
-                title = stringResource(R.string.feature_settings_impl_privacy_subsection_data),
-            ) {
-                SegmentedListItem(
-                    onClick = onOpenClearBrowsingData,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    colors = itemColors,
-                    contentPadding = SettingsSegmentedContentPadding,
-                    supportingContent = {
-                        Text(
-                            text = stringResource(
-                                R.string.feature_settings_impl_clear_browsing_data_subtitle,
-                            ),
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_clear_browsing_data))
                 }
             }
         }

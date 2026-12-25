@@ -35,10 +35,7 @@ import javax.inject.Inject
 internal data class AppearanceSlice(
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val useDynamicColor: Boolean = false,
-    val pullToRefreshEnabled: Boolean = true,
-    val scrollToHideToolbarEnabled: Boolean = true,
-    val swipeAddressBarToSwitchTabsEnabled: Boolean = true,
-    val deleteDownloadedFilesFromDevice: Boolean = false,
+    val forceDarkThemeEnabled: Boolean = false,
     val supportsDynamicColor: Boolean = false,
 )
 
@@ -67,29 +64,14 @@ internal class AppearanceSettingsViewModel @Inject constructor(
         viewModelScope.launch { userDataRepository.setDynamicColorPreference(enabled) }
     }
 
-    fun onTogglePullToRefresh(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setPullToRefreshEnabled(enabled) }
-    }
-
-    fun onToggleScrollToHideToolbar(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setScrollToHideToolbarEnabled(enabled) }
-    }
-
-    fun onToggleSwipeAddressBarToSwitchTabs(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setSwipeAddressBarToSwitchTabsEnabled(enabled) }
-    }
-
-    fun onToggleDeleteDownloadedFilesFromDevice(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setDeleteDownloadedFilesFromDevice(enabled) }
+    fun onToggleForceDarkTheme(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setForceDarkThemeEnabled(enabled) }
     }
 
     private fun UserData.toSlice(): AppearanceSlice = AppearanceSlice(
         darkThemeConfig = darkThemeConfig,
         useDynamicColor = useDynamicColor,
-        pullToRefreshEnabled = pullToRefreshEnabled,
-        scrollToHideToolbarEnabled = scrollToHideToolbarEnabled,
-        swipeAddressBarToSwitchTabsEnabled = swipeAddressBarToSwitchTabsEnabled,
-        deleteDownloadedFilesFromDevice = deleteDownloadedFilesFromDevice,
+        forceDarkThemeEnabled = forceDarkThemeEnabled,
         supportsDynamicColor = supportsDynamicColor,
     )
 }

@@ -33,7 +33,7 @@ import javax.inject.Inject
 
 @Immutable
 internal data class TabsAndLinksSlice(
-    val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.DAYS_30,
+    val autoArchiveDuration: AutoArchiveDuration = AutoArchiveDuration.HOURS_24,
     val openLinksInAppsMode: OpenLinksInAppsMode = OpenLinksInAppsMode.ASK_BEFORE_OPENING,
 )
 

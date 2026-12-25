@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.data.repository.UserDataRepository
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.core.model.data.UserData
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,10 +34,11 @@ import javax.inject.Inject
 
 @Immutable
 internal data class PrivacySlice(
+    val adBlockEnabled: Boolean = true,
     val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
+    val httpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS,
+    val rejectCookieBannersEnabled: Boolean = true,
     val globalPrivacyControlEnabled: Boolean = true,
-    val cookieBannerModeNormal: CookieBannerMode = CookieBannerMode.REJECT_ALL,
-    val cookieBannerModePrivate: CookieBannerMode = CookieBannerMode.REJECT_ALL,
     val blockPrivateScreenshotsEnabled: Boolean = false,
 )
 
@@ -54,8 +56,21 @@ internal class PrivacySettingsViewModel @Inject constructor(
             initialValue = (userDataRepository.cachedUserData ?: UserData()).toSlice(),
         )
 
+    fun onToggleAdBlock(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setAdBlockEnabled(enabled) }
+    }
+
     fun onSelectTrackingProtectionLevel(level: TrackingProtectionLevel) {
         viewModelScope.launch { userDataRepository.setTrackingProtectionLevel(level) }
+    }
+
+    fun onSelectHttpsOnlyMode(mode: HttpsOnlyMode) {
+        viewModelScope.launch { userDataRepository.setHttpsOnlyMode(mode) }
+    }
+
+    fun onToggleCookieBanners(enabled: Boolean) {
+        val mode = if (enabled) CookieBannerMode.REJECT_ALL else CookieBannerMode.DISABLED
+        viewModelScope.launch { userDataRepository.setCookieBannerModes(mode, mode) }
     }
 
     fun onToggleGlobalPrivacyControl(enabled: Boolean) {
@@ -66,15 +81,12 @@ internal class PrivacySettingsViewModel @Inject constructor(
         viewModelScope.launch { userDataRepository.setBlockPrivateScreenshotsEnabled(enabled) }
     }
 
-    fun onSelectCookieBannerMode(mode: CookieBannerMode) {
-        viewModelScope.launch { userDataRepository.setCookieBannerModes(mode, mode) }
-    }
-
     private fun UserData.toSlice(): PrivacySlice = PrivacySlice(
+        adBlockEnabled = adBlockEnabled,
         trackingProtectionLevel = trackingProtectionLevel,
+        httpsOnlyMode = httpsOnlyMode,
+        rejectCookieBannersEnabled = cookieBannerModeNormal != CookieBannerMode.DISABLED,
         globalPrivacyControlEnabled = globalPrivacyControlEnabled,
-        cookieBannerModeNormal = cookieBannerModeNormal,
-        cookieBannerModePrivate = cookieBannerModePrivate,
         blockPrivateScreenshotsEnabled = blockPrivateScreenshotsEnabled,
     )
 }

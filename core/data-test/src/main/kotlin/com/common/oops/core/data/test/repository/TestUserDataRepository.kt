@@ -425,6 +425,10 @@ class TestUserDataRepository @Inject constructor() : UserDataRepository {
         _userData.tryEmit(currentUserData.copy(forceDarkThemeEnabled = enabled))
     }
 
+    override suspend fun setDeleteDownloadedFilesFromDevice(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(deleteDownloadedFilesFromDevice = enabled))
+    }
+
     override suspend fun setAdBlockSiteEnabled(host: String, enabled: Boolean) {
         val nextPolicy = currentUserData.adBlockerPolicy.withSiteEnabled(host, enabled)
         _userData.tryEmit(

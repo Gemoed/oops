@@ -18,6 +18,7 @@ package com.common.oops.feature.settings.impl
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.common.oops.core.model.data.AutoArchiveDuration
 import com.common.oops.core.model.data.AutoplayPolicy
 import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.DarkThemeConfig
@@ -110,6 +111,15 @@ internal fun OpenLinksInAppsMode.descRes(): Int = when (this) {
     OpenLinksInAppsMode.ASK_BEFORE_OPENING -> R.string.feature_settings_impl_open_links_ask_desc
     OpenLinksInAppsMode.ALWAYS -> R.string.feature_settings_impl_open_links_always_desc
     OpenLinksInAppsMode.NEVER -> R.string.feature_settings_impl_open_links_never_desc
+}
+
+@StringRes
+internal fun AutoArchiveDuration.labelRes(): Int = when (this) {
+    AutoArchiveDuration.HOURS_12 -> R.string.feature_settings_impl_archive_12h
+    AutoArchiveDuration.HOURS_24 -> R.string.feature_settings_impl_archive_24h
+    AutoArchiveDuration.DAYS_7 -> R.string.feature_settings_impl_archive_7d
+    AutoArchiveDuration.DAYS_30 -> R.string.feature_settings_impl_archive_30d
+    AutoArchiveDuration.NEVER -> R.string.feature_settings_impl_archive_never
 }
 
 @StringRes

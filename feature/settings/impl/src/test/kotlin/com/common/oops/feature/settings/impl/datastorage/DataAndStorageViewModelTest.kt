@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.sitesettings
+package com.common.oops.feature.settings.impl.datastorage
 
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.testing.util.TestDispatcherRule
@@ -27,29 +27,25 @@ import org.junit.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class GlobalSiteSettingsViewModelTest {
+class DataAndStorageViewModelTest {
 
     @get:Rule
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `ad block and force dark theme defaults and toggles persist`() = runTest {
+    fun `delete downloaded files default and toggle persist`() = runTest {
         val repository = TestUserDataRepository()
-        val viewModel = GlobalSiteSettingsViewModel(repository)
+        val viewModel = DataAndStorageViewModel(repository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
         }
 
-        assertTrue(viewModel.uiState.value.adBlockEnabled)
-        assertFalse(viewModel.uiState.value.forceDarkThemeEnabled)
+        assertFalse(viewModel.uiState.value.deleteDownloadedFilesFromDevice)
 
-        viewModel.onToggleAdBlock(false)
-        viewModel.onToggleForceDarkTheme(true)
+        viewModel.onToggleDeleteDownloadedFilesFromDevice(true)
 
         val updated = repository.userData.first()
-        assertFalse(updated.adBlockEnabled)
-        assertTrue(updated.forceDarkThemeEnabled)
-        assertFalse(viewModel.uiState.value.adBlockEnabled)
-        assertTrue(viewModel.uiState.value.forceDarkThemeEnabled)
+        assertTrue(updated.deleteDownloadedFilesFromDevice)
+        assertTrue(viewModel.uiState.value.deleteDownloadedFilesFromDevice)
     }
 }

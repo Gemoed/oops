@@ -50,6 +50,10 @@ internal data class SearchSettingsSlice(
     val showSearchSuggestions: Boolean = true,
     val showRecentSearches: Boolean = true,
     val bangsEnabled: Boolean = true,
+    val searchBrowsingHistory: Boolean = false,
+    val showClipboardSuggestions: Boolean = true,
+    val autocompleteUrls: Boolean = true,
+    val autoOpenKeyboardOnLaunch: Boolean = false,
 ) {
     val activeCustomSearchEngine: CustomSearchEngine?
         get() = selectedCustomSearchEngineId
@@ -135,6 +139,30 @@ internal class SearchSettingsViewModel @Inject constructor(
         }
     }
 
+    fun onToggleSearchBrowsingHistory(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setSearchBrowsingHistory(enabled)
+        }
+    }
+
+    fun onToggleShowClipboardSuggestions(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setShowClipboardSuggestions(enabled)
+        }
+    }
+
+    fun onToggleAutocompleteUrls(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setAutocompleteUrls(enabled)
+        }
+    }
+
+    fun onToggleAutoOpenKeyboardOnLaunch(enabled: Boolean) {
+        viewModelScope.launch {
+            userDataRepository.setAutoOpenKeyboardOnLaunch(enabled)
+        }
+    }
+
     fun onOpenAddSearchEngineDialog() {
         dialogState.value = DialogState(isOpen = true)
     }
@@ -212,6 +240,10 @@ internal class SearchSettingsViewModel @Inject constructor(
         showSearchSuggestions = showSearchSuggestions,
         showRecentSearches = showRecentSearches,
         bangsEnabled = bangsEnabled,
+        searchBrowsingHistory = searchBrowsingHistory,
+        showClipboardSuggestions = showClipboardSuggestions,
+        autocompleteUrls = autocompleteUrls,
+        autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
     )
 
     private fun mapValidationError(result: CustomSearchValidationResult): CustomSearchUrlError? = when (result) {

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.sitesettings
+package com.common.oops.feature.settings.impl.gestures
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -30,39 +30,41 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Immutable
-internal data class GlobalSiteSettingsUiState(
-    val adBlockEnabled: Boolean = true,
-    val forceDarkThemeEnabled: Boolean = false,
+internal data class GesturesSlice(
+    val pullToRefreshEnabled: Boolean = true,
+    val scrollToHideToolbarEnabled: Boolean = true,
+    val swipeAddressBarToSwitchTabsEnabled: Boolean = true,
 )
 
 @HiltViewModel
-internal class GlobalSiteSettingsViewModel @Inject constructor(
+internal class GesturesSettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<GlobalSiteSettingsUiState> = userDataRepository.userData
-        .map { it.toUiState() }
+    val uiState: StateFlow<GesturesSlice> = userDataRepository.userData
+        .map { it.toSlice() }
         .distinctUntilChanged()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = (userDataRepository.cachedUserData ?: UserData()).toUiState(),
+            initialValue = (userDataRepository.cachedUserData ?: UserData()).toSlice(),
         )
 
-    fun onToggleAdBlock(enabled: Boolean) {
-        viewModelScope.launch {
-            userDataRepository.setAdBlockEnabled(enabled)
-        }
+    fun onTogglePullToRefresh(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setPullToRefreshEnabled(enabled) }
     }
 
-    fun onToggleForceDarkTheme(enabled: Boolean) {
-        viewModelScope.launch {
-            userDataRepository.setForceDarkThemeEnabled(enabled)
-        }
+    fun onToggleScrollToHideToolbar(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setScrollToHideToolbarEnabled(enabled) }
     }
 
-    private fun UserData.toUiState(): GlobalSiteSettingsUiState = GlobalSiteSettingsUiState(
-        adBlockEnabled = adBlockEnabled,
-        forceDarkThemeEnabled = forceDarkThemeEnabled,
+    fun onToggleSwipeAddressBarToSwitchTabs(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setSwipeAddressBarToSwitchTabsEnabled(enabled) }
+    }
+
+    private fun UserData.toSlice(): GesturesSlice = GesturesSlice(
+        pullToRefreshEnabled = pullToRefreshEnabled,
+        scrollToHideToolbarEnabled = scrollToHideToolbarEnabled,
+        swipeAddressBarToSwitchTabsEnabled = swipeAddressBarToSwitchTabsEnabled,
     )
 }

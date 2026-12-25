@@ -138,7 +138,7 @@ class SettingsBenchmark {
             openSettingsRoot()
         },
     ) {
-        scrollToAndClickText("Secure connections")
+        scrollToAndClickText("Privacy & security")
         device.wait(Until.hasObject(By.text("HTTPS-Only Mode")), UI_TIMEOUT_MS)
         device.findObject(By.text("HTTPS-Only Mode"))?.click()
         device.wait(Until.hasObject(By.checkable(true)), UI_TIMEOUT_MS)
@@ -147,13 +147,13 @@ class SettingsBenchmark {
         device.findObject(By.checkable(true))?.click()
         device.waitForIdle()
         device.pressBack()
-        device.wait(Until.hasObject(By.text("DNS over HTTPS")), UI_TIMEOUT_MS)
-        device.findObject(By.text("DNS over HTTPS"))?.click()
-        device.waitForIdle()
-        device.pressBack()
         device.pressBack()
 
-        scrollToAndClickText("Appearance & behavior")
+        scrollToAndClickText("Appearance")
+        device.waitForIdle()
+        device.pressBack()
+
+        scrollToAndClickText("Gestures & toolbar")
         device.waitForIdle()
         device.pressBack()
 

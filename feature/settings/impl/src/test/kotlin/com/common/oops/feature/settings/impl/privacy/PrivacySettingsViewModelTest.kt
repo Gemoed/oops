@@ -17,6 +17,7 @@ package com.common.oops.feature.settings.impl.privacy
 
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.model.data.CookieBannerMode
+import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.TrackingProtectionLevel
 import com.common.oops.core.testing.util.TestDispatcherRule
 import kotlinx.coroutines.flow.first
@@ -33,25 +34,35 @@ class PrivacySettingsViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `tracking protection, gpc, private screenshots, and cookie banner modes persist`() = runTest {
+    fun `ad block, tracking protection, https only, cookie banners toggle, gpc, and private screenshots persist`() = runTest {
         val repository = TestUserDataRepository()
         val viewModel = PrivacySettingsViewModel(repository)
 
         val initial = repository.userData.first()
+        assertTrue(initial.adBlockEnabled)
         assertFalse(initial.blockPrivateScreenshotsEnabled)
         assertEquals(CookieBannerMode.REJECT_ALL, initial.cookieBannerModeNormal)
         assertEquals(CookieBannerMode.REJECT_ALL, initial.cookieBannerModePrivate)
 
+        viewModel.onToggleAdBlock(false)
         viewModel.onSelectTrackingProtectionLevel(TrackingProtectionLevel.STANDARD)
+        viewModel.onSelectHttpsOnlyMode(HttpsOnlyMode.PRIVATE_TABS)
+        viewModel.onToggleCookieBanners(false)
         viewModel.onToggleGlobalPrivacyControl(false)
         viewModel.onToggleBlockPrivateScreenshots(true)
-        viewModel.onSelectCookieBannerMode(CookieBannerMode.REJECT_OR_ACCEPT)
 
         val updated = repository.userData.first()
+        assertFalse(updated.adBlockEnabled)
         assertEquals(TrackingProtectionLevel.STANDARD, updated.trackingProtectionLevel)
+        assertEquals(HttpsOnlyMode.PRIVATE_TABS, updated.httpsOnlyMode)
+        assertEquals(CookieBannerMode.DISABLED, updated.cookieBannerModeNormal)
+        assertEquals(CookieBannerMode.DISABLED, updated.cookieBannerModePrivate)
         assertFalse(updated.globalPrivacyControlEnabled)
         assertTrue(updated.blockPrivateScreenshotsEnabled)
-        assertEquals(CookieBannerMode.REJECT_OR_ACCEPT, updated.cookieBannerModeNormal)
-        assertEquals(CookieBannerMode.REJECT_OR_ACCEPT, updated.cookieBannerModePrivate)
+
+        viewModel.onToggleCookieBanners(true)
+        val reEnabled = repository.userData.first()
+        assertEquals(CookieBannerMode.REJECT_ALL, reEnabled.cookieBannerModeNormal)
+        assertEquals(CookieBannerMode.REJECT_ALL, reEnabled.cookieBannerModePrivate)
     }
 }

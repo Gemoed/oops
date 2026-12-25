@@ -17,18 +17,15 @@ package com.common.oops.feature.settings.impl.root
 
 import androidx.annotation.StringRes
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
-import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
-import com.common.oops.feature.settings.api.CookieBannerSettingsNavKey
-import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
+import com.common.oops.feature.settings.api.DataAndStorageSettingsNavKey
+import com.common.oops.feature.settings.api.GesturesSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
-import com.common.oops.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicensesNavKey
 import com.common.oops.feature.settings.api.PrivacySettingsNavKey
 import com.common.oops.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.oops.feature.settings.api.SearchSettingsNavKey
-import com.common.oops.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.oops.feature.settings.api.SettingsDestinationNavKey
 import com.common.oops.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.oops.feature.settings.api.TrackingProtectionSettingsNavKey
@@ -40,12 +37,11 @@ internal enum class SettingsRootSection(
 ) {
     DEFAULT_BROWSER(R.string.feature_settings_impl_default_browser),
     SEARCH(R.string.feature_settings_impl_root_search_title),
-    ADDRESS_BAR(R.string.feature_settings_impl_root_address_bar_title),
     APPEARANCE_BEHAVIOR(R.string.feature_settings_impl_root_appearance_title),
+    GESTURES(R.string.feature_settings_impl_root_gestures_title),
     PRIVACY(R.string.feature_settings_impl_root_privacy_title),
-    GLOBAL_SITE_SETTINGS(R.string.feature_settings_impl_root_global_site_settings_title),
-    SECURE_CONNECTIONS(R.string.feature_settings_impl_root_connections_title),
     TABS_LINKS(R.string.feature_settings_impl_root_tabs_title),
+    DATA_STORAGE(R.string.feature_settings_impl_root_data_storage_title),
     ABOUT_SUPPORT(R.string.feature_settings_impl_help_and_settings),
 }
 
@@ -93,26 +89,18 @@ internal sealed interface SettingsSearchUiState {
 internal object SettingsSearchIndex {
 
     private val SEARCH = R.string.feature_settings_impl_root_search_title
-    private val ADDRESS_BAR = R.string.feature_settings_impl_root_address_bar_title
     private val APPEARANCE = R.string.feature_settings_impl_root_appearance_title
+    private val GESTURES = R.string.feature_settings_impl_root_gestures_title
     private val PRIVACY = R.string.feature_settings_impl_root_privacy_title
-    private val GLOBAL_SITE_SETTINGS = R.string.feature_settings_impl_root_global_site_settings_title
-    private val SECURE_CONNECTIONS = R.string.feature_settings_impl_root_connections_title
     private val TABS_LINKS = R.string.feature_settings_impl_root_tabs_title
+    private val DATA_STORAGE = R.string.feature_settings_impl_root_data_storage_title
     private val ABOUT = R.string.feature_settings_impl_help_and_settings
 
-    private val SEARCH_ENGINE_GROUP = R.string.feature_settings_impl_search_subsection_engine
     private val SEARCH_SUGGESTIONS_GROUP = R.string.feature_settings_impl_search_subsection_suggestions
     private val SEARCH_SHORTCUTS_GROUP = R.string.feature_settings_impl_search_subsection_shortcuts
-    private val ADDRESS_SUGGESTIONS_GROUP = R.string.feature_settings_impl_address_bar_subsection_suggestions
-    private val ADDRESS_TYPING_GROUP = R.string.feature_settings_impl_address_bar_subsection_typing
-    private val ADDRESS_STARTUP_GROUP = R.string.feature_settings_impl_address_bar_subsection_startup
-    private val GESTURES_GROUP = R.string.feature_settings_impl_appearance_subsection_gestures
-    private val PRIVACY_TRACKING_GROUP = R.string.feature_settings_impl_privacy_subsection_tracking
-    private val PRIVACY_PREFERENCES_GROUP = R.string.feature_settings_impl_privacy_subsection_preferences
-    private val PRIVACY_PRIVATE_GROUP = R.string.feature_settings_impl_privacy_subsection_private_browsing
-    private val PRIVACY_DATA_GROUP = R.string.feature_settings_impl_privacy_subsection_data
-    private val TABS_LINKS_OPEN_GROUP = R.string.feature_settings_impl_tabs_subsection_open_links
+    private val DISPLAY_GROUP = R.string.feature_settings_impl_appearance_subsection_display
+    private val PRIVACY_PROTECTIONS_GROUP = R.string.feature_settings_impl_privacy_subsection_tracking
+    private val PRIVACY_COOKIES_GROUP = R.string.feature_settings_impl_privacy_subsection_preferences
     private val ABOUT_SUPPORT_GROUP = R.string.feature_settings_impl_about_support_section
     private val ABOUT_LEGAL_GROUP = R.string.feature_settings_impl_about_legal_section
     private val ABOUT_APP_INFO_GROUP = R.string.feature_settings_impl_about_app_info_section
@@ -138,7 +126,7 @@ internal object SettingsSearchIndex {
             ),
         )
 
-        // Search
+        // Search & address bar
         add(
             SettingsSearchEntry(
                 id = "search.root",
@@ -152,8 +140,9 @@ internal object SettingsSearchIndex {
                     "engine",
                     "suggestions",
                     "bangs",
-                    "search & address bar",
-                    "address bar",
+                    "address",
+                    "bar",
+                    "url",
                     "omnibox",
                 ),
                 action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
@@ -165,7 +154,7 @@ internal object SettingsSearchIndex {
                 titleRes = R.string.feature_settings_impl_default_search_engine,
                 subtitleRes = R.string.feature_settings_impl_search_subsection_engine,
                 section = SettingsRootSection.SEARCH,
-                breadcrumbRes = listOf(SEARCH, SEARCH_ENGINE_GROUP),
+                breadcrumbRes = listOf(SEARCH),
                 keywords = listOf(
                     "google",
                     "duckduckgo",
@@ -224,6 +213,43 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
+                id = "search.history",
+                titleRes = R.string.feature_settings_impl_search_browsing_history,
+                subtitleRes = R.string.feature_settings_impl_search_browsing_history_subtitle,
+                section = SettingsRootSection.SEARCH,
+                breadcrumbRes = listOf(SEARCH, SEARCH_SUGGESTIONS_GROUP),
+                keywords = listOf(
+                    "browsing",
+                    "history",
+                    "visited",
+                    "pages",
+                    "history suggestions",
+                    "visited sites",
+                    "address bar",
+                ),
+                action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "search.clipboard",
+                titleRes = R.string.feature_settings_impl_show_clipboard_suggestions,
+                subtitleRes = R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
+                section = SettingsRootSection.SEARCH,
+                breadcrumbRes = listOf(SEARCH, SEARCH_SUGGESTIONS_GROUP),
+                keywords = listOf(
+                    "clipboard",
+                    "copied",
+                    "copied links",
+                    "paste",
+                    "link",
+                    "address bar",
+                ),
+                action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
                 id = "search.bangs",
                 titleRes = R.string.feature_settings_impl_enable_bangs,
                 subtitleRes = R.string.feature_settings_impl_enable_bangs_subtitle,
@@ -242,91 +268,17 @@ internal object SettingsSearchIndex {
                     "ai",
                     "duckduckgo",
                     "search shortcuts",
-                    "search shortcuts (!bangs)",
-                    "old name enable !bangs",
                 ),
                 action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
             ),
         )
-
-        // Address bar
         add(
             SettingsSearchEntry(
-                id = "address_bar.root",
-                titleRes = R.string.feature_settings_impl_root_address_bar_title,
-                subtitleRes = R.string.feature_settings_impl_root_address_bar_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR),
-                keywords = listOf(
-                    "address",
-                    "bar",
-                    "url",
-                    "omnibox",
-                    "suggestions",
-                    "search & address bar",
-                ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "address_bar.history",
-                titleRes = R.string.feature_settings_impl_search_browsing_history,
-                subtitleRes = R.string.feature_settings_impl_search_browsing_history_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR, ADDRESS_SUGGESTIONS_GROUP),
-                keywords = listOf(
-                    "browsing",
-                    "history",
-                    "visited",
-                    "pages",
-                    "history suggestions",
-                    "visited sites",
-                ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "address_bar.bookmarks",
-                titleRes = R.string.feature_settings_impl_search_bookmarks,
-                subtitleRes = R.string.feature_settings_impl_search_bookmarks_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR, ADDRESS_SUGGESTIONS_GROUP),
-                keywords = listOf(
-                    "bookmarks",
-                    "saved",
-                    "favorites",
-                    "saved sites",
-                ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "address_bar.clipboard",
-                titleRes = R.string.feature_settings_impl_show_clipboard_suggestions,
-                subtitleRes = R.string.feature_settings_impl_show_clipboard_suggestions_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR, ADDRESS_SUGGESTIONS_GROUP),
-                keywords = listOf(
-                    "clipboard",
-                    "copied",
-                    "copied links",
-                    "paste",
-                    "link",
-                    "old name show clipboard suggestions",
-                ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "address_bar.autocomplete",
+                id = "search.autocomplete",
                 titleRes = R.string.feature_settings_impl_autocomplete_urls,
                 subtitleRes = R.string.feature_settings_impl_autocomplete_urls_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR, ADDRESS_TYPING_GROUP),
+                section = SettingsRootSection.SEARCH,
+                breadcrumbRes = listOf(SEARCH, SEARCH_SHORTCUTS_GROUP),
                 keywords = listOf(
                     "autocomplete",
                     "urls",
@@ -335,32 +287,31 @@ internal object SettingsSearchIndex {
                     "autofill",
                     "url",
                     "complete address",
-                    "autocomplete web addresses",
-                    "old name autocomplete urls",
+                    "address bar",
                 ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
+                action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
             ),
         )
         add(
             SettingsSearchEntry(
-                id = "address_bar.auto_open_keyboard",
+                id = "search.auto_open_keyboard",
                 titleRes = R.string.feature_settings_impl_auto_open_keyboard,
                 subtitleRes = R.string.feature_settings_impl_auto_open_keyboard_subtitle,
-                section = SettingsRootSection.ADDRESS_BAR,
-                breadcrumbRes = listOf(ADDRESS_BAR, ADDRESS_STARTUP_GROUP),
+                section = SettingsRootSection.SEARCH,
+                breadcrumbRes = listOf(SEARCH, SEARCH_SHORTCUTS_GROUP),
                 keywords = listOf(
                     "keyboard",
                     "startup",
                     "launch",
                     "focus",
                     "start with keyboard open",
-                    "old name auto-open keyboard",
+                    "address bar",
                 ),
-                action = SettingsSearchAction.Navigate(AddressBarSettingsNavKey),
+                action = SettingsSearchAction.Navigate(SearchSettingsNavKey),
             ),
         )
 
-        // Appearance & behavior
+        // Customize
         add(
             SettingsSearchEntry(
                 id = "appearance.root",
@@ -371,10 +322,11 @@ internal object SettingsSearchIndex {
                 keywords = listOf(
                     "appearance",
                     "behavior",
+                    "customize",
                     "theme",
+                    "display",
                     "gestures",
                     "toolbar",
-                    "links",
                 ),
                 action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
             ),
@@ -396,7 +348,7 @@ internal object SettingsSearchIndex {
                 titleRes = R.string.feature_settings_impl_dynamic_color,
                 subtitleRes = R.string.feature_settings_impl_dynamic_color_subtitle,
                 section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                breadcrumbRes = listOf(APPEARANCE, R.string.feature_settings_impl_dynamic_color),
+                breadcrumbRes = listOf(APPEARANCE, DISPLAY_GROUP),
                 keywords = listOf("dynamic", "colors", "wallpaper", "material you", "accent colors"),
                 action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
                 isAvailable = { it.supportsDynamicColor },
@@ -404,22 +356,65 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
-                id = "appearance.pull_to_refresh",
-                titleRes = R.string.feature_settings_impl_pull_to_refresh,
-                subtitleRes = R.string.feature_settings_impl_pull_to_refresh_subtitle,
+                id = "appearance.force_dark_theme",
+                titleRes = R.string.feature_settings_impl_global_site_settings_force_dark_title,
+                subtitleRes = R.string.feature_settings_impl_global_site_settings_force_dark_subtitle,
                 section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                breadcrumbRes = listOf(APPEARANCE, GESTURES_GROUP),
-                keywords = listOf("pull", "refresh", "reload", "gesture", "swipe down", "pull to refresh"),
+                breadcrumbRes = listOf(APPEARANCE, DISPLAY_GROUP),
+                keywords = listOf(
+                    "force",
+                    "dark",
+                    "theme",
+                    "websites",
+                    "night",
+                    "night mode",
+                    "black",
+                    "force dark theme",
+                    "dark mode for websites",
+                    "dark pages",
+                    "global site settings",
+                ),
                 action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
+            ),
+        )
+        // Gestures & toolbar
+        add(
+            SettingsSearchEntry(
+                id = "gestures.root",
+                titleRes = R.string.feature_settings_impl_root_gestures_title,
+                subtitleRes = R.string.feature_settings_impl_root_gestures_subtitle,
+                section = SettingsRootSection.GESTURES,
+                breadcrumbRes = listOf(GESTURES),
+                keywords = listOf(
+                    "gestures",
+                    "gesture",
+                    "toolbar",
+                    "bottom bar",
+                    "swipe",
+                    "pull to refresh",
+                    "customize",
+                ),
+                action = SettingsSearchAction.Navigate(GesturesSettingsNavKey),
             ),
         )
         add(
             SettingsSearchEntry(
-                id = "appearance.scroll_hide_toolbar",
+                id = "gestures.pull_to_refresh",
+                titleRes = R.string.feature_settings_impl_pull_to_refresh,
+                subtitleRes = R.string.feature_settings_impl_pull_to_refresh_subtitle,
+                section = SettingsRootSection.GESTURES,
+                breadcrumbRes = listOf(GESTURES),
+                keywords = listOf("pull", "refresh", "reload", "gesture", "swipe down", "pull to refresh"),
+                action = SettingsSearchAction.Navigate(GesturesSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "gestures.scroll_hide_toolbar",
                 titleRes = R.string.feature_settings_impl_scroll_to_hide_toolbar,
                 subtitleRes = R.string.feature_settings_impl_scroll_to_hide_toolbar_subtitle,
-                section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                breadcrumbRes = listOf(APPEARANCE, GESTURES_GROUP),
+                section = SettingsRootSection.GESTURES,
+                breadcrumbRes = listOf(GESTURES),
                 keywords = listOf(
                     "scroll",
                     "hide",
@@ -429,19 +424,17 @@ internal object SettingsSearchIndex {
                     "full screen",
                     "bottom bar",
                     "hide bar",
-                    "hide toolbar when scrolling",
-                    "old name scroll to hide toolbar",
                 ),
-                action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
+                action = SettingsSearchAction.Navigate(GesturesSettingsNavKey),
             ),
         )
         add(
             SettingsSearchEntry(
-                id = "appearance.swipe_address_bar",
+                id = "gestures.swipe_address_bar",
                 titleRes = R.string.feature_settings_impl_swipe_address_bar,
                 subtitleRes = R.string.feature_settings_impl_swipe_address_bar_subtitle,
-                section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                breadcrumbRes = listOf(APPEARANCE, GESTURES_GROUP),
+                section = SettingsRootSection.GESTURES,
+                breadcrumbRes = listOf(GESTURES),
                 keywords = listOf(
                     "swipe",
                     "address",
@@ -451,37 +444,12 @@ internal object SettingsSearchIndex {
                     "gesture",
                     "switch tabs",
                     "left right",
-                    "swipe address bar to switch tabs",
                 ),
-                action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "appearance.delete_downloads",
-                titleRes = R.string.feature_settings_impl_delete_downloads_title,
-                subtitleRes = R.string.feature_settings_impl_delete_downloads_subtitle,
-                section = SettingsRootSection.APPEARANCE_BEHAVIOR,
-                breadcrumbRes = listOf(
-                    APPEARANCE,
-                    R.string.feature_settings_impl_appearance_subsection_downloads,
-                ),
-                keywords = listOf(
-                    "download",
-                    "downloads",
-                    "delete",
-                    "remove",
-                    "storage",
-                    "file",
-                    "files",
-                    "device",
-                    "history",
-                ),
-                action = SettingsSearchAction.Navigate(AppearanceSettingsNavKey),
+                action = SettingsSearchAction.Navigate(GesturesSettingsNavKey),
             ),
         )
 
-        // Privacy
+        // Privacy & security
         add(
             SettingsSearchEntry(
                 id = "privacy.root",
@@ -493,12 +461,36 @@ internal object SettingsSearchIndex {
                     "privacy",
                     "security",
                     "privacy & security",
+                    "ads",
                     "tracking",
                     "protection",
                     "cookies",
                     "https",
-                    "browsing",
-                    "data",
+                    "secure connections",
+                    "global site settings",
+                ),
+                action = SettingsSearchAction.Navigate(PrivacySettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "privacy.block_ads",
+                titleRes = R.string.feature_settings_impl_global_site_settings_block_ads_title,
+                subtitleRes = R.string.feature_settings_impl_global_site_settings_block_ads_subtitle,
+                section = SettingsRootSection.PRIVACY,
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_PROTECTIONS_GROUP),
+                keywords = listOf(
+                    "block",
+                    "ads",
+                    "adblock",
+                    "ad blocker",
+                    "popups",
+                    "popup",
+                    "trackers",
+                    "ublock",
+                    "ublock origin",
+                    "origin",
+                    "global site settings",
                 ),
                 action = SettingsSearchAction.Navigate(PrivacySettingsNavKey),
             ),
@@ -509,7 +501,7 @@ internal object SettingsSearchIndex {
                 titleRes = R.string.feature_settings_impl_tracking_protection,
                 subtitleRes = R.string.feature_settings_impl_tracking_protection_subtitle,
                 section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_TRACKING_GROUP),
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_PROTECTIONS_GROUP),
                 keywords = listOf(
                     "etp",
                     "tracking",
@@ -532,11 +524,58 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
+                id = "privacy.https_only",
+                titleRes = R.string.feature_settings_impl_https_only_mode,
+                subtitleRes = R.string.feature_settings_impl_https_only_mode_subtitle,
+                section = SettingsRootSection.PRIVACY,
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_PROTECTIONS_GROUP),
+                keywords = listOf(
+                    "https",
+                    "only",
+                    "https-only mode",
+                    "secure",
+                    "connections",
+                    "secure connections",
+                    "padlock",
+                    "encrypted",
+                    "insecure site",
+                    "http",
+                    "ssl",
+                    "tls",
+                ),
+                action = SettingsSearchAction.Navigate(HttpsOnlySettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "privacy.cookie_banner",
+                titleRes = R.string.feature_settings_impl_cookie_banner_title,
+                subtitleRes = R.string.feature_settings_impl_cookie_banner_subtitle,
+                section = SettingsRootSection.PRIVACY,
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_COOKIES_GROUP),
+                keywords = listOf(
+                    "cookie",
+                    "banner",
+                    "banners",
+                    "consent",
+                    "reject",
+                    "popup",
+                    "pop-up",
+                    "gdpr",
+                    "cookie notice",
+                    "reject cookies",
+                    "accept cookies",
+                ),
+                action = SettingsSearchAction.Navigate(PrivacySettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
                 id = "privacy.gpc",
                 titleRes = R.string.feature_settings_impl_gpc_title,
                 subtitleRes = R.string.feature_settings_impl_gpc_subtitle,
                 section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_PREFERENCES_GROUP),
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_COOKIES_GROUP),
                 keywords = listOf(
                     "gpc",
                     "global",
@@ -553,37 +592,11 @@ internal object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
-                id = "privacy.cookie_banner",
-                titleRes = R.string.feature_settings_impl_cookie_banner_title,
-                subtitleRes = R.string.feature_settings_impl_cookie_banner_subtitle,
-                section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_PREFERENCES_GROUP),
-                keywords = listOf(
-                    "cookie",
-                    "banner",
-                    "banners",
-                    "consent",
-                    "reject",
-                    "popup",
-                    "pop-up",
-                    "gdpr",
-                    "cookie notice",
-                    "reject cookies",
-                    "accept cookies",
-                    "cookie banner handling",
-                    "cookie banners",
-                    "old name cookie banner handling",
-                ),
-                action = SettingsSearchAction.Navigate(CookieBannerSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
                 id = "privacy.private_screenshots",
                 titleRes = R.string.feature_settings_impl_block_private_screenshots,
                 subtitleRes = R.string.feature_settings_impl_block_private_screenshots_subtitle,
                 section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_PRIVATE_GROUP),
+                breadcrumbRes = listOf(PRIVACY, PRIVACY_COOKIES_GROUP),
                 keywords = listOf(
                     "screenshots",
                     "screenshot",
@@ -599,136 +612,6 @@ internal object SettingsSearchIndex {
                 action = SettingsSearchAction.Navigate(PrivacySettingsNavKey),
             ),
         )
-        add(
-            SettingsSearchEntry(
-                id = "privacy.clear_browsing_data",
-                titleRes = R.string.feature_settings_impl_clear_browsing_data,
-                subtitleRes = R.string.feature_settings_impl_clear_browsing_data_subtitle,
-                section = SettingsRootSection.PRIVACY,
-                breadcrumbRes = listOf(PRIVACY, PRIVACY_DATA_GROUP),
-                keywords = listOf(
-                    "clear",
-                    "delete",
-                    "erase",
-                    "wipe",
-                    "clean",
-                    "browsing",
-                    "data",
-                    "cache",
-                    "cookies",
-                    "history",
-                    "open tabs",
-                    "permissions",
-                    "browsing data",
-                ),
-                action = SettingsSearchAction.Navigate(ClearBrowsingDataSettingsNavKey),
-            ),
-        )
-
-        // Global Site Settings
-        add(
-            SettingsSearchEntry(
-                id = "global_site_settings.root",
-                titleRes = R.string.feature_settings_impl_root_global_site_settings_title,
-                subtitleRes = R.string.feature_settings_impl_root_global_site_settings_subtitle,
-                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
-                breadcrumbRes = listOf(GLOBAL_SITE_SETTINGS),
-                keywords = listOf(
-                    "site",
-                    "settings",
-                    "ads",
-                    "ublock",
-                    "dark",
-                    "theme",
-                    "websites",
-                    "global site settings",
-                ),
-                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "global_site_settings.block_ads",
-                titleRes = R.string.feature_settings_impl_global_site_settings_block_ads_title,
-                subtitleRes = R.string.feature_settings_impl_global_site_settings_block_ads_subtitle,
-                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
-                breadcrumbRes = listOf(GLOBAL_SITE_SETTINGS),
-                keywords = listOf(
-                    "block",
-                    "ads",
-                    "adblock",
-                    "ad blocker",
-                    "popups",
-                    "popup",
-                    "trackers",
-                    "ublock",
-                    "ublock origin",
-                    "origin",
-                    "old section global site settings",
-                ),
-                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "global_site_settings.force_dark_theme",
-                titleRes = R.string.feature_settings_impl_global_site_settings_force_dark_title,
-                subtitleRes = R.string.feature_settings_impl_global_site_settings_force_dark_subtitle,
-                section = SettingsRootSection.GLOBAL_SITE_SETTINGS,
-                breadcrumbRes = listOf(GLOBAL_SITE_SETTINGS),
-                keywords = listOf(
-                    "force",
-                    "dark",
-                    "theme",
-                    "websites",
-                    "night",
-                    "night mode",
-                    "black",
-                    "force dark theme",
-                    "dark mode for websites",
-                    "dark pages",
-                    "old name force dark theme",
-                    "old section global site settings",
-                ),
-                action = SettingsSearchAction.Navigate(GlobalSiteSettingsNavKey),
-            ),
-        )
-
-        // Secure connections
-        add(
-            SettingsSearchEntry(
-                id = "connections.root",
-                titleRes = R.string.feature_settings_impl_root_connections_title,
-                subtitleRes = R.string.feature_settings_impl_root_connections_subtitle,
-                section = SettingsRootSection.SECURE_CONNECTIONS,
-                breadcrumbRes = listOf(SECURE_CONNECTIONS),
-                keywords = listOf("secure", "connections", "https", "secure connections"),
-                action = SettingsSearchAction.Navigate(SecureConnectionsSettingsNavKey),
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                id = "connections.https_only",
-                titleRes = R.string.feature_settings_impl_https_only_mode,
-                subtitleRes = R.string.feature_settings_impl_https_only_mode_subtitle,
-                section = SettingsRootSection.SECURE_CONNECTIONS,
-                breadcrumbRes = listOf(SECURE_CONNECTIONS, R.string.feature_settings_impl_https_only_mode),
-                keywords = listOf(
-                    "https",
-                    "only",
-                    "https-only mode",
-                    "secure",
-                    "padlock",
-                    "encrypted",
-                    "insecure site",
-                    "http",
-                    "ssl",
-                    "tls",
-                    "old section secure connections",
-                ),
-                action = SettingsSearchAction.Navigate(HttpsOnlySettingsNavKey),
-            ),
-        )
 
         // Tabs & links
         add(
@@ -738,7 +621,27 @@ internal object SettingsSearchIndex {
                 subtitleRes = R.string.feature_settings_impl_root_tabs_subtitle,
                 section = SettingsRootSection.TABS_LINKS,
                 breadcrumbRes = listOf(TABS_LINKS),
-                keywords = listOf("tabs", "links", "apps", "tabs & links"),
+                keywords = listOf("tabs", "links", "archive", "apps", "tabs & links"),
+                action = SettingsSearchAction.Navigate(TabsAndLinksSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "tabs_links.auto_archive",
+                titleRes = R.string.feature_settings_impl_auto_archive,
+                subtitleRes = R.string.feature_settings_impl_auto_archive_subtitle,
+                section = SettingsRootSection.TABS_LINKS,
+                breadcrumbRes = listOf(TABS_LINKS),
+                keywords = listOf(
+                    "archive",
+                    "auto-archive",
+                    "auto archive",
+                    "inactive",
+                    "tabs",
+                    "old tabs",
+                    "archive policy",
+                    "close tabs",
+                ),
                 action = SettingsSearchAction.Navigate(TabsAndLinksSettingsNavKey),
             ),
         )
@@ -757,9 +660,78 @@ internal object SettingsSearchIndex {
                     "external app",
                     "deep link",
                     "open in app",
-                    "old section tabs & links",
                 ),
-                action = SettingsSearchAction.Navigate(OpenLinksInAppsSettingsNavKey),
+                action = SettingsSearchAction.Navigate(TabsAndLinksSettingsNavKey),
+            ),
+        )
+
+        // Data & storage
+        add(
+            SettingsSearchEntry(
+                id = "data_storage.root",
+                titleRes = R.string.feature_settings_impl_root_data_storage_title,
+                subtitleRes = R.string.feature_settings_impl_root_data_storage_subtitle,
+                section = SettingsRootSection.DATA_STORAGE,
+                breadcrumbRes = listOf(DATA_STORAGE),
+                keywords = listOf(
+                    "data",
+                    "storage",
+                    "clear",
+                    "delete",
+                    "downloads",
+                    "files",
+                    "cache",
+                    "history",
+                    "cookies",
+                ),
+                action = SettingsSearchAction.Navigate(DataAndStorageSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "data_storage.clear_browsing_data",
+                titleRes = R.string.feature_settings_impl_clear_browsing_data,
+                subtitleRes = R.string.feature_settings_impl_clear_browsing_data_subtitle,
+                section = SettingsRootSection.DATA_STORAGE,
+                breadcrumbRes = listOf(DATA_STORAGE),
+                keywords = listOf(
+                    "clear",
+                    "delete",
+                    "erase",
+                    "wipe",
+                    "clean",
+                    "browsing",
+                    "data",
+                    "cache",
+                    "cookies",
+                    "history",
+                    "open tabs",
+                    "permissions",
+                    "browsing data",
+                    "privacy",
+                ),
+                action = SettingsSearchAction.Navigate(ClearBrowsingDataSettingsNavKey),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "data_storage.delete_downloads",
+                titleRes = R.string.feature_settings_impl_delete_downloads_title,
+                subtitleRes = R.string.feature_settings_impl_delete_downloads_subtitle,
+                section = SettingsRootSection.DATA_STORAGE,
+                breadcrumbRes = listOf(DATA_STORAGE),
+                keywords = listOf(
+                    "download",
+                    "downloads",
+                    "delete",
+                    "remove",
+                    "storage",
+                    "file",
+                    "files",
+                    "device",
+                    "history",
+                ),
+                action = SettingsSearchAction.Navigate(DataAndStorageSettingsNavKey),
             ),
         )
 
@@ -823,7 +795,6 @@ internal object SettingsSearchIndex {
                     "update",
                     "app info",
                     "about oops",
-                    "old name app info",
                 ),
                 action = SettingsSearchAction.Navigate(AboutSettingsNavKey),
             ),

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.addressbar
+package com.common.oops.feature.settings.impl.gestures
 
 import com.common.oops.core.data.test.repository.TestUserDataRepository
 import com.common.oops.core.testing.util.TestDispatcherRule
@@ -22,29 +22,24 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
-class AddressBarSettingsViewModelTest {
+class GesturesSettingsViewModelTest {
 
     @get:Rule
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `address bar suggestion, autocomplete, and keyboard toggles persist`() = runTest {
+    fun `gesture and toolbar preferences persist`() = runTest {
         val repository = TestUserDataRepository()
-        val viewModel = AddressBarSettingsViewModel(repository)
+        val viewModel = GesturesSettingsViewModel(repository)
 
-        viewModel.onToggleSearchBrowsingHistory(true)
-        viewModel.onToggleSearchBookmarks(false)
-        viewModel.onToggleShowClipboardSuggestions(false)
-        viewModel.onToggleAutocompleteUrls(false)
-        viewModel.onToggleAutoOpenKeyboardOnLaunch(true)
+        viewModel.onTogglePullToRefresh(false)
+        viewModel.onToggleScrollToHideToolbar(false)
+        viewModel.onToggleSwipeAddressBarToSwitchTabs(false)
 
         val updated = repository.userData.first()
-        assertTrue(updated.searchBrowsingHistory)
-        assertFalse(updated.searchBookmarks)
-        assertFalse(updated.showClipboardSuggestions)
-        assertFalse(updated.autocompleteUrls)
-        assertTrue(updated.autoOpenKeyboardOnLaunch)
+        assertFalse(updated.pullToRefreshEnabled)
+        assertFalse(updated.scrollToHideToolbarEnabled)
+        assertFalse(updated.swipeAddressBarToSwitchTabsEnabled)
     }
 }

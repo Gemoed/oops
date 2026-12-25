@@ -19,43 +19,37 @@ import androidx.annotation.RawRes
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.common.oops.feature.settings.api.AboutSettingsNavKey
-import com.common.oops.feature.settings.api.AddressBarSettingsNavKey
 import com.common.oops.feature.settings.api.AppLinksConfig
 import com.common.oops.feature.settings.api.AppearanceSettingsNavKey
 import com.common.oops.feature.settings.api.ClearBrowsingDataSettingsNavKey
-import com.common.oops.feature.settings.api.CookieBannerSettingsNavKey
-import com.common.oops.feature.settings.api.GlobalSiteSettingsNavKey
+import com.common.oops.feature.settings.api.DataAndStorageSettingsNavKey
+import com.common.oops.feature.settings.api.GesturesSettingsNavKey
 import com.common.oops.feature.settings.api.HttpsOnlySettingsNavKey
-import com.common.oops.feature.settings.api.OpenLinksInAppsSettingsNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicenseDetailNavKey
 import com.common.oops.feature.settings.api.OpenSourceLicensesNavKey
 import com.common.oops.feature.settings.api.PrivacySettingsNavKey
 import com.common.oops.feature.settings.api.SearchEngineSettingsNavKey
 import com.common.oops.feature.settings.api.SearchSettingsNavKey
-import com.common.oops.feature.settings.api.SecureConnectionsSettingsNavKey
 import com.common.oops.feature.settings.api.SettingsNavKey
 import com.common.oops.feature.settings.api.TabsAndLinksSettingsNavKey
 import com.common.oops.feature.settings.api.TrackingProtectionSettingsNavKey
 import com.common.oops.feature.settings.impl.about.AboutSettingsRoute
 import com.common.oops.feature.settings.impl.about.OpenSourceLicenseDetailRoute
 import com.common.oops.feature.settings.impl.about.OpenSourceLicensesRoute
-import com.common.oops.feature.settings.impl.addressbar.AddressBarSettingsRoute
 import com.common.oops.feature.settings.impl.appearance.AppearanceSettingsRoute
-import com.common.oops.feature.settings.impl.connections.HttpsOnlySettingsRoute
-import com.common.oops.feature.settings.impl.connections.SecureConnectionsSettingsRoute
+import com.common.oops.feature.settings.impl.datastorage.DataAndStorageSettingsRoute
+import com.common.oops.feature.settings.impl.gestures.GesturesSettingsRoute
 import com.common.oops.feature.settings.impl.privacy.ClearBrowsingDataSettingsRoute
-import com.common.oops.feature.settings.impl.privacy.CookieBannerSettingsRoute
+import com.common.oops.feature.settings.impl.privacy.HttpsOnlySettingsRoute
 import com.common.oops.feature.settings.impl.privacy.PrivacySettingsRoute
 import com.common.oops.feature.settings.impl.privacy.TrackingProtectionSettingsRoute
 import com.common.oops.feature.settings.impl.root.SettingsRoute
 import com.common.oops.feature.settings.impl.search.SearchEngineSettingsRoute
 import com.common.oops.feature.settings.impl.search.SearchSettingsRoute
-import com.common.oops.feature.settings.impl.sitesettings.GlobalSiteSettingsRoute
-import com.common.oops.feature.settings.impl.tabslinks.OpenLinksInAppsSettingsRoute
 import com.common.oops.feature.settings.impl.tabslinks.TabsAndLinksSettingsRoute
 
 /**
- * Registers the Settings root, 9 top-level destinations, and sub-pages in Navigation 3's
+ * Registers the Settings root, top-level destinations, and sub-pages in Navigation 3's
  * [EntryProviderScope]. Each destination owns its own scoped ViewModel and DataStore slice.
  */
 fun EntryProviderScope<NavKey>.settingsEntries(
@@ -87,14 +81,20 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 
-    entry<AddressBarSettingsNavKey> {
-        AddressBarSettingsRoute(
+    entry<AppearanceSettingsNavKey> {
+        AppearanceSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }
 
-    entry<AppearanceSettingsNavKey> {
-        AppearanceSettingsRoute(
+    entry<GesturesSettingsNavKey> {
+        GesturesSettingsRoute(
+            onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<TabsAndLinksSettingsNavKey> {
+        TabsAndLinksSettingsRoute(
             onNavigateBack = onNavigateBack,
         )
     }
@@ -103,14 +103,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         PrivacySettingsRoute(
             onNavigateBack = onNavigateBack,
             onOpenTrackingProtection = { onNavigateTo(TrackingProtectionSettingsNavKey) },
-            onOpenCookieBannerSettings = { onNavigateTo(CookieBannerSettingsNavKey) },
-            onOpenClearBrowsingData = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
-        )
-    }
-
-    entry<GlobalSiteSettingsNavKey> {
-        GlobalSiteSettingsRoute(
-            onNavigateBack = onNavigateBack,
+            onOpenHttpsOnly = { onNavigateTo(HttpsOnlySettingsNavKey) },
         )
     }
 
@@ -120,9 +113,16 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 
-    entry<CookieBannerSettingsNavKey> {
-        CookieBannerSettingsRoute(
+    entry<HttpsOnlySettingsNavKey> {
+        HttpsOnlySettingsRoute(
             onNavigateBack = onNavigateBack,
+        )
+    }
+
+    entry<DataAndStorageSettingsNavKey> {
+        DataAndStorageSettingsRoute(
+            onNavigateBack = onNavigateBack,
+            onOpenClearBrowsingData = { onNavigateTo(ClearBrowsingDataSettingsNavKey) },
         )
     }
 
@@ -130,32 +130,6 @@ fun EntryProviderScope<NavKey>.settingsEntries(
         ClearBrowsingDataSettingsRoute(
             onNavigateBack = onNavigateBack,
             onShowSnackbar = onShowSnackbar,
-        )
-    }
-
-    entry<SecureConnectionsSettingsNavKey> {
-        SecureConnectionsSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenHttpsOnly = { onNavigateTo(HttpsOnlySettingsNavKey) },
-        )
-    }
-
-    entry<HttpsOnlySettingsNavKey> {
-        HttpsOnlySettingsRoute(
-            onNavigateBack = onNavigateBack,
-        )
-    }
-
-    entry<TabsAndLinksSettingsNavKey> {
-        TabsAndLinksSettingsRoute(
-            onNavigateBack = onNavigateBack,
-            onOpenLinksInApps = { onNavigateTo(OpenLinksInAppsSettingsNavKey) },
-        )
-    }
-
-    entry<OpenLinksInAppsSettingsNavKey> {
-        OpenLinksInAppsSettingsRoute(
-            onNavigateBack = onNavigateBack,
         )
     }
 

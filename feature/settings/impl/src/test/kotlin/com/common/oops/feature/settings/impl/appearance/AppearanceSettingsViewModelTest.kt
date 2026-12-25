@@ -25,7 +25,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AppearanceSettingsViewModelTest {
@@ -34,7 +33,7 @@ class AppearanceSettingsViewModelTest {
     val dispatcherRule = TestDispatcherRule()
 
     @Test
-    fun `theme, dynamic color, and gesture preferences persist`() = runTest {
+    fun `theme, dynamic color, and force dark mode preferences persist`() = runTest {
         val repository = TestUserDataRepository()
         val checker = object : DefaultBrowserStatusChecker {
             override fun isDefaultBrowser(): Boolean = false
@@ -50,15 +49,11 @@ class AppearanceSettingsViewModelTest {
 
         viewModel.onSelectDarkThemeConfig(DarkThemeConfig.DARK)
         viewModel.onToggleDynamicColor(true)
-        viewModel.onTogglePullToRefresh(false)
-        viewModel.onToggleScrollToHideToolbar(false)
-        viewModel.onToggleSwipeAddressBarToSwitchTabs(false)
+        viewModel.onToggleForceDarkTheme(true)
 
         val updated = repository.userData.first()
         assertEquals(DarkThemeConfig.DARK, updated.darkThemeConfig)
         assertTrue(updated.useDynamicColor)
-        assertFalse(updated.pullToRefreshEnabled)
-        assertFalse(updated.scrollToHideToolbarEnabled)
-        assertFalse(updated.swipeAddressBarToSwitchTabsEnabled)
+        assertTrue(updated.forceDarkThemeEnabled)
     }
 }

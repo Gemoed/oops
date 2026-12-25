@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.connections
+package com.common.oops.feature.settings.impl.privacy
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
@@ -54,7 +54,7 @@ private val ENABLED_HTTPS_ONLY_MODES = listOf(
 internal fun HttpsOnlySettingsRoute(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SecureConnectionsViewModel = hiltViewModel(),
+    viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
 

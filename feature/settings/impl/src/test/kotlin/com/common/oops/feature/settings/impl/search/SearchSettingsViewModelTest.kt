@@ -219,14 +219,22 @@ class SearchSettingsViewModelTest {
     }
 
     @Test
-    fun `search suggestions, recent searches, and bangs toggles persist`() = runTest {
+    fun `search suggestions, recent searches, bangs, and address bar toggles persist`() = runTest {
         viewModel.onToggleShowSearchSuggestions(false)
         viewModel.onToggleShowRecentSearches(false)
         viewModel.onToggleBangsEnabled(false)
+        viewModel.onToggleSearchBrowsingHistory(true)
+        viewModel.onToggleShowClipboardSuggestions(false)
+        viewModel.onToggleAutocompleteUrls(false)
+        viewModel.onToggleAutoOpenKeyboardOnLaunch(true)
 
         val userData = userDataRepository.userData.first()
         assertFalse(userData.showSearchSuggestions)
         assertFalse(userData.showRecentSearches)
         assertFalse(userData.bangsEnabled)
+        assertTrue(userData.searchBrowsingHistory)
+        assertFalse(userData.showClipboardSuggestions)
+        assertFalse(userData.autocompleteUrls)
+        assertTrue(userData.autoOpenKeyboardOnLaunch)
     }
 }

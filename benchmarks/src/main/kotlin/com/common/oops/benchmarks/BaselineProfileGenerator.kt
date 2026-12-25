@@ -116,14 +116,13 @@ class BaselineProfileGenerator {
                 device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).text("Search settings")), UI_TIMEOUT_MS)
             }
             for (category in listOf(
-                "Search",
-                "Address bar",
-                "Appearance & behavior",
-                "Privacy",
-                "Secure connections",
-                "Global Site Settings",
+                "Search & address bar",
+                "Appearance",
+                "Gestures & toolbar",
                 "Tabs & links",
-                "About",
+                "Privacy & security",
+                "Data & storage",
+                "About & support",
             )) {
                 if (scrollToAndClickText(category)) {
                     device.waitForIdle()

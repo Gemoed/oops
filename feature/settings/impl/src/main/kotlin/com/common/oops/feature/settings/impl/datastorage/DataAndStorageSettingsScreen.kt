@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.connections
+package com.common.oops.feature.settings.impl.datastorage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,58 +34,85 @@ import com.common.oops.feature.settings.impl.R
 import com.common.oops.feature.settings.impl.components.SettingsScrollableColumn
 import com.common.oops.feature.settings.impl.components.SettingsSegmentedContentPadding
 import com.common.oops.feature.settings.impl.components.SettingsSubPageScaffold
+import com.common.oops.feature.settings.impl.components.SettingsSwitch
 import com.common.oops.feature.settings.impl.components.settingsSegmentedColors
-import com.common.oops.feature.settings.impl.labelRes
 
 @Composable
-internal fun SecureConnectionsSettingsRoute(
+internal fun DataAndStorageSettingsRoute(
     onNavigateBack: () -> Unit,
-    onOpenHttpsOnly: () -> Unit,
+    onOpenClearBrowsingData: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SecureConnectionsViewModel = hiltViewModel(),
+    viewModel: DataAndStorageViewModel = hiltViewModel(),
 ) {
     val slice by viewModel.uiState.collectAsStateWithLifecycle()
 
-    SecureConnectionsSettingsScreen(
+    DataAndStorageSettingsScreen(
         slice = slice,
         onNavigateBack = onNavigateBack,
-        onOpenHttpsOnly = onOpenHttpsOnly,
+        onOpenClearBrowsingData = onOpenClearBrowsingData,
+        onToggleDeleteDownloadedFilesFromDevice = viewModel::onToggleDeleteDownloadedFilesFromDevice,
         modifier = modifier,
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun SecureConnectionsSettingsScreen(
-    slice: SecureConnectionsSlice,
+internal fun DataAndStorageSettingsScreen(
+    slice: DataAndStorageSlice,
     onNavigateBack: () -> Unit,
-    onOpenHttpsOnly: () -> Unit = {},
+    onOpenClearBrowsingData: () -> Unit = {},
+    onToggleDeleteDownloadedFilesFromDevice: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     SettingsSubPageScaffold(
-        title = stringResource(R.string.feature_settings_impl_root_connections_title),
-        subtitle = stringResource(R.string.feature_settings_impl_connections_page_subtitle),
+        title = stringResource(R.string.feature_settings_impl_root_data_storage_title),
+        subtitle = stringResource(R.string.feature_settings_impl_data_storage_page_subtitle),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
     ) { padding ->
         val itemColors = settingsSegmentedColors()
-
         SettingsScrollableColumn(padding = padding) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 SegmentedListItem(
-                    onClick = onOpenHttpsOnly,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    onClick = onOpenClearBrowsingData,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                     colors = itemColors,
                     contentPadding = SettingsSegmentedContentPadding,
                     supportingContent = {
                         Text(
-                            text = "${stringResource(slice.httpsOnlyMode.labelRes())} · ${
-                                stringResource(R.string.feature_settings_impl_https_only_mode_subtitle)
-                            }",
+                            text = stringResource(
+                                R.string.feature_settings_impl_clear_browsing_data_subtitle,
+                            ),
                         )
                     },
                 ) {
-                    Text(text = stringResource(R.string.feature_settings_impl_https_only_mode))
+                    Text(text = stringResource(R.string.feature_settings_impl_clear_browsing_data))
+                }
+
+                SegmentedListItem(
+                    onClick = {
+                        onToggleDeleteDownloadedFilesFromDevice(
+                            !slice.deleteDownloadedFilesFromDevice,
+                        )
+                    },
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    colors = itemColors,
+                    contentPadding = SettingsSegmentedContentPadding,
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.feature_settings_impl_delete_downloads_subtitle,
+                            ),
+                        )
+                    },
+                    trailingContent = {
+                        SettingsSwitch(
+                            checked = slice.deleteDownloadedFilesFromDevice,
+                            onCheckedChange = onToggleDeleteDownloadedFilesFromDevice,
+                        )
+                    },
+                ) {
+                    Text(text = stringResource(R.string.feature_settings_impl_delete_downloads_title))
                 }
             }
         }
@@ -94,11 +121,11 @@ internal fun SecureConnectionsSettingsScreen(
 
 @ThemePreviews
 @Composable
-private fun SecureConnectionsSettingsScreenPreview() {
+private fun DataAndStorageSettingsScreenPreview() {
     OopsTheme {
         OopsBackground {
-            SecureConnectionsSettingsScreen(
-                slice = SecureConnectionsSlice(),
+            DataAndStorageSettingsScreen(
+                slice = DataAndStorageSlice(deleteDownloadedFilesFromDevice = false),
                 onNavigateBack = {},
             )
         }

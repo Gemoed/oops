@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.common.oops.feature.settings.impl.addressbar
+package com.common.oops.feature.settings.impl.datastorage
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -30,20 +30,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Immutable
-internal data class AddressBarSlice(
-    val searchBrowsingHistory: Boolean = false,
-    val searchBookmarks: Boolean = true,
-    val showClipboardSuggestions: Boolean = true,
-    val autocompleteUrls: Boolean = true,
-    val autoOpenKeyboardOnLaunch: Boolean = false,
+internal data class DataAndStorageSlice(
+    val deleteDownloadedFilesFromDevice: Boolean = false,
 )
 
 @HiltViewModel
-internal class AddressBarSettingsViewModel @Inject constructor(
+internal class DataAndStorageViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<AddressBarSlice> = userDataRepository.userData
+    val uiState: StateFlow<DataAndStorageSlice> = userDataRepository.userData
         .map { it.toSlice() }
         .distinctUntilChanged()
         .stateIn(
@@ -52,31 +48,11 @@ internal class AddressBarSettingsViewModel @Inject constructor(
             initialValue = (userDataRepository.cachedUserData ?: UserData()).toSlice(),
         )
 
-    fun onToggleSearchBrowsingHistory(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setSearchBrowsingHistory(enabled) }
+    fun onToggleDeleteDownloadedFilesFromDevice(enabled: Boolean) {
+        viewModelScope.launch { userDataRepository.setDeleteDownloadedFilesFromDevice(enabled) }
     }
 
-    fun onToggleSearchBookmarks(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setSearchBookmarks(enabled) }
-    }
-
-    fun onToggleShowClipboardSuggestions(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setShowClipboardSuggestions(enabled) }
-    }
-
-    fun onToggleAutocompleteUrls(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setAutocompleteUrls(enabled) }
-    }
-
-    fun onToggleAutoOpenKeyboardOnLaunch(enabled: Boolean) {
-        viewModelScope.launch { userDataRepository.setAutoOpenKeyboardOnLaunch(enabled) }
-    }
-
-    private fun UserData.toSlice(): AddressBarSlice = AddressBarSlice(
-        searchBrowsingHistory = searchBrowsingHistory,
-        searchBookmarks = searchBookmarks,
-        showClipboardSuggestions = showClipboardSuggestions,
-        autocompleteUrls = autocompleteUrls,
-        autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
+    private fun UserData.toSlice(): DataAndStorageSlice = DataAndStorageSlice(
+        deleteDownloadedFilesFromDevice = deleteDownloadedFilesFromDevice,
     )
 }
