@@ -395,15 +395,11 @@ def verify_evidence_refs(refs: Iterable[Any], roots: Iterable[str | Path], *,
                 errors.append(f"{ctx}[{idx}]: path traversal is not allowed: {ref.path}")
                 continue
             found: Path | None = None
-            for root in root_paths:
-                probe = (root / ref.path).resolve()
-                if probe.is_file():
-                    found = probe
-                    break
-            if found is None:
+            # Prefer run-scoped resolution first: multiple bundle roots can share
+            # relative evidence paths (e.g. evidence/mandate_extra/...), and a
+            # generic root/path probe must not pick another run's file.
+            if ref.run_id:
                 for root in root_paths:
-                    if not ref.run_id:
-                        continue
                     for probe in (
                         (root / ref.run_id / ref.path).resolve(),
                         (root / "artifacts" / "real-device-runs" / ref.run_id / ref.path).resolve(),
@@ -412,6 +408,12 @@ def verify_evidence_refs(refs: Iterable[Any], roots: Iterable[str | Path], *,
                             found = probe
                             break
                     if found is not None:
+                        break
+            if found is None:
+                for root in root_paths:
+                    probe = (root / ref.path).resolve()
+                    if probe.is_file():
+                        found = probe
                         break
             candidate = found
         if candidate is None:

@@ -85,6 +85,17 @@ class SharedModelValidationTests(unittest.TestCase):
             self.assertTrue(any("kind" in e for e in verify_evidence_refs([bad_kind], [root])))
             self.assertTrue(any("at least one" in e for e in verify_evidence_refs([], [root])))
 
+    def test_evidence_refs_prefer_run_scoped_path_over_colliding_bundle_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            run_dir = repo / "artifacts" / "real-device-runs" / "RUN-A"
+            ref = write_evidence(run_dir, "evidence/x.bin", b"correct", run_id="RUN-A")
+            other_bundle = root / "other-bundle"
+            (other_bundle / "evidence").mkdir(parents=True)
+            (other_bundle / "evidence" / "x.bin").write_bytes(b"colliding-other-run")
+            self.assertEqual(verify_evidence_refs([ref], [repo, other_bundle]), [])
+
     def test_scenario_validation_rules(self):
         data = make_scenario("OPP-001", "SCN-001")
         self.assertEqual(MeasurementScenario.from_dict(data).validate(), [])
