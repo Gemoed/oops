@@ -121,14 +121,9 @@ internal fun ArchiveRoute(
     val resources = LocalResources.current
     val context = LocalContext.current
 
-    val archivedFaviconUrls = remember(uiState) {
-        val ready = uiState as? ArchiveUiState.Ready ?: return@remember emptyList()
-        ready.sections.flatMap { section ->
-            section.tabs.mapNotNull { tab ->
-                tab.faviconUrl?.takeIf { it.isNotBlank() }
-                    ?: OopsUrlUtils.deriveDefaultFaviconUrl(tab.url)
-            }
-        }
+    val readySections = (uiState as? ArchiveUiState.Ready)?.sections
+    val archivedFaviconUrls = remember(readySections) {
+        readySections?.let(::archivedFaviconUrls).orEmpty()
     }
     LaunchedEffect(archivedFaviconUrls, context) {
         if (archivedFaviconUrls.isNotEmpty()) {
@@ -629,4 +624,11 @@ private enum class ArchiveTopBarMode {
     NORMAL,
     SEARCH,
     SELECTION,
+}
+
+internal fun archivedFaviconUrls(sections: List<ArchiveTimeGroupSection>): List<String> = sections.flatMap { section ->
+    section.tabs.mapNotNull { tab ->
+        tab.faviconUrl?.takeIf { it.isNotBlank() }
+            ?: OopsUrlUtils.deriveDefaultFaviconUrl(tab.url)
+    }
 }

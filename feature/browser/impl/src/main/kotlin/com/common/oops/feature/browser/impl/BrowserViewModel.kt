@@ -57,6 +57,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -174,18 +176,22 @@ class BrowserViewModel private constructor(
 
     init {
         viewModelScope.launch {
-            navigationController.activeProgressState.collect { progressState ->
-                val feedback = progressState.feedback
-                if (feedback.eventId > lastNavigationFrameRenderedEventId &&
-                    (
-                        feedback.phase == com.common.oops.core.model.browser.NavigationPhase.Activated ||
-                            feedback.phase == com.common.oops.core.model.browser.NavigationPhase.EngineLoading
-                        )
-                ) {
-                    lastNavigationFrameRenderedEventId = feedback.eventId
-                    navigationController.onNavigationFrameRendered()
+            navigationController.activeProgressState
+                .map { it.feedback }
+                .filter { feedback ->
+                    feedback.eventId > 0L &&
+                        (
+                            feedback.phase == com.common.oops.core.model.browser.NavigationPhase.Activated ||
+                                feedback.phase == com.common.oops.core.model.browser.NavigationPhase.EngineLoading
+                            )
                 }
-            }
+                .distinctUntilChangedBy { it.eventId }
+                .collect { feedback ->
+                    if (feedback.eventId > lastNavigationFrameRenderedEventId) {
+                        lastNavigationFrameRenderedEventId = feedback.eventId
+                        navigationController.onNavigationFrameRendered()
+                    }
+                }
         }
     }
 

@@ -155,6 +155,8 @@ internal class GeckoTabStateHolder(
                 return@synchronized null
             }
             val after = stateStore.getTab(tabId)
+            // No-op callbacks (identical state updates) must not allocate/publish snapshots.
+            if (after == before) return@synchronized null
             val summaryChanged = before?.cachedSummary != after?.cachedSummary
             val persistedChanged = before != null &&
                 after != null &&
@@ -280,8 +282,9 @@ internal class GeckoTabStateHolder(
         synchronized(publishLock) {
             if (emission.generation < lastPublishedGeneration) return
             lastPublishedGeneration = emission.generation
-            if (_tabsState.value != emission.tabs) _tabsState.value = emission.tabs
-            if (_activeNavigationState.value != emission.nav) _activeNavigationState.value = emission.nav
+            // StateFlow already conflates equal values; skip the extra deep structural compare.
+            _tabsState.value = emission.tabs
+            _activeNavigationState.value = emission.nav
             emission.persisted?.let {
                 lastPersistedSnapshot = it
                 persistedSnapshotFlow.tryEmit(it)
@@ -296,11 +299,10 @@ internal class GeckoTabStateHolder(
 
     fun emitSnapshotsLocked(notifyPersistence: Boolean = true) {
         val selectedId = stateStore.selectedTabId
-        val newTabs = stateStore.toTabsSnapshot()
-        if (_tabsState.value != newTabs) _tabsState.value = newTabs
+        _tabsState.value = stateStore.toTabsSnapshot()
 
         val newNav = stateStore.toActiveNavigationState()
-        if (_activeNavigationState.value != newNav) _activeNavigationState.value = newNav
+        _activeNavigationState.value = newNav
 
         if (!siteSecurityInitialized || lastSiteSecurityTabId != selectedId) {
             siteSecurityInitialized = true

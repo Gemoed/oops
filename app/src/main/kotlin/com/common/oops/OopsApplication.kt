@@ -83,6 +83,9 @@ class OopsApplication :
     private var mainProcessEntryPoint: MainProcessEntryPoint? = null
 
     @Volatile
+    private var imageLoaderInstance: ImageLoader? = null
+
+    @Volatile
     private var mainActivityLaunches: Int = 0
 
     /** Records a MainActivity launch, returning true when this process already launched it before. */
@@ -148,13 +151,15 @@ class OopsApplication :
             val entryPoint = resolveMainProcessEntryPoint()
             entryPoint.tabSessionSynchronizer().get().onTrimMemory(level)
             entryPoint.browserThumbnailCache().get().trimMemory(level)
-            entryPoint.imageLoader().get().memoryCache?.trimMemory(level)
+            // Only trim an already-created ImageLoader; trim callbacks must not construct
+            // singletons/coil clients during memory pressure.
+            imageLoaderInstance?.memoryCache?.trimMemory(level)
             entryPoint.bangRepository().get().trimMemory(level)
             trimAdaptiveIconBitmapCache(level)
         }
     }
 
-    override fun newImageLoader(): ImageLoader = resolveMainProcessEntryPoint().imageLoader().get()
+    override fun newImageLoader(): ImageLoader = resolveMainProcessEntryPoint().imageLoader().get().also { imageLoaderInstance = it }
 
     private fun resolveMainProcessEntryPoint(): MainProcessEntryPoint {
         mainProcessEntryPoint?.let { return it }

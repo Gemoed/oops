@@ -463,13 +463,19 @@ internal class GeckoNavigationCoordinator(
 
     fun updateSerializedSessionState(tabId: String, serializedState: String) {
         if (!GeckoSessionStatePolicy.hasRestorableContent(serializedState)) return
-        stateHolder.lifecycleCoordinator.updateLastKnownState(tabId, serializedState)
         val shouldEmit = synchronized(stateHolder.stateLock) {
             val record = stateHolder.stateStore.getTab(tabId) ?: return@synchronized false
             val holder = stateHolder.sessionHolders[tabId]
             val changed = holder?.lastKnownSessionState != serializedState
             if (holder != null && changed) {
                 holder.lastKnownSessionState = serializedState
+            }
+            val lifecycleEntry = stateHolder.lifecycleCoordinator.getEntry(tabId)
+            if (lifecycleEntry != null && lifecycleEntry.lastKnownSessionState != serializedState) {
+                stateHolder.lifecycleCoordinator.updateLastKnownState(tabId, serializedState)
+            } else if (holder == null && lifecycleEntry == null) {
+                // Preserve lifecycle notification when no live holder/entry exists yet.
+                stateHolder.lifecycleCoordinator.updateLastKnownState(tabId, serializedState)
             }
             changed && !record.isPrivate
         }

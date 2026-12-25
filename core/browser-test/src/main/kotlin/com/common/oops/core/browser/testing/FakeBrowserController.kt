@@ -66,6 +66,13 @@ class FakeBrowserController @Inject constructor(
     val mutableActiveProgressState = MutableStateFlow(ActiveTabProgressState())
     override val activeProgressState: StateFlow<ActiveTabProgressState> = mutableActiveProgressState.asStateFlow()
 
+    var navigationFrameRenderedCount: Int = 0
+        private set
+
+    override fun onNavigationFrameRendered() {
+        navigationFrameRenderedCount++
+    }
+
     val mutableActiveLoadingTabId = MutableStateFlow<String?>(null)
     val activeLoadingTabId: StateFlow<String?> = mutableActiveLoadingTabId.asStateFlow()
 

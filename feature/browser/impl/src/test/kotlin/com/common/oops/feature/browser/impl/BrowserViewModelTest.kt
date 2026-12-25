@@ -32,6 +32,8 @@ import com.common.oops.core.model.browser.BrowserError
 import com.common.oops.core.model.browser.BrowserErrorType
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
+import com.common.oops.core.model.browser.NavigationFeedbackState
+import com.common.oops.core.model.browser.NavigationPhase
 import com.common.oops.core.model.browser.NavigationTrigger
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.SearchEngineId
@@ -711,6 +713,41 @@ class BrowserViewModelTest {
         assertEquals((1..100).toList(), progressValues)
         uiJob.cancel()
         progressJob.cancel()
+    }
+
+    @Test
+    fun `navigation frame rendered fires once per feedback event across progress ticks`() = runTest {
+        val feedback = NavigationFeedbackState(
+            eventId = 1L,
+            trigger = NavigationTrigger.LinkTap,
+            phase = NavigationPhase.Activated,
+            showLoadingIndicator = true,
+            progress = 10,
+        )
+        controller.mutableActiveProgressState.value = ActiveTabProgressState(
+            isLoading = true,
+            progress = 10,
+            feedback = feedback,
+        )
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, controller.navigationFrameRenderedCount)
+
+        // Later progress/phase ticks for the same event must not re-trigger frame feedback.
+        controller.mutableActiveProgressState.value = ActiveTabProgressState(
+            isLoading = true,
+            progress = 55,
+            feedback = feedback.copy(phase = NavigationPhase.EngineLoading, progress = 55),
+        )
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, controller.navigationFrameRenderedCount)
+
+        controller.mutableActiveProgressState.value = ActiveTabProgressState(
+            isLoading = true,
+            progress = 5,
+            feedback = feedback.copy(eventId = 2L, phase = NavigationPhase.EngineLoading, progress = 5),
+        )
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, controller.navigationFrameRenderedCount)
     }
 
     @Test
