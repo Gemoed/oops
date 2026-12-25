@@ -48,29 +48,42 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import android.graphics.Paint as AndroidPaint
 
-// Exact Figma Option 3B — Pirata One 'o' Soft Pastel Sticker proportions:
-// - White die-cut rim: rimRatioToH = 0.0809 * 228 = 18.44f
-// - Subtle 16% black inner keyline: 1px / 146px * 228 = 1.56f
-private const val STICKER_WHITE_RIM_SVG_WIDTH = 18.44f
-private const val STICKER_BLACK_OUTLINE_SVG_WIDTH = 1.56f
+// Exact Figma Option 5B — S3-04a Orbital Spark Soft Pastel Sticker proportions (330x330 space):
+// - Pure S3 concave-hug orbital arc + sculpted 4-point sparkle (leaves OOPS_EMBLEM_PATH_DATA untouched)
+// - Opaque #FFFFFF die-cut rim: strokeWeight = 28f in 330-unit space
+// - Subtle 16% black inner keyline: strokeWeight = 1.65f in 330-unit space
+private const val OOPS_S3_ORBITAL_SPARK_PATH_DATA =
+    "M223.30,25.21A152.00,152.00 0 1 1 25.21,223.30" +
+        "Q21.44,212.97 31.90,209.57Q64.71,219.94 85.16,192.27" +
+        "Q95.62,188.87 99.78,199.04A74.00,74.00 0 1 0 199.04,99.78" +
+        "Q188.87,95.62 192.27,85.16Q219.94,64.71 209.57,31.90" +
+        "Q212.97,21.44 223.30,25.21Z" +
+        "M83.98,27.98C88.46,70.54 97.42,79.50 139.98,83.98" +
+        "C97.42,88.46 88.46,97.42 83.98,139.98" +
+        "C79.50,97.42 70.54,88.46 27.98,83.98" +
+        "C70.54,79.50 79.50,70.54 83.98,27.98Z"
+
+private const val STICKER_WHITE_RIM_SVG_WIDTH = 28.0f
+private const val STICKER_BLACK_OUTLINE_SVG_WIDTH = 1.65f
 private const val STICKER_KEYLINE_ALPHA = 0.16f
 private const val STICKER_GRADIENT_A = 0.7660444f
 private const val STICKER_GRADIENT_B = 0.6427876f
 private const val STICKER_GRADIENT_TX = 0.04f
 
 /**
- * Procedural vector rendering of **Option 3B — Pirata One 'o' Soft Pastel Sticker** built from the
- * canonical [OOPS_EMBLEM_PATH_DATA] silhouette (zero pre-rendered bitmaps/PNGs).
+ * Procedural vector rendering of **Option 5B — S3-04a Orbital Spark Soft Pastel Sticker**
+ * (zero pre-rendered bitmaps/PNGs).
  *
- * Mirrors Figma `Option 3B — Pirata One 'o' Soft Pastel Sticker` (`195:150`) layer-for-layer:
+ * Mirrors Figma `Option 5B — S3-04a Orbital Spark Sticker + Tactile Grain Backdrop` (`204:1085`)
+ * layer-for-layer:
  * 1. Dual elevation drop shadow beneath the die-cut rim (`#094366` on Light, `#040612` on Dark,
  *    responding smoothly to [elevationProvider]).
- * 2. Crisp `#FFFFFF` die-cut vinyl sticker rim (`StrokeJoin.Round`, keeping the inner counter open).
+ * 2. Crisp opaque `#FFFFFF` die-cut vinyl sticker rim (`StrokeCap.Round`, `StrokeJoin.Round`).
  * 3. Exact Figma Candy Land Sky linear gradient fill (`#84C4FF` → `#BDE0FE` → `#CDB4DB` → `#FFC8DD` → `#FF99BF`).
  * 4. Tempered 3D pillowy inner specular highlight (`#FFFFFF` 42%) & opposing occlusion (`#5D427A` 22%).
  * 5. Restrained dual radial specular glints (`Specular_TopShoulder` 34% & `Specular_RightHeel` 22%)
- *    clipped inside the glyph so Candy Land Sky pigments stay rich without bleaching white.
- * 6. Subtle `16%` `#000000` inner keyline defining the gothic `'o'` contour.
+ *    clipped inside the S3 arc and sparkle so Candy Land Sky pigments stay rich without bleaching.
+ * 6. Subtle `16%` `#000000` inner keyline defining the concave-hug contour.
  */
 @Composable
 fun OopsCandyStickerMark(
@@ -88,12 +101,12 @@ fun OopsCandyStickerMark(
                 return@drawWithCache onDrawBehind {}
             }
 
-            val basePath = PathParser().parsePathString(OOPS_EMBLEM_PATH_DATA).toPath()
+            val basePath = PathParser().parsePathString(OOPS_S3_ORBITAL_SPARK_PATH_DATA).toPath()
             val rawBounds = basePath.getBounds()
             val glyphExtent = maxOf(rawBounds.width, rawBounds.height).coerceAtLeast(1f)
 
-            // Match Figma Option 3 preview proportion (~146dp tall inside ~187dp container) with room for rim & shadow.
-            val scale = (minDim * 0.78f) / glyphExtent
+            // Leave clean room for the 28-unit white die-cut rim and ambient shadow inside the box.
+            val scale = (minDim * 0.74f) / glyphExtent
             val translateX = (size.width / 2f) - rawBounds.center.x * scale
             val translateY = (size.height / 2f) - rawBounds.center.y * scale
 
@@ -200,18 +213,18 @@ fun OopsCandyStickerMark(
             )
 
             val topSpecCenter = Offset(
-                x = glyphBounds.left + glyphBounds.width * 0.34f,
-                y = glyphBounds.top + glyphBounds.height * 0.16f,
+                x = glyphBounds.left + glyphBounds.width * 0.30f,
+                y = glyphBounds.top + glyphBounds.height * 0.24f,
             )
-            val topSpecRx = glyphBounds.width * 0.28f
-            val topSpecRy = glyphBounds.height * 0.10f
+            val topSpecRx = glyphBounds.width * 0.26f
+            val topSpecRy = glyphBounds.height * 0.14f
 
             val heelSpecCenter = Offset(
-                x = glyphBounds.left + glyphBounds.width * 0.81f,
-                y = glyphBounds.top + glyphBounds.height * 0.58f,
+                x = glyphBounds.left + glyphBounds.width * 0.80f,
+                y = glyphBounds.top + glyphBounds.height * 0.62f,
             )
-            val heelSpecRx = glyphBounds.width * 0.13f
-            val heelSpecRy = glyphBounds.height * 0.16f
+            val heelSpecRx = glyphBounds.width * 0.14f
+            val heelSpecRy = glyphBounds.height * 0.22f
 
             val shadowBaseColor = if (isDarkSurface) {
                 CandyLandSkyColors.StickerDarkShadow

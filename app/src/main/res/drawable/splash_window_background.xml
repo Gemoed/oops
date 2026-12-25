@@ -16,15 +16,13 @@
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Pre-31 splash backdrop: full-bleed Option T Aurora Twilight gradient (shared with launcher icon) -->
-    <item
-        android:drawable="@drawable/ic_launcher_background"
-        android:gravity="fill" />
+    <!-- Pre-31 splash backdrop: solid #32102E plum matching Android 12+ SplashScreen API -->
+    <item android:drawable="@color/splash_background" />
 
-    <!-- Settled Option T pearl 'o' scaled up for a confident, legible pre-31 splash -->
+    <!-- Centered SK-02-INV-A sticker mark -->
     <item
-        android:width="348dp"
-        android:height="348dp"
+        android:width="240dp"
+        android:height="240dp"
         android:drawable="@drawable/avd_splash_oops"
         android:gravity="center" />
 </layer-list>

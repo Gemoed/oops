@@ -16,8 +16,6 @@
 package com.common.oops.core.ui
 
 import android.content.Context
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -30,8 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -46,8 +42,9 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
 
 /**
  * Shared full-bleed atmospheric No Open Tabs stage hosting the surface-adaptive Candy Land Sky
- * [OopsAtmosphericBackdrop] and the centered interactive 2-lobe Candy Sticker
- * ([EccentricCandyStickerEmblem]), reusable across both the Browser start state and Tab Switcher.
+ * [OopsAtmosphericBackdrop] (with subtle Option 5B tactile film grain) and the centered interactive
+ * **S3-04a Orbital Spark** Candy Sticker ([EccentricCandyStickerEmblem]), reusable across both the
+ * Browser start state and Tab Switcher.
  */
 @Composable
 fun OopsNoOpenTabsStage(
@@ -76,54 +73,12 @@ fun OopsNoOpenTabsStage(
     val emblemHaptics = rememberOopsEmblemHaptics(reducedMotion = reducedMotion)
     val navBottomInsets = WindowInsets.navigationBars
         .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-    val navBottomPx = navBottomInsets.getBottom(density).toFloat()
-    val bottomExclusionPx = navBottomPx + with(density) { (bottomChromeClearance * 2.2f).toPx() }
 
     val windowSize = LocalWindowInfo.current.containerSize
     val containerWidthDp = with(density) { windowSize.width.toDp() }
     val containerHeightDp = with(density) { windowSize.height.toDp() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .pointerInput(flowController, emblemHaptics, bottomExclusionPx) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true)
-                    if (down.position.y >= size.height - bottomExclusionPx) {
-                        return@awaitEachGesture
-                    }
-                    down.consume()
-                    emblemHaptics.onBackdropStirStart(down.uptimeMillis)
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                                ?: event.changes.firstOrNull()
-                            if (change == null || !change.pressed) break
-                            val delta = change.positionChange()
-                            if (delta.x != 0f || delta.y != 0f) {
-                                flowController?.addImpulse(
-                                    deltaX = delta.x,
-                                    deltaY = delta.y,
-                                    viewportWidthPx = size.width.toFloat(),
-                                    viewportHeightPx = size.height.toFloat(),
-                                    strength = 1.0f,
-                                )
-                                emblemHaptics.onBackdropStirStep(
-                                    deltaXPx = delta.x,
-                                    deltaYPx = delta.y,
-                                    density = density.density,
-                                    nowMs = change.uptimeMillis,
-                                )
-                            }
-                            change.consume()
-                        }
-                    } finally {
-                        emblemHaptics.onBackdropStirEnd()
-                    }
-                }
-            },
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         if (renderBackdrop) {
             OopsAtmosphericBackdrop(
                 isPrivateTintActive = isPrivateTintActive,
@@ -158,7 +113,6 @@ fun OopsNoOpenTabsStage(
                     nowMs = uptimeMs,
                 )
             },
-            onTwistDetent = emblemHaptics::onEmblemTwistDetent,
             onRelease = { offsetX, offsetY, rotationDeg, velX, velY ->
                 emblemHaptics.onEmblemRelease(
                     offsetXPx = offsetX,

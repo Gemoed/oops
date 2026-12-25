@@ -15,7 +15,6 @@
      limitations under the License.
 -->
 <resources>
-    <!-- Option T Aurora Twilight mid-plum (gradient midpoint): harmonizes the full-screen splash
-         with the launcher background and is the exact color the circular icon medallion blends into. -->
-    <color name="splash_background">#FF5D427A</color>
+    <!-- SK-02-INV-A solid deep plum splash backdrop matching Figma Splash_Screen_Preview_SK02_Inverted -->
+    <color name="splash_background">#FF32102E</color>
 </resources>

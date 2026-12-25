@@ -140,9 +140,16 @@ half4 main(float2 fragCoord) {
     half3 privTint = half3(0.157, 0.051, 0.212);
     col = mix(col, privTint, half(uPrivate * 0.22));
 
-    // Subtle film dither eliminates 8-bit gradient banding.
-    float grain = (hash12(floor(fragCoord)) - 0.5) * 0.010;
-    col = clamp(col + half3(grain), half3(0.0), half3(1.0));
+    // Very subtle tactile film grain matching Option 5B (fine plum stipple on Light, soft film grain on Dark).
+    float fine = hash12(floor(fragCoord));
+    float soft = hash12(floor(fragCoord * 0.65) + 17.3);
+    float stipple = (fine * 0.62 + soft * 0.38) - 0.5;
+    half3 lightGrainColor = half3(0.196, 0.063, 0.180); // #32102E plum stipple
+    half3 darkGrainColor  = half3(1.0, 1.0, 1.0);       // soft film grain
+    half3 grainTint = mix(lightGrainColor, darkGrainColor, half(uDark));
+    float grainStrength = mix(0.036, 0.026, uDark);
+    float grainAmount = clamp(stipple * 2.0, -1.0, 1.0) * grainStrength;
+    col = clamp(mix(col, grainTint, half(abs(grainAmount) * step(0.0, grainAmount))) + half3(min(grainAmount, 0.0) * 0.35), half3(0.0), half3(1.0));
     return half4(col, 1.0);
 }
 """

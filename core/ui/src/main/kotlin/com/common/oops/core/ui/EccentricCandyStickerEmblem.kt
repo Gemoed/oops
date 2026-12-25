@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,17 +57,11 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.hypot
 import kotlin.math.sin
 
-// Spin and hold-scale pivot around the sticker's geometric center.
+// Hold-scale pivot around the sticker's geometric center.
 private const val STICKER_CENTER_PIVOT_X = 0.50f
 private const val STICKER_CENTER_PIVOT_Y = 0.50f
-private const val MIN_SPIN_MOMENTUM_DEG_PER_SEC = 105f
-private const val SETTLE_SPIN_THRESHOLD_DEG_PER_SEC = 55f
-private const val SPIN_FRICTION_PER_SEC = 1.65f
 private const val PRESS_LIFT_SCALE = 1.06f
 
 internal fun resolveEmblemEntryOffsetPx(
@@ -77,13 +70,13 @@ internal fun resolveEmblemEntryOffsetPx(
 ): Float = if (reducedMotion) entryOffsetPx * 0.25f else entryOffsetPx
 
 /**
- * Interactive **Option 3 — Pirata One 'o' Candy Sticker** emblem supporting:
+ * Interactive **Option 5B — S3-04a Orbital Spark Soft Pastel Sticker** emblem supporting:
  * 1. **Rest:** Horizontally aligned (`0°`) with gentle ambient vertical float.
  * 2. **Hold & Center Lift:** Touch lifts sticker (`1.06×` around center + deepened shadow).
- * 3. **Center Physics Spin:** Flicking the outer contour spins it smoothly around the sticker's center
- *    with rotational inertia, `15°` haptic detents, and congruent settle back to `0°`.
- * 4. **Drag & Elastic Snap-Back:** Dragging/tossing anywhere moves the sticker across the Candy
- *    Land Sky mesh, stirring the clouds before springing back home.
+ * 3. **Drag & Elastic Snap-Back:** Dragging/tossing anywhere moves the sticker smoothly across
+ *    the grainy Candy Land Sky backdrop, stirring the clouds before springing back home.
+ *
+ * (Rotational fidget-spin has been removed so the rounded S3 Orbital Spark mark stays poised.)
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -100,21 +93,14 @@ fun EccentricCandyStickerEmblem(
     onEmblemEntryConsumed: () -> Unit = {},
     onGrab: ((uptimeMs: Long) -> Unit)? = null,
     onDragStep: ((deltaXPx: Float, deltaYPx: Float, offsetXPx: Float, offsetYPx: Float, uptimeMs: Long) -> Unit)? = null,
-    onTwistDetent: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onTwistDetent: (() -> Unit)? = null,
     onRelease: ((offsetXPx: Float, offsetYPx: Float, rotationDeg: Float, velocityXPx: Float, velocityYPx: Float) -> Unit)? = null,
 ) {
     val isInspectionMode = LocalInspectionMode.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val motionScheme = OopsMotion.expressive
     val springSnapSpec = remember(motionScheme) { motionScheme.defaultSpatialSpec<Float>() }
     val scaleSpringSpec = remember(motionScheme) { motionScheme.fastSpatialSpec<Float>() }
-    val spinSettleSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        )
-    }
 
     val effectiveReducedMotion = reducedMotion || (flowController?.isReducedMotion == true)
     val effectiveEntryOffsetPx = resolveEmblemEntryOffsetPx(
@@ -124,19 +110,15 @@ fun EccentricCandyStickerEmblem(
 
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(if (animateLogoEntry) effectiveEntryOffsetPx else 0f) }
-    val rotationDeg = remember { Animatable(REST_STICKER_TILT_DEG) }
     val pressScale = remember { Animatable(1f) }
     val elevationProgress = remember { Animatable(0f) }
 
     var isPressed by remember { mutableStateOf(false) }
-    var isSpinning by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(animateLogoEntry && effectiveEntryOffsetPx > 0f) }
     var isDirectDragActive by remember { mutableStateOf(false) }
     var activeDragX by remember { mutableFloatStateOf(0f) }
     var activeDragY by remember { mutableFloatStateOf(0f) }
-    var activeSpinDeg by remember { mutableFloatStateOf(REST_STICKER_TILT_DEG) }
     var activeSpringJob by remember { mutableStateOf<Job?>(null) }
-    var activeSpinJob by remember { mutableStateOf<Job?>(null) }
     var ambientClockSec by remember { mutableFloatStateOf(0f) }
 
     val entrySpringSpec = remember(effectiveReducedMotion) {
@@ -150,15 +132,11 @@ fun EccentricCandyStickerEmblem(
     LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, effectiveReducedMotion, flowController) {
         if (animateLogoEntry) {
             activeSpringJob?.cancel()
-            activeSpinJob?.cancel()
             isDirectDragActive = false
-            isSpinning = false
             isEntering = effectiveEntryOffsetPx > 0f
             offsetX.snapTo(0f)
             pressScale.snapTo(1f)
             elevationProgress.snapTo(0f)
-            rotationDeg.snapTo(REST_STICKER_TILT_DEG)
-            activeSpinDeg = REST_STICKER_TILT_DEG
             offsetY.snapTo(effectiveEntryOffsetPx)
             onEmblemEntryConsumed()
             var prevEntryY = effectiveEntryOffsetPx
@@ -189,7 +167,6 @@ fun EccentricCandyStickerEmblem(
         !effectiveReducedMotion &&
         !isInspectionMode &&
         !isPressed &&
-        !isSpinning &&
         !isEntering
 
     LaunchedEffect(shouldAnimateAmbient) {
@@ -206,7 +183,6 @@ fun EccentricCandyStickerEmblem(
         }
     }
 
-    val minSpinArmPx = with(density) { 24.dp.toPx() }
     val pivotOrigin = remember {
         TransformOrigin(
             pivotFractionX = STICKER_CENTER_PIVOT_X,
@@ -228,14 +204,11 @@ fun EccentricCandyStickerEmblem(
                     down.consume()
 
                     activeSpringJob?.cancel()
-                    activeSpinJob?.cancel()
                     isEntering = false
                     activeDragX = offsetX.value
                     activeDragY = offsetY.value
-                    activeSpinDeg = if (isSpinning) activeSpinDeg else rotationDeg.value
                     isPressed = true
                     isDirectDragActive = true
-                    isSpinning = false
                     velocityTracker.resetTracking()
                     velocityTracker.addPosition(down.uptimeMillis, down.position)
                     onGrab?.invoke(down.uptimeMillis)
@@ -246,17 +219,6 @@ fun EccentricCandyStickerEmblem(
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         elevationProgress.animateTo(1f, scaleSpringSpec)
                     }
-
-                    val homePivotX = size.width * STICKER_CENTER_PIVOT_X
-                    val homePivotY = size.height * STICKER_CENTER_PIVOT_Y
-                    val grabbedPivotZone = hypot(
-                        down.position.x - (homePivotX + activeDragX),
-                        down.position.y - (homePivotY + activeDragY),
-                    ) < minSpinArmPx
-
-                    var lastDetentAngle = activeSpinDeg
-                    var angularVelDegPerSec = 0f
-                    var lastSampleMs = down.uptimeMillis
 
                     try {
                         while (true) {
@@ -274,52 +236,10 @@ fun EccentricCandyStickerEmblem(
 
                             velocityTracker.addPosition(change.uptimeMillis, change.position)
                             val delta = change.positionChange()
-                            val elapsedMs = change.uptimeMillis - lastSampleMs
-                            val dtSec = (elapsedMs.coerceIn(1L, 60L)) / 1000f
-                            lastSampleMs = change.uptimeMillis
 
                             if (delta.x != 0f || delta.y != 0f) {
-                                val currentPivotX = homePivotX + activeDragX
-                                val currentPivotY = homePivotY + activeDragY
-                                // Spin torque from tangential swipe around the sticker's live center
-                                val dThetaDeg = if (grabbedPivotZone) {
-                                    0f
-                                } else {
-                                    computeEccentricSpinDeltaDeg(
-                                        posX = change.position.x,
-                                        posY = change.position.y,
-                                        deltaX = delta.x,
-                                        deltaY = delta.y,
-                                        pivotX = currentPivotX,
-                                        pivotY = currentPivotY,
-                                        minArmRadiusPx = minSpinArmPx,
-                                    )
-                                }
-
-                                // Pure center hold drags cleanly; lobe flicks spin around center + drag
-                                val spinRatio = (abs(dThetaDeg) / 10f).coerceIn(0f, 1f)
-                                val translationDamping = if (grabbedPivotZone) 1f else (1f - spinRatio * 0.55f)
-                                activeDragX += delta.x * translationDamping
-                                activeDragY += delta.y * translationDamping
-                                if (dThetaDeg != 0f) {
-                                    activeSpinDeg += dThetaDeg
-                                }
-
-                                val instantSpinVel = dThetaDeg / dtSec
-                                angularVelDegPerSec = if (elapsedMs > 45L) {
-                                    instantSpinVel
-                                } else {
-                                    angularVelDegPerSec * 0.40f + instantSpinVel * 0.60f
-                                }
-
-                                val nextDetent = computeNextDetentAngleIfCrossed(
-                                    previousDetentAngle = lastDetentAngle,
-                                    currentAngle = activeSpinDeg,
-                                )
-                                if (nextDetent != lastDetentAngle) {
-                                    lastDetentAngle = nextDetent
-                                    onTwistDetent?.invoke()
-                                }
+                                activeDragX += delta.x
+                                activeDragY += delta.y
 
                                 flowController?.addImpulse(
                                     deltaX = delta.x,
@@ -342,15 +262,13 @@ fun EccentricCandyStickerEmblem(
                         isPressed = false
                         val releaseX = activeDragX
                         val releaseY = activeDragY
-                        val releaseRot = activeSpinDeg
                         val rawVel = velocityTracker.calculateVelocity()
                         val clampedVel = clampFlingVelocity(rawVel.x, rawVel.y)
-                        val clampedSpinVel = clampSpinVelocityDegPerSec(angularVelDegPerSec)
 
                         onRelease?.invoke(
                             releaseX,
                             releaseY,
-                            releaseRot,
+                            0f,
                             clampedVel.x,
                             clampedVel.y,
                         )
@@ -383,53 +301,6 @@ fun EccentricCandyStickerEmblem(
                                 }
                             }
                         }
-
-                        activeSpinJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            if (abs(clampedSpinVel) >= MIN_SPIN_MOMENTUM_DEG_PER_SEC && !effectiveReducedMotion) {
-                                isSpinning = true
-                                var spinVel = clampedSpinVel
-                                var spinDetent = lastDetentAngle
-                                var lastFrameNs = 0L
-                                while (abs(spinVel) > SETTLE_SPIN_THRESHOLD_DEG_PER_SEC) {
-                                    withFrameNanos { frameNs ->
-                                        if (lastFrameNs != 0L) {
-                                            val dt = ((frameNs - lastFrameNs) / 1_000_000_000f)
-                                                .coerceIn(0.001f, 0.05f)
-                                            val nextAngle = activeSpinDeg + spinVel * dt
-                                            spinVel *= exp((-SPIN_FRICTION_PER_SEC * dt).toDouble()).toFloat()
-                                            activeSpinDeg = nextAngle
-                                            val updatedDetent = computeNextDetentAngleIfCrossed(
-                                                previousDetentAngle = spinDetent,
-                                                currentAngle = nextAngle,
-                                            )
-                                            if (updatedDetent != spinDetent) {
-                                                spinDetent = updatedDetent
-                                                onTwistDetent?.invoke()
-                                            }
-                                        }
-                                        lastFrameNs = frameNs
-                                    }
-                                }
-                                val settledStart = activeSpinDeg
-                                rotationDeg.snapTo(settledStart)
-                                isSpinning = false
-                                val target = nearestCongruentAngleDeg(settledStart, REST_STICKER_TILT_DEG)
-                                rotationDeg.animateTo(
-                                    targetValue = target,
-                                    initialVelocity = spinVel,
-                                    animationSpec = spinSettleSpec,
-                                )
-                                rotationDeg.snapTo(REST_STICKER_TILT_DEG)
-                            } else {
-                                rotationDeg.snapTo(releaseRot)
-                                val target = nearestCongruentAngleDeg(releaseRot, REST_STICKER_TILT_DEG)
-                                rotationDeg.animateTo(
-                                    targetValue = target,
-                                    animationSpec = spinSettleSpec,
-                                )
-                                rotationDeg.snapTo(REST_STICKER_TILT_DEG)
-                            }
-                        }
                     }
                 }
             }
@@ -441,7 +312,6 @@ fun EccentricCandyStickerEmblem(
                 }
                 translationX = if (isDirectDragActive) activeDragX else offsetX.value
                 translationY = (if (isDirectDragActive) activeDragY else offsetY.value) + idleFloatDp.dp.toPx()
-                rotationZ = if (isDirectDragActive || isSpinning) activeSpinDeg else rotationDeg.value
                 scaleX = pressScale.value
                 scaleY = pressScale.value
                 transformOrigin = pivotOrigin
