@@ -55,7 +55,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
                         leadingContent = {
                             LeadingDrawableIcon(
                                 icon = OopsIcons.Link2,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         onClick = { onOpenClipboardLink(copied.url) },
@@ -67,7 +67,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
             }
 
             BlankQueryLocalSection.PINNED -> {
-                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                val topGap = if (hasPreviousSection) 16.dp else 0.dp
                 item(key = "pinned-sites-header", contentType = "header") {
                     Text(
                         text = stringResource(R.string.feature_browser_impl_pinned_header),
@@ -93,7 +93,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
             }
 
             BlankQueryLocalSection.RECENT_SEARCHES -> {
-                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                val topGap = if (hasPreviousSection) 16.dp else 0.dp
                 item(key = "recent-searches-header", contentType = "header") {
                     Text(
                         text = stringResource(R.string.feature_browser_impl_recent_searches_header),
@@ -130,7 +130,7 @@ internal fun LazyListScope.blankQuerySuggestionItems(
             }
 
             BlankQueryLocalSection.RECENT_HISTORY -> {
-                val topGap = if (hasPreviousSection) 12.dp else 0.dp
+                val topGap = if (hasPreviousSection) 16.dp else 0.dp
                 item(key = "recent-history-header", contentType = "header") {
                     Text(
                         text = stringResource(R.string.feature_browser_impl_recent_history_header),

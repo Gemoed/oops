@@ -128,6 +128,11 @@ internal class AndroidClipboardRepository internal constructor(
         }
 
         fun readPrimaryClipText(context: Context): String? {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Android 12+ displays a system "pasted from your clipboard" toast whenever
+                // primaryClip is read; skip automatic background reads on S+ to avoid it.
+                return null
+            }
             val clipboard = context.getSystemService<ClipboardManager>() ?: return null
             if (!clipboard.hasPrimaryClip()) return null
             val description = clipboard.primaryClipDescription ?: return null

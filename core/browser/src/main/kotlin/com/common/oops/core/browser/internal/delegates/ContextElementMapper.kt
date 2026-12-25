@@ -34,6 +34,8 @@ internal object ContextElementMapper {
         isPrivate: Boolean,
         currentUrl: String,
         element: ContextElement,
+        screenX: Int = 0,
+        screenY: Int = 0,
     ): ContextMenuTarget? {
         val rawLinkUrl = element.linkUri?.takeIf { it.isNotBlank() }
         val srcUrl = element.srcUri?.takeIf { it.isNotBlank() }
@@ -89,6 +91,8 @@ internal object ContextElementMapper {
             linkText = linkText,
             srcUrl = srcUrl,
             titleOrAlt = titleOrAlt,
+            screenX = screenX,
+            screenY = screenY,
         )
     }
 

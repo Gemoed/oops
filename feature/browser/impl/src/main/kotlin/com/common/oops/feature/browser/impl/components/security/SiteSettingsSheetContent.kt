@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.common.oops.core.designsystem.icon.OopsIcons
 import com.common.oops.core.model.browser.ConnectionSecurityState
 import com.common.oops.core.model.browser.CookieBannerPageStatus
+import com.common.oops.core.ui.search.SiteFaviconBadge
 import com.common.oops.core.ui.search.browserSheetItemContainerColor
 import com.common.oops.feature.browser.impl.R
 
@@ -90,8 +91,10 @@ internal fun SiteSettingsSheetContent(
     ) {
         WebsiteIdentityCard(
             pageTitle = uiState.pageTitle,
-            pageUrl = uiState.pageUrl,
             hostFallback = securityInfo.host,
+            faviconUrl = uiState.faviconUrl,
+            isPrivate = securityInfo.isPrivate,
+            certificateIssuer = securityInfo.certificateIssuer,
             securityState = securityInfo.securityState,
             itemColors = itemColors,
         )
@@ -173,11 +176,7 @@ internal fun SiteSettingsSheetContent(
                     SegmentedListItem(
                         onClick = { showClearConfirmDialog = true },
                         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                        colors = ListItemDefaults.segmentedColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                        colors = itemColors,
                         leadingContent = {
                             Icon(
                                 painter = painterResource(OopsIcons.Delete),
@@ -193,7 +192,7 @@ internal fun SiteSettingsSheetContent(
                         colors = itemColors,
                         leadingContent = {
                             Icon(
-                                painter = painterResource(OopsIcons.SettingsFilled),
+                                painter = painterResource(OopsIcons.Settings),
                                 contentDescription = null,
                             )
                         },
@@ -263,43 +262,61 @@ internal fun SiteSettingsSheetContent(
 @Composable
 private fun WebsiteIdentityCard(
     pageTitle: String,
-    pageUrl: String,
     hostFallback: String,
+    faviconUrl: String?,
+    isPrivate: Boolean,
+    certificateIssuer: String?,
     securityState: ConnectionSecurityState,
     itemColors: ListItemColors,
 ) {
     val resolvedTitle = pageTitle.trim()
         .ifEmpty { hostFallback.trim() }
         .ifEmpty { stringResource(R.string.feature_browser_impl_untitled_page) }
-    val resolvedUrl = pageUrl.trim()
-        .ifEmpty { stringResource(R.string.feature_browser_impl_page_options_empty_url) }
-    val leadingIconRes = when (securityState) {
-        ConnectionSecurityState.SECURE_VERIFIED,
-        ConnectionSecurityState.SECURE_IDENTIFIED,
-        -> OopsIcons.Lock
+    val issuer = certificateIssuer?.trim().orEmpty()
+    val subtitleText = when {
+        issuer.isNotEmpty() -> stringResource(R.string.feature_browser_impl_security_verified_by, issuer)
 
-        ConnectionSecurityState.INSECURE,
-        ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION,
-        -> OopsIcons.LockOpenRight
+        securityState == ConnectionSecurityState.SECURE_VERIFIED ||
+            securityState == ConnectionSecurityState.SECURE_IDENTIFIED ->
+            stringResource(R.string.feature_browser_impl_security_connection_secure)
 
-        ConnectionSecurityState.INTERNAL -> OopsIcons.Info
+        securityState == ConnectionSecurityState.INTERNAL ->
+            stringResource(R.string.feature_browser_impl_security_connection_internal)
+
+        else -> stringResource(R.string.feature_browser_impl_security_connection_insecure)
     }
+
+    val isInsecure = securityState == ConnectionSecurityState.INSECURE ||
+        securityState == ConnectionSecurityState.WARNING_MIXED_OR_EXCEPTION
 
     SegmentedListItem(
         onClick = {},
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
         colors = itemColors,
         leadingContent = {
-            Icon(
-                painter = painterResource(leadingIconRes),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
+            SiteFaviconBadge(
+                faviconUrl = faviconUrl,
+                host = hostFallback,
+                isPrivate = isPrivate,
+                size = 24.dp,
             )
+        },
+        trailingContent = if (isInsecure) {
+            {
+                Icon(
+                    painter = painterResource(OopsIcons.Warning),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        } else {
+            null
         },
         supportingContent = {
             Text(
-                text = resolvedUrl,
-                maxLines = 2,
+                text = subtitleText,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },

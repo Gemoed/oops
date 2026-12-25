@@ -16,16 +16,16 @@
 -->
 <resources>
     <!-- Shared search pill & sheet controls -->
-    <string name="core_ui_address_bar_placeholder">Search or enter an address</string>
-    <string name="core_ui_bang_placeholder_ask">Ask %1$s…</string>
-    <string name="core_ui_bang_placeholder_search">Search %1$s…</string>
-    <string name="core_ui_bang_clear_cd">Clear %1$s bang</string>
-    <string name="core_ui_clear_input">Clear</string>
-    <string name="core_ui_private_toggle_on">Private mode on</string>
-    <string name="core_ui_private_toggle_off">Private mode off</string>
-    <string name="core_ui_back">Back</string>
-    <string name="core_ui_forward">Forward</string>
-    <string name="core_ui_copy_link">Copy link</string>
-    <string name="core_ui_stop">Stop</string>
-    <string name="core_ui_reload">Reload</string>
+    <string name="core_ui_address_bar_placeholder">Search or type an address</string>
+    <string name="core_ui_bang_placeholder_ask">Run it by %1$s…</string>
+    <string name="core_ui_bang_placeholder_search">Look it up on %1$s…</string>
+    <string name="core_ui_bang_clear_cd">Remove %1$s !bang</string>
+    <string name="core_ui_clear_input">Clear text</string>
+    <string name="core_ui_private_toggle_on">Private Browsing on</string>
+    <string name="core_ui_private_toggle_off">Private Browsing off</string>
+    <string name="core_ui_back">Go back</string>
+    <string name="core_ui_forward">Go forward</string>
+    <string name="core_ui_copy_link">Copy the link</string>
+    <string name="core_ui_stop">Stop loading</string>
+    <string name="core_ui_reload">Reload page</string>
 </resources>

@@ -28,10 +28,15 @@ class ScenarioRunner(StepExecutionMixin, SurfaceExecutionMixin):
                  repo_root: str | None = None, run_manifest: dict[str, Any] | None = None,
                  evidence: EvidenceRecorder | None = None,
                  baseline_ui_hook: Callable[[str], tuple[bool, str]] | None = None,
-                 settle_poll_interval: float = 0.15, post_poll_interval: float = 0.15):
+                 settle_poll_interval: float = 0.15, post_poll_interval: float = 0.15,
+                 app_only: bool = False, enforce_step_prerequisites: bool = True,
+                 max_repro_attempts_override: int | None = None):
         self.inventory = inventory
         self.device = device
         self.package = device.package
+        self.app_only = bool(app_only)
+        self.enforce_step_prerequisites = bool(enforce_step_prerequisites)
+        self.max_repro_attempts_override = max_repro_attempts_override
         self.bundle_root = Path(bundle_root)
         self.bundle_root.mkdir(parents=True, exist_ok=True)
         (self.bundle_root / "logs").mkdir(parents=True, exist_ok=True)
@@ -213,7 +218,8 @@ class ScenarioRunner(StepExecutionMixin, SurfaceExecutionMixin):
                 plan_outcome = attempt.plan_outcome()
                 self.ledger.event("attempt_outcome", item_id=item.id, attempt=attempt_no,
                                   outcome=plan_outcome, checkpoints=len(attempt.checkpoints))
-                if attempt.observed_failure() and attempt_no < item.max_repro_attempts:
+                max_repro = self.max_repro_attempts_override if self.max_repro_attempts_override is not None else item.max_repro_attempts
+                if attempt.observed_failure() and attempt_no < max_repro:
                     self.ledger.event("reproduction", item_id=item.id, attempt=attempt_no + 1,
                                       reason="failed_checkpoint_reproduction")
                     ok, repro_transitions = self.baseline.ensure(item.baseline, item_id=item.id, force=False)

@@ -340,14 +340,17 @@ class BrowserViewModel private constructor(
     val uiState: StateFlow<BrowserUiState> = combine(
         mappedCoreUiState,
         overlayInputsFlow,
-    ) { mappedCore, overlay ->
+        contextMenuCoordinator.contextMenuRequest.map { it != null }.distinctUntilChanged(),
+    ) { mappedCore, overlay, isContextMenuOpen ->
         applyBrowserOverlayState(
             coreState = mappedCore.state,
             overlay = overlay,
             userData = mappedCore.userData,
             bangCatalog = mappedCore.bangCatalog,
             resolveNavigationInput = resolveNavigationInput,
-        )
+        ).let { active ->
+            if (isContextMenuOpen) active.copy(isContextMenuOpen = true) else active
+        }
     }
         .distinctUntilChanged()
         .flowOn(defaultDispatcher)

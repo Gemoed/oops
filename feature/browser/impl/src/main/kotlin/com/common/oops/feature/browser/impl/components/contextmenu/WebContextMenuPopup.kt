@@ -15,30 +15,40 @@
  */
 package com.common.oops.feature.browser.impl.components.contextmenu
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
@@ -46,11 +56,16 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.common.oops.core.model.browser.ContextMenuTarget
@@ -75,31 +90,104 @@ internal fun WebContextMenuPopup(
     }
     if (actionGroups.isEmpty()) return
 
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(target.requestId) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    val density = LocalDensity.current
     val hasTouchCoordinates = target.screenX > 0 || target.screenY > 0
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = if (hasTouchCoordinates) {
-                Modifier.offset { IntOffset(target.screenX, target.screenY) }
-            } else {
-                Modifier.align(Alignment.Center)
-            },
+    val touchXPx = with(density) { target.screenX.dp.roundToPx() }
+    val touchYPx = with(density) { target.screenY.dp.roundToPx() }
+    val edgeMarginPx = with(density) { 12.dp.roundToPx() }
+    val topMarginPx = WindowInsets.statusBars.getTop(density) + edgeMarginPx
+    val bottomMarginPx = WindowInsets.navigationBars.getBottom(density) + with(density) { 80.dp.roundToPx() }
+
+    val popupPositionProvider = remember(
+        hasTouchCoordinates,
+        touchXPx,
+        touchYPx,
+        edgeMarginPx,
+        topMarginPx,
+        bottomMarginPx,
+    ) {
+        TouchAnchoredPopupPositionProvider(
+            hasTouchCoordinates = hasTouchCoordinates,
+            touchXPx = touchXPx,
+            touchYPx = touchYPx,
+            horizontalMarginPx = edgeMarginPx,
+            topMarginPx = topMarginPx,
+            bottomMarginPx = bottomMarginPx,
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.22f)),
+    ) {
+        DropdownMenuPopup(
+            expanded = true,
+            onDismissRequest = onDismiss,
+            popupPositionProvider = popupPositionProvider,
+            modifier = modifier,
         ) {
-            DropdownMenuPopup(
-                expanded = true,
-                onDismissRequest = onDismiss,
-                popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
-                    MenuAnchorPosition.Below,
-                ),
-                modifier = modifier,
-            ) {
-                WebContextMenuGroups(
-                    headerText = target.resolvedDisplayLink(),
-                    isPrivate = target.isPrivate,
-                    actionGroups = actionGroups,
-                    onAction = onAction,
-                )
-            }
+            WebContextMenuGroups(
+                headerText = target.resolvedDisplayLink(),
+                isPrivate = target.isPrivate,
+                actionGroups = actionGroups,
+                onAction = onAction,
+            )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class TouchAnchoredPopupPositionProvider(
+    private val hasTouchCoordinates: Boolean,
+    private val touchXPx: Int,
+    private val touchYPx: Int,
+    private val horizontalMarginPx: Int,
+    private val topMarginPx: Int,
+    private val bottomMarginPx: Int,
+) : DropdownMenuPopupPositionProvider {
+    override var transformOrigin: TransformOrigin by mutableStateOf(TransformOrigin.Center)
+
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        if (!hasTouchCoordinates) {
+            transformOrigin = TransformOrigin.Center
+            return IntOffset(
+                x = ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(horizontalMarginPx),
+                y = ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(topMarginPx),
+            )
+        }
+        // Mirror DuckDuckGo's computePopupTouchPosition: anchor left/right based on horizontal half
+        // and prefer opening downward from the touched link unless it would collide with bottom chrome.
+        val moreToStart = touchXPx < windowSize.width / 2
+        val rawX = if (moreToStart) touchXPx else touchXPx - popupContentSize.width
+        val maxX = (windowSize.width - popupContentSize.width - horizontalMarginPx)
+            .coerceAtLeast(horizontalMarginPx)
+        val x = rawX.coerceIn(horizontalMarginPx, maxX)
+
+        val fitsBelow = touchYPx + popupContentSize.height <= windowSize.height - bottomMarginPx
+        val fitsAbove = touchYPx - popupContentSize.height >= topMarginPx
+        val maxY = (windowSize.height - popupContentSize.height - bottomMarginPx)
+            .coerceAtLeast(topMarginPx)
+        val y = when {
+            fitsBelow -> touchYPx.coerceIn(topMarginPx, maxY)
+            fitsAbove -> (touchYPx - popupContentSize.height).coerceIn(topMarginPx, maxY)
+            else -> maxY
+        }
+        transformOrigin = TransformOrigin(
+            pivotFractionX = if (moreToStart) 0f else 1f,
+            pivotFractionY = if (fitsBelow || !fitsAbove) 0f else 1f,
+        )
+        return IntOffset(x = x, y = y)
     }
 }
 
@@ -136,9 +224,17 @@ internal fun WebContextMenuGroups(
         ) {
             if (hasHeader) {
                 ZeroIntrinsicWidthBox(modifier = Modifier.fillMaxWidth()) {
-                    MenuDefaults.DropdownMenuGroupLabel {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         Text(
                             text = headerText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -150,7 +246,6 @@ internal fun WebContextMenuGroups(
             actionGroups.fastForEachIndexed { groupIndex, groupActions ->
                 if (hasHeader || groupIndex > 0) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 12.dp),
                         thickness = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                     )
@@ -166,7 +261,7 @@ internal fun WebContextMenuGroups(
                         },
                         shape = MenuDefaults.itemShape(globalIndex, allActions.size).shape,
                         onClick = { onAction(action) },
-                        trailingContent = {
+                        leadingIcon = {
                             Icon(
                                 painter = painterResource(action.icon),
                                 contentDescription = null,

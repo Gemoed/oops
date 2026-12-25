@@ -284,6 +284,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     runner = ScenarioRunner(
         inv, device, bundle_root, run_id, fixture_server=server, preflight=preflight,
         selection=selection, apk_path=args.apk, repo_root=repo_root,
+        settle_poll_interval=0.05 if getattr(args, "fast", False) else 0.15,
+        post_poll_interval=0.05 if getattr(args, "fast", False) else 0.15,
+        app_only=True, enforce_step_prerequisites=True,
+        max_repro_attempts_override=1 if getattr(args, "fast", False) else None,
     )
     report = runner.execute()
     # Rewrite preflight file with run-time fixture port reflection.
@@ -308,6 +312,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f" - {problem}", file=sys.stderr)
         return 2
     return 0 if runner.run_manifest.get("status") == "completed" else 1
+
+
+def cmd_export_downloads(args: argparse.Namespace) -> int:
+    from .export_downloads import export_bundle_to_downloads
+    summary = export_bundle_to_downloads(args.bundle, downloads_dir=args.downloads_dir)
+    _print_json(summary)
+    return 0
 
 
 def cmd_latency_scorecard(args: argparse.Namespace) -> int:
@@ -478,7 +489,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--areas", default=None, help="Comma-separated area filter (unselected items become blind spots)")
     run.add_argument("--build-label", default=None, help="Optional build label appended to run id")
     run.add_argument("--inventory-dir", default=None)
+    run.add_argument("--fast", action="store_true", help="Fast execution mode (1 attempt per item, minimal settle polling)")
     run.set_defaults(func=cmd_run)
+
+    exp = sub.add_parser("export-downloads", help="Export screenshots, videos, full_sweep.mp4, and reports to Downloads")
+    exp.add_argument("--bundle", required=True, help="Path to artifacts/real-device-runs/<run-id> bundle")
+    exp.add_argument("--downloads-dir", default=None, help="Override target Downloads directory")
+    exp.set_defaults(func=cmd_export_downloads)
 
     score = sub.add_parser("latency-scorecard", help="Build a per-flow before/after latency scorecard from sample JSON")
     score.add_argument("--baseline", required=True, help="Baseline (W0) LatencySample JSON file")

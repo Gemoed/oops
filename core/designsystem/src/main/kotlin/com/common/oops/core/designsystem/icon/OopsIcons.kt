@@ -57,6 +57,9 @@ object OopsIcons {
     val BugReport = R.drawable.core_designsystem_ic_bug_report
 
     @DrawableRes
+    val Cancel = R.drawable.core_designsystem_ic_cancel
+
+    @DrawableRes
     val CancelFilled = R.drawable.core_designsystem_ic_cancel_filled
 
     @DrawableRes
@@ -261,6 +264,9 @@ object OopsIcons {
     val SearchOff = R.drawable.core_designsystem_ic_search_off
 
     @DrawableRes
+    val Settings = R.drawable.core_designsystem_ic_settings
+
+    @DrawableRes
     val SettingsFilled = R.drawable.core_designsystem_ic_settings_filled
 
     @DrawableRes
@@ -289,6 +295,9 @@ object OopsIcons {
 
     @DrawableRes
     val VerifiedUser = R.drawable.core_designsystem_ic_verified_user
+
+    @DrawableRes
+    val Warning = R.drawable.core_designsystem_ic_warning
 
     @DrawableRes
     val ZoomOutMap = R.drawable.core_designsystem_ic_zoom_out_map

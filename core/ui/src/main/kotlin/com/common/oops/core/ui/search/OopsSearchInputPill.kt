@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,11 +125,7 @@ fun OopsSearchInputPill(
     completionInput: String = "",
     completionSuffix: String = "",
 ) {
-    val rawContainerColor = if (isPrivate) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.surfaceBright
-    }
+    val rawContainerColor = MaterialTheme.colorScheme.surfaceBright
     val pillContainerColor = containerColorOverride ?: rawContainerColor
     val pillContentColor = MaterialTheme.colorScheme.onSurface
 
@@ -192,20 +189,19 @@ fun OopsSearchInputPill(
         )
     }
     val completionSuffixColor = MaterialTheme.colorScheme.outline
-    val completionOutputTransformation = remember(completionInput, completionSuffix, completionSuffixColor) {
-        if (completionSuffix.isEmpty()) {
-            null
-        } else {
-            OutputTransformation {
+    val currentCompletionInput by rememberUpdatedState(completionInput)
+    val currentCompletionSuffix by rememberUpdatedState(completionSuffix)
+    val currentCompletionSuffixColor by rememberUpdatedState(completionSuffixColor)
+    val completionOutputTransformation = remember {
+        OutputTransformation {
+            val activeInput = currentCompletionInput
+            val activeSuffix = currentCompletionSuffix
+            if (activeSuffix.isNotEmpty() && activeInput.isNotEmpty()) {
                 val bufferText = asCharSequence().toString()
-                if (
-                    completionInput.isNotEmpty() &&
-                    bufferText == completionInput &&
-                    length == completionInput.length
-                ) {
+                if (bufferText == activeInput && length == activeInput.length) {
                     val suffixStart = length
-                    append(completionSuffix)
-                    addStyle(SpanStyle(color = completionSuffixColor), suffixStart, length)
+                    append(activeSuffix)
+                    addStyle(SpanStyle(color = currentCompletionSuffixColor), suffixStart, length)
                 }
             }
         }

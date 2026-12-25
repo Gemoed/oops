@@ -39,7 +39,12 @@ import com.common.oops.feature.tabs.impl.TabsRoute
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun EntryProviderScope<NavKey>.tabsEntry(
     onDismiss: () -> Unit,
-    onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
+    onShowUndoSnackbar: (
+        message: String,
+        actionLabel: String,
+        onUndo: () -> Unit,
+        onDismissed: () -> Unit,
+    ) -> Unit,
     shouldSkipPopTransition: () -> Boolean = { false },
     motionScheme: MotionScheme = OopsExpressiveMotionScheme,
 ) {

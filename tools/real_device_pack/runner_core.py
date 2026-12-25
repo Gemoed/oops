@@ -243,7 +243,7 @@ class BaselineManager:
 
     def _reset_app_home(self) -> bool:
         runner = self.runner
-        home_markers = ("Search or enter an address", "New tab or search", "Page options")
+        home_markers = ("New tab or search", "Page options")
 
         def _home_snapshot(snap) -> bool:
             if snap.focused_package != runner.package or snap.ime_visible:
@@ -262,8 +262,14 @@ class BaselineManager:
         except Exception:
             return False
         prior_item = getattr(runner, "baseline_item", None)
+        active_id = prior_item.id if prior_item is not None else "baseline_reset"
+        started_reset_video = False
+        evidence = getattr(runner, "evidence", None)
         if prior_item is None:
-            runner.baseline_item = _BaselineItemStub(runner.package, "baseline_reset")
+            runner.baseline_item = _BaselineItemStub(runner.package, active_id)
+        if evidence is not None and not evidence.is_recording(active_id):
+            evidence.start_item_video(active_id)
+            started_reset_video = True
         backs = 0
         try:
             polls = 16
@@ -273,18 +279,24 @@ class BaselineManager:
                     if not state.get("awake") or state.get("keyguard_showing"):
                         return False
                     snap = parse_layout(runner.device.layout_raw())
-                    if snap.focused_package == runner.package and snap.ime_visible and backs < 2:
-                        if self._baseline_press_back("baseline_reset", f"baseline-reset-back-{backs + 1}"):
-                            backs += 1
-                            continue
+                    if snap.focused_package != runner.package:
+                        runner.device.launch_app(runner.package)
+                        continue
                     if _home_snapshot(snap):
                         return True
+                    has_editable = any(n.editable for n in snap.nodes_for_package(runner.package))
+                    if backs < 2 and (snap.ime_visible or has_editable):
+                        if self._baseline_press_back(active_id, f"baseline-reset-back-{backs + 1}"):
+                            backs += 1
+                            continue
                 except Exception:
                     pass
                 if runner.settle_poll_interval > 0:
                     time.sleep(runner.settle_poll_interval)
             return False
         finally:
+            if started_reset_video and evidence is not None:
+                evidence.stop_item_video(active_id)
             runner.baseline_item = prior_item
 
     def _apply(self, profile: str) -> tuple[bool, str, list[str]]:

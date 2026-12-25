@@ -68,6 +68,7 @@ sealed interface BrowserUiState {
         val isCurrentPageBookmarked: Boolean = false,
         val searchSheet: SearchSheetState? = null,
         val isPageOptionsOpen: Boolean = false,
+        val isContextMenuOpen: Boolean = false,
         val hasActivePage: Boolean = false,
         val pullToRefreshEnabled: Boolean = true,
         val scrollToHideToolbarEnabled: Boolean = true,

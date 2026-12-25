@@ -19,6 +19,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.IntentSanitizer
@@ -34,6 +35,8 @@ import java.util.Locale
 internal object ExternalAppLinkHandler {
 
     private val BLOCKED_EXTERNAL_SCHEMES = setOf("file", "content", "javascript", "data", "about", "blob")
+    private val HTTP_SCHEMES = setOf("http", "https")
+    private const val SAMPLE_BROWSER_QUERY_URL = "https://example.com"
 
     private val sanitizer: IntentSanitizer by lazy {
         IntentSanitizer.Builder()
@@ -54,19 +57,16 @@ internal object ExternalAppLinkHandler {
     ): String? = withContext(ioDispatcher) {
         val intent = buildSanitizedIntent(context, uriString) ?: return@withContext null
         val pm = context.packageManager
-        val resolveInfo = resolveActivityCompat(pm, intent) ?: return@withContext null
-        val targetPackage = resolveInfo.activityInfo?.packageName
-        if (isDisallowedTargetPackage(context, targetPackage)) {
-            return@withContext null
-        }
+        val resolveInfo = resolveNonBrowserActivity(context, pm, intent) ?: return@withContext null
         resolveInfo.loadLabel(pm).toString().takeIf { it.isNotBlank() }
     }
 
     fun launchExternalApp(context: Context, uriString: String): Boolean {
         val intent = buildSanitizedIntent(context, uriString) ?: return false
-        val resolveInfo = resolveActivityCompat(context.packageManager, intent) ?: return false
-        if (isDisallowedTargetPackage(context, resolveInfo.activityInfo?.packageName)) {
-            return false
+        val resolveInfo = resolveNonBrowserActivity(context, context.packageManager, intent) ?: return false
+        val activityInfo = resolveInfo.activityInfo ?: return false
+        if (intent.`package`.isNullOrBlank()) {
+            intent.`package` = activityInfo.packageName
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
@@ -114,11 +114,53 @@ internal object ExternalAppLinkHandler {
         return sanitized
     }
 
-    private fun resolveActivityCompat(pm: PackageManager, intent: Intent) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun resolveNonBrowserActivity(
+        context: Context,
+        pm: PackageManager,
+        intent: Intent,
+    ): ResolveInfo? {
+        val scheme = intent.data?.scheme?.lowercase(Locale.ROOT)
+        val isHttp = scheme in HTTP_SCHEMES
+        val browserPackages = if (isHttp) queryInstalledBrowserPackages(pm) else emptySet()
+
+        val resolved = resolveActivityCompat(pm, intent)
+        val resolvedPkg = resolved?.activityInfo?.packageName
+        if (resolved != null && resolvedPkg != "android") {
+            if (isDisallowedTargetPackage(context, resolvedPkg)) return null
+            if (isHttp && resolvedPkg in browserPackages) return null
+            return resolved
+        }
+
+        // When Android returns its system resolver ("android") or no single default, inspect all
+        // matching activities and pick only a genuine non-browser app handler (matching Firefox).
+        val candidates = queryIntentActivitiesCompat(pm, intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return candidates.firstOrNull { candidate ->
+            val pkg = candidate.activityInfo?.packageName
+            !isDisallowedTargetPackage(context, pkg) && (!isHttp || pkg !in browserPackages)
+        }
+    }
+
+    private fun queryInstalledBrowserPackages(pm: PackageManager): Set<String> {
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse(SAMPLE_BROWSER_QUERY_URL)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        return queryIntentActivitiesCompat(pm, probe, PackageManager.MATCH_ALL)
+            .mapNotNull { it.activityInfo?.packageName?.takeIf { pkg -> pkg.isNotBlank() && pkg != "android" } }
+            .toSet()
+    }
+
+    private fun resolveActivityCompat(pm: PackageManager, intent: Intent): ResolveInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
     } else {
         @Suppress("DEPRECATION")
         pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    }
+
+    private fun queryIntentActivitiesCompat(pm: PackageManager, intent: Intent, flags: Int): List<ResolveInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.queryIntentActivities(intent, flags)
     }
 
     private fun isDisallowedTargetPackage(context: Context, targetPackage: String?): Boolean = targetPackage.isNullOrBlank() ||

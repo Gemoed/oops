@@ -16,7 +16,7 @@
 -->
 <resources>
     <string name="feature_settings_impl_title">Settings</string>
-    <string name="feature_settings_impl_navigate_back">Back</string>
+    <string name="feature_settings_impl_navigate_back">Go back</string>
     <string name="feature_settings_impl_search_engine">Search engine</string>
     <string name="feature_settings_impl_search_google">Google</string>
     <string name="feature_settings_impl_search_duckduckgo">DuckDuckGo</string>
@@ -29,41 +29,41 @@
     <string name="feature_settings_impl_add_search_engine_url_label">URL</string>
     <string name="feature_settings_impl_add_search_engine_confirm">Add</string>
     <string name="feature_settings_impl_add_search_engine_name_error_blank">Enter a name</string>
-    <string name="feature_settings_impl_add_search_engine_url_example">Replace query with “%1$s”. Example:\nhttps://www.google.com/search?q=%2$s</string>
-    <string name="feature_settings_impl_clear_text_field">Clear</string>
+    <string name="feature_settings_impl_add_search_engine_url_example">Put “%1$s” where the query goes. Example:\nhttps://www.google.com/search?q=%2$s</string>
+    <string name="feature_settings_impl_clear_text_field">Clear text</string>
     <string name="feature_settings_impl_custom_url_placeholder">https://example.com/search?q=%s</string>
-    <string name="feature_settings_impl_custom_url_error_scheme">Enter a valid HTTP or HTTPS URL template</string>
-    <string name="feature_settings_impl_custom_url_error_placeholder">Add %s where the search query should go</string>
+    <string name="feature_settings_impl_custom_url_error_scheme">Enter an HTTP or HTTPS URL template</string>
+    <string name="feature_settings_impl_custom_url_error_placeholder">Include %s where the search query goes</string>
     <string name="feature_settings_impl_custom_url_error_blank">Enter a search URL</string>
     <string name="feature_settings_impl_theme_mode">Theme</string>
-    <string name="feature_settings_impl_theme_system">System default</string>
-    <string name="feature_settings_impl_theme_system_subtitle">Follow your device\'s dark theme setting</string>
+    <string name="feature_settings_impl_theme_system">Match system</string>
+    <string name="feature_settings_impl_theme_system_subtitle">Follow your device’s dark theme setting</string>
     <string name="feature_settings_impl_theme_light">Light</string>
     <string name="feature_settings_impl_theme_dark">Dark</string>
     <string name="feature_settings_impl_dynamic_color">Dynamic colors</string>
-    <string name="feature_settings_impl_dynamic_color_subtitle">Use colors based on your wallpaper</string>
-    <string name="feature_settings_impl_tracking_protection">Tracking protection</string>
-    <string name="feature_settings_impl_tracking_protection_subtitle">Block known trackers as you browse</string>
-    <string name="feature_settings_impl_tracking_protection_toggle_subtitle">Turn on Enhanced Tracking Protection</string>
+    <string name="feature_settings_impl_dynamic_color_subtitle">Pull accent colors from your wallpaper</string>
+    <string name="feature_settings_impl_tracking_protection">Tracking Protection</string>
+    <string name="feature_settings_impl_tracking_protection_subtitle">Block known trackers while you browse</string>
+    <string name="feature_settings_impl_tracking_protection_toggle_subtitle">Turn on Tracking Protection</string>
     <string name="feature_settings_impl_etp_standard">Standard</string>
-    <string name="feature_settings_impl_etp_standard_desc">Blocks common trackers while keeping most sites working as expected.</string>
+    <string name="feature_settings_impl_etp_standard_desc">Blocks common trackers without breaking most sites.</string>
     <string name="feature_settings_impl_etp_strict">Strict</string>
-    <string name="feature_settings_impl_etp_strict_desc">Blocks more trackers and tracking content, but some sites may not work as expected.</string>
-    <string name="feature_settings_impl_etp_off">No protection (not recommended)</string>
-    <string name="feature_settings_impl_etp_off_desc">Trackers won\'t be blocked.</string>
+    <string name="feature_settings_impl_etp_strict_desc">Blocks more trackers and tracking scripts. Some sites may act up.</string>
+    <string name="feature_settings_impl_etp_off">Off (not recommended)</string>
+    <string name="feature_settings_impl_etp_off_desc">Known trackers aren’t blocked.</string>
     <string name="feature_settings_impl_etp_protection_section">Protection level</string>
     <string name="feature_settings_impl_clear_browsing_data">Clear browsing data</string>
     <string name="feature_settings_impl_clear_browsing_data_subtitle">Delete history, cookies, cache, and site data</string>
-    <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Choose what to delete</string>
+    <string name="feature_settings_impl_clear_browsing_data_page_subtitle">Pick what to delete</string>
     <string name="feature_settings_impl_clear_dialog_title">Clear browsing data</string>
-    <string name="feature_settings_impl_clear_dialog_summary_header">Clear the selected browsing data? This can\'t be undone.</string>
-    <string name="feature_settings_impl_clear_dialog_empty_selection">Select at least one item to delete.</string>
+    <string name="feature_settings_impl_clear_dialog_summary_header">Delete the selected browsing data? This can’t be undone.</string>
+    <string name="feature_settings_impl_clear_dialog_empty_selection">Pick at least one item to delete.</string>
     <string name="feature_settings_impl_clear_open_tabs">Open tabs</string>
     <string name="feature_settings_impl_clear_history">Browsing history</string>
     <string name="feature_settings_impl_clear_cookies">Cookies and site data</string>
-    <string name="feature_settings_impl_clear_cookies_subtitle">You\'ll be signed out of most sites</string>
+    <string name="feature_settings_impl_clear_cookies_subtitle">Signs you out of most sites</string>
     <string name="feature_settings_impl_clear_cache">Cached images and files</string>
-    <string name="feature_settings_impl_clear_cache_subtitle">Free up storage space</string>
+    <string name="feature_settings_impl_clear_cache_subtitle">Frees up storage space</string>
     <string name="feature_settings_impl_clear_site_permissions">Site permissions</string>
     <string name="feature_settings_impl_delete_data_action">Delete data</string>
     <plurals name="feature_settings_impl_clear_tabs_count">
@@ -76,161 +76,161 @@
     </plurals>
     <string name="feature_settings_impl_clear_action">Clear</string>
     <string name="feature_settings_impl_cancel_action">Cancel</string>
-    <string name="feature_settings_impl_clear_success">Selected browsing data cleared</string>
-    <string name="feature_settings_impl_clear_error">Couldn\'t clear some browsing data</string>
+    <string name="feature_settings_impl_clear_success">Cleared selected browsing data</string>
+    <string name="feature_settings_impl_clear_error">Some browsing data couldn’t be cleared</string>
     <string name="feature_settings_impl_default_browser">Default browser</string>
     <string name="feature_settings_impl_default_browser_is_default">Oops is your default browser</string>
-    <string name="feature_settings_impl_default_browser_not_default">Set as default browser</string>
-    <string name="feature_settings_impl_default_browser_not_default_subtitle">Make Oops your default browser for links and searches</string>
-    <string name="feature_settings_impl_default_browser_unavailable">Default browser settings aren\'t available on this device</string>
+    <string name="feature_settings_impl_default_browser_not_default">Make Oops your default</string>
+    <string name="feature_settings_impl_default_browser_not_default_subtitle">Open links from other apps in Oops</string>
+    <string name="feature_settings_impl_default_browser_unavailable">Default browser settings aren’t available on this device</string>
 
     <!-- Root Settings Search -->
     <string name="feature_settings_impl_search_bar_placeholder">Search settings</string>
     <string name="feature_settings_impl_search_empty_prompt">Search for a setting</string>
-    <string name="feature_settings_impl_search_empty_prompt_subtitle">Find settings by name, feature, or keyword</string>
-    <string name="feature_settings_impl_search_no_results">No results found</string>
-    <string name="feature_settings_impl_search_no_results_subtitle">Try a different keyword or browse categories</string>
+    <string name="feature_settings_impl_search_empty_prompt_subtitle">Search by setting name or keyword</string>
+    <string name="feature_settings_impl_search_no_results">No matches</string>
+    <string name="feature_settings_impl_search_no_results_subtitle">Try another keyword or browse categories</string>
     <string name="feature_settings_impl_breadcrumb_separator"> › </string>
 
     <!-- Search Settings -->
     <string name="feature_settings_impl_default_search_engine">Default search engine</string>
-    <string name="feature_settings_impl_show_search_suggestions">Show search suggestions</string>
-    <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your selected search engine</string>
-    <string name="feature_settings_impl_show_recent_searches">Show recent searches</string>
-    <string name="feature_settings_impl_show_recent_searches_subtitle">Display your recent searches in the address bar</string>
-    <string name="feature_settings_impl_search_browsing_history">Search browsing history</string>
+    <string name="feature_settings_impl_show_search_suggestions">Search suggestions</string>
+    <string name="feature_settings_impl_show_search_suggestions_subtitle">Show suggestions from your search engine</string>
+    <string name="feature_settings_impl_show_recent_searches">Recent searches</string>
+    <string name="feature_settings_impl_show_recent_searches_subtitle">Show your recent searches in the address bar</string>
+    <string name="feature_settings_impl_search_browsing_history">Search history</string>
     <string name="feature_settings_impl_search_browsing_history_subtitle">Include visited pages in address bar suggestions</string>
     <string name="feature_settings_impl_search_bookmarks">Search bookmarks</string>
     <string name="feature_settings_impl_search_bookmarks_subtitle">Include bookmarks in address bar suggestions</string>
-    <string name="feature_settings_impl_show_clipboard_suggestions">Show clipboard suggestions</string>
-    <string name="feature_settings_impl_show_clipboard_suggestions_subtitle">Suggest copied links when you open the address bar</string>
+    <string name="feature_settings_impl_show_clipboard_suggestions">Clipboard suggestions</string>
+    <string name="feature_settings_impl_show_clipboard_suggestions_subtitle">Suggest copied links when you tap the address bar</string>
     <string name="feature_settings_impl_autocomplete_urls">Autocomplete URLs</string>
-    <string name="feature_settings_impl_autocomplete_urls_subtitle">Complete matching website addresses as you type</string>
+    <string name="feature_settings_impl_autocomplete_urls_subtitle">Finish matching site addresses as you type</string>
     <string name="feature_settings_impl_auto_open_keyboard">Auto-open keyboard</string>
-    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard when Oops starts</string>
+    <string name="feature_settings_impl_auto_open_keyboard_subtitle">Open the address bar and keyboard on launch</string>
 
     <!-- Customize -->
     <string name="feature_settings_impl_pull_to_refresh">Pull to refresh</string>
-    <string name="feature_settings_impl_pull_to_refresh_subtitle">Pull down from the top of a page to reload</string>
+    <string name="feature_settings_impl_pull_to_refresh_subtitle">Pull down at the top of a page to reload</string>
     <string name="feature_settings_impl_scroll_to_hide_toolbar">Scroll to hide toolbar</string>
-    <string name="feature_settings_impl_scroll_to_hide_toolbar_subtitle">Hide the bottom bar while scrolling down</string>
-    <string name="feature_settings_impl_swipe_address_bar">Swipe address bar sideways to switch tabs</string>
-    <string name="feature_settings_impl_swipe_address_bar_subtitle">Swipe left or right on the bottom bar to switch tabs</string>
+    <string name="feature_settings_impl_scroll_to_hide_toolbar_subtitle">Hide the bottom bar when scrolling down</string>
+    <string name="feature_settings_impl_swipe_address_bar">Swipe address bar to switch tabs</string>
+    <string name="feature_settings_impl_swipe_address_bar_subtitle">Swipe sideways on the bottom bar to move between tabs</string>
     <string name="feature_settings_impl_appearance_subsection_downloads">Downloads</string>
     <string name="feature_settings_impl_delete_downloads_title">Delete files from device</string>
-    <string name="feature_settings_impl_delete_downloads_subtitle">When removing a download from the list, also delete the saved file from storage</string>
+    <string name="feature_settings_impl_delete_downloads_subtitle">Also delete the saved file when removing a download from the list</string>
 
     <!-- Privacy & Security -->
     <string name="feature_settings_impl_https_only_mode">HTTPS-Only Mode</string>
-    <string name="feature_settings_impl_https_only_mode_subtitle">Try HTTPS before using an unencrypted connection</string>
+    <string name="feature_settings_impl_https_only_mode_subtitle">Try HTTPS before loading an unencrypted page</string>
     <string name="feature_settings_impl_https_only_scope_section">Apply to</string>
     <string name="feature_settings_impl_https_only_off">Off</string>
-    <string name="feature_settings_impl_https_only_off_desc">Allow unencrypted HTTP connections without trying HTTPS first</string>
-    <string name="feature_settings_impl_https_only_all_tabs">Enable in all tabs</string>
-    <string name="feature_settings_impl_https_only_all_tabs_desc">Try HTTPS first in all tabs</string>
-    <string name="feature_settings_impl_https_only_private_tabs">Enable only in private tabs</string>
-    <string name="feature_settings_impl_https_only_private_tabs_desc">Try HTTPS first in private tabs only</string>
+    <string name="feature_settings_impl_https_only_off_desc">Allow unencrypted HTTP without trying HTTPS first</string>
+    <string name="feature_settings_impl_https_only_all_tabs">All tabs</string>
+    <string name="feature_settings_impl_https_only_all_tabs_desc">Try HTTPS first in every tab</string>
+    <string name="feature_settings_impl_https_only_private_tabs">Private tabs only</string>
+    <string name="feature_settings_impl_https_only_private_tabs_desc">Try HTTPS first only in Private Browsing</string>
 
-    <string name="feature_settings_impl_gpc_title">Ask websites not to sell or share your data</string>
+    <string name="feature_settings_impl_gpc_title">Tell sites not to sell or share your data</string>
     <string name="feature_settings_impl_gpc_subtitle">Send a Global Privacy Control signal to websites</string>
 
     <string name="feature_settings_impl_autoplay_allow_all">Allow audio and video</string>
-    <string name="feature_settings_impl_autoplay_block_cellular">Block audio and video on cellular data only</string>
+    <string name="feature_settings_impl_autoplay_block_cellular">Block on cellular data</string>
     <string name="feature_settings_impl_autoplay_block_all">Block audio and video</string>
 
     <!-- System -->
     <string name="feature_settings_impl_open_links_in_apps">Open links in apps</string>
-    <string name="feature_settings_impl_open_links_subtitle">Choose how links for installed apps are handled</string>
-    <string name="feature_settings_impl_open_links_toggle_subtitle">Allow links to open in other apps</string>
+    <string name="feature_settings_impl_open_links_subtitle">Control how links for installed apps open</string>
+    <string name="feature_settings_impl_open_links_toggle_subtitle">Let links open in other apps</string>
     <string name="feature_settings_impl_open_links_section">Opening behavior</string>
-    <string name="feature_settings_impl_open_links_ask">Ask before opening</string>
-    <string name="feature_settings_impl_open_links_ask_desc">Ask before opening links in other apps</string>
+    <string name="feature_settings_impl_open_links_ask">Ask first</string>
+    <string name="feature_settings_impl_open_links_ask_desc">Check with you before opening another app</string>
     <string name="feature_settings_impl_open_links_always">Always</string>
-    <string name="feature_settings_impl_open_links_always_desc">Open supported links in other apps automatically</string>
+    <string name="feature_settings_impl_open_links_always_desc">Open supported links in other apps right away</string>
     <string name="feature_settings_impl_open_links_never">Never</string>
-    <string name="feature_settings_impl_open_links_never_desc">Keep links in Oops instead of opening other apps</string>
+    <string name="feature_settings_impl_open_links_never_desc">Keep links inside Oops</string>
 
     <!-- Developer Options (referenced by search index tests) -->
     <string name="feature_settings_impl_developer_options">Developer options</string>
-    <string name="feature_settings_impl_developer_options_subtitle">Install local extensions and use custom collections</string>
+    <string name="feature_settings_impl_developer_options_subtitle">Install local extensions and custom collections</string>
 
     <!-- Private Browsing Screenshot Blocking -->
     <string name="feature_settings_impl_block_private_screenshots">Block screenshots in Private Browsing</string>
-    <string name="feature_settings_impl_block_private_screenshots_subtitle">Hide private tabs in screenshots, screen recordings, and the app switcher</string>
+    <string name="feature_settings_impl_block_private_screenshots_subtitle">Hide Private tabs from screenshots, recordings, and the app switcher</string>
 
     <!-- Cookie Banner Reduction -->
-    <string name="feature_settings_impl_cookie_banner_title">Cookie banner handling</string>
-    <string name="feature_settings_impl_cookie_banner_subtitle">Automatically handle cookie consent banners</string>
+    <string name="feature_settings_impl_cookie_banner_title">Cookie banners</string>
+    <string name="feature_settings_impl_cookie_banner_subtitle">Handle cookie consent banners automatically</string>
     <string name="feature_settings_impl_cookie_banner_section">Cookie banner handling</string>
     <string name="feature_settings_impl_cookie_banner_mode_disabled">Off</string>
-    <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Leave cookie banners unchanged</string>
+    <string name="feature_settings_impl_cookie_banner_mode_disabled_desc">Leave cookie banners alone</string>
     <string name="feature_settings_impl_cookie_banner_mode_reject_all">Reject all</string>
-    <string name="feature_settings_impl_cookie_banner_mode_reject_all_desc">Reject non-essential cookies automatically when the site allows it</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_all_desc">Reject non-essential cookies when the site lets us</string>
     <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept">Reject when possible</string>
-    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject banners when possible; accept them when rejection isn\'t available</string>
+    <string name="feature_settings_impl_cookie_banner_mode_reject_or_accept_desc">Reject when the site allows it, or accept if it doesn’t</string>
 
     <!-- On-Device Page Translation Settings (referenced by search index tests) -->
     <string name="feature_settings_impl_translations_offer_popup">Offer to translate pages</string>
     <string name="feature_settings_impl_translations_offer_popup_subtitle">Suggest translation for pages in other languages</string>
     <string name="feature_settings_impl_translations_languages_title">Language packs</string>
-    <string name="feature_settings_impl_translations_languages_subtitle">Manage downloaded language packs for offline translation</string>
-    <string name="feature_settings_impl_translations_never_sites_title">Never translate these sites</string>
-    <string name="feature_settings_impl_translations_never_sites_subtitle">Manage sites excluded from translation</string>
+    <string name="feature_settings_impl_translations_languages_subtitle">Manage downloaded languages for offline translation</string>
+    <string name="feature_settings_impl_translations_never_sites_title">Never translate</string>
+    <string name="feature_settings_impl_translations_never_sites_subtitle">Sites excluded from automatic translation prompts</string>
 
     <!-- Native !Bangs -->
     <string name="feature_settings_impl_enable_bangs">Enable !bangs</string>
-    <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts from the address bar</string>
+    <string name="feature_settings_impl_enable_bangs_subtitle">Use !w, !yt, and AI shortcuts in the address bar</string>
 
     <!-- Help & Support -->
     <string name="feature_settings_impl_help_and_settings">About &amp; support</string>
-    <string name="feature_settings_impl_help_and_settings_subtitle">Feedback, legal information, app details</string>
+    <string name="feature_settings_impl_help_and_settings_subtitle">Feedback, legal info, and app details</string>
     <string name="feature_settings_impl_about_support_section">Support</string>
     <string name="feature_settings_impl_about_legal_section">Legal &amp; licenses</string>
-    <string name="feature_settings_impl_about_app_info_section">App information</string>
+    <string name="feature_settings_impl_about_app_info_section">App details</string>
 
     <!-- Recommended IA Root & Subsection Strings -->
     <string name="feature_settings_impl_root_search_title">Search</string>
-    <string name="feature_settings_impl_root_search_subtitle">Search engine, suggestions, !bangs</string>
+    <string name="feature_settings_impl_root_search_subtitle">Search engine, suggestions, and !bangs</string>
     <string name="feature_settings_impl_root_address_bar_title">Address bar</string>
-    <string name="feature_settings_impl_root_address_bar_subtitle">History, bookmarks, clipboard, URL autocomplete</string>
-    <string name="feature_settings_impl_address_bar_page_subtitle">Suggestions, URL typing, and startup behavior</string>
-    <string name="feature_settings_impl_root_appearance_title">Appearance &amp; behavior</string>
-    <string name="feature_settings_impl_root_appearance_subtitle">Theme, gestures, toolbar</string>
+    <string name="feature_settings_impl_root_address_bar_subtitle">History, bookmarks, clipboard, and URLs</string>
+    <string name="feature_settings_impl_address_bar_page_subtitle">Suggestions, URL typing, and launch behavior</string>
+    <string name="feature_settings_impl_root_appearance_title">Customize</string>
+    <string name="feature_settings_impl_root_appearance_subtitle">Theme, gestures, and toolbar</string>
     <string name="feature_settings_impl_root_privacy_title">Privacy</string>
-    <string name="feature_settings_impl_root_privacy_subtitle">Tracking protection, cookies, browsing data</string>
-    <string name="feature_settings_impl_privacy_page_subtitle">Tracking protection, privacy signals, and browsing data</string>
+    <string name="feature_settings_impl_root_privacy_subtitle">Tracking Protection, cookies, and data</string>
+    <string name="feature_settings_impl_privacy_page_subtitle">Tracking Protection, privacy signals, and browsing data</string>
     <string name="feature_settings_impl_root_connections_title">Secure connections</string>
     <string name="feature_settings_impl_root_connections_subtitle">HTTPS-Only Mode</string>
-    <string name="feature_settings_impl_connections_page_subtitle">Require HTTPS connections before loading pages</string>
-    <string name="feature_settings_impl_https_only_page_subtitle">Require encrypted HTTPS connections before loading pages</string>
+    <string name="feature_settings_impl_connections_page_subtitle">Require HTTPS before loading pages</string>
+    <string name="feature_settings_impl_https_only_page_subtitle">Require encrypted HTTPS before loading pages</string>
     <string name="feature_settings_impl_root_websites_title">Websites</string>
-    <string name="feature_settings_impl_root_websites_subtitle">Permissions, autoplay, page translation</string>
-    <string name="feature_settings_impl_root_global_site_settings_title">Global Site Settings</string>
-    <string name="feature_settings_impl_root_global_site_settings_subtitle">Ad blocking and forced dark theme</string>
-    <string name="feature_settings_impl_global_site_settings_page_subtitle">Default site protections and appearance across websites</string>
+    <string name="feature_settings_impl_root_websites_subtitle">Site permissions, autoplay, and translation</string>
+    <string name="feature_settings_impl_root_global_site_settings_title">Global site settings</string>
+    <string name="feature_settings_impl_root_global_site_settings_subtitle">Ad blocking and forced dark mode</string>
+    <string name="feature_settings_impl_global_site_settings_page_subtitle">Default site protections and appearance</string>
     <string name="feature_settings_impl_global_site_settings_block_ads_title">Block ads and trackers</string>
-    <string name="feature_settings_impl_global_site_settings_block_ads_subtitle">Block ads and trackers across websites by default with uBlock Origin</string>
-    <string name="feature_settings_impl_global_site_settings_force_dark_title">Force Dark Theme</string>
-    <string name="feature_settings_impl_global_site_settings_force_dark_subtitle">Apply dark theme to websites that do not natively support dark mode</string>
+    <string name="feature_settings_impl_global_site_settings_block_ads_subtitle">Block ads and trackers by default with uBlock Origin</string>
+    <string name="feature_settings_impl_global_site_settings_force_dark_title">Force dark mode</string>
+    <string name="feature_settings_impl_global_site_settings_force_dark_subtitle">Apply dark mode to sites that don’t support it</string>
     <string name="feature_settings_impl_root_tabs_title">Tabs &amp; links</string>
     <string name="feature_settings_impl_root_tabs_subtitle">Open links in apps</string>
-    <string name="feature_settings_impl_tabs_links_page_subtitle">Choose how links for installed apps are handled</string>
+    <string name="feature_settings_impl_tabs_links_page_subtitle">Control how links for installed apps open</string>
     <string name="feature_settings_impl_root_advanced_title">Advanced</string>
     <string name="feature_settings_impl_search_subsection_engine">Search engine</string>
-    <string name="feature_settings_impl_search_subsection_suggestions">Search suggestions</string>
-    <string name="feature_settings_impl_search_subsection_shortcuts">Search shortcuts</string>
+    <string name="feature_settings_impl_search_subsection_suggestions">Suggestions</string>
+    <string name="feature_settings_impl_search_subsection_shortcuts">Shortcuts</string>
     <string name="feature_settings_impl_address_bar_subsection_suggestions">Suggestions</string>
     <string name="feature_settings_impl_address_bar_subsection_typing">Typing &amp; navigation</string>
-    <string name="feature_settings_impl_address_bar_subsection_startup">Startup behavior</string>
+    <string name="feature_settings_impl_address_bar_subsection_startup">Startup</string>
     <string name="feature_settings_impl_appearance_subsection_gestures">Gestures &amp; toolbar</string>
-    <string name="feature_settings_impl_privacy_subsection_tracking">Tracking protection</string>
-    <string name="feature_settings_impl_privacy_subsection_preferences">Privacy preferences</string>
-    <string name="feature_settings_impl_privacy_subsection_private_browsing">Private browsing</string>
+    <string name="feature_settings_impl_privacy_subsection_tracking">Tracking Protection</string>
+    <string name="feature_settings_impl_privacy_subsection_preferences">Privacy signals</string>
+    <string name="feature_settings_impl_privacy_subsection_private_browsing">Private Browsing</string>
     <string name="feature_settings_impl_privacy_subsection_data">Browsing data</string>
-    <string name="feature_settings_impl_etp_status_off">No protection</string>
+    <string name="feature_settings_impl_etp_status_off">Off</string>
     <string name="feature_settings_impl_tabs_subsection_open_links">Open links</string>
-    <string name="feature_settings_impl_about_page_subtitle">Feedback, legal information, and app details</string>
-    <string name="feature_settings_impl_about_app_info_copied">Version details copied</string>
+    <string name="feature_settings_impl_about_page_subtitle">Feedback, legal info, and app details</string>
+    <string name="feature_settings_impl_about_app_info_copied">Version info copied</string>
     <string name="feature_settings_impl_search_engine_edit_title">Edit search engine</string>
     <string name="feature_settings_impl_search_engine_save_confirm">Save</string>
     <string name="feature_settings_impl_search_engine_edit">Edit</string>
@@ -239,16 +239,16 @@
     <string name="feature_settings_impl_search_engine_delete_for">Delete %1$s</string>
     <string name="feature_settings_impl_autoplay_block_audio_only">Block audio only</string>
     <string name="feature_settings_impl_help_contact_team">Send feedback</string>
-    <string name="feature_settings_impl_help_contact_team_subtitle">Open your email app to send feedback or report an issue</string>
+    <string name="feature_settings_impl_help_contact_team_subtitle">Open your email app to report a bug or share feedback</string>
     <string name="feature_settings_impl_help_contact_email_subject">Oops Browser Feedback (%1$s)</string>
-    <string name="feature_settings_impl_help_contact_email_body">Tell us what happened or what we can improve:\n\n\n---\nApp version: %1$s\nDevice: %2$s\nAndroid: %3$s</string>
-    <string name="feature_settings_impl_help_contact_no_email_app">No email app found on this device</string>
+    <string name="feature_settings_impl_help_contact_email_body">Tell us what happened or what could be better:\n\n\n---\nApp version: %1$s\nDevice: %2$s\nAndroid: %3$s</string>
+    <string name="feature_settings_impl_help_contact_no_email_app">No email app on this device</string>
     <string name="feature_settings_impl_help_terms_privacy">Terms and privacy policy</string>
-    <string name="feature_settings_impl_help_terms_privacy_subtitle">Read our terms of service and privacy policy</string>
+    <string name="feature_settings_impl_help_terms_privacy_subtitle">Read the terms of service and privacy policy</string>
     <string name="feature_settings_impl_help_open_source_licenses">Open source licenses</string>
-    <string name="feature_settings_impl_help_open_source_licenses_subtitle">View third-party libraries and license notices</string>
-    <string name="feature_settings_impl_help_open_source_licenses_empty">Open source license information is unavailable.</string>
-    <string name="feature_settings_impl_help_open_source_license_unavailable">Full license text is not bundled for this library.</string>
+    <string name="feature_settings_impl_help_open_source_licenses_subtitle">Third-party libraries and license notices</string>
+    <string name="feature_settings_impl_help_open_source_licenses_empty">Open source license info isn’t available.</string>
+    <string name="feature_settings_impl_help_open_source_license_unavailable">Full license text isn’t included for this library.</string>
     <string name="feature_settings_impl_help_app_info">App info</string>
     <string name="feature_settings_impl_help_app_info_version">%1$s (%2$d)</string>
 </resources>

@@ -17,11 +17,11 @@
 <resources>
     <string name="app_name">Oops</string>
     <string name="not_connected">No internet connection</string>
-    <string name="private_browsing_screenshot_blocked_snackbar">Screenshots are blocked because screenshot protection is enabled in Private Browsing.</string>
+    <string name="private_browsing_screenshot_blocked_snackbar">Screenshots are off in Private Browsing.</string>
     <string name="download_channel_name">Downloads</string>
-    <string name="download_service_in_progress">Downloading files…</string>
-    <string name="download_service_completed">Download complete</string>
-    <string name="download_service_failed">Download failed</string>
+    <string name="download_service_in_progress">Download in progress…</string>
+    <string name="download_service_completed">Download finished</string>
+    <string name="download_service_failed">Download didn’t finish</string>
     <string name="download_action_pause">Pause</string>
-    <string name="download_action_cancel">Cancel</string>
+    <string name="download_action_cancel">Call it off</string>
 </resources>

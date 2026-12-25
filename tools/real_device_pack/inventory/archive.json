@@ -21,7 +21,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -36,25 +36,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -63,7 +45,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -110,7 +92,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -125,25 +107,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -152,7 +116,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -201,7 +165,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -216,25 +180,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -243,7 +189,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -312,7 +258,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -327,25 +273,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -354,7 +282,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -436,7 +364,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -451,25 +379,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -478,7 +388,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -560,7 +470,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -575,25 +485,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -602,7 +494,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -655,7 +547,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -670,25 +562,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -697,7 +571,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -768,7 +642,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -783,25 +657,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -810,7 +666,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -869,7 +725,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -884,25 +740,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -911,7 +749,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {
@@ -960,7 +798,7 @@
         {
           "kind": "element_visible",
           "selector": {
-            "text_contains": "Search or enter an address"
+            "content_desc": "Archived tabs"
           }
         }
       ],
@@ -975,25 +813,7 @@
             {
               "kind": "element_visible",
               "selector": {
-                "text_contains": "Search or enter an address"
-              }
-            }
-          ]
-        },
-        {
-          "label": "s02-page-options",
-          "action": "tap",
-          "target": {
-            "content_desc": "Page options"
-          },
-          "expect_after": [
-            {
-              "kind": "foreground_app"
-            },
-            {
-              "kind": "element_visible",
-              "selector": {
-                "text": "Archived tabs"
+                "content_desc": "Archived tabs"
               }
             }
           ]
@@ -1002,7 +822,7 @@
           "label": "s03-open-archive",
           "action": "tap",
           "target": {
-            "text": "Archived tabs"
+            "content_desc": "Archived tabs"
           },
           "expect_after": [
             {

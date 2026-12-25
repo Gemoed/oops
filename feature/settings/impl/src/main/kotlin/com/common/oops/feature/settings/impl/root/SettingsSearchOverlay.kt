@@ -184,7 +184,7 @@ internal fun SettingsSearchBarWithOverlay(
                 {
                     IconButton(onClick = { textFieldState.clearText() }) {
                         Icon(
-                            painter = painterResource(OopsIcons.CloseSmall),
+                            painter = painterResource(OopsIcons.Cancel),
                             contentDescription = stringResource(R.string.feature_settings_impl_clear_text_field),
                         )
                     }

@@ -16,6 +16,7 @@
 package com.common.oops.feature.browser.impl
 
 import android.content.Intent
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -60,5 +61,10 @@ class ExternalAppLinkHandlerTest {
         val selfIntent = "intent://example.com#Intent;scheme=https;package=${context.packageName};end"
         assertNull(ExternalAppLinkHandler.buildSanitizedIntent(context, selfIntent))
         assertFalse(ExternalAppLinkHandler.launchExternalApp(context, selfIntent))
+    }
+
+    @Test
+    fun `resolveTargetAppLabel returns null for regular https links without non-browser apps`() = runTest {
+        assertNull(ExternalAppLinkHandler.resolveTargetAppLabel(context, "https://github.com/gorhill/uBlock"))
     }
 }

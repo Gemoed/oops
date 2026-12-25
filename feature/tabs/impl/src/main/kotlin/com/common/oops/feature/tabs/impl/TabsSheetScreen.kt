@@ -116,7 +116,12 @@ private val SwitcherBottomChromeClearance = 64.dp
 @Composable
 internal fun TabsRoute(
     onDismiss: () -> Unit,
-    onShowUndoSnackbar: suspend (message: String, actionLabel: String) -> Boolean,
+    onShowUndoSnackbar: (
+        message: String,
+        actionLabel: String,
+        onUndo: () -> Unit,
+        onDismissed: () -> Unit,
+    ) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TabsViewModel = hiltViewModel(),
 ) {
@@ -132,14 +137,12 @@ internal fun TabsRoute(
                 TabsEvent.DismissSheet -> latestOnDismiss()
 
                 TabsEvent.ShowUndoSnackbar -> {
-                    launch(start = CoroutineStart.UNDISPATCHED) {
-                        val undone = latestOnShowUndoSnackbar(tabClosedMessage, undoLabel)
-                        if (undone) {
-                            viewModel.onUndoClose()
-                        } else {
-                            viewModel.onUndoDismissed()
-                        }
-                    }
+                    latestOnShowUndoSnackbar(
+                        tabClosedMessage,
+                        undoLabel,
+                        viewModel::onUndoClose,
+                        viewModel::onUndoDismissed,
+                    )
                 }
             }
         }

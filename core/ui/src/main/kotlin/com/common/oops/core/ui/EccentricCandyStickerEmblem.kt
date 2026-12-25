@@ -16,8 +16,10 @@
 package com.common.oops.core.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -109,52 +111,82 @@ fun EccentricCandyStickerEmblem(
     )
 
     val offsetX = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(if (animateLogoEntry) effectiveEntryOffsetPx else 0f) }
+    val offsetY = remember { Animatable(0f) }
     val pressScale = remember { Animatable(1f) }
+    val entryScale = remember { Animatable(if (animateLogoEntry) 0.58f else 1f) }
+    val entryAlpha = remember { Animatable(if (animateLogoEntry) 0f else 1f) }
+    val entryRotation = remember {
+        Animatable(if (animateLogoEntry && !effectiveReducedMotion) -10f else 0f)
+    }
     val elevationProgress = remember { Animatable(0f) }
 
     var isPressed by remember { mutableStateOf(false) }
-    var isEntering by remember { mutableStateOf(animateLogoEntry && effectiveEntryOffsetPx > 0f) }
+    var isEntering by remember { mutableStateOf(animateLogoEntry) }
     var isDirectDragActive by remember { mutableStateOf(false) }
     var activeDragX by remember { mutableFloatStateOf(0f) }
     var activeDragY by remember { mutableFloatStateOf(0f) }
     var activeSpringJob by remember { mutableStateOf<Job?>(null) }
     var ambientClockSec by remember { mutableFloatStateOf(0f) }
 
-    val entrySpringSpec = remember(effectiveReducedMotion) {
+    val entryScaleSpringSpec = remember(effectiveReducedMotion) {
         if (effectiveReducedMotion) {
             spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
         } else {
-            spring<Float>(dampingRatio = 0.76f, stiffness = 340f)
+            spring<Float>(dampingRatio = 0.58f, stiffness = 360f)
+        }
+    }
+    val entryRotationSpringSpec = remember(effectiveReducedMotion) {
+        if (effectiveReducedMotion) {
+            spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1400f)
+        } else {
+            spring<Float>(dampingRatio = 0.66f, stiffness = 320f)
         }
     }
 
-    LaunchedEffect(animateLogoEntry, effectiveEntryOffsetPx, effectiveReducedMotion, flowController) {
+    LaunchedEffect(animateLogoEntry, effectiveReducedMotion, flowController) {
         if (animateLogoEntry) {
             activeSpringJob?.cancel()
             isDirectDragActive = false
-            isEntering = effectiveEntryOffsetPx > 0f
+            isEntering = true
             offsetX.snapTo(0f)
+            offsetY.snapTo(0f)
             pressScale.snapTo(1f)
             elevationProgress.snapTo(0f)
-            offsetY.snapTo(effectiveEntryOffsetPx)
+            entryAlpha.snapTo(0f)
+            entryScale.snapTo(if (effectiveReducedMotion) 0.92f else 0.58f)
+            entryRotation.snapTo(if (effectiveReducedMotion) 0f else -10f)
             onEmblemEntryConsumed()
-            var prevEntryY = effectiveEntryOffsetPx
             activeSpringJob = scope.launch {
                 try {
-                    offsetY.animateTo(
-                        targetValue = 0f,
-                        animationSpec = entrySpringSpec,
-                    ) {
-                        val dy = value - prevEntryY
-                        prevEntryY = value
-                        flowController?.addImpulse(
-                            deltaX = 0f,
-                            deltaY = dy,
-                            viewportWidthPx = (entryOffsetPx * 1.8f).coerceAtLeast(1f),
-                            viewportHeightPx = (entryOffsetPx * 2f).coerceAtLeast(1f),
-                            strength = 0.85f,
-                        )
+                    flowController?.addImpulse(
+                        deltaX = 0f,
+                        deltaY = -120f,
+                        viewportWidthPx = (entryOffsetPx * 1.8f).coerceAtLeast(320f),
+                        viewportHeightPx = (entryOffsetPx * 2f).coerceAtLeast(480f),
+                        strength = 0.65f,
+                    )
+                    coroutineScope {
+                        launch {
+                            entryAlpha.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(
+                                    durationMillis = if (effectiveReducedMotion) 120 else 220,
+                                    easing = FastOutSlowInEasing,
+                                ),
+                            )
+                        }
+                        launch {
+                            entryScale.animateTo(
+                                targetValue = 1f,
+                                animationSpec = entryScaleSpringSpec,
+                            )
+                        }
+                        launch {
+                            entryRotation.animateTo(
+                                targetValue = 0f,
+                                animationSpec = entryRotationSpringSpec,
+                            )
+                        }
                     }
                 } finally {
                     isEntering = false
@@ -310,10 +342,13 @@ fun EccentricCandyStickerEmblem(
                 } else {
                     0f
                 }
+                val combinedScale = pressScale.value * entryScale.value
                 translationX = if (isDirectDragActive) activeDragX else offsetX.value
                 translationY = (if (isDirectDragActive) activeDragY else offsetY.value) + idleFloatDp.dp.toPx()
-                scaleX = pressScale.value
-                scaleY = pressScale.value
+                scaleX = combinedScale
+                scaleY = combinedScale
+                rotationZ = entryRotation.value
+                alpha = entryAlpha.value
                 transformOrigin = pivotOrigin
             },
         contentAlignment = Alignment.Center,

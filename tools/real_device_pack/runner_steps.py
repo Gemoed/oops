@@ -239,9 +239,22 @@ class StepExecutionMixin:
 
         # Expected screen / preconditions.
         preds: list[StatePredicate] = []
-        if use_item_preconditions and not baseline_mode and step_index == 0:
+        if use_item_preconditions and not baseline_mode and not allow_launch and step_index == 0:
             preds.extend(item.preconditions)
-        preds.extend(step.expect_before)
+        if step.expect_before:
+            preds.extend(step.expect_before)
+        elif (
+            getattr(self, "enforce_step_prerequisites", False)
+            and not baseline_mode
+            and not allow_launch
+            and step_index > 0
+            and isinstance(item, CoverageInventoryItem)
+            and step_index < len(item.steps)
+        ):
+            prev_step = item.steps[step_index - 1]
+            for pred in prev_step.expect_after:
+                if pred.kind in ("foreground_app", "screen_contains", "element_visible", "element_absent", "element_state"):
+                    preds.append(pred)
         if extra_predicates:
             preds.extend(extra_predicates)
         screen_ok = True
@@ -541,16 +554,19 @@ class StepExecutionMixin:
                     refs, verified="pre-gate snapshot only"))
                 self.aborted_reason = "locked_screen"
                 return
-            if gate.failure_reason == "foreign_package" and recovery_attempts < max_recovery:
-                recovered, snap, raw, shot, detail, crashed, extra_refs = self._recover_to_target(
-                    item, item_id, evidence_label, step_index)
-                recovery_attempts += 1
-                if crashed:
-                    self._record_crash(item, item_id, step, step_index, attempt, extra_refs, detail, baseline_mode)
-                    return
-                if recovered:
-                    continue
-                break
+            if gate.failure_reason == "foreign_package":
+                if getattr(self, "app_only", False):
+                    break
+                if recovery_attempts < max_recovery:
+                    recovered, snap, raw, shot, detail, crashed, extra_refs = self._recover_to_target(
+                        item, item_id, evidence_label, step_index)
+                    recovery_attempts += 1
+                    if crashed:
+                        self._record_crash(item, item_id, step, step_index, attempt, extra_refs, detail, baseline_mode)
+                        return
+                    if recovered:
+                        continue
+                    break
             break
         gate = gate_data.gate
         if not gate.passed:

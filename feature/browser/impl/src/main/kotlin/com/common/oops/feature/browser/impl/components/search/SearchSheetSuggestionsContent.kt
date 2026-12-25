@@ -157,11 +157,7 @@ internal fun SearchSheetSuggestionsContent(
                         leadingContent = {
                             LeadingDrawableIcon(
                                 icon = OopsIcons.Search,
-                                tint = if (state.isPrivate) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         onClick = { onSubmit(textFieldTextProvider()) },
@@ -173,7 +169,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             state.directNavigationUrl?.let { directUrl ->
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 item(key = "direct-url", contentType = "direct-url") {
                     val faviconUrl = remember(directUrl) {
                         OopsUrlUtils.deriveDefaultFaviconUrl(directUrl)
@@ -187,7 +183,7 @@ internal fun SearchSheetSuggestionsContent(
                             FaviconLeadingIcon(
                                 faviconUrl = faviconUrl,
                                 fallbackIcon = OopsIcons.History,
-                                fallbackTint = MaterialTheme.colorScheme.primary,
+                                fallbackTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         onClick = { onSubmit(textFieldTextProvider()) },
@@ -201,7 +197,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             if (state.bangSuggestions.isNotEmpty() && state.activeBang == null) {
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 itemsIndexed(
                     items = state.bangSuggestions,
                     key = { _, suggestion ->
@@ -210,7 +206,6 @@ internal fun SearchSheetSuggestionsContent(
                     contentType = { _, _ -> "bang-suggestion" },
                 ) { index, suggestion ->
                     val shortcut = suggestion.shortcut
-                    val isAi = shortcut.category == BangCategory.AI
                     SearchSheetListItem(
                         title = shortcut.siteName,
                         subtitle = null,
@@ -219,11 +214,7 @@ internal fun SearchSheetSuggestionsContent(
                         leadingContent = {
                             LeadingDrawableIcon(
                                 icon = OopsIcons.Search,
-                                tint = if (isAi) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         trailingContent = {
@@ -242,7 +233,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             if (state.recentSearches.isNotEmpty()) {
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 itemsIndexed(
                     items = state.recentSearches,
                     key = { _, recent -> "recent-match:${recent.query}" },
@@ -268,7 +259,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             if (state.searchSuggestions.isNotEmpty()) {
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 itemsIndexed(
                     items = state.searchSuggestions,
                     key = { _, suggestion -> "suggest:${suggestion.query}" },
@@ -309,7 +300,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             if (state.bookmarkMatches.isNotEmpty()) {
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 itemsIndexed(
                     items = state.bookmarkMatches,
                     key = { _, bookmark -> "bm:${bookmark.id}" },
@@ -327,7 +318,7 @@ internal fun SearchSheetSuggestionsContent(
                             FaviconLeadingIcon(
                                 faviconUrl = faviconUrl,
                                 fallbackIcon = OopsIcons.Globe,
-                                fallbackTint = MaterialTheme.colorScheme.primary,
+                                fallbackTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
                         onClick = { onBookmarkClick(bookmark) },
@@ -341,7 +332,7 @@ internal fun SearchSheetSuggestionsContent(
             }
 
             if (state.historyItems.isNotEmpty()) {
-                val sectionGap = if (hasPreviousSection) 12.dp else 0.dp
+                val sectionGap = if (hasPreviousSection) 16.dp else 0.dp
                 itemsIndexed(
                     items = state.historyItems,
                     key = { _, entry -> "hist:${entry.id}" },

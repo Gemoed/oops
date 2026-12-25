@@ -17,12 +17,11 @@ package com.common.oops.core.ui.search
 
 import android.content.Context
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,10 +65,8 @@ fun SiteFaviconBadge(
     density: Density = LocalDensity.current,
 ) {
     val cs = MaterialTheme.colorScheme
-    val letter = remember(host, isPrivate) {
-        host.firstOrNull()?.let { it.uppercaseChar().toString() } ?: if (isPrivate) "P" else "•"
-    }
-    val letterColor = if (isPrivate) cs.tertiary else cs.primary
+    val placeholderColor = cs.onSurface.copy(alpha = 0.24f)
+    val placeholderShape = MaterialTheme.shapes.extraSmall
 
     if (!faviconUrl.isNullOrBlank()) {
         val cachedBitmap = remember(context, faviconUrl) {
@@ -84,16 +81,15 @@ fun SiteFaviconBadge(
             )
             return
         }
-        val textSizePx = with(density) { (size.value * 0.42f).sp.toPx() }
-        val letterArgb = letterColor.toArgb()
+        val cornerRadiusPx = with(density) { 4.dp.toPx() }
+        val placeholderArgb = placeholderColor.toArgb()
         val request = remember(context, faviconUrl) {
             FaviconImageRequests.buildRequest(context, faviconUrl)
         }
-        val placeholderPainter = remember(letter, textSizePx, letterArgb) {
-            FaviconInitialPainter(
-                letter = letter,
-                textSizePx = textSizePx,
-                colorArgb = letterArgb,
+        val placeholderPainter = remember(cornerRadiusPx, placeholderArgb) {
+            FaviconPlaceholderBoxPainter(
+                cornerRadiusPx = cornerRadiusPx,
+                colorArgb = placeholderArgb,
             )
         }
         AsyncImage(
@@ -106,48 +102,37 @@ fun SiteFaviconBadge(
         )
     } else {
         Box(
-            modifier = modifier.size(size),
-            contentAlignment = Alignment.Center,
-        ) {
-            SiteFaviconInitialText(letter = letter, size = size, color = letterColor)
-        }
+            modifier = modifier
+                .size(size)
+                .background(color = placeholderColor, shape = placeholderShape),
+        )
     }
 }
 
-private class FaviconInitialPainter(
-    private val letter: String,
-    textSizePx: Float,
+private class FaviconPlaceholderBoxPainter(
+    private val cornerRadiusPx: Float,
     colorArgb: Int,
 ) : Painter() {
     override val intrinsicSize: Size = Size.Unspecified
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = colorArgb
-        textSize = textSizePx
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        style = Paint.Style.FILL
     }
 
     override fun DrawScope.onDraw() {
-        val baselineY = size.height * 0.5f - (paint.descent() + paint.ascent()) * 0.5f
         drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawText(letter, size.width * 0.5f, baselineY, paint)
+            canvas.nativeCanvas.drawRoundRect(
+                0f,
+                0f,
+                size.width,
+                size.height,
+                cornerRadiusPx,
+                cornerRadiusPx,
+                paint,
+            )
         }
     }
-}
-
-@Composable
-private fun SiteFaviconInitialText(
-    letter: String,
-    size: Dp,
-    color: Color,
-) {
-    Text(
-        text = letter,
-        color = color,
-        fontWeight = FontWeight.Bold,
-        fontSize = (size.value * 0.42f).sp,
-    )
 }
 
 @ThemePreviews

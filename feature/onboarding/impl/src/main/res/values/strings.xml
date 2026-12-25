@@ -19,8 +19,8 @@
     <string name="feature_onboarding_impl_lets_go">Let me in</string>
     <string name="feature_onboarding_impl_highlights_cta">Go on</string>
     <string name="feature_onboarding_impl_next">Onward</string>
-    <string name="feature_onboarding_impl_skip">Not now</string>
-    <string name="feature_onboarding_impl_set_default">Set default</string>
+    <string name="feature_onboarding_impl_skip">Skip it</string>
+    <string name="feature_onboarding_impl_set_default">Make it default</string>
 
     <!-- Step 1: Welcome -->
     <string name="feature_onboarding_impl_welcome_line_one">The web,</string>

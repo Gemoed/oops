@@ -816,6 +816,7 @@
             "name": "address_text_toolbar_copy",
             "trigger_step": "s04-long-press",
             "allowed_packages": [
+              "com.common.oops",
               "com.common.oops.debug"
             ],
             "expected_marker": [
@@ -830,7 +831,7 @@
               {
                 "action": "tap",
                 "target": {
-                  "package": "com.common.oops.debug",
+                  "package": "com.common.oops",
                   "text": "Copy"
                 }
               }
@@ -957,6 +958,7 @@
             "name": "address_text_toolbar_paste",
             "trigger_step": "s04-long-press",
             "allowed_packages": [
+              "com.common.oops",
               "com.common.oops.debug"
             ],
             "expected_marker": [
@@ -971,7 +973,7 @@
               {
                 "action": "tap",
                 "target": {
-                  "package": "com.common.oops.debug",
+                  "package": "com.common.oops",
                   "text": "Select all"
                 }
               }

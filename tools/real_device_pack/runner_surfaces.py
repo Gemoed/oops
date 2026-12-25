@@ -37,7 +37,8 @@ class SurfaceExecutionMixin:
             raw, snap = self._raw_snapshot()
             surface_raw, surface_snap = raw, snap
             focused = snap.focused_package
-            if focused in procedure.allowed_packages:
+            allowed_pkgs = [self.package] if getattr(self, "app_only", False) else procedure.allowed_packages
+            if focused in allowed_pkgs:
                 surface_pkg = focused
                 try:
                     shot_probe = self.device.screenshot_png()

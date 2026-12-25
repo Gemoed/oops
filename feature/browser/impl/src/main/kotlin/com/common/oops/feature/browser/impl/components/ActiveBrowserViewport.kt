@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarScrollBehavior
@@ -59,6 +60,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
@@ -138,7 +140,6 @@ internal fun ActiveBrowserViewport(
             feedback.progress < 100 &&
             !feedback.suppressIndicatorForSubFrame &&
             when (feedback.trigger) {
-                NavigationTrigger.LinkTap,
                 NavigationTrigger.AddressBarCommit,
                 NavigationTrigger.Reload,
                 NavigationTrigger.BackForward,
@@ -260,10 +261,18 @@ internal fun ActiveBrowserViewport(
         }
     }
 
+    val isFindInPageImeVisible = if (isFindInPageActive) WindowInsets.isImeVisible else false
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(outerContainerColor),
+            .background(outerContainerColor)
+            .then(
+                if (activeState.isContextMenuOpen) {
+                    Modifier.blur(12.dp)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -316,32 +325,9 @@ internal fun ActiveBrowserViewport(
                 transitionBitmap != null
             val showSnapshotCover = session.error == null &&
                 (showColdStartCover || isSharedCoverActive || showInPlaceContinuityCover)
-            val mediumShape = MaterialTheme.shapes.medium
             val surfaceStateHolder = remember { BrowserSurfaceStateHolder() }
             SideEffect {
-                if (session.isFullscreen) {
-                    surfaceStateHolder.setCornerRadiusPx(0f)
-                }
-            }
-            val navVisibilityScope = LocalBrowserNavAnimatedVisibilityScope.current
-            val cornerRadiusSpatialSpec = remember(expressiveMotionScheme) {
-                expressiveMotionScheme.fastSpatialSpec<androidx.compose.ui.unit.Dp>()
-            }
-            val transitionCornerRadiusState = if (navVisibilityScope != null) {
-                navVisibilityScope.transition.animateDp(
-                    transitionSpec = { cornerRadiusSpatialSpec },
-                    label = "browserViewportTransitionCornerRadius",
-                ) { transitionState ->
-                    when (transitionState) {
-                        EnterExitState.Visible -> 0.dp
-                        EnterExitState.PreEnter, EnterExitState.PostExit -> 24.dp
-                    }
-                }
-            } else {
-                null
-            }
-            val transitionCornerRadiusProvider: () -> androidx.compose.ui.unit.Dp = remember(transitionCornerRadiusState) {
-                { transitionCornerRadiusState?.value?.coerceAtLeast(0.dp) ?: 0.dp }
+                surfaceStateHolder.setCornerRadiusPx(0f)
             }
             val isSurfaceVisible = !(isSharedTransitionActive && showSnapshotCover)
             // Match the persistent bottom chrome's full height, including the navigation bar inset,
@@ -454,36 +440,28 @@ internal fun ActiveBrowserViewport(
                                 Modifier.windowInsetsPadding(WindowInsets.statusBars)
                             },
                         )
+                        .then(
+                            if (isFindInPageActive) {
+                                Modifier
+                                    .imePadding()
+                                    .then(
+                                        if (isFindInPageImeVisible) {
+                                            Modifier.padding(bottom = 72.dp)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .graphicsLayer {
                             translationY = pullContentOffset.value * pullContentMaxOffsetPx
                         }
                         .sharedTabViewportBounds(
                             tabId = activeState.selectedTabId,
-                            cornerRadiusProvider = transitionCornerRadiusProvider,
-                        )
-                        .graphicsLayer {
-                            val shouldClip = !session.isFullscreen && isSharedTransitionActive
-                            clip = shouldClip
-                            if (shouldClip) {
-                                shape = mediumShape
-                            }
-                        }
-                        .onSizeChanged { size ->
-                            val nextCornerRadiusPx = if (
-                                !session.isFullscreen &&
-                                (isSharedTransitionActive || keepPostTransitionCover) &&
-                                size.width > 0 &&
-                                size.height > 0
-                            ) {
-                                mediumShape.topStart.toPx(
-                                    Size(size.width.toFloat(), size.height.toFloat()),
-                                    density,
-                                )
-                            } else {
-                                0f
-                            }
-                            surfaceStateHolder.setCornerRadiusPx(nextCornerRadiusPx)
-                        },
+                            cornerRadius = 0.dp,
+                        ),
                 ) {
                     DynamicClipBrowserSurface(
                         tabsStateFlow = tabsStateFlow,

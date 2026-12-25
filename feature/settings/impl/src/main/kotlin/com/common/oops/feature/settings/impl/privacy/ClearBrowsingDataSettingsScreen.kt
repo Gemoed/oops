@@ -28,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -219,7 +220,11 @@ private fun ClearBrowsingDataRow(
             toggleableState = ToggleableState(checked)
         },
         leadingContent = {
-            SettingsIconBadge(iconRes = category.iconRes())
+            SettingsIconBadge(
+                iconRes = category.iconRes(),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         },
         supportingContent = subtitle?.let { text ->
             { Text(text = text) }

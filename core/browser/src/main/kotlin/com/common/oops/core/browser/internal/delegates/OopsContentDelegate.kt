@@ -109,6 +109,8 @@ internal class OopsContentDelegate(
             isPrivate = controller.isTabPrivate(tabId),
             currentUrl = controller.currentUrlForTab(tabId),
             element = element,
+            screenX = screenX,
+            screenY = screenY,
         ) ?: return
         controller.onContextMenuRequested(target)
     }

@@ -702,3 +702,66 @@ class BaselineCleanupRepeatabilityTests(RunnerTestBase):
         self.assertTrue(any("Fixture Button" in b["topic"] or "Mystery" in b["topic"] or "Fixture Button" in b["reason_detail"] for b in drift))
         self.assertTrue(all(b["item_id"] == "run" for b in drift))
         self.assertEqual(validate_bundle_contract(self.bundle, [item]), [])
+
+    def test_app_only_blocks_foreign_package_and_external_surface_without_input(self):
+        device = FakeDevice(PKG)
+        item = make_item("TEST-APP-ONLY-001", steps=[
+            {"label": "s01-assert", "action": "assert", "expect_after": [fg()]},
+            {
+                "label": "s02-surface",
+                "action": "system_surface_action",
+                "surface_procedure": {
+                    "name": "perm_allow",
+                    "trigger_step": "s01-assert",
+                    "allowed_packages": ["com.android.permissioncontroller"],
+                    "expected_marker": [{"kind": "screen_contains", "texts": ["Allow"]}],
+                    "allowed_actions": [{"action": "tap", "target": {"text": "Allow", "package": "com.android.permissioncontroller"}}],
+                    "return_expectation": [fg()],
+                    "max_attempts": 1,
+                },
+                "expect_after": [fg()],
+            },
+        ])
+        runner, device = self.make_runner([item], device=device)
+        runner.app_only = True
+        runner.evidence.start_item_video(item.id)
+        device.foreground_package = "com.android.permissioncontroller"
+        device.nodes = [layout_node(text="Allow", bounds=(400, 1400, 900, 1560))]
+        attempt = AttemptState()
+        runner._execute_system_surface(item, item.steps[1], 1, 1, attempt, "s02-surface", "s02-surface", item.id, None, False)
+        self.assertTrue(attempt.stop)
+        self.assertEqual(attempt.plan_outcome(), "blocked")
+        self.assertEqual([i for i in device.inputs if i["type"] not in ("screenrecord_start", "screenrecord_stop")], [])
+        runner.evidence.stop_item_video(item.id)
+
+    def test_step_prerequisite_carry_forward_blocks_when_expected_screen_missing(self):
+        device = FakeDevice(PKG)
+        item = make_item("TEST-PREREQ-001", steps=[
+            {
+                "label": "s01-open-downloads",
+                "action": "tap",
+                "target": {"text": "Page options"},
+                "expect_after": [fg(), {"kind": "screen_contains", "texts": ["Downloads"]}],
+            },
+            {
+                "label": "s02-downloads-action",
+                "action": "tap",
+                "target": {"text": "More actions"},
+                "expect_after": [fg()],
+            },
+        ])
+        runner, device = self.make_runner([item], device=device)
+        runner.enforce_step_prerequisites = True
+        runner.evidence.start_item_video(item.id)
+        device.nodes = [
+            layout_node(text="Page options", bounds=(100, 100, 300, 200)),
+            layout_node(text="More actions", bounds=(100, 300, 300, 400)),
+        ]
+        # Notice "Downloads" is NOT on screen, so s02 must block before tapping "More actions".
+        attempt = AttemptState()
+        runner._execute_step(item, item.steps[1], 1, 1, attempt)
+        self.assertTrue(attempt.stop)
+        self.assertEqual(attempt.plan_outcome(), "blocked")
+        self.assertEqual(attempt.checkpoints[0]["reason"], "expected_screen_missing")
+        self.assertEqual([i for i in device.inputs if i["type"] not in ("screenrecord_start", "screenrecord_stop")], [])
+        runner.evidence.stop_item_video(item.id)

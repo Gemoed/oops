@@ -41,7 +41,7 @@
     <string name="feature_downloads_impl_status_cancelled">Canceled</string>
     <string name="feature_downloads_impl_pause">Pause</string>
     <string name="feature_downloads_impl_resume">Resume</string>
-    <string name="feature_downloads_impl_cancel">Cancel</string>
+    <string name="feature_downloads_impl_cancel">Call it off</string>
     <string name="feature_downloads_impl_retry">Try again</string>
     <string name="feature_downloads_impl_open">Open file</string>
     <string name="feature_downloads_impl_share">Send</string>

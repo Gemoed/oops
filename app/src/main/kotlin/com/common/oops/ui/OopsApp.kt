@@ -44,6 +44,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -96,6 +97,7 @@ import com.common.oops.feature.tabs.api.navigateToTabs
 import com.common.oops.feature.tabs.impl.navigation.tabsEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /**
  * Returns `true` when startup state is loaded and the user has not completed or skipped
@@ -191,10 +193,14 @@ fun OopsApp(
             mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         }
         val currentKey = appState.navigationState.currentKey
+        var previousKey by remember { mutableStateOf(currentKey) }
         LaunchedEffect(currentKey) {
-            val current = snackbarHostState.currentSnackbarData ?: return@LaunchedEffect
-            if (current.visuals.duration != SnackbarDuration.Indefinite) {
-                current.dismiss()
+            val isReturningToEmptyStartAfterLastTabClose = previousKey == TabsNavKey &&
+                currentKey == BrowserNavKey &&
+                !chromeBridge.hasOpenTabsNow
+            previousKey = currentKey
+            if (!isReturningToEmptyStartAfterLastTabClose) {
+                snackbarHostState.currentSnackbarData?.dismiss()
             }
         }
         val isSettingsKey = currentKey is SettingsDestinationNavKey
@@ -207,6 +213,11 @@ fun OopsApp(
         val isTabSwitcherRoute = nonOverlayCurrentKey == TabsNavKey
         val isSearchSheetOpen by chromeBridge.isSearchSheetOpen.collectAsStateWithLifecycle(initialValue = false)
         val isPageOptionsOpen by chromeBridge.isPageOptionsOpen.collectAsStateWithLifecycle(initialValue = false)
+        LaunchedEffect(isSearchSheetOpen, isPageOptionsOpen) {
+            if (isSearchSheetOpen || isPageOptionsOpen) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+            }
+        }
         val isModalSheetObscuringBackdrop = isSearchSheetOpen || isPageOptionsOpen
         val isAutoOpenSearchPending = postSplashEntryMode == PostSplashEntryMode.AUTO_OPEN_SEARCH
         val isAtmosphereActive = !isOnboardingVisible &&
@@ -292,6 +303,7 @@ fun OopsApp(
                     LocalTabThumbnailCache provides tabThumbnailCache,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
+                        val snackbarScope = rememberCoroutineScope()
                         val showSnackbar: suspend (String, String?) -> Boolean = remember(snackbarHostState) {
                             { message, actionLabel ->
                                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -303,6 +315,25 @@ fun OopsApp(
                                 ) == SnackbarResult.ActionPerformed
                             }
                         }
+                        val showTabUndoSnackbar: (String, String, () -> Unit, () -> Unit) -> Unit =
+                            remember(snackbarHostState, snackbarScope) {
+                                { message, actionLabel, onUndo, onDismissed ->
+                                    snackbarScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = message,
+                                            actionLabel = actionLabel,
+                                            withDismissAction = true,
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            onUndo()
+                                        } else {
+                                            onDismissed()
+                                        }
+                                    }
+                                }
+                            }
                         val expressiveMotionScheme = OopsMotion.expressive
                         val standardMotionScheme = OopsMotion.standard
                         if (!isOnboardingVisible) {
@@ -310,6 +341,7 @@ fun OopsApp(
                             val entryProvider = remember(
                                 appState,
                                 showSnackbar,
+                                showTabUndoSnackbar,
                                 bottomBarScrollBehavior,
                                 isDirectLanding,
                                 chromeBridge,
@@ -341,9 +373,7 @@ fun OopsApp(
                                                 appState.navigator.goBack()
                                             }
                                         },
-                                        onShowUndoSnackbar = { message, actionLabel ->
-                                            showSnackbar(message, actionLabel)
-                                        },
+                                        onShowUndoSnackbar = showTabUndoSnackbar,
                                         shouldSkipPopTransition = {
                                             !chromeBridge.hasOpenTabsNow || chromeBridge.isSearchCommitActiveNow
                                         },
