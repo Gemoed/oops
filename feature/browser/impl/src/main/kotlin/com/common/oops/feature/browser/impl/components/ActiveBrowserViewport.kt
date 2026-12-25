@@ -166,6 +166,11 @@ internal fun ActiveBrowserViewport(
     val viewportCoverColor = MaterialTheme.colorScheme.surface
     val outerContainerColor = MaterialTheme.colorScheme.background
     val isFindInPageActive = !session.isFullscreen && session.findInPage.isActive
+    val findInPageOverlayHeightPx = if (isFindInPageActive) {
+        with(density) { 72.dp.roundToPx() }
+    } else {
+        0
+    }
 
     val shouldResetBottomBarOffset = !activeState.scrollToHideToolbarEnabled ||
         isFindInPageActive ||
@@ -261,7 +266,6 @@ internal fun ActiveBrowserViewport(
         }
     }
 
-    val isFindInPageImeVisible = if (isFindInPageActive) WindowInsets.isImeVisible else false
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -442,15 +446,7 @@ internal fun ActiveBrowserViewport(
                         )
                         .then(
                             if (isFindInPageActive) {
-                                Modifier
-                                    .imePadding()
-                                    .then(
-                                        if (isFindInPageImeVisible) {
-                                            Modifier.padding(bottom = 72.dp)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
+                                Modifier.imePadding()
                             } else {
                                 Modifier
                             },
@@ -473,6 +469,7 @@ internal fun ActiveBrowserViewport(
                         useDynamicToolbarClipping = useDynamicToolbarClipping,
                         baseBottomBarPx = baseBarHeightPx,
                         bottomBarScrollBehavior = bottomBarScrollBehavior,
+                        findInPageOverlayHeightPx = findInPageOverlayHeightPx,
                         modifier = Modifier.fillMaxSize(),
                     )
 

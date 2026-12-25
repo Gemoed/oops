@@ -70,13 +70,19 @@ internal fun DynamicClipBrowserSurface(
     baseBottomBarPx: Int,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior?,
     modifier: Modifier = Modifier,
+    findInPageOverlayHeightPx: Int = 0,
 ) {
     LaunchedEffect(
         useDynamicToolbarClipping,
         bottomBarScrollBehavior,
         baseBottomBarPx,
+        findInPageOverlayHeightPx,
         surfaceStateHolder,
     ) {
+        if (findInPageOverlayHeightPx > 0) {
+            surfaceStateHolder.setVerticalClippingPx(-findInPageOverlayHeightPx)
+            return@LaunchedEffect
+        }
         if (!useDynamicToolbarClipping) {
             surfaceStateHolder.setVerticalClippingPx(0)
             return@LaunchedEffect
@@ -103,7 +109,10 @@ internal fun DynamicClipBrowserSurface(
         modifier = modifier,
         isContentVisible = isContentVisible,
         coverColor = coverColor,
-        dynamicToolbarMaxHeightPx = if (useDynamicToolbarClipping) baseBottomBarPx else 0,
+        dynamicToolbarMaxHeightPx = maxOf(
+            if (useDynamicToolbarClipping) baseBottomBarPx else 0,
+            findInPageOverlayHeightPx,
+        ),
     )
 }
 
