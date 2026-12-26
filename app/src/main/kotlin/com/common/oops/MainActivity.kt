@@ -246,9 +246,12 @@ class MainActivity : ComponentActivity() {
 
     private fun registerLaunchPerfFirstFrameListener() {
         val decorView = window.decorView
+        var posted = false
         val listener = ViewTreeObserver.OnDrawListener {
-            removeFirstFrameDrawListener()
+            if (posted) return@OnDrawListener
+            posted = true
             decorView.post {
+                removeFirstFrameDrawListener()
                 val durationMs = (SystemClock.uptimeMillis() - Process.getStartUptimeMillis()).coerceAtLeast(0L)
                 telemetrySessionTracker.get().recordFirstFrame(durationMs)
             }
