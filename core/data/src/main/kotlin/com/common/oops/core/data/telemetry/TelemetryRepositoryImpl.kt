@@ -30,6 +30,7 @@ import com.common.oops.core.model.telemetry.TelemetryPreference
 import com.common.oops.core.model.telemetry.TelemetryRecorder
 import com.common.oops.core.model.telemetry.TelemetrySessionOutcome
 import com.common.oops.core.network.TelemetryIngestClient
+import com.common.oops.core.network.TelemetryInsertResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -150,7 +151,7 @@ class TelemetryRepositoryImpl @Inject constructor(
                 environment = runtimeConfig.environment,
             )
             val batches = runCatching {
-                TelemetryOtlpEncoder.encodeBatches(
+                TelemetryInsertEncoder.encodeBatches(
                     metadata = metadata,
                     counters = counters,
                     events = events,
@@ -164,24 +165,61 @@ class TelemetryRepositoryImpl @Inject constructor(
             var failed = false
             for (batch in batches) {
                 if (!preferences.preference.first().enabled) break
-                val result = ingestClient.ingest(
+                val delivered = mutableListOf<TelemetryInsertEncoder.Row>()
+                var batchFailed = false
+                val primaryResult = ingestClient.insert(
                     baseUrl = runtimeConfig.endpointUrl,
                     apiKey = runtimeConfig.apiKey,
-                    otlpPayloadJson = batch.payloadJson,
+                    rowsJson = batch.payloadJson,
                     userAgent = "Oops-Android/${runtimeConfig.appVersion}",
                 )
-                if (result.isSuccess) {
-                    runCatching {
-                        withContext(ioDispatcher) {
-                            if (batch.counters.isNotEmpty()) {
-                                telemetryDao.deleteCounters(batch.counters)
-                            }
-                            if (batch.events.isNotEmpty()) {
-                                telemetryDao.deleteEvents(batch.events.map { it.eventId })
+                when (primaryResult) {
+                    TelemetryInsertResult.SUCCESS -> delivered += batch.rows
+
+                    TelemetryInsertResult.FAILURE -> batchFailed = true
+
+                    TelemetryInsertResult.CONFLICT -> {
+                        if (batch.rows.size == 1) {
+                            // The only row is already stored; treat the duplicate as delivered.
+                            delivered += batch.rows
+                        } else {
+                            // Mixed duplicate/new rows: insert one-by-one so new rows are kept.
+                            for (row in batch.rows) {
+                                val rowResult = ingestClient.insert(
+                                    baseUrl = runtimeConfig.endpointUrl,
+                                    apiKey = runtimeConfig.apiKey,
+                                    rowsJson = TelemetryInsertEncoder.encodeRows(listOf(row)),
+                                    userAgent = "Oops-Android/${runtimeConfig.appVersion}",
+                                )
+                                when (rowResult) {
+                                    TelemetryInsertResult.SUCCESS,
+                                    TelemetryInsertResult.CONFLICT,
+                                    -> delivered += row
+
+                                    TelemetryInsertResult.FAILURE -> {
+                                        batchFailed = true
+                                        break
+                                    }
+                                }
                             }
                         }
                     }
-                } else {
+                }
+                if (delivered.isNotEmpty()) {
+                    runCatching {
+                        withContext(ioDispatcher) {
+                            val deliveredCounters = delivered.mapNotNull { it.counter }
+                            if (deliveredCounters.isNotEmpty()) {
+                                telemetryDao.deleteCounters(deliveredCounters)
+                            }
+                            val deliveredEvents = delivered.mapNotNull { it.event }
+                            if (deliveredEvents.isNotEmpty()) {
+                                telemetryDao.deleteEvents(deliveredEvents.map { it.eventId })
+                            }
+                        }
+                    }
+                }
+                if (batchFailed) {
                     failed = true
                     break
                 }

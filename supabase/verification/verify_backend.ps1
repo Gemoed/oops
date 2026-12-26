@@ -1,6 +1,6 @@
-# Oops anonymous telemetry backend verification (matrix V1-V14).
+# Oops anonymous telemetry backend verification (matrix V1-V14) for direct PostgREST inserts.
 # Feature: specs/045-anonymous-telemetry-self-update
-# Contract: specs/045-anonymous-telemetry-self-update/contracts/supabase-backend-contract.md section7
+# Contract: specs/045-anonymous-telemetry-self-update/contracts/supabase-backend-contract.md section 7
 #
 # Uses only the project publishable/anon key for V1-V11 and REST-observable V12 probes.
 # V12 catalog/privilege checks, V13 retention execution, and V14 security advisors require
@@ -63,98 +63,32 @@ function Invoke-Api {
     }
 }
 
-function New-AttrString {
-    param([string]$Key, [string]$Value)
-    return @{ key = $Key; value = @{ stringValue = $Value } }
-}
-
-function New-AttrInt {
-    param([string]$Key, [string]$Value)
-    return @{ key = $Key; value = @{ intValue = $Value } }
-}
-
-function New-AttrBool {
-    param([string]$Key, [bool]$Value)
-    return @{ key = $Key; value = @{ boolValue = $Value } }
-}
-
-function New-OtlpRecord {
+function New-EventRow {
     param(
-        [string]$EventId,
-        [string]$EventName,
-        [object[]]$Attributes
+        [guid]$EventId = [guid]::NewGuid(),
+        [guid]$InstallId,
+        [guid]$SessionId,
+        [string]$EventName = "app_launched",
+        [hashtable]$Attributes,
+        [string]$OccurredAt = "",
+        [string]$AppVersion = "0.1.0",
+        [string]$OsVersion = "15 (API 35)"
     )
-    $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-    $timeUnixNano = [string]($nowMs * 1000000)
-    $allAttributes = New-Object System.Collections.ArrayList
-    [void]$allAttributes.Add((New-AttrString -Key "event_id" -Value $EventId))
-    foreach ($attr in $Attributes) {
-        [void]$allAttributes.Add($attr)
+    if ([string]::IsNullOrEmpty($OccurredAt)) {
+        $OccurredAt = [DateTimeOffset]::UtcNow.ToString("o")
     }
-    return @{
-        timeUnixNano = $timeUnixNano
-        observedTimeUnixNano = $timeUnixNano
-        body = @{ stringValue = $EventName }
-        attributes = @($allAttributes.ToArray())
+    return [ordered]@{
+        event_id = $EventId.ToString()
+        install_id = $InstallId.ToString()
+        session_id = $SessionId.ToString()
+        event_name = $EventName
+        environment = $Environment
+        occurred_at = $OccurredAt
+        app_version = $AppVersion
+        app_build = 1
+        os_version = $OsVersion
+        attributes = $Attributes
     }
-}
-
-function New-UsageCountRecord {
-    param(
-        [string]$EventId,
-        [string]$Action,
-        [string]$Day
-    )
-    return New-OtlpRecord -EventId $EventId -EventName "usage_counts" -Attributes @(
-        (New-AttrString -Key "day" -Value $Day),
-        (New-AttrString -Key "action" -Value $Action),
-        (New-AttrInt -Key "count" -Value "1")
-    )
-}
-
-function New-OtlpPayload {
-    param(
-        [string]$InstallId,
-        [string]$SessionId,
-        [object[]]$Records
-    )
-    return @{
-        resourceLogs = @(
-            @{
-                resource = @{
-                    attributes = @(
-                        (New-AttrString -Key "service.name" -Value "oops-android"),
-                        (New-AttrString -Key "distinct_id" -Value $InstallId),
-                        (New-AttrString -Key "`$session_id" -Value $SessionId),
-                        (New-AttrString -Key "app_version" -Value "0.1.0"),
-                        (New-AttrInt -Key "app_build" -Value "1"),
-                        (New-AttrString -Key "os_version" -Value "15 (API 35)"),
-                        (New-AttrString -Key "environment" -Value $Environment),
-                        (New-AttrBool -Key "`$process_person_profile" -Value $false),
-                        (New-AttrBool -Key "`$geoip_disable" -Value $true)
-                    )
-                }
-                scopeLogs = @(
-                    @{
-                        scope = @{ name = "oops.android.telemetry"; version = "1" }
-                        logRecords = @($Records)
-                    }
-                )
-            }
-        )
-    }
-}
-
-function Send-Ingest {
-    param(
-        [string]$Url,
-        [string]$Key,
-        [hashtable]$Headers,
-        [object]$Payload
-    )
-    $envelope = @{ payload = $Payload }
-    $json = ConvertTo-Json -InputObject $envelope -Depth 20 -Compress
-    return Invoke-Api -Method "POST" -Url "$Url/rest/v1/rpc/ingest_otlp" -Headers $Headers -Body $json
 }
 
 $BaseUrl = $ProjectUrl.TrimEnd('/')
@@ -163,77 +97,52 @@ $Headers = @{
     "Authorization" = "Bearer $PublishableKey"
     "Accept" = "application/json"
 }
-$SelectHeaders = @{
-    "apikey" = $PublishableKey
-    "Authorization" = "Bearer $PublishableKey"
-}
-$TableHeadersProfile = @{
-    "apikey" = $PublishableKey
-    "Authorization" = "Bearer $PublishableKey"
-    "Accept-Profile" = "telemetry"
-    "Content-Profile" = "telemetry"
+$InsertHeaders = $Headers + @{ "Prefer" = "return=minimal" }
+
+function Send-Insert {
+    param([object[]]$Rows)
+    $json = ConvertTo-Json -InputObject @($Rows) -Depth 12 -Compress
+    return Invoke-Api -Method "POST" -Url "$BaseUrl/rest/v1/telemetry_events" -Headers $InsertHeaders -Body $json
 }
 
 $today = [DateTimeOffset]::UtcNow.ToString("yyyy-MM-dd")
-$installA = [guid]::NewGuid().ToString()
-$sessionA = [guid]::NewGuid().ToString()
-$eventA1 = [guid]::NewGuid().ToString()
-$eventA2 = [guid]::NewGuid().ToString()
-$validRecords = @(
-    (New-OtlpRecord -EventId $eventA1 -EventName "app_launched" -Attributes @(
-        (New-AttrString -Key "previous_session" -Value "clean")
-    )),
-    (New-OtlpRecord -EventId $eventA2 -EventName "usage_counts" -Attributes @(
-        (New-AttrString -Key "day" -Value $today),
-        (New-AttrString -Key "action" -Value "searches"),
-        (New-AttrInt -Key "count" -Value "1")
-    ))
+$installA = [guid]::NewGuid()
+$sessionA = [guid]::NewGuid()
+$eventA1 = [guid]::NewGuid()
+$eventA2 = [guid]::NewGuid()
+$validRows = @(
+    (New-EventRow -EventId $eventA1 -InstallId $installA -SessionId $sessionA -EventName "app_launched" -Attributes @{ previous_session = "clean" }),
+    (New-EventRow -EventId $eventA2 -InstallId $installA -SessionId $sessionA -EventName "usage_counts" -Attributes @{ day = $today; action = "searches"; count = 1 })
 )
-$validPayload = New-OtlpPayload -InstallId $installA -SessionId $sessionA -Records $validRecords
 
-# V1 - valid insert
-$v1 = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $validPayload
-$v1Pass = $v1.Status -eq 200 -and ($v1.Body -match '"accepted"\s*:\s*2')
-Write-Result -Id "V1" -Description "Valid OTLP insert" -Status $(if ($v1Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0} {1}" -f $v1.Status, $v1.Body.Trim())
+# V1 - valid direct insert
+$v1 = Send-Insert -Rows $validRows
+$v1Pass = $v1.Status -eq 201
+Write-Result -Id "V1" -Description "Valid direct INSERT" -Status $(if ($v1Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0} {1}" -f $v1.Status, $v1.Body.Trim())
 if (-not $v1Pass) { $script:Failures++ }
 
-# V2 - replay dedupe
-$v2 = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $validPayload
-$v2Pass = $v2.Status -eq 200 -and ($v2.Body -match '"accepted"\s*:\s*0') -and ($v2.Body -match '"duplicates"\s*:\s*2')
-Write-Result -Id "V2" -Description "Replay dedupe" -Status $(if ($v2Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0} {1}" -f $v2.Status, $v2.Body.Trim())
+# V2 - replay is rejected as duplicate conflict (PK unique) and stores no duplicate rows
+$v2 = Send-Insert -Rows $validRows
+$v2Pass = $v2.Status -eq 409 -and ($v2.Body -match "23505")
+Write-Result -Id "V2" -Description "Replay duplicate rejected" -Status $(if ($v2Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0} {1}" -f $v2.Status, $v2.Body.Trim())
 if (-not $v2Pass) { $script:Failures++ }
 
 # V3 - SELECT denied
-$v3a = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/log_records?select=id" -Headers $SelectHeaders
-$v3b = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/event_catalog?select=event_name" -Headers $TableHeadersProfile
-$v3c = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/install_rate_buckets?select=install_id" -Headers $TableHeadersProfile
-$v3Pass = ($v3a.Status -ge 400 -or $v3a.Body.Trim() -eq "[]") -and
-    ($v3b.Status -ge 400 -or $v3b.Body.Trim() -eq "[]") -and
-    ($v3c.Status -ge 400 -or $v3c.Body.Trim() -eq "[]")
-Write-Result -Id "V3" -Description "SELECT denied" -Status $(if ($v3Pass) { "PASS" } else { "FAIL" }) -Detail ("log_records={0}, event_catalog={1}, install_rate_buckets={2}" -f $v3a.Status, $v3b.Status, $v3c.Status)
+$v3 = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/telemetry_events?select=event_id" -Headers $Headers
+$v3Pass = $v3.Status -ge 400 -or $v3.Body.Trim() -eq "[]"
+Write-Result -Id "V3" -Description "SELECT denied" -Status $(if ($v3Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v3.Status)
 if (-not $v3Pass) { $script:Failures++ }
 
-# V4 - direct INSERT denied
-$insertBody = ConvertTo-Json -InputObject @{
-    event_id = [guid]::NewGuid().ToString()
-    install_id = [guid]::NewGuid().ToString()
-    session_id = [guid]::NewGuid().ToString()
-    event_name = "app_launched"
-    environment = $Environment
-    occurred_at = [DateTimeOffset]::UtcNow.ToString("o")
-    app_version = "0.1.0"
-    app_build = 1
-    os_version = "15 (API 35)"
-    attributes = @{ previous_session = "clean" }
-} -Compress
-$v4 = Invoke-Api -Method "POST" -Url "$BaseUrl/rest/v1/log_records" -Headers ($TableHeadersProfile + @{ "Prefer" = "return=minimal" }) -Body $insertBody
-$v4Pass = $v4.Status -ge 400
-Write-Result -Id "V4" -Description "Direct INSERT denied" -Status $(if ($v4Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v4.Status)
+# V4 - oversized attributes rejected by CHECK constraint
+$oversized = New-EventRow -InstallId ([guid]::NewGuid()) -SessionId ([guid]::NewGuid()) -EventName "app_launched" -Attributes @{ previous_session = "clean"; padding = ("x" * 3000) }
+$v4 = Send-Insert -Rows @($oversized)
+$v4Pass = $v4.Status -eq 400 -and ($v4.Body -match "23514|violates check constraint")
+Write-Result -Id "V4" -Description "Oversized attributes rejected" -Status $(if ($v4Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v4.Status)
 if (-not $v4Pass) { $script:Failures++ }
 
 # V5 - UPDATE/DELETE denied
-$v5a = Invoke-Api -Method "PATCH" -Url "$BaseUrl/rest/v1/log_records?id=eq.1" -Headers ($TableHeadersProfile + @{ "Prefer" = "return=minimal" }) -Body '{"event_name":"app_launched"}'
-$v5b = Invoke-Api -Method "DELETE" -Url "$BaseUrl/rest/v1/log_records?id=eq.1" -Headers $TableHeadersProfile
+$v5a = Invoke-Api -Method "PATCH" -Url "$BaseUrl/rest/v1/telemetry_events?event_id=eq.$eventA1" -Headers $InsertHeaders -Body '{"event_name":"app_launched"}'
+$v5b = Invoke-Api -Method "DELETE" -Url "$BaseUrl/rest/v1/telemetry_events?event_id=eq.$eventA1" -Headers $Headers
 $v5Pass = ($v5a.Status -ge 400) -and ($v5b.Status -ge 400)
 Write-Result -Id "V5" -Description "UPDATE/DELETE denied" -Status $(if ($v5Pass) { "PASS" } else { "FAIL" }) -Detail ("UPDATE={0}, DELETE={1}" -f $v5a.Status, $v5b.Status)
 if (-not $v5Pass) { $script:Failures++ }
@@ -245,75 +154,42 @@ Write-Result -Id "V6" -Description "DDL route absent/denied" -Status $(if ($v6Pa
 if (-not $v6Pass) { $script:Failures++ }
 
 # V7 - other public table denied
-$v7 = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/other_public_table?select=*" -Headers $SelectHeaders
+$v7 = Invoke-Api -Method "GET" -Url "$BaseUrl/rest/v1/other_public_table?select=*" -Headers $Headers
 $v7Pass = $v7.Status -ge 400 -and $v7.Status -ne 500
 Write-Result -Id "V7" -Description "Unknown/other table denied" -Status $(if ($v7Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v7.Status)
 if (-not $v7Pass) { $script:Failures++ }
 
 # V8 - unknown event / unknown attribute rejected
-$badInstall = [guid]::NewGuid().ToString()
-$badSession = [guid]::NewGuid().ToString()
-$unknownEvent = New-OtlpPayload -InstallId $badInstall -SessionId $badSession -Records @(
-    (New-OtlpRecord -EventId ([guid]::NewGuid().ToString()) -EventName "not_a_real_event" -Attributes @())
-)
-$badAttr = New-OtlpPayload -InstallId $badInstall -SessionId $badSession -Records @(
-    (New-OtlpRecord -EventId ([guid]::NewGuid().ToString()) -EventName "app_launched" -Attributes @(
-        (New-AttrString -Key "previous_session" -Value "clean"),
-        (New-AttrString -Key "url" -Value "https://example.invalid")
-    ))
-)
-$v8a = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $unknownEvent
-$v8b = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $badAttr
+$badInstall = [guid]::NewGuid()
+$badSession = [guid]::NewGuid()
+$unknownEvent = New-EventRow -InstallId $badInstall -SessionId $badSession -EventName "not_a_real_event" -Attributes @{}
+$badAttr = New-EventRow -InstallId $badInstall -SessionId $badSession -EventName "app_launched" -Attributes @{ previous_session = "clean"; url = "https://example.invalid" }
+$v8a = Send-Insert -Rows @($unknownEvent)
+$v8b = Send-Insert -Rows @($badAttr)
 $v8Pass = ($v8a.Status -eq 400) -and ($v8b.Status -eq 400)
 Write-Result -Id "V8" -Description "Unknown event/attribute rejected" -Status $(if ($v8Pass) { "PASS" } else { "FAIL" }) -Detail ("event={0}, attribute={1}" -f $v8a.Status, $v8b.Status)
 if (-not $v8Pass) { $script:Failures++ }
 
-# V9 - oversized payload rejected
-$oversizedPayload = @{
-    resourceLogs = $validPayload.resourceLogs
-    padding = ("x" * 70000)
-}
-$v9 = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $oversizedPayload
+# V9 - oversized text columns rejected
+$longText = New-EventRow -InstallId $badInstall -SessionId $badSession -EventName "app_launched" -Attributes @{ previous_session = "clean" } -AppVersion ("v" * 33) -OsVersion ("o" * 33)
+$v9 = Send-Insert -Rows @($longText)
 $v9Pass = $v9.Status -eq 400
-Write-Result -Id "V9" -Description "Oversized payload rejected" -Status $(if ($v9Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v9.Status)
+Write-Result -Id "V9" -Description "Oversized text rejected" -Status $(if ($v9Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v9.Status)
 if (-not $v9Pass) { $script:Failures++ }
 
-# V10 - >60 records rejected
-$manyInstall = [guid]::NewGuid().ToString()
-$manySession = [guid]::NewGuid().ToString()
-$manyRecords = New-Object System.Collections.ArrayList
-for ($i = 0; $i -lt 61; $i++) {
-    [void]$manyRecords.Add((New-UsageCountRecord -EventId ([guid]::NewGuid().ToString()) -Action "onboarding_completed" -Day $today))
-}
-$manyPayload = New-OtlpPayload -InstallId $manyInstall -SessionId $manySession -Records @($manyRecords.ToArray())
-$v10 = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $manyPayload
+# V10 - timestamp outside allowed window rejected
+$oldTime = [DateTimeOffset]::UtcNow.AddDays(-8).ToString("o")
+$badTime = New-EventRow -InstallId $badInstall -SessionId $badSession -EventName "app_launched" -Attributes @{ previous_session = "clean" } -OccurredAt $oldTime
+$v10 = Send-Insert -Rows @($badTime)
 $v10Pass = $v10.Status -eq 400
-Write-Result -Id "V10" -Description ">60 records rejected" -Status $(if ($v10Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v10.Status)
+Write-Result -Id "V10" -Description "Stale timestamp rejected" -Status $(if ($v10Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v10.Status)
 if (-not $v10Pass) { $script:Failures++ }
 
-# V11 - hourly rate limit (240/hour per install)
-$rateInstall = [guid]::NewGuid().ToString()
-$rateSession = [guid]::NewGuid().ToString()
-$rateOk = $true
-for ($batch = 0; $batch -lt 4; $batch++) {
-    $batchRecords = New-Object System.Collections.ArrayList
-    for ($i = 0; $i -lt 60; $i++) {
-        [void]$batchRecords.Add((New-UsageCountRecord -EventId ([guid]::NewGuid().ToString()) -Action "onboarding_completed" -Day $today))
-    }
-    $batchPayload = New-OtlpPayload -InstallId $rateInstall -SessionId $rateSession -Records @($batchRecords.ToArray())
-    $batchResponse = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $batchPayload
-    if ($batchResponse.Status -ne 200) {
-        $rateOk = $false
-        Write-Host ("  rate batch {0} failed: HTTP {1} {2}" -f $batch, $batchResponse.Status, $batchResponse.Body)
-        break
-    }
-}
-$overRecord = New-OtlpPayload -InstallId $rateInstall -SessionId $rateSession -Records @(
-    (New-UsageCountRecord -EventId ([guid]::NewGuid().ToString()) -Action "onboarding_completed" -Day $today)
-)
-$v11 = Send-Ingest -Url $BaseUrl -Key $PublishableKey -Headers $Headers -Payload $overRecord
-$v11Pass = $rateOk -and $v11.Status -eq 400 -and ($v11.Body -match "rate_limited")
-Write-Result -Id "V11" -Description "Over 240 records/hour rejected" -Status $(if ($v11Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0} {1}" -f $v11.Status, $v11.Body.Trim())
+# V11 - invalid usage shape (missing required detail) rejected
+$badUsage = New-EventRow -InstallId $badInstall -SessionId $badSession -EventName "usage_counts" -Attributes @{ day = $today; action = "settings_pane_opened"; count = 1 }
+$v11 = Send-Insert -Rows @($badUsage)
+$v11Pass = $v11.Status -eq 400 -and ($v11.Body -match "telemetry_events_attributes_shape_check")
+Write-Result -Id "V11" -Description "Invalid usage attributes rejected" -Status $(if ($v11Pass) { "PASS" } else { "FAIL" }) -Detail ("HTTP {0}" -f $v11.Status)
 if (-not $v11Pass) { $script:Failures++ }
 
 # V12 - RLS/grants catalog check (service-level, via Supabase MCP)

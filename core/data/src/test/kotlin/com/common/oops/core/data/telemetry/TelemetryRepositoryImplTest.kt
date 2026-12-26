@@ -266,27 +266,24 @@ class TelemetryRepositoryImplTest {
             assertEquals(0, harness.dao.countEvents())
             val request = server.requests.single()
             assertEquals("POST", request.method)
-            assertEquals("/rest/v1/rpc/ingest_otlp", request.path)
+            assertEquals("/rest/v1/telemetry_events", request.path)
             assertEquals("test-key", request.headers["apikey"])
             assertEquals("Bearer test-key", request.headers["authorization"])
+            assertEquals("return=minimal", request.headers["prefer"])
             assertEquals("Oops-Android/0.1.0", request.headers["user-agent"])
-            val body = Json.parseToJsonElement(request.body).jsonObject
-            val payload = body.getValue("payload").jsonObject
-            val scopeLog = payload.getValue("resourceLogs").jsonArray.single().jsonObject
-                .getValue("scopeLogs").jsonArray.single().jsonObject
-            val records = scopeLog.getValue("logRecords").jsonArray
-            assertEquals(1, records.size)
-            assertEquals(
-                "telemetry_preference_toggled",
-                records.single().jsonObject.getValue("body").jsonObject
-                    .getValue("stringValue").jsonPrimitive.content,
-            )
+            val rows = Json.parseToJsonElement(request.body).jsonArray
+            assertEquals(1, rows.size)
+            val row = rows.single().jsonObject
+            assertEquals("telemetry_preference_toggled", row.getValue("event_name").jsonPrimitive.content)
+            val attrs = row.getValue("attributes").jsonObject
+            assertTrue(attrs.getValue("enabled").jsonPrimitive.content.toBoolean())
+            assertEquals("settings", attrs.getValue("source").jsonPrimitive.content)
         }
     }
 
     @Test
-    fun `successful flush sends catalog OTLP and deletes exact sent snapshot`() = runTest {
-        LocalHttpServer { LocalHttpServer.HttpResponse(200, """{"accepted":3,"duplicates":0}""") }.use { server ->
+    fun `successful flush sends direct insert rows and deletes exact sent snapshot`() = runTest {
+        LocalHttpServer { LocalHttpServer.HttpResponse(201, "") }.use { server ->
             val dispatcher = UnconfinedTestDispatcher(testScheduler)
             val scope = CoroutineScope(SupervisorJob() + dispatcher)
             val harness = TestHarness(server)
@@ -309,24 +306,55 @@ class TelemetryRepositoryImplTest {
             val state = harness.preferences.readSessionState()
             assertEquals(0L, state.backoffMs)
             val requestBody = server.requests.single().body
-            val payload = Json.parseToJsonElement(requestBody).jsonObject.getValue("payload").jsonObject
-            val resourceLog = payload.getValue("resourceLogs").jsonArray.single().jsonObject
-            val records = resourceLog.getValue("scopeLogs").jsonArray.single().jsonObject
-                .getValue("logRecords").jsonArray
-            assertEquals(3, records.size)
-            val resourceAttrs = resourceLog.getValue("resource").jsonObject
-                .getValue("attributes").jsonArray
-                .associate { it.jsonObject.getValue("key").jsonPrimitive.content to it.jsonObject.getValue("value").jsonObject }
-            val environment = resourceAttrs.getValue("environment").getValue("stringValue").jsonPrimitive.content
-            assertEquals("test", environment)
-            assertFalse(
-                resourceAttrs.getValue("\$process_person_profile").getValue("boolValue")
-                    .jsonPrimitive.content.toBoolean(),
+            val rows = Json.parseToJsonElement(requestBody).jsonArray
+            assertEquals(3, rows.size)
+            assertEquals(
+                setOf("usage_counts", "app_launched"),
+                rows.map { it.jsonObject.getValue("event_name").jsonPrimitive.content }.toSet(),
             )
-            assertTrue(
-                resourceAttrs.getValue("\$geoip_disable").getValue("boolValue")
-                    .jsonPrimitive.content.toBoolean(),
-            )
+            for (row in rows) {
+                val obj = row.jsonObject
+                assertEquals("test", obj.getValue("environment").jsonPrimitive.content)
+                assertTrue(obj.getValue("event_id").jsonPrimitive.content.isNotBlank())
+                assertTrue(obj.getValue("install_id").jsonPrimitive.content.isNotBlank())
+                assertTrue(obj.getValue("session_id").jsonPrimitive.content.isNotBlank())
+                assertTrue(obj.getValue("occurred_at").jsonPrimitive.content.isNotBlank())
+                assertEquals(10, obj.size)
+            }
+        }
+    }
+
+    @Test
+    fun `conflicting batch resolves rows individually and keeps new events`() = runTest {
+        var requestCount = 0
+        LocalHttpServer { request ->
+            requestCount += 1
+            val rows = Json.parseToJsonElement(request.body).jsonArray
+            if (rows.size > 1) {
+                LocalHttpServer.HttpResponse(409, """{"code":"23505"}""")
+            } else if (requestCount == 2) {
+                LocalHttpServer.HttpResponse(201, "")
+            } else {
+                LocalHttpServer.HttpResponse(409, """{"code":"23505"}""")
+            }
+        }.use { server ->
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val scope = CoroutineScope(SupervisorJob() + dispatcher)
+            val harness = TestHarness(server)
+            val repository = harness.makeRepository(scope, dispatcher)
+
+            repository.recordLaunch(TelemetrySessionOutcome.CLEAN)
+            repository.recordLaunchPerf(120L)
+            advanceUntilIdle()
+            assertEquals(2, harness.dao.countEvents())
+
+            repository.flush()
+            advanceUntilIdle()
+
+            assertEquals(3, requestCount)
+            assertEquals(0, harness.dao.countEvents())
+            assertEquals(0, harness.dao.countCounters())
+            assertEquals(0L, harness.preferences.readSessionState().backoffMs)
         }
     }
 

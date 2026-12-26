@@ -1,13 +1,13 @@
 -- Documented maintainer queries for Oops anonymous telemetry.
 -- Run with service-level credentials (dashboard SQL editor / Supabase MCP); the shipped
--- publishable/anon key has no access to the private telemetry schema.
+-- publishable/anon key can only INSERT into public.telemetry_events.
 
 -- 1. Event volume per UTC day.
 select
   date_trunc('day', received_at) as day,
   event_name,
   count(*) as records
-from telemetry.log_records
+from public.telemetry_events
 group by 1, 2
 order by 1 desc, 2;
 
@@ -17,7 +17,7 @@ select
   attributes ->> 'action' as action,
   coalesce(attributes ->> 'detail', '') as detail,
   sum((attributes ->> 'count')::bigint) as total_count
-from telemetry.log_records
+from public.telemetry_events
 where event_name = 'usage_counts'
 group by 1, 2, 3
 order by 1 desc, 2, 3;
@@ -27,7 +27,7 @@ select
   date_trunc('day', received_at) as day,
   attributes ->> 'previous_session' as previous_session,
   count(*) as launches
-from telemetry.log_records
+from public.telemetry_events
 where event_name = 'app_launched'
 group by 1, 2
 order by 1 desc, 2;
@@ -38,7 +38,7 @@ select
   event_name,
   count(*) as events,
   avg((attributes ->> 'session_duration_ms')::bigint) as avg_session_ms
-from telemetry.log_records
+from public.telemetry_events
 where event_name in ('app_crashed', 'app_background_evicted')
 group by 1, 2
 order by 1 desc, 2;
@@ -49,7 +49,7 @@ select
   count(*) as samples,
   percentile_cont(0.5) within group (order by (attributes ->> 'duration_ms')::bigint) as p50_ms,
   percentile_cont(0.95) within group (order by (attributes ->> 'duration_ms')::bigint) as p95_ms
-from telemetry.log_records
+from public.telemetry_events
 where event_name = 'perf_launch'
 group by app_version
 order by app_version;
@@ -59,7 +59,7 @@ order by app_version;
 select
   event_name,
   attributes
-from telemetry.log_records
+from public.telemetry_events
 order by received_at desc
 limit 50;
 
@@ -68,8 +68,4 @@ select
   min(received_at) as oldest_record,
   max(received_at) as newest_record,
   count(*) as total_records
-from telemetry.log_records;
-
-select count(*) as active_rate_buckets
-from telemetry.install_rate_buckets
-where bucket_start >= now() - interval '2 days';
+from public.telemetry_events;

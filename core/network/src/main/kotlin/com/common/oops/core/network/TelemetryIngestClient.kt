@@ -20,10 +20,6 @@ import com.common.oops.core.common.network.OopsDispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.CookieJar
 import okhttp3.MediaType.Companion.toMediaType
@@ -35,7 +31,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Sends OTLP/JSON telemetry documents anonymously to the Oops Supabase ingestion RPC.
+ * Result of one direct PostgREST insert into `public.telemetry_events`.
+ *
+ * [CONFLICT] means the batch contained at least one already-stored `event_id` (HTTP 409 from
+ * the primary-key constraint); callers may resolve duplicates row-by-row. All other non-2xx
+ * responses and network failures map to [FAILURE].
+ */
+enum class TelemetryInsertResult {
+    SUCCESS,
+    CONFLICT,
+    FAILURE,
+}
+
+/**
+ * Inserts anonymous telemetry rows directly into the operator's Supabase table.
  *
  * Uses a cookie-less anonymous OkHttp client, never logs payloads or credentials, and treats
  * any non-2xx response as a silent, retryable failure.
@@ -59,42 +68,39 @@ class TelemetryIngestClient @Inject constructor(
         }
     }
 
-    suspend fun ingest(
+    suspend fun insert(
         baseUrl: String,
         apiKey: String,
-        otlpPayloadJson: String,
+        rowsJson: String,
         userAgent: String,
-    ): Result<Unit> = withContext(ioDispatcher) {
+    ): TelemetryInsertResult = withContext(ioDispatcher) {
         try {
-            val endpoint = baseUrl.trimEnd('/') + INGEST_PATH
-            val payloadElement = Json.parseToJsonElement(otlpPayloadJson)
-            val envelope = buildJsonObject {
-                put("payload", payloadElement)
-            }.toString()
+            val endpoint = baseUrl.trimEnd('/') + INSERT_PATH
             val request = Request.Builder()
                 .url(endpoint)
                 .header("apikey", apiKey)
                 .header("Authorization", "Bearer $apiKey")
                 .header("Accept", "application/json")
+                .header("Prefer", "return=minimal")
                 .header("User-Agent", userAgent)
-                .post(envelope.toRequestBody(JSON_MEDIA_TYPE))
+                .post(rowsJson.toRequestBody(JSON_MEDIA_TYPE))
                 .build()
             anonymousCallFactory.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    Result.success(Unit)
-                } else {
-                    Result.failure(IllegalStateException("Telemetry ingest HTTP ${response.code}"))
+                when {
+                    response.isSuccessful -> TelemetryInsertResult.SUCCESS
+                    response.code == 409 -> TelemetryInsertResult.CONFLICT
+                    else -> TelemetryInsertResult.FAILURE
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (t: Throwable) {
-            Result.failure(t)
+        } catch (_: Throwable) {
+            TelemetryInsertResult.FAILURE
         }
     }
 
     private companion object {
-        const val INGEST_PATH = "/rest/v1/rpc/ingest_otlp"
+        const val INSERT_PATH = "/rest/v1/telemetry_events"
         const val TIMEOUT_SECONDS = 15L
         val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }

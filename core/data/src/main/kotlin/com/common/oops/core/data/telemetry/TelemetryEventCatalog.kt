@@ -24,31 +24,12 @@ import com.common.oops.core.model.telemetry.TelemetryMetric
  * citations. Mirrors `specs/045-anonymous-telemetry-self-update/contracts/telemetry-event-catalog.md`.
  */
 internal object TelemetryEventCatalog {
-    const val SERVICE_NAME = "oops-android"
-    const val SCOPE_NAME = "oops.android.telemetry"
-    const val SCOPE_VERSION = "1"
-
     const val EVENT_TELEMETRY_PREFERENCE_TOGGLED = "telemetry_preference_toggled"
     const val EVENT_APP_LAUNCHED = "app_launched"
     const val EVENT_PERF_LAUNCH = "perf_launch"
     const val EVENT_APP_CRASHED = "app_crashed"
     const val EVENT_APP_BACKGROUND_EVICTED = "app_background_evicted"
     const val EVENT_USAGE_COUNTS = "usage_counts"
-
-    /**
-     * Common resource attribute keys in wire order. No extra resource attributes are allowed.
-     */
-    val RESOURCE_ATTRIBUTE_KEYS: List<String> = listOf(
-        "service.name",
-        "distinct_id",
-        "\$session_id",
-        "app_version",
-        "app_build",
-        "os_version",
-        "environment",
-        "\$process_person_profile",
-        "\$geoip_disable",
-    )
 
     data class EventSpec(
         val eventName: String,

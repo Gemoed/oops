@@ -149,7 +149,7 @@ class TelemetryEventCatalogAuditTest {
                 attributesJson = """{"session_duration_ms":60}""",
             ),
         )
-        val batches = TelemetryOtlpEncoder.encodeBatches(
+        val batches = TelemetryInsertEncoder.encodeBatches(
             metadata = metadata,
             counters = counters,
             events = events,
@@ -157,30 +157,31 @@ class TelemetryEventCatalogAuditTest {
             eventIdFactory = { "66666666-6666-4666-8666-666666666666" },
         )
         val seenEvents = mutableSetOf<String>()
+        val expectedRowColumns = listOf(
+            "event_id",
+            "install_id",
+            "session_id",
+            "event_name",
+            "environment",
+            "occurred_at",
+            "app_version",
+            "app_build",
+            "os_version",
+            "attributes",
+        )
         for (batch in batches) {
-            val document = Json.parseToJsonElement(batch.payloadJson).jsonObject
-            val resourceLogs = document["resourceLogs"]!!.jsonArray
-            for (resourceLog in resourceLogs) {
-                val resourceAttrs = resourceLog.jsonObject["resource"]!!.jsonObject["attributes"]!!.jsonArray
-                val resourceKeys = resourceAttrs.map { it.jsonObject["key"]!!.jsonPrimitive.content }
-                assertEquals(TelemetryEventCatalog.RESOURCE_ATTRIBUTE_KEYS, resourceKeys)
-                val scopeLogs = resourceLog.jsonObject["scopeLogs"]!!.jsonArray
-                for (scopeLog in scopeLogs) {
-                    for (record in scopeLog.jsonObject["logRecords"]!!.jsonArray) {
-                        val recordObject = record.jsonObject
-                        val eventName = recordObject["body"]!!.jsonObject["stringValue"]!!.jsonPrimitive.content
-                        seenEvents += eventName
-                        val allowed = TelemetryEventCatalog.allowedAttributeKeys(eventName) + "event_id"
-                        val attrKeys = recordObject["attributes"]!!.jsonArray.map {
-                            it.jsonObject["key"]!!.jsonPrimitive.content
-                        }
-                        for (key in attrKeys) {
-                            assertTrue(key in allowed, "Unexpected attribute $key on $eventName")
-                        }
-                        assertTrue("event_id" in attrKeys)
-                        assertFalse(eventName.startsWith("http"))
-                    }
+            for (row in Json.parseToJsonElement(batch.payloadJson).jsonArray) {
+                val rowObject = row.jsonObject
+                assertEquals(expectedRowColumns, rowObject.keys.toList())
+                val eventName = rowObject["event_name"]!!.jsonPrimitive.content
+                seenEvents += eventName
+                val attrKeys = rowObject["attributes"]!!.jsonObject.keys
+                val allowed = TelemetryEventCatalog.allowedAttributeKeys(eventName)
+                for (key in attrKeys) {
+                    assertTrue(key in allowed, "Unexpected attribute $key on $eventName")
                 }
+                assertTrue(rowObject["event_id"]!!.jsonPrimitive.content.isNotBlank())
+                assertFalse(eventName.startsWith("http"))
             }
         }
         assertEquals(
@@ -216,12 +217,10 @@ class TelemetryEventCatalogAuditTest {
             "advertising_id",
         )
         val allAllowedKeys = buildSet {
-            addAll(TelemetryEventCatalog.RESOURCE_ATTRIBUTE_KEYS)
             for (event in TelemetryEventCatalog.lifecycleEvents.keys) {
                 addAll(TelemetryEventCatalog.allowedAttributeKeys(event))
             }
             addAll(TelemetryEventCatalog.allowedAttributeKeys(TelemetryEventCatalog.EVENT_USAGE_COUNTS))
-            add("event_id")
         }
         for (key in allAllowedKeys) {
             assertFalse(key.lowercase() in forbidden, "Forbidden telemetry attribute key: $key")
