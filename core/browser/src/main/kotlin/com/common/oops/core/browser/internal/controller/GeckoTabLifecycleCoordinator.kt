@@ -25,9 +25,8 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Coordinates Firefox-parity engine session lifecycle transitions across active, background,
- * memory-trim suspended, and crashed states (`SessionPrioritizationMiddleware`,
- * `TrimMemoryMiddleware`, `SuspendMiddleware`, `CrashMiddleware`).
+ * Coordinates engine session lifecycle transitions across active, background,
+ * memory-trim suspended, and crashed states.
  */
 internal class GeckoTabLifecycleCoordinator(
     private val mainThreadDispatcher: MainThreadDispatcher,

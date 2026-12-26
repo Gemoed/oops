@@ -18,7 +18,7 @@ package com.common.oops.core.browser.internal.engine
 /**
  * Holds at most one pre-created, pre-opened engine session warmed while the search sheet is open
  * so tab creation on navigation commit can consume it immediately without paying session-open
- * latency (adapted from Firefox for Android `SpeculativeSessionFactory.kt`).
+ * latency.
  */
 internal class SpeculativeSessionHolder<S : Any>(
     private val createSession: (isPrivate: Boolean, isDesktopMode: Boolean) -> S,

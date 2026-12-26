@@ -50,9 +50,8 @@ import com.common.oops.core.designsystem.theme.ThemePreviews
  * to a circle and falling back to the site's initial letter while loading or when no favicon is
  * available.
  *
- * Checks Coil's memory cache synchronously via [FaviconImageRequests.getCachedBitmap] (matching
- * Firefox's `BrowserIcons.loadIconMemoryOnly`) so tab previews and archive rows display cached
- * favicons instantaneously on frame 0.
+ * Checks Coil's memory cache synchronously via [FaviconImageRequests.getCachedBitmap] so tab
+ * previews and archive rows display cached favicons instantaneously on frame 0.
  */
 @Composable
 fun SiteFaviconBadge(

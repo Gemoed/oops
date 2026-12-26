@@ -26,7 +26,7 @@ import java.io.File
 /**
  * Resolves a safe MIME type for opening/sharing a downloaded file, falling back to
  * [MimeTypeMap] extension lookup when [mimeType] is null, blank, or generic
- * (`application/octet-stream` or wildcard), matching Firefox `android-components`.
+ * (`application/octet-stream` or wildcard).
  */
 fun getSafeContentType(
     mimeType: String?,

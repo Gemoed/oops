@@ -20,8 +20,7 @@ import com.common.oops.core.model.browser.FindInPageState
 import com.common.oops.core.model.browser.HistoryEntry
 
 /**
- * Shared representative sample data for Compose `@Preview`s across `:core:ui` and feature modules,
- * following the Now in Android `PreviewParameterData` pattern.
+ * Shared representative sample data for Compose `@Preview`s across `:core:ui` and feature modules.
  */
 object OopsPreviewParameterData {
     val sampleHistoryEntries: List<HistoryEntry> = listOf(

@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Room-backed [TabRepository] that mirrors Firefox `SessionStorage` snapshot semantics and
+ * Room-backed [TabRepository] that preserves snapshot semantics and
  * filters unreadable expired `content://` URIs during restoration.
  */
 internal class OfflineFirstTabRepository internal constructor(

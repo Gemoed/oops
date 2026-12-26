@@ -21,7 +21,7 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
 
-    <!-- Lore v1.18 - V2 Option_T_Aurora_Twilight (Pure Vector) -->
+    <!-- Oops v1.18 - V2 Option_T_Aurora_Twilight (Pure Vector) -->
 
     <!-- Drop Shadow 3: Soft rose-aurora backlight bloom (#3E1839, dy=+26, blur=42) -->
     <group android:translateY="26">

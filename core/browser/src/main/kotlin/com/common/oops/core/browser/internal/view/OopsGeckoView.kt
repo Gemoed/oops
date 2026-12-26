@@ -18,6 +18,7 @@ package com.common.oops.core.browser.internal.view
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Outline
+import android.graphics.Region
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -25,18 +26,21 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import androidx.core.content.getSystemService
 import androidx.core.view.NestedScrollingChild
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
+import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 import kotlin.math.roundToInt
 
 /**
  * [GeckoView] subclass supporting nested scrolling, dynamic toolbar clipping,
- * and safe session detachment across Compose recompositions and configuration changes
- * (adapted from Firefox's `NestedGeckoView` and `GeckoEngineView`).
+ * and safe session detachment across Compose recompositions and configuration changes.
  */
 internal class OopsGeckoView @JvmOverloads constructor(
     context: Context,
@@ -57,6 +61,10 @@ internal class OopsGeckoView @JvmOverloads constructor(
     private var lastVerticalClippingPx: Int = 0
     private var cornerRadiusPx: Float = 0f
     private var scrollOnlyMode: Boolean = false
+    private val locationOnScreenBuffer = IntArray(2)
+    private val originSyncRegion = Region()
+    private var lastSyncedScreenX: Int = Int.MIN_VALUE
+    private var lastSyncedScreenY: Int = Int.MIN_VALUE
     private val scrollOnlyHandler = ScrollOnlyTouchHandler(
         touchSlopPx = ViewConfiguration.get(context).scaledTouchSlop,
         parentProvider = { parent },
@@ -81,6 +89,64 @@ internal class OopsGeckoView @JvmOverloads constructor(
 
     fun applyFirstPaintCover(colorInt: Int) {
         coverUntilFirstPaint(colorInt)
+    }
+
+    /**
+     * Dismisses the soft keyboard immediately when a webpage form submission triggers a new
+     * document navigation, strictly scoped to when this GeckoView owns focus (never interfering
+     * with the Compose search sheet or find-in-page bar).
+     */
+    fun hideSoftKeyboardIfFocused() {
+        if (!hasFocus() && !isFocused) return
+        val token = windowToken ?: return
+        context.getSystemService<InputMethodManager>()?.hideSoftInputFromWindow(token, 0)
+    }
+
+    override fun setSession(session: GeckoSession) {
+        super.setSession(session)
+        // Reset cached origin because a prior layout while session was null skipped GeckoView's
+        // Display.onGlobalLayout() update, and Display.acquire() skips it while the surface is invalid.
+        lastSyncedScreenX = Int.MIN_VALUE
+        lastSyncedScreenY = Int.MIN_VALUE
+        syncDisplayOriginIfReady()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        syncDisplayOriginIfReady()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val result = super.onApplyWindowInsets(insets)
+        syncDisplayOriginIfReady()
+        return result
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        syncDisplayOriginIfReady()
+    }
+
+    private fun syncDisplayOriginIfReady() {
+        // Require an attached session and non-null rootWindowInsets because GeckoView's
+        // Display.onGlobalLayout() returns early without mDisplay and dereferences
+        // getRootWindowInsets() directly on API 28+.
+        if (session == null || !isAttachedToWindow || width <= 0 || height <= 0 || rootWindowInsets == null) {
+            return
+        }
+        getLocationOnScreen(locationOnScreenBuffer)
+        val screenX = locationOnScreenBuffer[0]
+        val screenY = locationOnScreenBuffer[1]
+        if (screenX != lastSyncedScreenX || screenY != lastSyncedScreenY) {
+            lastSyncedScreenX = screenX
+            lastSyncedScreenY = screenY
+            // GeckoView invokes `mDisplay.onGlobalLayout()` (updating `screenOriginChanged` and
+            // safe-area insets) inside `gatherTransparentRegion`; trigger it once whenever the
+            // view's screen origin shifts under Compose `AndroidView` so initial accessibility
+            // bounds include status-bar insets immediately without waiting for an overlay pass.
+            originSyncRegion.setEmpty()
+            gatherTransparentRegion(originSyncRegion)
+        }
     }
 
     fun setScrollOnlyMode(scrollOnly: Boolean) {
@@ -158,6 +224,8 @@ internal class OopsGeckoView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        lastSyncedScreenX = Int.MIN_VALUE
+        lastSyncedScreenY = Int.MIN_VALUE
         scrollOnlyHandler.reset()
         recycleVelocityTracker()
         // Release the session before GeckoView detaches so GeckoView does not close it automatically.

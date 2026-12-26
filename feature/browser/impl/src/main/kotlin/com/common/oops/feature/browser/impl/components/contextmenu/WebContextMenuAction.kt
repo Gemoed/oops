@@ -135,9 +135,8 @@ internal sealed interface WebContextMenuAction {
 }
 
 /**
- * Resolves the ordered list of context menu actions for [target], matching Firefox for Android's
- * `ContextMenuCandidate.defaultCandidates` + `createOpenInExternalAppCandidate` rules and order,
- * plus Oops's Firefox-parity Copy Clean Link action for HTTP links.
+ * Resolves the ordered list of context menu actions for [target], including Copy Clean Link
+ * for HTTP links and external-app opening rules.
  */
 internal fun resolveWebContextMenuActions(
     target: ContextMenuTarget,
@@ -199,7 +198,7 @@ internal fun resolveWebContextMenuActions(
 }
 
 /**
- * Mirrors Firefox's `HitResult.getLink()` / header display text.
+ * Resolves the header display text for the context menu target link.
  */
 internal fun ContextMenuTarget.resolvedDisplayLink(): String = when (elementType) {
     ContextElementType.LINK_ONLY,

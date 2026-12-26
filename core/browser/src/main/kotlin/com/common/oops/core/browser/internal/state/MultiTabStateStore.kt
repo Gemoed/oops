@@ -23,8 +23,7 @@ import com.common.oops.core.model.browser.PersistedTab
 
 /**
  * Pure Kotlin state machine for multi-tab ordering, `parentTabId` fallback, single/batch undo,
- * persistence hydration, and MRU=3 memory trimming (adapted from Firefox `TabListReducer` &
- * `TrimMemoryMiddleware`).
+ * persistence hydration, and MRU=3 memory trimming.
  */
 internal class MultiTabStateStore(
     private val clock: () -> Long = System::currentTimeMillis,

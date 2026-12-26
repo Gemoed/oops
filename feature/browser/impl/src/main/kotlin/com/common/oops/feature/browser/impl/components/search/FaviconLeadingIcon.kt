@@ -48,7 +48,7 @@ import com.common.oops.core.ui.search.LeadingDrawableIcon as CoreLeadingDrawable
 /**
  * Renders the leading icon for a recorded [AddressBarSuggestion.RecentSearch] using the
  * originating search engine's favicon/logo when recorded, or a neutral History clock when
- * pre-attribution rows lack engine metadata (matching Firefox's search-history behavior).
+ * pre-attribution rows lack engine metadata.
  */
 @Composable
 internal fun RecentSearchLeadingIcon(

@@ -23,8 +23,7 @@ import javax.inject.Inject
 
 /**
  * Commits the user's onboarding ad-blocking and cookie-banner selection atomically on completion
- * or skip, skipping persistence writes when the active stored values already match the targets
- * (DuckDuckGo `OnboardingAdBlockingPreferencePluginImpl` parity).
+ * or skip, skipping persistence writes when the active stored values already match the targets.
  */
 class ApplyOnboardingProtectionPreferenceUseCase @Inject constructor(
     private val userDataRepository: UserDataRepository,

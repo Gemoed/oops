@@ -21,8 +21,8 @@ import com.common.oops.core.model.browser.UrlAutocompleteResult
 import com.common.oops.core.model.data.UserData
 
 /**
- * Pure domain matcher coordinating backspace suppression and Firefox `DomainMatcher.kt`-aligned
- * cached domain + `host:port/path` segment autocompletion.
+ * Pure domain matcher coordinating backspace suppression and cached domain + `host:port/path`
+ * segment autocompletion.
  */
 internal object DomainAutocompleteMatcher {
 

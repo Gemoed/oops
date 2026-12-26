@@ -22,8 +22,8 @@ import javax.inject.Singleton
 
 /**
  * Queues non-critical startup work (WorkManager sync, profile verification) until the first
- * interactive UI frame is visually complete, mirroring Firefox for Android's
- * `VisualCompletenessQueue` to eliminate main-thread frame skips during cold launch.
+ * interactive UI frame is visually complete to eliminate main-thread frame skips during cold
+ * launch.
  */
 @Singleton
 class VisualCompletenessQueue @Inject constructor() {

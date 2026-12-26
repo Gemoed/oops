@@ -244,7 +244,7 @@ internal class OopsNavigationDelegate(
         const val ABOUT_BLANK = "about:blank"
         const val MOZ_EXTENSION_SCHEME = "moz-extension://"
 
-        // Matches Firefox `GeckoEngineSession.BLOCKED_SCHEMES` (Bug 1684761 & 1684947).
+        // Block unsafe schemes from loading in the main frame or subframes.
         val BLOCKED_SCHEMES = setOf("file", "resource", "javascript")
 
         val BROWSER_SCHEMES = setOf(
@@ -260,9 +260,9 @@ internal class OopsNavigationDelegate(
         fun isExtensionUrl(url: String?): Boolean = url?.startsWith(MOZ_EXTENSION_SCHEME, ignoreCase = true) == true
 
         /**
-         * Matches Firefox `GeckoEngineSession.initialLoad`: a freshly opened Gecko session emits an
-         * initial `about:blank` location change that must be ignored so it cannot overwrite the
-         * URL, title, or favicon of restored tabs while their session state is being restored.
+         * A freshly opened Gecko session emits an initial `about:blank` location change that must
+         * be ignored so it cannot overwrite the URL, title, or favicon of restored tabs while their
+         * session state is being restored.
          */
         fun shouldIgnoreInitialLocationChange(isInitialLoad: Boolean, url: String): Boolean = isInitialLoad && url == ABOUT_BLANK
 

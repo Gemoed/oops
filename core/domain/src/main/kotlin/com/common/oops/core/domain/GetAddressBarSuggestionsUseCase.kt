@@ -303,7 +303,7 @@ class GetAddressBarSuggestionsUseCase private constructor(
     }
 
     /**
-     * Ports Firefox Fenix's `RecentVisitsFeature.getCombinedHistory` cap (`MAX_RESULTS_TOTAL = 9`):
+     * Caps combined blank-query suggestions at `BLANK_RECENT_TOTAL_LIMIT = 9`:
      * evenly splits available slots between history items and recent searches, giving the extra
      * slot to history when the combined total is odd.
      */
@@ -334,13 +334,10 @@ class GetAddressBarSuggestionsUseCase private constructor(
         const val SUGGESTION_BOOKMARK_LIMIT = 20
         const val SUGGESTION_PINNED_SITES_LIMIT = 10
 
-        // Firefox Fenix `RecentVisitsFeature.MAX_RESULTS_TOTAL`
         const val BLANK_RECENT_TOTAL_LIMIT = 9
 
-        // Firefox Fenix `AwesomeBarView.METADATA_SUGGESTION_LIMIT`
         const val TYPED_HISTORY_SUGGESTION_LIMIT = 3
 
-        // Firefox `SearchTermSuggestionsProvider.DEFAULT_SUGGESTION_LIMIT`
         const val TYPED_RECENT_SEARCH_SUGGESTION_LIMIT = 2
     }
 }

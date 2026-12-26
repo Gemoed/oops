@@ -45,8 +45,8 @@ data class TelemetrySessionState(
 /**
  * Manages the operational telemetry state stored in `telemetry_update.pb`.
  *
- * `sharing_enabled` absent resolves to `true` (official release builds are opt-out), matching
- * Firefox/Fenix defaults. Install ID generation and session marker mutations happen off the
+ * `sharing_enabled` absent resolves to `true` (official release builds are opt-out).
+ * Install ID generation and session marker mutations happen off the
  * main thread through DataStore's serialized update transactions.
  */
 @Singleton

@@ -27,9 +27,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 /**
- * Checks and builds OS intents for the device's Default Browser role, adapted from Firefox
- * Android's `Browsers.kt` / `navigateToDefaultBrowserAppsSettings` and DuckDuckGo's
- * `RealDefaultRoleBrowserDialog` / `DefaultBrowserSystemSettings`.
+ * Checks and builds OS intents for the device's Default Browser role.
  */
 interface DefaultBrowserStatusChecker {
     fun isDefaultBrowser(): Boolean

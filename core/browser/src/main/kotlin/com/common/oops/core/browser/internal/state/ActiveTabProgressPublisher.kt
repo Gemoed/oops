@@ -109,9 +109,9 @@ internal class ActiveTabProgressPublisher {
             current.copy(
                 isLoading = nextFeedback.showLoadingIndicator,
                 progress = nextFeedback.progress.takeIf { feedback != null } ?: progressStart.coerceIn(0, 100),
-                // Keep an already-painted live surface visible during in-place navigations
-                // (matching Firefox `GeckoEngineView`), so link taps, searches, reloads, and Back
-                // never flash a blank `#141218` cover before the new document paints.
+                // Keep an already-painted live surface visible during in-place navigations so link
+                // taps, searches, reloads, and Back never flash a blank `#141218` cover before the
+                // new document paints.
                 hasPaintedFirstFrame = current.hasPaintedFirstFrame && !current.feedback.allowColdStartCover,
                 feedback = nextFeedback,
             )

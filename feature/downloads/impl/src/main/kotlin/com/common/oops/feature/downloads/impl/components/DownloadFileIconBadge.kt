@@ -239,7 +239,7 @@ private fun downloadBadgeColors(
 }
 
 /**
- * Maps a download's MIME type and file name to an outlined Material Symbols icon matching Firefox for Android.
+ * Maps a download's MIME type and file name to an outlined Material Symbols icon.
  */
 @DrawableRes
 internal fun downloadFileTypeIcon(mimeType: String?, fileName: String?): Int {

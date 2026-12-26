@@ -51,7 +51,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Executes resumable OkHttp downloads using Fenix's `Range` / `If-Range` / `.part` staging
+ * Executes resumable OkHttp downloads using `Range` / `If-Range` / `.part` staging,
  * strategy, publishing completed files to `MediaStore.Downloads` (API 29+) or
  * `Environment.DIRECTORY_DOWNLOADS` (API 24–28) with unique filename conflict resolution.
  */

@@ -486,7 +486,7 @@ internal class DownloadRepositoryImpl internal constructor(
                 port?.cancelTransfer(record.id)
                 deletePartialFile(record.partialFilePath)
             }
-            // Note: COMPLETED private download files on device storage are intentionally preserved (Fenix parity).
+            // Note: COMPLETED private download files on device storage are intentionally preserved.
         }
     }
 

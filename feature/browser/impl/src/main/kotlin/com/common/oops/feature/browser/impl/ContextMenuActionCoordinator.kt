@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Coordinates long-press web context menu actions including Firefox-parity Copy Clean Link,
+ * Coordinates long-press web context menu actions including Copy Clean Link,
  * tab opening, clipboard writes (via [ClipboardRepository] on IO), and download dispatch.
  */
 internal class ContextMenuActionCoordinator(

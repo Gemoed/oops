@@ -283,6 +283,13 @@ internal fun DownloadsScreen(
         onBackCompleted = { onSearchActiveChange(false) },
     )
 
+    val rootBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = rootBackState,
+        isBackEnabled = !isSelectionMode && !isSearchActive,
+        onBackCompleted = onNavigateBack,
+    )
+
     val currentSearchQuery by rememberUpdatedState(searchQuery)
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }

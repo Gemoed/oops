@@ -63,7 +63,7 @@ import javax.inject.Singleton
 
 /**
  * Foreground service executing resumable downloads via [DownloadTransferRunner] and exposing
- * Pause/Resume/Cancel notification controls matching Firefox for Android's download service.
+ * Pause/Resume/Cancel notification controls.
  */
 @AndroidEntryPoint
 class DownloadForegroundService : Service() {

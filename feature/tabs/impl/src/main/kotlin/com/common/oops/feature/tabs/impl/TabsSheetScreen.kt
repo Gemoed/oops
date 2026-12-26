@@ -148,10 +148,13 @@ internal fun TabsRoute(
         }
     }
 
+    val hasOpenTabs = (uiState as? TabsUiState.Ready)?.tabs?.isNotEmpty() == true
     val tabsDismissBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
         state = tabsDismissBackState,
-        isBackEnabled = true,
+        // When zero tabs exist, BrowserNavKey renders the identical empty-start stage, so
+        // let system Back exit cleanly instead of appearing to do nothing.
+        isBackEnabled = hasOpenTabs,
         onBackCompleted = latestOnDismiss,
     )
 

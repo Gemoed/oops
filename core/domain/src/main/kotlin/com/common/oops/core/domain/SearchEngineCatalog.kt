@@ -77,8 +77,7 @@ object SearchEngineCatalog {
     }
 
     /**
-     * Parses [url] against the configured custom template and known search engine formats
-     * (following Firefox for Android's search-term extraction rules).
+     * Parses [url] against the configured custom template and known search engine formats.
      *
      * Returns `null` when [url] is not a search results URL or contains no non-blank query term.
      */

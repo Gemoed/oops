@@ -19,8 +19,7 @@ import com.common.oops.core.model.browser.BrowserErrorType
 import org.mozilla.geckoview.WebRequestError
 
 /**
- * Maps all 28 GeckoView [WebRequestError] constants matching Firefox for Android's
- * `GeckoEngineSession.geckoErrorToErrorType`.
+ * Maps all 28 GeckoView [WebRequestError] constants to typed Oops [BrowserErrorType] values.
  */
 internal object WebRequestErrorMapper {
 

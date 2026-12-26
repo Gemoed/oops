@@ -248,8 +248,8 @@ internal class LruTabThumbnailCache internal constructor(
 
     private companion object {
         const val MAX_THUMBNAIL_DECODE_WIDTH_PX = 540
-        const val MIN_CACHE_KB = 8 * 1024
-        const val MAX_CACHE_KB = 32 * 1024
+        const val MIN_CACHE_KB = 4 * 1024
+        const val MAX_CACHE_KB = 16 * 1024
 
         fun defaultMaxMemoryKb(): Int = (Runtime.getRuntime().maxMemory() / 1024L / 16L)
             .toInt()

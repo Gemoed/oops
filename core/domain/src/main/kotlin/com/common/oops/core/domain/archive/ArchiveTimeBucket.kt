@@ -18,7 +18,7 @@ package com.common.oops.core.domain.archive
 import java.util.Calendar
 
 /**
- * Chronological bucket for grouping archived tabs, matching Firefox Android's `HistoryItemTimeGroup`.
+ * Chronological bucket for grouping archived tabs.
  */
 enum class ArchiveTimeBucket {
     TODAY,

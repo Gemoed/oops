@@ -22,7 +22,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
- * Download filename guessing and MIME-type sanitization adapted from Mozilla's `DownloadUtils`.
+ * Download filename guessing and MIME-type sanitization helpers.
  */
 internal object DownloadUtils {
 

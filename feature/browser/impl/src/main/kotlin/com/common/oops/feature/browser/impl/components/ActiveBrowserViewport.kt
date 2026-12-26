@@ -139,7 +139,7 @@ internal fun ActiveBrowserViewport(
             feedback.phase == NavigationPhase.EngineLoading
         // Only show the snapshot continuity cover when there is no live rendered surface;
         // when `hasPaintedFirstFrame` is true, keep the live GeckoView content visible underneath
-        // the loading bar instead of overlaying a stale thumbnail (matching Firefox).
+        // the loading bar instead of overlaying a stale thumbnail.
         isActive &&
             !state.hasPaintedFirstFrame &&
             feedback.progress < 100 &&

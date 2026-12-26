@@ -104,6 +104,14 @@ internal class GeckoTabSessionCoordinator(
 
     fun getAttachedView(): OopsGeckoView? = attachedViewRef?.get()
 
+    fun hideSoftKeyboardIfFocused(tabId: String) {
+        val view = attachedViewRef?.get() ?: return
+        val session = getSession(tabId) ?: return
+        if (view.session === session) {
+            view.hideSoftKeyboardIfFocused()
+        }
+    }
+
     fun prepareSpeculativeSession(
         isPrivate: Boolean,
         speculativeUrl: String? = null,

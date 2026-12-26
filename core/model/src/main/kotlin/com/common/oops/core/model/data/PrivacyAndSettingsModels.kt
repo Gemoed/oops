@@ -154,7 +154,7 @@ data class SitePermissionSettings(
 )
 
 /**
- * Cookie banner automatic handling mode matching Firefox for Android's GeckoView engine modes.
+ * Cookie banner automatic handling mode supported by GeckoView.
  */
 enum class CookieBannerMode {
     DISABLED,

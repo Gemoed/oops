@@ -48,8 +48,7 @@ import javax.inject.Inject
 
 /**
  * State-machine ViewModel governing the 4-step onboarding walkthrough, [SavedStateHandle]-backed
- * step/toggle continuity, deferred ad-block finalization, and Firefox/DuckDuckGo-parity
- * default-browser prompting.
+ * step/toggle continuity, deferred ad-block finalization, and default-browser prompting.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(

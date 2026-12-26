@@ -39,7 +39,7 @@ internal object FindInPageMapper {
     ): FindInPageState {
         if (!current.isActive) return current
         val safeTotal = totalMatches.coerceAtLeast(0)
-        // Match Firefox `GeckoEngineSession`: convert 1-based Gecko `FinderResult.current` to 0-based ordinal.
+        // Convert 1-based Gecko `FinderResult.current` to 0-based ordinal.
         val zeroBased = if (currentOrdinal > 0) currentOrdinal - 1 else currentOrdinal
         val safeCurrent = if (safeTotal == 0) 0 else zeroBased.coerceIn(0, safeTotal - 1)
         return current.copy(

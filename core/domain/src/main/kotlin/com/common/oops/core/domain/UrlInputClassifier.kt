@@ -20,7 +20,7 @@ import java.util.Locale
 import java.util.regex.Pattern
 
 /**
- * Pure Kotlin/JVM URL vs. search classifier adapted from Mozilla's `URLStringUtils`.
+ * Pure Kotlin/JVM URL vs. search classifier.
  */
 internal object UrlInputClassifier {
 

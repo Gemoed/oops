@@ -85,7 +85,7 @@ internal object SiteSecurityMapper {
     fun subjectOrganization(certificate: X509Certificate?): String? = distinguishedNameOrganization(certificate?.subjectX500Principal?.name ?: certificate?.subjectDN?.name)
 
     /**
-     * Computes `ActiveTabNavigationState.isSecure` matching Firefox for Android:
+     * Computes `ActiveTabNavigationState.isSecure`:
      * TLS must be active without certificate exceptions or active/passive mixed content loaded.
      */
     fun isSecureForNavigationState(

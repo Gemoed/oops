@@ -40,8 +40,8 @@ internal fun selectBottomBarPreviews(
 )
 
 /**
- * Resolves the adjacent visible tab for a horizontal bottom-bar swipe, mirroring Firefox's
- * `ToolbarGestureHandler`: only tabs in the active tab's privacy group are eligible and the list
+ * Resolves the adjacent visible tab for a horizontal bottom-bar swipe: only tabs in the active
+ * tab's privacy group are eligible and the list
  * does not wrap at either end.
  */
 internal fun resolveAdjacentTab(

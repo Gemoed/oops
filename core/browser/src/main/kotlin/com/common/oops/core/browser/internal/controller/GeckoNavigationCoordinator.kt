@@ -162,10 +162,9 @@ internal class GeckoNavigationCoordinator(
         val snapshot = stateHolder.progressPublisher.snapshotFor(tabId)
         val hasLiveRenderedSurface = snapshot.hasPaintedFirstFrame && stateHolder.getSession(tabId) != null
         val hasEngineProgress = snapshot.feedback.phase == NavigationPhase.EngineLoading || snapshot.isLoading
-        if (hasLiveRenderedSurface && shouldPreservePreviousPageDuring(trigger)) {
-            // Defer transient preview capture until after the navigation command has been
-            // dispatched so capturePixels() never delays loadUri() or the link-request allow
-            // response on the critical path.
+        // Avoid allocating a throwaway full-viewport bitmap via capturePixels() during in-place
+        // navigations; BrowserSurface already retains the live previous page until first paint.
+        if (hasLiveRenderedSurface && !shouldPreservePreviousPageDuring(trigger)) {
             mainThreadDispatcher.post { captureNavigationPreview(tabId) }
         }
         val feedback = stateHolder.progressPublisher.onNavigationActivated(
@@ -477,8 +476,16 @@ internal class GeckoNavigationCoordinator(
         Trace.beginSection("Oops:first_response")
         try {
             cancelActivationWatchdog(tabId)
+            val isSelected = synchronized(stateHolder.stateLock) {
+                stateHolder.stateStore.selectedTabId == tabId
+            }
             stateHolder.progressPublisher.onPageStart(tabId, progressStart) {
                 synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            }
+            if (isSelected) {
+                // Hide the IME promptly when a webpage form submit starts a new document load
+                // instead of waiting ~2s for Gecko content teardown.
+                mainThreadDispatcher.post { sessionCoordinator.hideSoftKeyboardIfFocused(tabId) }
             }
             val hadError = synchronized(stateHolder.stateLock) {
                 stateHolder.stateStore.getTab(tabId)?.sessionState?.error != null
@@ -592,8 +599,7 @@ internal class GeckoNavigationCoordinator(
         private const val OPTIMISTIC_ACTIVATION_WATCHDOG_MS = 1_500L
 
         /**
-         * Matches Firefox `GeckoEngineSession.checkForMobileSite(url)` by stripping leading
-         * `m.` or `mobile.` subdomains when switching into desktop mode.
+         * Strips leading `m.` or `mobile.` subdomains when switching into desktop mode.
          */
         internal fun stripMobileSubdomain(url: String): String? {
             val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return null

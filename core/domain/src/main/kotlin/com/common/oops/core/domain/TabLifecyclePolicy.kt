@@ -28,8 +28,8 @@ enum class TabLifecycleCategory {
 }
 
 /**
- * Deterministic auto-archiving and 30-day expiration rules adapted from Firefox Android's
- * `TabSessionState.isActive` and `BrowserState.partitionNormalTabsByActiveTime`.
+ * Deterministic auto-archiving and 30-day expiration rules for partitioning active vs. archived
+ * normal tabs.
  */
 object TabLifecyclePolicy {
     const val ARCHIVE_INACTIVITY_MS: Long = TabLifecycleRules.ARCHIVE_INACTIVITY_MS

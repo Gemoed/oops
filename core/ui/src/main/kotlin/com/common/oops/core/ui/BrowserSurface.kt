@@ -85,10 +85,10 @@ fun BrowserSurface(
                 stateHolder.lastAttachedTabId = selectedTabId
                 callbacks.attachView(view, selectedTabId)
             }
-            // Match Firefox `GeckoEngineView.setColorScheme`: apply `coverUntilFirstPaint` only on
-            // initial view creation or when switching to a different unrendered tab — never re-arm
-            // it mid-session on the same already-attached tab, or in-place link taps, Back, and
-            // relaunch flash a solid dark cover over the previous rendered page.
+            // Apply `coverUntilFirstPaint` only on initial view creation or when switching to a
+            // different unrendered tab — never re-arm it mid-session on the same already-attached
+            // tab, or in-place link taps, Back, and relaunch flash a solid dark cover over the
+            // previous rendered page.
             if (!hasPaintedFirstFrame && stateHolder.lastCoverAppliedTabId != selectedTabId) {
                 callbacks.applyFirstPaintCover(view, coverColor.toArgb())
             }

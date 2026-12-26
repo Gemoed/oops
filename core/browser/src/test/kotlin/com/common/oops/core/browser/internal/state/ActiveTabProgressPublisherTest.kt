@@ -102,8 +102,8 @@ class ActiveTabProgressPublisherTest {
         publisher.onTabSelected(tabId, defaultHasPaintedFirstFrame = true)
         assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
 
-        // In-place navigation keeps the live rendered page visible (matching Firefox) instead of
-        // clearing `hasPaintedFirstFrame` and flashing a blank cover before the new document paints.
+        // In-place navigation keeps the live rendered page visible instead of clearing
+        // `hasPaintedFirstFrame` and flashing a blank cover before the new document paints.
         publisher.onPageStart(tabId, progressStart = 25) { true }
         assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
         assertTrue(publisher.activeProgressState.value.isLoading)

@@ -21,7 +21,7 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
 
-    <!-- Lore v1.18 - V2 Option_T_Aurora_Twilight Backdrop (Pure Vector) -->
+    <!-- Oops v1.18 - V2 Option_T_Aurora_Twilight Backdrop (Pure Vector) -->
 
     <!-- Base linear gradient: #192859 -> #5D427A -> #B86F9A -->
     <path android:pathData="M0,0h512v512h-512z">

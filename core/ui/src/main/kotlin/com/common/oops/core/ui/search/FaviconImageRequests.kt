@@ -23,9 +23,8 @@ import coil.memory.MemoryCache
 import coil.request.ImageRequest
 
 /**
- * Shared Coil favicon request builder, synchronous memory-cache reader (matching Firefox's
- * `BrowserIcons.loadIconMemoryOnly`), and eager background prefetcher (matching Firefox's
- * `IconMessageHandler` and DuckDuckGo's `FaviconManager`).
+ * Shared Coil favicon request builder, synchronous memory-cache reader, and eager background
+ * prefetcher.
  *
  * Normalizes every favicon request to a single canonical pixel size, transformation, and cache
  * key so tabs, stack preview, archive, and search sheets always hit the exact same memory and

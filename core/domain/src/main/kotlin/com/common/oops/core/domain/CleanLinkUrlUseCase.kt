@@ -22,8 +22,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Pure Kotlin use case implementing Firefox's `StripOnShare` / `URLQueryStringStripper`
- * (`StripForCopyOrShareInternal`) rules to strip tracking query parameters when copying a link
+ * Pure Kotlin use case stripping known tracking query parameters when copying a link
  * while preserving functional parameters, fragments, percent-encoding, and non-HTTP(S) URLs.
  */
 class CleanLinkUrlUseCase @Inject constructor() {

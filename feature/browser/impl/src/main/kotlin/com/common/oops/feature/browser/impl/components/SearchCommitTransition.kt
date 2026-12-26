@@ -110,8 +110,7 @@ internal class SearchCommitTransitionCoordinator {
     fun markSheetExitCompleted() {
         val current = state as? SearchCommitTransitionState.Committing ?: return
         // Reveal immediately once the sheet finishes collapsing so the user sees the live
-        // viewport, loading progress bar, and progressive rendering instead of an opaque veil
-        // (matching Firefox for Android).
+        // viewport, loading progress bar, and progressive rendering instead of an opaque veil.
         state = SearchCommitTransitionState.Revealing(isPrivate = current.isPrivate)
     }
 

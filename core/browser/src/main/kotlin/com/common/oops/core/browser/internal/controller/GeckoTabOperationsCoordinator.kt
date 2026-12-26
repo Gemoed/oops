@@ -614,7 +614,7 @@ internal class GeckoTabOperationsCoordinator(
     }
 
     /**
-     * Authoritative Firefox `TrimMemoryMiddleware`-aligned policy:
+     * Memory-trim policy:
      * - No proactive tab cap during normal usage or non-critical trim levels (`MODERATE`, `LOW`,
      *   `UI_HIDDEN`, `BACKGROUND`) — only release the speculative pre-warm session.
      * - On `TRIM_MEMORY_RUNNING_CRITICAL` or `TRIM_MEMORY_COMPLETE`, suspend LRU background tabs

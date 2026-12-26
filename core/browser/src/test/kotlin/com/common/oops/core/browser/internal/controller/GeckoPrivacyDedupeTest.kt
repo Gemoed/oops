@@ -138,6 +138,7 @@ class GeckoPrivacyDedupeTest {
                     onPortDisconnected: (AdBlockerNativePort) -> Unit,
                     onBlockedCount: (url: String, count: Int) -> Unit,
                     onInstallFailed: () -> Unit,
+                    onExtensionReady: (org.mozilla.geckoview.WebExtension) -> Unit,
                 ) = Unit
             },
         )

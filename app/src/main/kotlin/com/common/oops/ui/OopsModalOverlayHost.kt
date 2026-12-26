@@ -15,7 +15,9 @@
  */
 package com.common.oops.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -36,45 +38,62 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.common.oops.core.designsystem.theme.OopsBackground
 import com.common.oops.core.ui.OopsMotion
-import com.common.oops.feature.archive.api.ArchiveNavKey
 
+private val NoOpTransitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = {
+    EnterTransition.None togetherWith ExitTransition.None
+}
+
+/**
+ * Shared vertical modal overlay host for full-screen secondary destinations (`Archive`,
+ * `Downloads`, and `Settings`), handling exit-animation touch blocking, stray back swallowing,
+ * and optional inner push/pop transitions.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun OopsArchiveOverlayHost(
-    appState: OopsAppState,
-    isArchiveOpen: Boolean,
-    isArchiveExitAnimating: Boolean,
-    displayedArchiveEntries: List<NavEntry<NavKey>>,
+internal fun OopsModalOverlayHost(
+    isOpen: Boolean,
+    isExitAnimating: Boolean,
+    displayedEntries: List<NavEntry<NavKey>>,
     standardMotionScheme: MotionScheme,
-    onArchiveExitSettled: () -> Unit,
+    onBack: () -> Unit,
+    onExitSettled: () -> Unit,
+    rootBackEnabled: Boolean = false,
+    innerTransitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = NoOpTransitionSpec,
+    innerPopTransitionSpec: AnimatedContentTransitionScope<*>.() -> ContentTransform = NoOpTransitionSpec,
 ) {
     val swallowExitBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
         state = swallowExitBackState,
-        isBackEnabled = !isArchiveOpen && isArchiveExitAnimating,
+        isBackEnabled = !isOpen && isExitAnimating,
         onBackCompleted = {
-            // Swallow stray back presses while Archived tabs is still animating out.
+            // Swallow stray back presses while this overlay is still animating out.
         },
     )
 
     AnimatedVisibility(
-        visible = isArchiveOpen && displayedArchiveEntries.isNotEmpty(),
+        visible = isOpen && displayedEntries.isNotEmpty(),
         enter = OopsMotion.verticalModalEnterTransition(standardMotionScheme),
         exit = OopsMotion.verticalModalExitTransition(standardMotionScheme),
         modifier = Modifier.fillMaxSize(),
     ) {
-        val isExitTransitionRunning = !isArchiveOpen &&
+        val isExitTransitionRunning = !isOpen &&
             (transition.currentState != EnterExitState.PostExit || transition.isRunning)
-        LaunchedEffect(isArchiveOpen, transition.currentState, transition.targetState, transition.isRunning) {
-            if (!isArchiveOpen &&
+        LaunchedEffect(isOpen, transition.currentState, transition.targetState, transition.isRunning) {
+            if (!isOpen &&
                 transition.currentState == EnterExitState.PostExit &&
                 transition.targetState == EnterExitState.PostExit &&
                 !transition.isRunning
             ) {
-                onArchiveExitSettled()
+                onExitSettled()
             }
         }
-        if (displayedArchiveEntries.isNotEmpty()) {
+        if (displayedEntries.isNotEmpty()) {
+            val rootBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+            NavigationBackHandler(
+                state = rootBackState,
+                isBackEnabled = isOpen && rootBackEnabled,
+                onBackCompleted = onBack,
+            )
             val touchBlockingModifier = if (isExitTransitionRunning) {
                 Modifier.pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -89,21 +108,11 @@ internal fun OopsArchiveOverlayHost(
             }
             OopsBackground(modifier = Modifier.fillMaxSize().then(touchBlockingModifier)) {
                 NavDisplay(
-                    entries = displayedArchiveEntries,
-                    onBack = {
-                        if (appState.navigationState.currentKey == ArchiveNavKey) {
-                            appState.navigator.goBack()
-                        }
-                    },
-                    transitionSpec = {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    },
-                    popTransitionSpec = {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    },
-                    predictivePopTransitionSpec = { _ ->
-                        EnterTransition.None togetherWith ExitTransition.None
-                    },
+                    entries = displayedEntries,
+                    onBack = onBack,
+                    transitionSpec = innerTransitionSpec,
+                    popTransitionSpec = innerPopTransitionSpec,
+                    predictivePopTransitionSpec = { _ -> innerPopTransitionSpec() },
                 )
             }
         }

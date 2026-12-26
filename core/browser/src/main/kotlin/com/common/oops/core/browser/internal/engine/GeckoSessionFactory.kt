@@ -453,6 +453,7 @@ internal class GeckoSessionFactory(
     }
 
     private fun attachBuiltInExtensions(tabId: String, session: GeckoSession) {
+        privacyCoordinator.attachAdBlockerActionDelegate(session)
         zoomExtensionBridge.attachZoomExtension(
             tabId = tabId,
             session = session,

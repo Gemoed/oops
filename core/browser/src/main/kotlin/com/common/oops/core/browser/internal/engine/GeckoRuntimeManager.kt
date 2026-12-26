@@ -113,7 +113,7 @@ internal class GeckoRuntimeManager @Inject constructor(
 
             GeckoRuntime.create(context, settings).also { created ->
                 created.delegate = GeckoRuntime.Delegate {
-                    // Fail fast on unsolicited runtime shutdown matching Firefox `GeckoEngine`.
+                    // Fail fast on unsolicited runtime shutdown.
                     throw RuntimeException("GeckoRuntime is shutting down")
                 }
                 applyInitialSecuritySettings(created.settings, initialConfigSnapshot)

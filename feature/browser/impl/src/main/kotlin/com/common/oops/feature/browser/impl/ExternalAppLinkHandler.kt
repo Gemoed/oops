@@ -132,7 +132,7 @@ internal object ExternalAppLinkHandler {
         }
 
         // When Android returns its system resolver ("android") or no single default, inspect all
-        // matching activities and pick only a genuine non-browser app handler (matching Firefox).
+        // matching activities and pick only a genuine non-browser app handler.
         val candidates = queryIntentActivitiesCompat(pm, intent, PackageManager.MATCH_DEFAULT_ONLY)
         return candidates.firstOrNull { candidate ->
             val pkg = candidate.activityInfo?.packageName

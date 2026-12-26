@@ -159,8 +159,8 @@ class OopsApplication :
     }
 
     /**
-     * Matches Firefox for Android `FenixApplication.setupInMainProcessOnly()`: warm up the Gecko
-     * runtime synchronously during main-process initialization, before and independent of
+     * Warms up the Gecko runtime synchronously during main-process initialization, before and
+     * independent of onboarding state, tab-session restoration, and visual-completeness queues.
      * onboarding state, tab-session restoration, and visual-completeness queues.
      */
     @VisibleForTesting

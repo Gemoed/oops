@@ -51,8 +51,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Coordinates cold-start Room restoration (including 30-day expired tab cleanup), Fenix-style
- * coalesced diff-based `AutoSave`, background lifecycle flushing, memory-trim forwarding,
+ * Coordinates cold-start Room restoration (including 30-day expired tab cleanup), coalesced
+ * diff-based `AutoSave`, background lifecycle flushing, memory-trim forwarding,
  * consolidated policy sync, and normal-mode browsing history recording.
  */
 @Singleton

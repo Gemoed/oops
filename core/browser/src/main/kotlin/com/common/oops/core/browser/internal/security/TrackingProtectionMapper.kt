@@ -21,8 +21,7 @@ import org.mozilla.geckoview.GeckoSession
 
 /**
  * Maps [TrackingProtectionLevel] to GeckoView [ContentBlocking.Settings] and
- * [GeckoSession.getSettings] tracking protection flags (adapted from Firefox
- * `TrackingProtectionPolicy.kt` & `GeckoEngine.kt`).
+ * [GeckoSession.getSettings] tracking protection flags.
  */
 internal object TrackingProtectionMapper {
 

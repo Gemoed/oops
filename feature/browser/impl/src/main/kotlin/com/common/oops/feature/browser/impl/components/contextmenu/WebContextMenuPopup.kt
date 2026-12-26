@@ -73,7 +73,7 @@ import com.common.oops.core.model.browser.ContextMenuTarget
 
 /**
  * Floating Material 3 Expressive [DropdownMenuPopup] web context menu anchored at the long-press
- * touch coordinates, populated with Firefox for Android's exact context menu actions and rules.
+ * touch coordinates, populated with the applicable context menu actions for the target element.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -167,8 +167,8 @@ private class TouchAnchoredPopupPositionProvider(
                 y = ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(topMarginPx),
             )
         }
-        // Mirror DuckDuckGo's computePopupTouchPosition: anchor left/right based on horizontal half
-        // and prefer opening downward from the touched link unless it would collide with bottom chrome.
+        // Anchor left/right based on horizontal half and prefer opening downward from the touched
+        // link unless it would collide with bottom chrome.
         val moreToStart = touchXPx < windowSize.width / 2
         val rawX = if (moreToStart) touchXPx else touchXPx - popupContentSize.width
         val maxX = (windowSize.width - popupContentSize.width - horizontalMarginPx)

@@ -34,6 +34,7 @@ internal interface AdBlockerExtensionTransport {
         onPortDisconnected: (AdBlockerNativePort) -> Unit,
         onBlockedCount: (url: String, count: Int) -> Unit = { _, _ -> },
         onInstallFailed: () -> Unit = {},
+        onExtensionReady: (WebExtension) -> Unit = {},
     )
 }
 
@@ -67,6 +68,24 @@ internal class GeckoAdBlockerExtensionBridge internal constructor(
     private var extensionRegistered = false
 
     private var activePort: AdBlockerNativePort? = null
+    private var installedExtension: WebExtension? = null
+    private val pendingActionSessions = mutableListOf<java.lang.ref.WeakReference<org.mozilla.geckoview.GeckoSession>>()
+
+    /**
+     * Attaches a lightweight no-op [WebExtension.ActionDelegate] on [session] so GeckoView stops
+     * emitting `No listener for GeckoView:BrowserAction:Update` warnings for per-tab badge refreshes
+     * from bundled uBlock Origin.
+     */
+    fun attachSessionActionDelegate(session: org.mozilla.geckoview.GeckoSession) {
+        runOnMainThread {
+            val ext = installedExtension
+            if (ext != null) {
+                session.webExtensionController.setActionDelegate(ext, NoOpAdBlockerActionDelegate)
+            } else {
+                pendingActionSessions += java.lang.ref.WeakReference(session)
+            }
+        }
+    }
 
     fun setPolicy(policy: AdBlockerPolicy) {
         latestPolicy = policy
@@ -99,8 +118,24 @@ internal class GeckoAdBlockerExtensionBridge internal constructor(
             },
             onBlockedCount = onBlockedCount,
             onInstallFailed = {
-                installRequested = false
-                extensionRegistered = false
+                runOnMainThread {
+                    installRequested = false
+                    extensionRegistered = false
+                    pendingActionSessions.clear()
+                }
+            },
+            onExtensionReady = { ext ->
+                runOnMainThread {
+                    installedExtension = ext
+                    val iterator = pendingActionSessions.iterator()
+                    while (iterator.hasNext()) {
+                        val session = iterator.next().get()
+                        iterator.remove()
+                        if (session != null && session.isOpen) {
+                            session.webExtensionController.setActionDelegate(ext, NoOpAdBlockerActionDelegate)
+                        }
+                    }
+                }
             },
         )
     }
@@ -120,6 +155,8 @@ internal class GeckoAdBlockerExtensionBridge internal constructor(
     }
 }
 
+private object NoOpAdBlockerActionDelegate : WebExtension.ActionDelegate
+
 private class GeckoWebExtensionAdBlockerTransport(
     private val runtime: Lazy<GeckoRuntime>,
 ) : AdBlockerExtensionTransport {
@@ -128,6 +165,7 @@ private class GeckoWebExtensionAdBlockerTransport(
         onPortDisconnected: (AdBlockerNativePort) -> Unit,
         onBlockedCount: (url: String, count: Int) -> Unit,
         onInstallFailed: () -> Unit,
+        onExtensionReady: (WebExtension) -> Unit,
     ) {
         val controller = runtime.get().webExtensionController
         controller.ensureBuiltIn(
@@ -145,6 +183,11 @@ private class GeckoWebExtensionAdBlockerTransport(
                 if (!ext.metaData.allowedInPrivateBrowsing) {
                     controller.setAllowedInPrivateBrowsing(ext, true)
                 }
+                // Register an action delegate so GeckoView stops emitting
+                // `No listener for GeckoView:BrowserAction:Update` warnings on
+                // every blocked request / badge refresh from bundled uBlock Origin.
+                ext.setActionDelegate(NoOpAdBlockerActionDelegate)
+                onExtensionReady(ext)
                 ext.setMessageDelegate(
                     object : WebExtension.MessageDelegate {
                         override fun onConnect(port: WebExtension.Port) {

@@ -446,6 +446,10 @@ internal class GeckoPrivacyPolicyCoordinator(
         onPermissionsCleared = sessionPermissionStore::clear,
     )
 
+    fun attachAdBlockerActionDelegate(session: GeckoSession) {
+        adBlockerBridge.attachSessionActionDelegate(session)
+    }
+
     companion object {
         fun collectLiveSessions(holders: Map<String, GeckoSessionHolder>): List<GeckoSession> = holders.values.mapNotNull { it.session }
     }

@@ -46,7 +46,7 @@ import com.common.oops.core.designsystem.theme.OopsTheme
 import com.common.oops.core.designsystem.theme.ThemePreviews
 import android.graphics.Paint as AndroidPaint
 
-// Canonical Oops launcher mark (lore v1.18 - V2 Option A Pirata One lowercase 'o') shared with
+// Canonical Oops launcher mark (Oops v1.18 - V2 Option A Pirata One lowercase 'o') shared with
 // `ic_launcher_foreground.xml`, `ic_launcher_monochrome_foreground.xml`, and `OopsCandyStickerMark`.
 internal const val OOPS_EMBLEM_PATH_DATA =
     "M189.80,311.60L189.80,178.80C189.80,176.93 205.00,170.40 235.40,159.20C265.80,147.73 283.27,142.00 287.80,142.00C292.33,142.00 299.13,147.47 308.20,158.40C317.53,169.33 322.20,179.20 322.20,188.00L322.20,332.80C322.20,334.93 307.53,341.73 278.20,353.20C249.13,364.40 231.27,370.00 224.60,370.00C218.20,370.00 210.73,364.27 202.20,352.80C193.93,341.33 189.80,327.60 189.80,311.60ZM258.20,333.20C263.27,333.20 268.47,331.07 273.80,326.80L273.80,208.80C273.80,189.07 267.00,179.20 253.40,179.20C248.07,179.20 242.87,181.20 237.80,185.20L237.80,303.60C237.80,323.33 244.60,333.20 258.20,333.20Z"
@@ -58,7 +58,7 @@ private val InnerShadowRimColor = Color(0xFF5694D1)
 /**
  * Renders Oops's canonical Pirata One lowercase 'o' foreground mark parsed from the `512x512`
  * launcher foreground vector path (`ic_launcher_foreground.xml` /
- * `ic_launcher_monochrome_foreground.xml`, lore v1.18 - V2 Option A).
+ * `ic_launcher_monochrome_foreground.xml`, Oops v1.18 - V2 Option A).
  */
 @Composable
 fun OopsForegroundEmblem(

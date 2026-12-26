@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -72,6 +73,7 @@ import com.common.oops.core.ui.LocalSuppressBrowserSharedTransition
 import com.common.oops.core.ui.LocalTabThumbnailCache
 import com.common.oops.core.ui.OopsMotion
 import com.common.oops.core.ui.TabThumbnailCache
+import com.common.oops.core.ui.findActivityOrNull
 import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import com.common.oops.feature.archive.api.ArchiveNavKey
 import com.common.oops.feature.archive.api.navigateToArchive
@@ -212,9 +214,10 @@ fun OopsApp(
         }
         val isSettingsKey = currentKey is SettingsDestinationNavKey
         val isArchiveKey = currentKey == ArchiveNavKey
-        val isOverlayKey = isSettingsKey || isArchiveKey
+        val isDownloadsKey = currentKey == DownloadsNavKey
+        val isOverlayKey = isSettingsKey || isArchiveKey || isDownloadsKey
         val nonOverlayCurrentKey = appState.navigationState.currentSubStack
-            .lastOrNull { it !is SettingsDestinationNavKey && it != ArchiveNavKey }
+            .lastOrNull { it !is SettingsDestinationNavKey && it != ArchiveNavKey && it != DownloadsNavKey }
             ?: appState.navigationState.startKey
         val isBrowserRoute = nonOverlayCurrentKey == BrowserNavKey
         val isTabSwitcherRoute = nonOverlayCurrentKey == TabsNavKey
@@ -413,7 +416,6 @@ fun OopsApp(
                                             appState.navigator.navigateToBrowser()
                                         },
                                         onShowSnackbar = showSnackbar,
-                                        motionScheme = standardMotionScheme,
                                     )
                                     settingsEntries(
                                         onNavigateTo = appState.navigator::navigate,
@@ -445,7 +447,9 @@ fun OopsApp(
                             val baseEntries = remember(keyedEntries) {
                                 keyedEntries
                                     .filterNot { (key, _) ->
-                                        key is SettingsDestinationNavKey || key == ArchiveNavKey
+                                        key is SettingsDestinationNavKey ||
+                                            key == ArchiveNavKey ||
+                                            key == DownloadsNavKey
                                     }
                                     .map { it.second }
                                     .toMutableStateList()
@@ -462,6 +466,14 @@ fun OopsApp(
                                 keyedEntries
                                     .filter { (key, _) ->
                                         key == ArchiveNavKey
+                                    }
+                                    .map { it.second }
+                                    .toMutableStateList()
+                            }
+                            val downloadsEntries = remember(keyedEntries) {
+                                keyedEntries
+                                    .filter { (key, _) ->
+                                        key == DownloadsNavKey
                                     }
                                     .map { it.second }
                                     .toMutableStateList()
@@ -502,7 +514,26 @@ fun OopsApp(
                             } else {
                                 exitArchiveEntries
                             }
+                            val isDownloadsOpen = downloadsEntries.isNotEmpty()
+                            var exitDownloadsEntries by remember {
+                                mutableStateOf<List<NavEntry<NavKey>>>(emptyList())
+                            }
+                            var isDownloadsExitAnimating by remember { mutableStateOf(false) }
+                            SideEffect {
+                                if (isDownloadsOpen) {
+                                    exitDownloadsEntries = downloadsEntries.toList()
+                                    isDownloadsExitAnimating = false
+                                } else if (exitDownloadsEntries.isNotEmpty()) {
+                                    isDownloadsExitAnimating = true
+                                }
+                            }
+                            val displayedDownloadsEntries = if (isDownloadsOpen) {
+                                downloadsEntries
+                            } else {
+                                exitDownloadsEntries
+                            }
 
+                            val context = LocalContext.current
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
@@ -513,9 +544,17 @@ fun OopsApp(
                                             !isSettingsExitAnimating &&
                                             !isArchiveOpen &&
                                             !isArchiveExitAnimating &&
+                                            !isDownloadsOpen &&
+                                            !isDownloadsExitAnimating &&
                                             appState.navigationState.currentKey != BrowserNavKey
                                         ) {
-                                            appState.navigator.goBack()
+                                            if (isTabSwitcherRoute && !hasOpenTabs) {
+                                                // Exit cleanly rather than popping to an identical
+                                                // empty-start stage that makes Back look dead.
+                                                context.findActivityOrNull()?.finish()
+                                            } else {
+                                                appState.navigator.goBack()
+                                            }
                                         }
                                     },
                                     transitionSpec = {
@@ -553,26 +592,56 @@ fun OopsApp(
                                 onShowSnackbar = { message -> showSnackbar(message, null) },
                             )
 
-                            OopsArchiveOverlayHost(
-                                appState = appState,
-                                isArchiveOpen = isArchiveOpen,
-                                isArchiveExitAnimating = isArchiveExitAnimating,
-                                displayedArchiveEntries = displayedArchiveEntries,
+                            OopsModalOverlayHost(
+                                isOpen = isArchiveOpen,
+                                isExitAnimating = isArchiveExitAnimating,
+                                displayedEntries = displayedArchiveEntries,
                                 standardMotionScheme = standardMotionScheme,
-                                onArchiveExitSettled = {
+                                onBack = {
+                                    if (appState.navigationState.currentKey == ArchiveNavKey) {
+                                        appState.navigator.goBack()
+                                    }
+                                },
+                                onExitSettled = {
                                     isArchiveExitAnimating = false
                                     exitArchiveEntries = emptyList()
                                 },
                             )
 
-                            OopsSettingsOverlayHost(
-                                appState = appState,
-                                isSettingsOpen = isSettingsOpen,
-                                isSettingsExitAnimating = isSettingsExitAnimating,
-                                settingsEntriesSize = settingsEntries.size,
-                                displayedSettingsEntries = displayedSettingsEntries,
+                            OopsModalOverlayHost(
+                                isOpen = isDownloadsOpen,
+                                isExitAnimating = isDownloadsExitAnimating,
+                                displayedEntries = displayedDownloadsEntries,
                                 standardMotionScheme = standardMotionScheme,
-                                onSettingsExitSettled = {
+                                onBack = {
+                                    if (appState.navigationState.currentKey == DownloadsNavKey) {
+                                        appState.navigator.goBack()
+                                    }
+                                },
+                                onExitSettled = {
+                                    isDownloadsExitAnimating = false
+                                    exitDownloadsEntries = emptyList()
+                                },
+                            )
+
+                            OopsModalOverlayHost(
+                                isOpen = isSettingsOpen,
+                                isExitAnimating = isSettingsExitAnimating,
+                                displayedEntries = displayedSettingsEntries,
+                                standardMotionScheme = standardMotionScheme,
+                                rootBackEnabled = settingsEntries.size == 1,
+                                onBack = {
+                                    if (appState.navigationState.currentKey != BrowserNavKey) {
+                                        appState.navigator.goBack()
+                                    }
+                                },
+                                innerTransitionSpec = {
+                                    OopsMotion.horizontalPushTransitionSpec(standardMotionScheme)
+                                },
+                                innerPopTransitionSpec = {
+                                    OopsMotion.horizontalPopTransitionSpec(standardMotionScheme)
+                                },
+                                onExitSettled = {
                                     isSettingsExitAnimating = false
                                     exitSettingsEntries = emptyList()
                                 },
