@@ -105,13 +105,15 @@ internal class ActiveTabProgressPublisher {
         val feedback = feedbackTracker.onEngineLoading(tabId, progressStart, eventId)
         if (eventId != null && feedback == null) return
         updateTabProgress(tabId, isSelectedTab) { current ->
+            val nextFeedback = feedback ?: current.feedback
             current.copy(
-                isLoading = true,
-                progress = feedback?.progress ?: progressStart.coerceIn(0, 100),
-                // A new document navigation clears the old painting; keep the previous-page
-                // cover visible until the new document produces its first contentful paint.
-                hasPaintedFirstFrame = false,
-                feedback = feedback ?: current.feedback,
+                isLoading = nextFeedback.showLoadingIndicator,
+                progress = nextFeedback.progress.takeIf { feedback != null } ?: progressStart.coerceIn(0, 100),
+                // Keep an already-painted live surface visible during in-place navigations
+                // (matching Firefox `GeckoEngineView`), so link taps, searches, reloads, and Back
+                // never flash a blank `#141218` cover before the new document paints.
+                hasPaintedFirstFrame = current.hasPaintedFirstFrame && !current.feedback.allowColdStartCover,
+                feedback = nextFeedback,
             )
         }
     }

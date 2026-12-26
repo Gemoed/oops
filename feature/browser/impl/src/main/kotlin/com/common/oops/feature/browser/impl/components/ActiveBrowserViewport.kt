@@ -137,10 +137,11 @@ internal fun ActiveBrowserViewport(
         val feedback = state.feedback
         val isActive = feedback.phase == NavigationPhase.Activated ||
             feedback.phase == NavigationPhase.EngineLoading
-        val hasPaintedNewDocument = feedback.phase == NavigationPhase.EngineLoading &&
-            state.hasPaintedFirstFrame
+        // Only show the snapshot continuity cover when there is no live rendered surface;
+        // when `hasPaintedFirstFrame` is true, keep the live GeckoView content visible underneath
+        // the loading bar instead of overlaying a stale thumbnail (matching Firefox).
         isActive &&
-            !hasPaintedNewDocument &&
+            !state.hasPaintedFirstFrame &&
             feedback.progress < 100 &&
             !feedback.suppressIndicatorForSubFrame &&
             when (feedback.trigger) {

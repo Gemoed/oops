@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 class RelaunchLoadPlanTest {
     @Test
-    fun `normal relaunch issues single live load with NONE and preserves valid history state`() {
+    fun `normal relaunch restores valid history state without competing live load`() {
         val plan = RelaunchLoadPlan.create(
             tabId = "tab-1",
             targetUrl = "https://example.com/page",
@@ -37,7 +37,7 @@ class RelaunchLoadPlanTest {
         assertEquals("tab-1", plan.tabId)
         assertEquals("https://example.com/page", plan.targetUrl)
         assertTrue(plan.shouldRestoreHistory)
-        assertTrue(plan.shouldIssueImmediateLiveLoad)
+        assertFalse(plan.shouldIssueImmediateLiveLoad)
         assertEquals("/cache/tab-1.jpg", plan.thumbnailPath)
         assertEquals("https://example.com", plan.originToPreconnect)
         assertEquals(GeckoSession.LOAD_FLAGS_NONE, plan.loadFlags)

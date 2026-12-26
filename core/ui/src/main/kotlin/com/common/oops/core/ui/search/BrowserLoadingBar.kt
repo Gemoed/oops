@@ -50,7 +50,9 @@ import com.common.oops.core.ui.rememberAreAnimationsEnabled
 import kotlinx.coroutines.flow.StateFlow
 
 private val LoadingBarHeight = 3.dp
-private const val MIN_VISIBLE_FRACTION = 0.05f
+private const val MIN_VISIBLE_FRACTION = 0.12f
+private const val PRE_FIRST_RESPONSE_FRACTION = 0.22f
+private const val PRE_FIRST_RESPONSE_DURATION_MS = 1_600
 private const val COMPLETION_DURATION_MS = 180
 
 private val CompletionEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -124,6 +126,17 @@ fun BrowserLoadingBar(
                     targetValue = targetFraction,
                     animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
                 )
+                if (clampedProgress == 0) {
+                    // Gently advance while waiting for TTFB / `onPageStart` so the indicator
+                    // clearly communicates active loading instead of stalling as a tiny dot.
+                    progressFraction.animateTo(
+                        targetValue = PRE_FIRST_RESPONSE_FRACTION,
+                        animationSpec = tween(
+                            durationMillis = PRE_FIRST_RESPONSE_DURATION_MS,
+                            easing = CompletionEasing,
+                        ),
+                    )
+                }
             } else {
                 progressFraction.snapTo(targetFraction)
             }

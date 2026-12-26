@@ -109,11 +109,10 @@ internal class SearchCommitTransitionCoordinator {
 
     fun markSheetExitCompleted() {
         val current = state as? SearchCommitTransitionState.Committing ?: return
-        state = if (current.pageReady) {
-            SearchCommitTransitionState.Revealing(isPrivate = current.isPrivate)
-        } else {
-            current.copy(sheetExitCompleted = true)
-        }
+        // Reveal immediately once the sheet finishes collapsing so the user sees the live
+        // viewport, loading progress bar, and progressive rendering instead of an opaque veil
+        // (matching Firefox for Android).
+        state = SearchCommitTransitionState.Revealing(isPrivate = current.isPrivate)
     }
 
     fun onSessionUpdated(
@@ -413,7 +412,7 @@ internal fun SearchCommitTransitionVeilContent(
     )
 }
 
-internal const val COMMIT_PAGE_READY_FALLBACK_TIMEOUT_MS = 5_000L
+internal const val COMMIT_PAGE_READY_FALLBACK_TIMEOUT_MS = 250L
 private const val COMMIT_SHEET_EXIT_SAFETY_MARGIN_MS = 220L
 private const val CURTAIN_FEATHER_FRACTION = 0.38f
 

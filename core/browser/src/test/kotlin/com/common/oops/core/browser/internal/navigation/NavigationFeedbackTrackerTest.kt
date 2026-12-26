@@ -115,6 +115,23 @@ class NavigationFeedbackTrackerTest {
     }
 
     @Test
+    fun `explicit engine page start clears prior premature subframe suppression`() {
+        val tracker = NavigationFeedbackTracker()
+        activate(tracker, trigger = NavigationTrigger.LinkTap)
+        val suppressed = tracker.onCompletion("tab-1", success = true, progressStop = 100)
+        assertNotNull(suppressed)
+        assertTrue(suppressed.suppressIndicatorForSubFrame)
+        assertFalse(suppressed.showLoadingIndicator)
+
+        val loading = tracker.onEngineLoading("tab-1", progressStart = 25)
+        assertNotNull(loading)
+        assertEquals(NavigationPhase.EngineLoading, loading.phase)
+        assertTrue(loading.showLoadingIndicator)
+        assertFalse(loading.suppressIndicatorForSubFrame)
+        assertEquals(25, loading.progress)
+    }
+
+    @Test
     fun `error and cancel complete cleanly and never leave indicator stuck`() {
         for (success in listOf(false, true)) {
             val tracker = NavigationFeedbackTracker()

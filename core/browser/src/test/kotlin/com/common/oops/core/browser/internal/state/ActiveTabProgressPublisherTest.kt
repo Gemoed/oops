@@ -96,21 +96,18 @@ class ActiveTabProgressPublisherTest {
     }
 
     @Test
-    fun `page start clears painted state so navigation keeps the cover until new paint`() {
+    fun `page start preserves painted live surface for in-place navigation and tracks unrendered tabs`() {
         val publisher = ActiveTabProgressPublisher()
         val tabId = "tab-nav"
         publisher.onTabSelected(tabId, defaultHasPaintedFirstFrame = true)
         assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
 
+        // In-place navigation keeps the live rendered page visible (matching Firefox) instead of
+        // clearing `hasPaintedFirstFrame` and flashing a blank cover before the new document paints.
         publisher.onPageStart(tabId, progressStart = 25) { true }
-        assertFalse(publisher.activeProgressState.value.hasPaintedFirstFrame)
+        assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
         assertTrue(publisher.activeProgressState.value.isLoading)
 
-        publisher.onFirstFramePainted(tabId) { true }
-        assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
-
-        publisher.onPageStart(tabId, progressStart = 25) { true }
-        assertFalse(publisher.activeProgressState.value.hasPaintedFirstFrame)
         publisher.onPageStop(
             tabId = tabId,
             success = true,
@@ -119,6 +116,25 @@ class ActiveTabProgressPublisherTest {
         ) { true }
         assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
         assertFalse(publisher.activeProgressState.value.isLoading)
+
+        // Unrendered tab (cold start / new tab / restore) stays unrendered until first paint or stop.
+        val coldTabId = "tab-cold"
+        publisher.onTabSelected(coldTabId, defaultHasPaintedFirstFrame = false)
+        publisher.onNavigationActivated(
+            tabId = coldTabId,
+            trigger = NavigationTrigger.TabRestore,
+            hasLiveRenderedSurface = false,
+            barHiddenMode = BarHiddenMode.ScrollHidden,
+            isPrivate = false,
+            hasCachedPreview = true,
+            isSelectedTab = { true },
+        )
+        publisher.onPageStart(coldTabId, progressStart = 25) { true }
+        assertFalse(publisher.activeProgressState.value.hasPaintedFirstFrame)
+        assertTrue(publisher.activeProgressState.value.isLoading)
+
+        publisher.onFirstFramePainted(coldTabId) { true }
+        assertTrue(publisher.activeProgressState.value.hasPaintedFirstFrame)
     }
 
     @Test

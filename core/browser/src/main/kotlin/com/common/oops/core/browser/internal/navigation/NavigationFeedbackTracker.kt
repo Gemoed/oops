@@ -104,10 +104,13 @@ internal class NavigationFeedbackTracker {
         if (eventId != null && eventId > current.lastEventId) return null
         val trigger = current.state.trigger ?: NavigationTrigger.LinkTap
         if (trigger == NavigationTrigger.NonPageAction) return current.state
+        // An explicit main-frame `onPageStart` from Gecko must always show the loading indicator,
+        // even if a previous/stale `onPageStop` set `suppressIndicatorForSubFrame = true`.
         val next = current.state.copy(
             trigger = trigger,
             phase = NavigationPhase.EngineLoading,
-            showLoadingIndicator = !current.state.suppressIndicatorForSubFrame,
+            showLoadingIndicator = true,
+            suppressIndicatorForSubFrame = false,
             progress = progressStart.coerceIn(0, 100),
         ).normalized()
         lifecycleByTab[tabId] = current.copy(state = next)

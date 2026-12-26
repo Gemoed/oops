@@ -57,7 +57,10 @@ internal data class RelaunchLoadPlan(
                 serializedSessionState = usableState,
                 thumbnailPath = thumbnailPath?.takeIf { it.isNotBlank() },
                 shouldRestoreHistory = usableState != null,
-                shouldIssueImmediateLiveLoad = true,
+                // Match Firefox `CreateEngineSessionMiddleware`: when a valid persisted
+                // SessionState is restored, let `restoreState` load the current entry and preserve
+                // history + scroll position instead of issuing a competing live `load()`.
+                shouldIssueImmediateLiveLoad = usableState == null,
                 originToPreconnect = origin,
             )
         }
