@@ -15,6 +15,7 @@
  */
 package com.common.oops.feature.browser.impl
 
+import android.os.Trace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.common.oops.core.browser.BrowserController
@@ -45,6 +46,7 @@ import com.common.oops.core.model.browser.BookmarkItem
 import com.common.oops.core.model.browser.BrowserExternalUriEvent
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.HistoryEntry
+import com.common.oops.core.model.browser.SpeculativeIntent
 import com.common.oops.core.model.browser.TabSummary
 import com.common.oops.core.model.data.BangCatalogSnapshot
 import com.common.oops.core.model.data.BangShortcut
@@ -236,6 +238,23 @@ class BrowserViewModel private constructor(
         getAddressBarSuggestions = getAddressBarSuggestions,
     )
 
+    init {
+        viewModelScope.launch {
+            sheetSuggestionsFlow.collect { (draft, suggestions) ->
+                if (draft == null) return@collect
+                val intent = selectTopSpeculativeIntent(
+                    draft = draft,
+                    suggestions = suggestions,
+                    userData = latestUserData,
+                ) ?: return@collect
+                tabController.prepareSpeculativeIntent(
+                    intent = intent,
+                    isPrivate = draft.isPrivate,
+                )
+            }
+        }
+    }
+
     private val bangCatalogFlow: Flow<BangCatalogSnapshot> =
         bangRepository?.catalog ?: flowOf(BangCatalogSnapshot.EmptyDisabled)
 
@@ -379,9 +398,6 @@ class BrowserViewModel private constructor(
     }
 
     fun onOpenNewTabSearch(allowClipboardLookup: Boolean = true) {
-        // Refresh the active tab's thumbnail while the user types so leaving this tab into the
-        // new tab keeps future swipe previews in sync with its current scroll position.
-        tabController.captureActiveThumbnail()
         val isPrivate = navigationController.activeNavigationState.value.isPrivate
         isPageOptionsOpen.value = false
         siteSecurityCoordinator.closeSiteSettings()
@@ -391,7 +407,15 @@ class BrowserViewModel private constructor(
             isPrivate = isPrivate,
             allowClipboardLookup = allowClipboardLookup,
         )
-        tabController.prepareSpeculativeSession(isPrivate = isPrivate)
+        // Refresh the active tab's thumbnail while the user types so leaving this tab into the
+        // new tab keeps future swipe previews in sync with its current scroll position. Run
+        // after the sheet is requested so opening the sheet never blocks on capturePixels().
+        tabController.captureActiveThumbnail()
+        tabController.prepareSpeculativeIntent(
+            intent = SpeculativeIntent.PrewarmSession(isPrivate = isPrivate, isDesktopMode = false),
+            isPrivate = isPrivate,
+            isDesktopMode = false,
+        )
     }
 
     fun onEditCurrentUrl() {
@@ -463,51 +487,57 @@ class BrowserViewModel private constructor(
             }
         }
         nextPrivate?.let { isPrivate ->
-            tabController.prepareSpeculativeSession(isPrivate = isPrivate)
+            tabController.prepareSpeculativeIntent(
+                intent = SpeculativeIntent.PrewarmSession(isPrivate = isPrivate, isDesktopMode = false),
+                isPrivate = isPrivate,
+                isDesktopMode = false,
+            )
         }
     }
 
     fun onSubmitSearchInput(rawInput: String = searchDraft.value?.query.orEmpty()) {
-        val draft = searchDraft.value ?: return
-        val trimmed = rawInput.trim()
-        val catalog = effectiveBangCatalog()
-        if (draft.activeBang == null &&
-            latestUserData.bangsEnabled &&
-            trimmed.startsWith('!') &&
-            trimmed.length > 1 &&
-            trimmed.none { it.isWhitespace() }
-        ) {
-            val trigger = trimmed.substring(1).lowercase()
-            val standaloneBang = catalog.byTrigger[trigger]
-            if (standaloneBang != null) {
-                onSelectBangSuggestion(standaloneBang)
-                return
+        traceSection("Oops:action_submit") {
+            val draft = searchDraft.value ?: return@traceSection
+            val trimmed = rawInput.trim()
+            val catalog = effectiveBangCatalog()
+            if (draft.activeBang == null &&
+                latestUserData.bangsEnabled &&
+                trimmed.startsWith('!') &&
+                trimmed.length > 1 &&
+                trimmed.none { it.isWhitespace() }
+            ) {
+                val trigger = trimmed.substring(1).lowercase()
+                val standaloneBang = catalog.byTrigger[trigger]
+                if (standaloneBang != null) {
+                    onSelectBangSuggestion(standaloneBang)
+                    return@traceSection
+                }
             }
-        }
-        val (resolvedUrl, searchQuery) = resolveSearchSubmissionUrl(
-            rawInput = rawInput,
-            userData = latestUserData,
-            resolveNavigationInput = resolveNavigationInput,
-            activeBang = draft.activeBang,
-            bangCatalog = catalog,
-        ) ?: return
-        if (searchQuery != null && !draft.isPrivate) {
-            telemetryRecorder.recordUsage(TelemetryMetric.Searches)
-        }
-        navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
-        if (searchQuery != null) {
-            val engineId = latestUserData.searchEngineId
-            val engineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
-                searchEngineId = engineId,
-                customSearchUrl = latestUserData.customSearchEngineUrl,
-            )
-            viewModelScope.launch {
-                recentSearchRepository.recordSearch(
-                    query = searchQuery,
-                    isPrivate = draft.isPrivate,
+            val (resolvedUrl, searchQuery) = resolveSearchSubmissionUrl(
+                rawInput = rawInput,
+                userData = latestUserData,
+                resolveNavigationInput = resolveNavigationInput,
+                activeBang = draft.activeBang,
+                bangCatalog = catalog,
+            ) ?: return@traceSection
+            if (searchQuery != null && !draft.isPrivate) {
+                telemetryRecorder.recordUsage(TelemetryMetric.Searches)
+            }
+            navigateFromSheet(draft = draft, resolvedUrl = resolvedUrl)
+            if (searchQuery != null) {
+                val engineId = latestUserData.searchEngineId
+                val engineFaviconUrl = SearchEngineCatalog.faviconUrlFor(
                     searchEngineId = engineId,
-                    faviconUrl = engineFaviconUrl,
+                    customSearchUrl = latestUserData.customSearchEngineUrl,
                 )
+                viewModelScope.launch {
+                    recentSearchRepository.recordSearch(
+                        query = searchQuery,
+                        isPrivate = draft.isPrivate,
+                        searchEngineId = engineId,
+                        faviconUrl = engineFaviconUrl,
+                    )
+                }
             }
         }
     }
@@ -718,20 +748,46 @@ class BrowserViewModel private constructor(
     fun dismissActiveInteraction() = interactionController.dismissActiveInteractionRequest()
 
     private fun navigateFromSheet(draft: SearchDraft, resolvedUrl: String) {
-        val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
-        val createsNewTab = draft.target == SearchSheetTarget.NEW_TAB ||
-            (draft.target == SearchSheetTarget.EDIT_CURRENT_TAB && draft.isPrivate != activeIsPrivate)
-        if (createsNewTab && !draft.isPrivate) {
-            telemetryRecorder.recordUsage(TelemetryMetric.TabsOpened)
+        traceSection("Oops:commit_navigation") {
+            val activeIsPrivate = navigationController.activeNavigationState.value.isPrivate
+            val createsNewTab = draft.target == SearchSheetTarget.NEW_TAB ||
+                (draft.target == SearchSheetTarget.EDIT_CURRENT_TAB && draft.isPrivate != activeIsPrivate)
+            // Dispatch navigation before clearing sheet state or emitting telemetry so
+            // StateFlow propagation/recomposition work never delays the engine load request.
+            executeSearchDraftNavigation(
+                navigationController = navigationController,
+                tabController = tabController,
+                draft = draft,
+                resolvedUrl = resolvedUrl,
+            )
+            if (createsNewTab && !draft.isPrivate) {
+                telemetryRecorder.recordUsage(TelemetryMetric.TabsOpened)
+            }
+            searchDraft.value = null
+            isPageOptionsOpen.value = false
         }
-        searchDraft.value = null
-        isPageOptionsOpen.value = false
-        executeSearchDraftNavigation(
-            navigationController = navigationController,
-            tabController = tabController,
-            draft = draft,
-            resolvedUrl = resolvedUrl,
-        )
+    }
+}
+
+/**
+ * Whether `android.os.Trace` is available in this runtime (false in plain JVM unit tests where
+ * Android framework stubs are not mocked).
+ */
+private val traceSupported: Boolean = try {
+    Trace.beginSection("Oops:trace_probe")
+    Trace.endSection()
+    true
+} catch (_: Throwable) {
+    false
+}
+
+/** Emits an AndroidX Trace section when supported; zero JNI overhead in plain JVM unit tests. */
+private inline fun traceSection(name: String, block: () -> Unit) {
+    if (traceSupported) Trace.beginSection(name)
+    try {
+        block()
+    } finally {
+        if (traceSupported) Trace.endSection()
     }
 }
 

@@ -62,6 +62,7 @@ internal class ActiveTabProgressPublisher {
         hasEngineProgress: Boolean = false,
         barHiddenMode: BarHiddenMode = BarHiddenMode.Visible,
         isPrivate: Boolean = false,
+        hasCachedPreview: Boolean = false,
         isSelectedTab: () -> Boolean,
     ): NavigationFeedbackState {
         val feedback = feedbackTracker.activate(
@@ -71,6 +72,7 @@ internal class ActiveTabProgressPublisher {
             hasEngineProgress = hasEngineProgress,
             barHiddenMode = barHiddenMode,
             isPrivate = isPrivate,
+            hasCachedPreview = hasCachedPreview,
         )
         val updated = perTabProgress.compute(tabId) { _, existing ->
             val current = existing ?: TabProgressSnapshot()
@@ -216,6 +218,19 @@ internal class ActiveTabProgressPublisher {
                 isLoading = false,
                 feedback = feedback,
             )
+        }
+    }
+
+    fun clearColdStartCover(
+        tabId: String,
+        isSelectedTab: () -> Boolean,
+    ) {
+        updateTabProgress(tabId, isSelectedTab) { current ->
+            if (!current.feedback.allowColdStartCover) {
+                current
+            } else {
+                current.copy(feedback = current.feedback.copy(allowColdStartCover = false).normalized())
+            }
         }
     }
 

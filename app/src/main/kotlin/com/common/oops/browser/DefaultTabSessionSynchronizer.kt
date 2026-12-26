@@ -35,6 +35,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,13 +121,27 @@ internal class DefaultTabSessionSynchronizer internal constructor(
         restoreMutex.withLock {
             if (_isRestored.value) return
             browserController.setSessionStateLoader { tabId -> tabRepository.getSerializedSessionState(tabId) }
-            withContext(ioDispatcher) {
-                val loaded = try {
-                    tabRepository.loadSnapshot()
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Throwable) {
-                    emptyList()
+            val normalized = withContext(ioDispatcher) {
+                val (loaded, activeTab) = coroutineScope {
+                    val metadataDeferred = async {
+                        try {
+                            tabRepository.loadSnapshot()
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            emptyList()
+                        }
+                    }
+                    val activeTabDeferred = async {
+                        try {
+                            tabRepository.loadActiveTabSnapshot()
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    }
+                    metadataDeferred.await() to activeTabDeferred.await()
                 }
                 val now = clock()
                 val expiredIds = mutableSetOf<String>()
@@ -155,7 +171,21 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                     }
                 }
 
-                val normalized = normalizeSnapshot(surviving)
+                val normalizedBase = normalizeSnapshot(surviving)
+                val normalized = if (activeTab != null && activeTab.serializedSessionState != null) {
+                    normalizedBase.map { tab ->
+                        if (tab.id == activeTab.id && tab.serializedSessionState == null) {
+                            tab.copy(
+                                serializedSessionState = activeTab.serializedSessionState,
+                                thumbnailPath = activeTab.thumbnailPath ?: tab.thumbnailPath,
+                            )
+                        } else {
+                            tab
+                        }
+                    }
+                } else {
+                    normalizedBase
+                }
                 val selected = normalized.firstOrNull { it.isSelected }
                 val mostRecentBackground = normalized
                     .asSequence()
@@ -173,10 +203,8 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                         lastSavedSessionStateSignatures[tab.id] = sig
                     }
                 }
-                browserController.restorePersistedSnapshot(normalized)
-                previewTabsToPrewarm
-            }.let { previewTabsToPrewarm ->
-                _isRestored.value = true
+                // Start active/top thumbnail prewarm in parallel with session restore (never
+                // blocked on the isRestored flag or waiting for the engine session).
                 if (previewTabsToPrewarm.isNotEmpty()) {
                     appScope.launch(ioDispatcher) {
                         for (previewTab in previewTabsToPrewarm) {
@@ -186,7 +214,10 @@ internal class DefaultTabSessionSynchronizer internal constructor(
                         }
                     }
                 }
+                browserController.restorePersistedSnapshot(normalized)
+                normalized
             }
+            _isRestored.value = true
         }
     }
 

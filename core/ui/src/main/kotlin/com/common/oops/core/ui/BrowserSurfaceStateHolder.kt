@@ -33,6 +33,8 @@ class BrowserSurfaceStateHolder {
     internal var lastDynamicToolbarMaxHeightPx: Int = 0
     internal var lastVerticalClippingPx: Int = 0
     internal var lastScrollOnlyMode: Boolean = false
+    internal var lastCoverAppliedTabId: String? = null
+    internal var lastCoverHadPaintedFrame: Boolean = true
 
     fun setCornerRadiusPx(radiusPx: Float) {
         val clamped = radiusPx.coerceAtLeast(0f)

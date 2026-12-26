@@ -29,4 +29,7 @@ interface TabRepository {
     suspend fun applyDiff(diff: TabPersistenceDiff)
     suspend fun deleteTabs(tabIds: Set<String>)
     suspend fun getSerializedSessionState(tabId: String): String? = null
+
+    /** Selected normal-mode tab metadata + serialized session state in one DB round-trip. */
+    suspend fun loadActiveTabSnapshot(): PersistedTab? = null
 }

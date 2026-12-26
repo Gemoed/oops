@@ -54,6 +54,8 @@ fun BrowserSurface(
                 if (!hasPaintedFirstFrame) {
                     callbacks.applyFirstPaintCover(this, coverColor.toArgb())
                 }
+                stateHolder.lastCoverAppliedTabId = selectedTabId
+                stateHolder.lastCoverHadPaintedFrame = hasPaintedFirstFrame
                 stateHolder.lastAttachedTabId = selectedTabId
                 stateHolder.lastContentVisible = isContentVisible
                 stateHolder.lastDynamicToolbarMaxHeightPx = dynamicToolbarMaxHeightPx
@@ -83,6 +85,13 @@ fun BrowserSurface(
                 stateHolder.lastAttachedTabId = selectedTabId
                 callbacks.attachView(view, selectedTabId)
             }
+            if (!hasPaintedFirstFrame &&
+                (stateHolder.lastCoverAppliedTabId != selectedTabId || stateHolder.lastCoverHadPaintedFrame)
+            ) {
+                callbacks.applyFirstPaintCover(view, coverColor.toArgb())
+            }
+            stateHolder.lastCoverAppliedTabId = selectedTabId
+            stateHolder.lastCoverHadPaintedFrame = hasPaintedFirstFrame
         },
         onRelease = { view ->
             stateHolder.unbindView(view)

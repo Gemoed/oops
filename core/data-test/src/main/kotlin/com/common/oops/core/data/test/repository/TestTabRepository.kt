@@ -58,4 +58,6 @@ class TestTabRepository @Inject constructor() : TabRepository {
     }
 
     override suspend fun getSerializedSessionState(tabId: String): String? = _tabs.value.firstOrNull { it.id == tabId }?.serializedSessionState
+
+    override suspend fun loadActiveTabSnapshot(): PersistedTab? = _tabs.value.firstOrNull { it.isSelected && !it.isArchived }
 }

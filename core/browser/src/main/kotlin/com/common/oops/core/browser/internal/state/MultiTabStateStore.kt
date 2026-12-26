@@ -20,7 +20,6 @@ import com.common.oops.core.model.browser.ActiveTabProgressState
 import com.common.oops.core.model.browser.BrowserSessionState
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
 import com.common.oops.core.model.browser.PersistedTab
-import java.util.UUID
 
 /**
  * Pure Kotlin state machine for multi-tab ordering, `parentTabId` fallback, single/batch undo,
@@ -49,7 +48,7 @@ internal class MultiTabStateStore(
         parentTabId: String? = null,
         select: Boolean = true,
         isPrivate: Boolean = false,
-        tabId: String = UUID.randomUUID().toString(),
+        tabId: String = TabIdGenerator.next(),
     ): TabRecord {
         val now = clock()
         val normalizedUrl = url?.takeIf { it.isNotBlank() }.orEmpty()

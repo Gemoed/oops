@@ -18,7 +18,12 @@ package com.common.oops.benchmarks
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.MotionEvent.PointerCoords
+import android.view.MotionEvent.PointerProperties
 import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
@@ -227,6 +232,31 @@ internal fun MacrobenchmarkScope.tapFixtureAnchor(text: String) {
     device.waitForIdle()
 }
 
+private fun statusBarHeightPx(): Int {
+    val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+    val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+    return if (id > 0) resources.getDimensionPixelSize(id) else 0
+}
+
+/**
+ * GeckoView virtual accessibility nodes can report bounds relative to their host before the
+ * parent inset (status bar) has been folded into screen coordinates. Derive the correction from
+ * the reported WebView bounds so the injected tap hits the rendered anchor.
+ */
+internal fun MacrobenchmarkScope.tapFixtureTextAtVisualBounds(text: String) {
+    val node = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).text(text)), UI_TIMEOUT_MS)
+        ?: throw AssertionError("Fixture link/anchor was not visible: $text")
+    val bounds = node.visibleBounds
+    val webViewTop = device.findObject(By.pkg(TARGET_PACKAGE).clazz("android.webkit.WebView"))
+        ?.visibleBounds?.top
+    val inset = statusBarHeightPx()
+    val offset = if (webViewTop != null && webViewTop < inset) inset - webViewTop else 0
+    val clickX = bounds.centerX()
+    val clickY = bounds.centerY() + offset
+    Log.i("OopsBenchmarkTiming", "tap_fixture_text text=\"$text\" bounds=$bounds webViewTop=$webViewTop offset=$offset click=($clickX,$clickY)")
+    device.click(clickX, clickY)
+}
+
 internal fun MacrobenchmarkScope.scrollPageDownForFixture() {
     repeat(2) {
         val scrollable = device.findObject(By.pkg(TARGET_PACKAGE).scrollable(true)) ?: return@repeat
@@ -266,10 +296,92 @@ internal fun MacrobenchmarkScope.scrollVisibleListDown(steps: Int = 2) {
     }
 }
 
+internal fun MacrobenchmarkScope.isSearchSheetOpen(): Boolean = device.findObject(By.pkg(TARGET_PACKAGE).clazz("android.widget.EditText")) != null
+
+internal fun MacrobenchmarkScope.dismissSearchSheetIfOpen() {
+    var attempts = 0
+    while (isSearchSheetOpen() && attempts < 3) {
+        device.pressBack()
+        device.waitForIdle()
+        attempts++
+    }
+}
+
+internal fun MacrobenchmarkScope.openPageOptionsSheet() {
+    var pageOptions = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Page options")), UI_TIMEOUT_MS)
+    if (pageOptions == null) {
+        device.pressBack()
+        device.waitForIdle()
+        pageOptions = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("Page options")), UI_TIMEOUT_MS)
+    }
+    if (pageOptions == null) {
+        throw AssertionError("Page options button was not visible")
+    }
+    pageOptions.click()
+    if (device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).desc("Reload page")), UI_TIMEOUT_MS) == null) {
+        throw AssertionError("Reload page action was not visible in page options")
+    }
+    device.waitForIdle()
+}
+
+internal fun MacrobenchmarkScope.ensurePrivateModeInSearchSheet() {
+    if (device.findObject(By.pkg(TARGET_PACKAGE).desc("Private Browsing on")) != null) return
+    val toggle = device.wait(
+        Until.findObject(By.pkg(TARGET_PACKAGE).desc("Private Browsing off")),
+        UI_TIMEOUT_MS,
+    ) ?: throw AssertionError("Private Browsing toggle was not visible in search sheet")
+    toggle.click()
+    if (device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).desc("Private Browsing on")), UI_TIMEOUT_MS) == null) {
+        throw AssertionError("Private Browsing mode did not activate")
+    }
+    device.waitForIdle()
+}
+
+internal fun tapScreenFast(x: Int, y: Int) {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val properties = PointerProperties().apply {
+        id = 0
+        toolType = MotionEvent.TOOL_TYPE_FINGER
+    }
+    val coords = PointerCoords().apply {
+        pressure = 1f
+        size = 1f
+        this.x = x.toFloat()
+        this.y = y.toFloat()
+    }
+    val downTime = SystemClock.uptimeMillis()
+    val down = MotionEvent.obtain(
+        downTime, downTime, MotionEvent.ACTION_DOWN, 1,
+        arrayOf(properties), arrayOf(coords), 0, 0, 1f, 1f, 0, 0,
+        InputDevice.SOURCE_TOUCHSCREEN, 0,
+    )
+    try {
+        if (!automation.injectInputEvent(down, true)) {
+            throw AssertionError("Failed to inject touch down at ($x,$y)")
+        }
+        SystemClock.sleep(25)
+        val up = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, 1,
+            arrayOf(properties), arrayOf(coords), 0, 0, 1f, 1f, 0, 0,
+            InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+        try {
+            if (!automation.injectInputEvent(up, true)) {
+                throw AssertionError("Failed to inject touch up at ($x,$y)")
+            }
+        } finally {
+            up.recycle()
+        }
+    } finally {
+        down.recycle()
+    }
+}
+
 internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
     val homeMarkers = arrayOf(
         "Settings",
         "Search or enter an address",
+        "Search or type an address",
         "New tab or search",
     )
     fun findByTextOrDesc(label: String) = device.findObject(By.pkg(TARGET_PACKAGE).text(label))
@@ -285,6 +397,7 @@ internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
         }
         val skipOrLater = findByTextOrDesc("Not now")
             ?: findByTextOrDesc("Maybe later")
+            ?: findByTextOrDesc("Skip it")
             ?: findByTextOrDesc("Skip")
         if (skipOrLater != null) {
             skipOrLater.click()
@@ -300,6 +413,7 @@ internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
             ?: findByTextOrDesc("Keep going")
             ?: findByTextOrDesc("Let's go")
             ?: findByTextOrDesc("Next")
+            ?: findByTextOrDesc("Make it default")
         if (advance != null) {
             advance.click()
             device.waitForIdle()
@@ -312,13 +426,22 @@ internal fun MacrobenchmarkScope.dismissOnboardingIfPresent() {
 
 internal fun MacrobenchmarkScope.openSearchSheet() {
     dismissOnboardingIfPresent()
-    var trigger = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 10_000L)
+    // Returning cold launches auto-open the search sheet when the preference is enabled;
+    // if it is already open (EditText visible and focused), reuse it instead of waiting for a
+    // hidden bottom-bar trigger or closing/reopening the sheet.
+    if (isSearchSheetOpen()) {
+        device.waitForIdle()
+        return
+    }
+    var trigger = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 1_500L)
         ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search or enter an address"))
+        ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search or type an address"))
     if (trigger == null) {
         device.pressBack()
         device.waitForIdle()
-        trigger = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 5_000L)
+        trigger = device.wait(Until.findObject(By.pkg(TARGET_PACKAGE).desc("New tab or search")), 2_500L)
             ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search or enter an address"))
+            ?: device.findObject(By.pkg(TARGET_PACKAGE).text("Search or type an address"))
     }
     if (trigger == null) {
         throw AssertionError("Search sheet trigger was not visible")

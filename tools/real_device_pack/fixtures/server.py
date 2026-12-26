@@ -39,6 +39,10 @@ MARKERS: dict[str, str] = {
     "cacheable": "#2E7D32",
     "non_page_actions": "#AD1457",
     "redirect_landing": "#455A64",
+    "dynamic_etag": "#00838F",
+    "redirect_chain": "#455A64",
+    "heavy_page": "#1565C0",
+    "rapid_nav": "#283593",
 }
 
 ENDPOINTS = [
@@ -47,7 +51,9 @@ ENDPOINTS = [
     "/permission-denied", "/file-input", "/link-target", "/pill-hit-test",
     "/beacon", "/error/404", "/error/500", "/empty", "/redirect",
     "/long-scroll-anchors", "/anchor-target", "/cross-page-link", "/cacheable",
-    "/non-page-actions",
+    "/non-page-actions", "/dynamic-etag", "/redirect-chain", "/heavy-page",
+    "/heavy-page/slow.css", "/heavy-page/slow.js", "/heavy-page/slow.svg",
+    "/rapid-nav",
 ]
 
 STATIC_PAGE_ROUTES = {
@@ -56,6 +62,7 @@ STATIC_PAGE_ROUTES = {
     "/cross-page-link": "cross-page-link.html",
     "/cacheable": "cacheable.html",
     "/non-page-actions": "non-page-actions.html",
+    "/rapid-nav": "rapid-nav.html",
 }
 
 
@@ -116,6 +123,14 @@ def endpoint_for_path(path: str) -> str:
         return "cacheable"
     if path == "/non-page-actions":
         return "non_page_actions"
+    if path == "/dynamic-etag":
+        return "dynamic_etag"
+    if path == "/redirect-chain" or path.startswith("/redirect-chain/"):
+        return "redirect_chain"
+    if path == "/heavy-page" or path.startswith("/heavy-page/"):
+        return "heavy_page"
+    if path == "/rapid-nav":
+        return "rapid_nav"
     return "not_found"
 
 
@@ -329,7 +344,7 @@ class _FixtureHandler:
         path = parsed.path or "/"
         raw_query = parsed.query
         endpoint_id = endpoint_for_path(path)
-        status, body, headers = server._build_response(path, raw_query)
+        status, body, headers = server._build_response(path, raw_query, dict(self.headers.items()))
         length = len(body)
         headers.setdefault("Content-Length", str(length))
         headers.setdefault("Cache-Control", "no-store")
@@ -365,7 +380,9 @@ def _make_handler_class(server: "FixtureServer") -> type:
             path = parsed.path or "/"
             raw_query = parsed.query
             endpoint_id = endpoint_for_path(path)
-            status, body, headers, delay_ms = server._build_response_with_delay(path, raw_query)
+            status, body, headers, delay_ms = server._build_response_with_delay(
+                path, raw_query, dict(self.headers.items())
+            )
             if delay_ms > 0:
                 time.sleep(delay_ms / 1000.0)
             length = len(body)
@@ -396,6 +413,8 @@ class FixtureServer:
         self._lock = threading.Lock()
         self._file: Any = None
         self._record_seq = 0
+        self._route_counts: dict[str, int] = {}
+        self._endpoint_counts: dict[str, int] = {}
         self.records: list[dict[str, Any]] = []
         self._server_log: Any = None
         self.started_at: str | None = None
@@ -447,7 +466,30 @@ class FixtureServer:
                     self._server_log = None
 
     def health(self) -> dict[str, Any]:
-        return {"status": "ok", "fixture_version": FIXTURE_VERSION, "endpoints": list(ENDPOINTS)}
+        return {
+            "status": "ok",
+            "fixture_version": FIXTURE_VERSION,
+            "endpoints": list(ENDPOINTS),
+            "request_counts": self.request_counts(),
+            "endpoint_counts": self.endpoint_counts(),
+        }
+
+    def request_counts(self) -> dict[str, int]:
+        """Per-path request counters for deterministic cache/reuse assertions."""
+        with self._lock:
+            return dict(self._route_counts)
+
+    def endpoint_counts(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._endpoint_counts)
+
+    def count_for_path(self, path: str) -> int:
+        with self._lock:
+            return int(self._route_counts.get(path, 0))
+
+    def count_for_endpoint(self, endpoint_id: str) -> int:
+        with self._lock:
+            return int(self._endpoint_counts.get(endpoint_id, 0))
 
     def _log_line(self, line: str) -> None:
         if self._server_log is not None:
@@ -460,6 +502,8 @@ class FixtureServer:
         item_hint = (params.get("item_hint") or [None])[0]
         with self._lock:
             self._record_seq += 1
+            self._route_counts[path] = self._route_counts.get(path, 0) + 1
+            self._endpoint_counts[endpoint_id] = self._endpoint_counts.get(endpoint_id, 0) + 1
             rec = FixtureRequestRecord(
                 request_id=f"req-{self._record_seq:05d}",
                 received_at_iso=_now_iso(),
@@ -485,26 +529,44 @@ class FixtureServer:
         with self._lock:
             return list(self.records)
 
-    def _build_response_with_delay(self, path: str, raw_query: str) -> tuple[int, bytes, dict[str, str], int]:
+    def _build_response_with_delay(
+        self,
+        path: str,
+        raw_query: str,
+        request_headers: dict[str, str] | None = None,
+    ) -> tuple[int, bytes, dict[str, str], int]:
         delay_ms = 0
+        params = parse_qs(raw_query, keep_blank_values=True)
         if path == "/slow":
-            params = parse_qs(raw_query)
             try:
                 delay_ms = int((params.get("ms") or ["0"])[0])
             except ValueError:
                 delay_ms = 0
             delay_ms = max(0, min(5000, delay_ms))
         elif path.startswith("/download/"):
-            params = parse_qs(raw_query)
             try:
                 delay_ms = int((params.get("ms") or ["0"])[0])
             except ValueError:
                 delay_ms = 0
             delay_ms = max(0, min(10000, delay_ms))
-        status, body, headers = self._build_response(path, raw_query)
+        elif path.startswith("/heavy-page/slow."):
+            # Secondary subresources are deliberately slower than the primary HTML so
+            # above-the-fold content can be verified as readable before they complete.
+            raw_ms = (params.get("ms") or ["350"])[0]
+            try:
+                delay_ms = int(raw_ms)
+            except ValueError:
+                delay_ms = 350
+            delay_ms = max(0, min(5000, delay_ms))
+        status, body, headers = self._build_response(path, raw_query, request_headers)
         return status, body, headers, delay_ms
 
-    def _build_response(self, path: str, raw_query: str) -> tuple[int, bytes, dict[str, str]]:
+    def _build_response(
+        self,
+        path: str,
+        raw_query: str,
+        request_headers: dict[str, str] | None = None,
+    ) -> tuple[int, bytes, dict[str, str]]:
         params = parse_qs(raw_query, keep_blank_values=True)
         headers = {"Content-Type": "text/html; charset=utf-8"}
         if path == "/health":
@@ -580,6 +642,94 @@ class FixtureServer:
             if not target.startswith("/") or target.startswith("//"):
                 target = "/page/second"
             return 302, b"", {"Location": target, "Content-Type": "text/plain; charset=utf-8"}
+        if path == "/dynamic-etag":
+            import hashlib
+            version = (params.get("v") or ["1"])[0]
+            marker = MARKERS["dynamic_etag"]
+            body = _html_page(
+                "dynamic_etag",
+                "Oops Fixture Dynamic ETag",
+                marker,
+                f"""<h1 id="page-title">Dynamic ETag Fixture</h1>
+<p id="dynamic-version">Version: {html.escape(version)}</p>
+<p id="dynamic-state">Fresh dynamic content.</p>
+<p><a id="link-second" href="/page/second">Fixture Link Second</a></p>""",
+            )
+            etag = '"' + hashlib.sha1(body).hexdigest() + '"'
+            headers_out = {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-cache",
+                "ETag": etag,
+            }
+            if_none_match = ""
+            if request_headers:
+                for key, value in request_headers.items():
+                    if key.lower() == "if-none-match":
+                        if_none_match = value
+                        break
+            candidates = [part.strip() for part in if_none_match.split(",") if part.strip()]
+            if etag in candidates or "*" in candidates:
+                return 304, b"", headers_out
+            return 200, body, headers_out
+        if path == "/redirect-chain":
+            hop = (params.get("hop") or ["1"])[0]
+            if hop == "1":
+                return 302, b"", {
+                    "Location": "/redirect-chain?hop=2",
+                    "Content-Type": "text/plain; charset=utf-8",
+                }
+            if hop == "2":
+                return 307, b"", {
+                    "Location": "/redirect-chain/final",
+                    "Content-Type": "text/plain; charset=utf-8",
+                }
+            return 302, b"", {
+                "Location": "/redirect-chain/final",
+                "Content-Type": "text/plain; charset=utf-8",
+            }
+        if path == "/redirect-chain/hop2":
+            return 302, b"", {
+                "Location": "/redirect-chain?hop=2",
+                "Content-Type": "text/plain; charset=utf-8",
+            }
+        if path == "/redirect-chain/final":
+            body = _basic_page("redirect_chain", "redirect-chain", MARKERS["redirect_chain"], "Oops Fixture redirect-chain")
+            return 200, body, {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store",
+            }
+        if path == "/heavy-page":
+            marker = MARKERS["heavy_page"]
+            body = f"""<h1 id="page-title">Oops Fixture Heavy Page</h1>
+<p id="primary-content">Primary above-the-fold content is readable immediately.</p>
+<p id="secondary-state">Secondary resources loading...</p>
+<div id="heavy-secondary" aria-hidden="true">
+<link rel="stylesheet" href="/heavy-page/slow.css?ms=350">
+<script defer src="/heavy-page/slow.js?ms=450"></script>
+<img id="slow-image" src="/heavy-page/slow.svg?ms=550" alt="Slow fixture image" width="200" height="120">
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {{
+  const state = document.getElementById('secondary-state');
+  if (state) state.textContent = 'Secondary shell parsed';
+}});
+</script>"""
+            return 200, _html_page("heavy_page", "Oops Fixture Heavy Page", marker, body), {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "public, max-age=60",
+            }
+        if path == "/heavy-page/slow.css":
+            css = b"#oops-content { letter-spacing: 0.1px; } #heavy-secondary { opacity: 1; }\n"
+            return 200, css, {"Content-Type": "text/css; charset=utf-8"}
+        if path == "/heavy-page/slow.js":
+            js = b"window.__oopsHeavySecondaryLoaded = true; document.documentElement.dataset.heavySecondary = 'loaded';\n"
+            return 200, js, {"Content-Type": "application/javascript; charset=utf-8"}
+        if path == "/heavy-page/slow.svg":
+            svg = (
+                b'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">'
+                b'<rect width="200" height="120" fill="#1565C0"/></svg>'
+            )
+            return 200, svg, {"Content-Type": "image/svg+xml"}
         static_file = STATIC_PAGE_ROUTES.get(path)
         if static_file is not None:
             page_path = Path(__file__).resolve().parent / "pages" / static_file

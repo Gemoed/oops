@@ -54,6 +54,20 @@ interface TabDao {
     @Query("SELECT serialized_session_state FROM tabs WHERE id = :tabId LIMIT 1")
     suspend fun getSerializedSessionState(tabId: String): String?
 
+    /**
+     * Single-shot startup query returning the selected normal-mode tab with its
+     * `serialized_session_state` while keeping all inactive tabs metadata-only.
+     */
+    @Query(
+        """
+        SELECT * FROM tabs
+        WHERE is_selected = 1 AND is_archived = 0
+        ORDER BY order_index ASC, created_at_epoch_ms ASC
+        LIMIT 1
+        """,
+    )
+    suspend fun getSelectedTabWithSessionStateOnce(): TabEntity?
+
     @Upsert
     suspend fun upsertTabs(tabs: List<TabEntity>)
 

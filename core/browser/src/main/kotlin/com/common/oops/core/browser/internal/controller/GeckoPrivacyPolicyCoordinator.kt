@@ -18,6 +18,7 @@ package com.common.oops.core.browser.internal.controller
 import com.common.oops.core.browser.BrowserPrivacyController
 import com.common.oops.core.browser.internal.delegates.OopsPermissionDelegate
 import com.common.oops.core.browser.internal.engine.GeckoRuntimeManager
+import com.common.oops.core.browser.internal.engine.InitialRuntimeConfigSnapshot
 import com.common.oops.core.browser.internal.engine.MainThreadDispatcher
 import com.common.oops.core.browser.internal.engine.RuntimeSettingsMapper
 import com.common.oops.core.browser.internal.extensions.GeckoAdBlockerExtensionBridge
@@ -36,10 +37,12 @@ import com.common.oops.core.model.data.BrowsingDataCategory
 import com.common.oops.core.model.data.CookieBannerMode
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.DohProtectionLevel
+import com.common.oops.core.model.data.DohProviderId
 import com.common.oops.core.model.data.GlobalPermissionPolicy
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.SitePermissionSettings
 import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.core.model.data.UserData
 import dagger.Lazy
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -78,6 +81,7 @@ internal class GeckoPrivacyPolicyCoordinator(
     private val invokeBypassReloadOnActiveTab: () -> Unit = {},
     private val isRuntimeCreated: () -> Boolean = { true },
     private val updateInitialSecurityConfig: ((GeckoRuntimeManager.InitialRuntimeSecurityConfig) -> GeckoRuntimeManager.InitialRuntimeSecurityConfig) -> Unit = {},
+    private val updateInitialRuntimeConfig: ((InitialRuntimeConfigSnapshot) -> InitialRuntimeConfigSnapshot) -> Unit = {},
 ) : BrowserPrivacyController {
     @Volatile
     var currentTrackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT
@@ -91,9 +95,117 @@ internal class GeckoPrivacyPolicyCoordinator(
     var currentSitePermissionSettings: SitePermissionSettings = SitePermissionSettings()
         private set
 
+    private val policyLock = Any()
+
+    @Volatile
+    private var configSnapshot: InitialRuntimeConfigSnapshot = InitialRuntimeConfigSnapshot.FAIL_CLOSED_DEFAULTS
+
+    @Volatile
+    private var appliedRuntimeConfig: InitialRuntimeConfigSnapshot = InitialRuntimeConfigSnapshot.FAIL_CLOSED_DEFAULTS
+
+    @Volatile
+    private var currentAdBlockerPolicy: AdBlockerPolicy = AdBlockerPolicy()
+
+    @Volatile
+    private var adBlockerPolicyInitialized: Boolean = false
+
+    @Volatile
+    private var forceDarkInitialized: Boolean = false
+
+    @Volatile
+    private var sitePermissionsInitialized: Boolean = false
+
+    @Volatile
+    private var speculativePolicyListener: () -> Unit = {}
+
     // Scopes HTTP-Only exceptions strictly per `(tabId -> exempted hosts)` rather than downgrading
     // global runtime policy across all tabs.
     private val bypassedHttpsOnlyHostsByTab = ConcurrentHashMap<String, MutableSet<String>>()
+
+    fun setSpeculativePolicyInvalidationListener(listener: () -> Unit) {
+        speculativePolicyListener = listener
+    }
+
+    private fun notifySpeculativePolicyInvalidated() {
+        speculativePolicyListener.invoke()
+    }
+
+    private fun pushSnapshot(next: InitialRuntimeConfigSnapshot) {
+        configSnapshot = next
+        updateInitialRuntimeConfig { next }
+        updateInitialSecurityConfig {
+            it.copy(
+                trackingProtectionLevel = next.trackingProtectionLevel,
+                httpsOnlyMode = next.httpsOnlyMode,
+                cookieBannerNormal = next.cookieBannerMode,
+                cookieBannerPrivate = next.cookieBannerPrivateMode,
+            )
+        }
+    }
+
+    /**
+     * Seeds the runtime initial config from cached persisted preferences before the runtime is
+     * created, eliminating duplicate default-then-userData mutation on cold start.
+     */
+    override fun primeInitialRuntimeConfig(userData: UserData) {
+        val dohUri = if (userData.dohProviderId == DohProviderId.CUSTOM) {
+            userData.dohCustomProviderUrl
+        } else {
+            userData.dohProviderId.defaultUri
+        }
+        val next = InitialRuntimeConfigSnapshot(
+            trackingProtectionLevel = userData.trackingProtectionLevel,
+            httpsOnlyMode = userData.httpsOnlyMode,
+            cookieBannerMode = userData.cookieBannerModeNormal,
+            cookieBannerPrivateMode = userData.cookieBannerModePrivate,
+            dohMode = userData.dohProtectionLevel,
+            dohUri = dohUri,
+            globalPrivacyControlEnabled = userData.globalPrivacyControlEnabled,
+            adBlockerEnabled = userData.adBlockEnabled,
+            forceDarkEnabled = userData.forceDarkThemeEnabled,
+            forceDarkEverInstalled = userData.forceDarkThemeEnabled,
+        )
+        synchronized(policyLock) {
+            currentTrackingProtectionLevel = next.trackingProtectionLevel
+            currentHttpsOnlyMode = next.httpsOnlyMode
+            currentSitePermissionSettings = userData.sitePermissions
+            currentAdBlockerPolicy = userData.adBlockerPolicy
+            pushSnapshot(next)
+            if (!isRuntimeCreated()) {
+                appliedRuntimeConfig = next
+            }
+        }
+    }
+
+    private fun applyRuntimeConfigDelta(
+        transform: (InitialRuntimeConfigSnapshot) -> InitialRuntimeConfigSnapshot,
+        applyRuntime: (InitialRuntimeConfigSnapshot) -> Unit,
+        notifyPolicyChange: Boolean = false,
+    ) {
+        val (previous, next) = synchronized(policyLock) {
+            val before = configSnapshot
+            val updated = transform(before)
+            pushSnapshot(updated)
+            before to updated
+        }
+        if (notifyPolicyChange && previous != next) {
+            notifySpeculativePolicyInvalidated()
+        }
+        if (!isRuntimeCreated()) {
+            synchronized(policyLock) {
+                appliedRuntimeConfig = next
+            }
+            return
+        }
+        if (appliedRuntimeConfig == next) return
+        mainThreadDispatcher.run {
+            synchronized(policyLock) {
+                if (appliedRuntimeConfig == next) return@run
+                applyRuntime(next)
+                appliedRuntimeConfig = next
+            }
+        }
+    }
 
     fun hasHttpsOnlyBypassForHost(tabId: String, host: String): Boolean {
         val cleanHost = host.trim().lowercase()
@@ -112,9 +224,7 @@ internal class GeckoPrivacyPolicyCoordinator(
         val removed = bypassedHttpsOnlyHostsByTab.remove(tabId)
         siteSecurityController.onTabClosed(tabId)
         if (removed != null && currentHttpsOnlyMode != HttpsOnlyMode.OFF) {
-            mainThreadDispatcher.run {
-                applyRuntimeHttpsOnlyMode(currentHttpsOnlyMode)
-            }
+            applyHttpsOnlyIfChanged(currentHttpsOnlyMode)
         }
     }
 
@@ -155,6 +265,17 @@ internal class GeckoPrivacyPolicyCoordinator(
 
     internal fun shouldAllowTemporaryHttpsLoad(tabId: String?, host: String): Boolean = tabId != null && currentHttpsOnlyMode != HttpsOnlyMode.OFF && hasHttpsOnlyBypassForHost(tabId, host)
 
+    private fun applyHttpsOnlyIfChanged(targetMode: HttpsOnlyMode) {
+        if (appliedRuntimeConfig.httpsOnlyMode == targetMode) return
+        mainThreadDispatcher.run {
+            synchronized(policyLock) {
+                if (appliedRuntimeConfig.httpsOnlyMode == targetMode) return@run
+                applyRuntimeHttpsOnlyMode(targetMode)
+                appliedRuntimeConfig = appliedRuntimeConfig.copy(httpsOnlyMode = targetMode)
+            }
+        }
+    }
+
     private fun syncRuntimeHttpsOnlyForActiveNavigation(
         tabId: String?,
         host: String,
@@ -165,9 +286,7 @@ internal class GeckoPrivacyPolicyCoordinator(
         } else {
             currentHttpsOnlyMode
         }
-        mainThreadDispatcher.run {
-            applyRuntimeHttpsOnlyMode(targetMode)
-        }
+        applyHttpsOnlyIfChanged(targetMode)
     }
 
     override fun setTrackingProtectionLevel(level: TrackingProtectionLevel) = setTrackingProtectionLevel(level, collectLiveSessions())
@@ -176,38 +295,53 @@ internal class GeckoPrivacyPolicyCoordinator(
         level: TrackingProtectionLevel,
         sessions: List<GeckoSession>,
     ) {
+        val previousLevel = currentTrackingProtectionLevel
         currentTrackingProtectionLevel = level
-        updateInitialSecurityConfig { it.copy(trackingProtectionLevel = level) }
-        if (!isRuntimeCreated()) return
-        mainThreadDispatcher.run {
-            val geckoRuntime = runtime.get()
-            TrackingProtectionMapper.applyToRuntime(level, geckoRuntime.settings.contentBlocking)
-            for (session in sessions) {
-                TrackingProtectionMapper.applyToSession(level, session)
-            }
-        }
+        applyRuntimeConfigDelta(
+            transform = { it.copy(trackingProtectionLevel = level) },
+            applyRuntime = { config ->
+                val geckoRuntime = runtime.get()
+                TrackingProtectionMapper.applyToRuntime(level, geckoRuntime.settings.contentBlocking)
+                for (session in sessions) {
+                    TrackingProtectionMapper.applyToSession(config.trackingProtectionLevel, session)
+                }
+            },
+            notifyPolicyChange = previousLevel != level,
+        )
     }
 
     override fun setHttpsOnlyMode(mode: HttpsOnlyMode) {
+        val previousMode = currentHttpsOnlyMode
         currentHttpsOnlyMode = mode
         bypassedHttpsOnlyHostsByTab.clear()
-        updateInitialSecurityConfig { it.copy(httpsOnlyMode = mode) }
-        if (!isRuntimeCreated()) return
-        mainThreadDispatcher.run {
-            applyRuntimeHttpsOnlyMode(mode)
-        }
+        applyRuntimeConfigDelta(
+            transform = { it.copy(httpsOnlyMode = mode) },
+            applyRuntime = { config -> applyRuntimeHttpsOnlyMode(config.httpsOnlyMode) },
+            notifyPolicyChange = previousMode != mode,
+        )
     }
 
     override fun setDohSettings(level: DohProtectionLevel, providerUri: String) {
-        mainThreadDispatcher.run {
-            RuntimeSettingsMapper.applyDohSettings(level, providerUri, runtime.get().settings)
-        }
+        val previous = configSnapshot.dohMode to configSnapshot.dohUri
+        if (previous == (level to providerUri)) return
+        applyRuntimeConfigDelta(
+            transform = { it.copy(dohMode = level, dohUri = providerUri) },
+            applyRuntime = { config ->
+                RuntimeSettingsMapper.applyDohSettings(config.dohMode, config.dohUri, runtime.get().settings)
+            },
+            notifyPolicyChange = true,
+        )
     }
 
     override fun setGlobalPrivacyControlEnabled(enabled: Boolean) {
-        mainThreadDispatcher.run {
-            RuntimeSettingsMapper.applyGlobalPrivacyControl(enabled, runtime.get().settings)
-        }
+        if (configSnapshot.globalPrivacyControlEnabled == enabled) return
+        applyRuntimeConfigDelta(
+            transform = { it.copy(globalPrivacyControlEnabled = enabled) },
+            applyRuntime = { config ->
+                RuntimeSettingsMapper.applyGlobalPrivacyControl(config.globalPrivacyControlEnabled, runtime.get().settings)
+            },
+            notifyPolicyChange = true,
+        )
     }
 
     override fun setSitePermissionSettings(settings: SitePermissionSettings) = setSitePermissionSettings(settings, collectLiveSessions())
@@ -216,6 +350,8 @@ internal class GeckoPrivacyPolicyCoordinator(
         settings: SitePermissionSettings,
         sessions: List<GeckoSession>,
     ) {
+        if (sitePermissionsInitialized && currentSitePermissionSettings == settings) return
+        sitePermissionsInitialized = true
         currentSitePermissionSettings = settings
         mainThreadDispatcher.run {
             val runtimeSettings = runtime.get().settings
@@ -228,17 +364,19 @@ internal class GeckoPrivacyPolicyCoordinator(
     }
 
     override fun setCookieBannerMode(normalMode: CookieBannerMode, privateMode: CookieBannerMode) {
-        updateInitialSecurityConfig {
-            it.copy(cookieBannerNormal = normalMode, cookieBannerPrivate = privateMode)
-        }
-        if (!isRuntimeCreated()) return
-        mainThreadDispatcher.run {
-            RuntimeSettingsMapper.applyCookieBannerModes(
-                normalMode,
-                privateMode,
-                runtime.get().settings.contentBlocking,
-            )
-        }
+        val previous = configSnapshot.cookieBannerMode to configSnapshot.cookieBannerPrivateMode
+        if (previous == (normalMode to privateMode)) return
+        applyRuntimeConfigDelta(
+            transform = { it.copy(cookieBannerMode = normalMode, cookieBannerPrivateMode = privateMode) },
+            applyRuntime = { config ->
+                RuntimeSettingsMapper.applyCookieBannerModes(
+                    config.cookieBannerMode,
+                    config.cookieBannerPrivateMode,
+                    runtime.get().settings.contentBlocking,
+                )
+            },
+            notifyPolicyChange = true,
+        )
     }
 
     override fun setPreferredColorScheme(darkThemeConfig: DarkThemeConfig) = applyPreferredColorScheme(darkThemeConfig)
@@ -246,11 +384,34 @@ internal class GeckoPrivacyPolicyCoordinator(
     override fun allowHttpsOnlyBypassAndReload() = invokeBypassReloadOnActiveTab()
 
     override fun setAdBlockerPolicy(policy: AdBlockerPolicy) {
+        if (adBlockerPolicyInitialized && currentAdBlockerPolicy == policy) return
+        val changed = adBlockerPolicyInitialized && currentAdBlockerPolicy != policy
+        adBlockerPolicyInitialized = true
+        currentAdBlockerPolicy = policy
         adBlockerBridge.setPolicy(policy)
+        synchronized(policyLock) {
+            pushSnapshot(configSnapshot.copy(adBlockerEnabled = policy.globalEnabled))
+        }
+        if (changed) notifySpeculativePolicyInvalidated()
     }
 
     override fun setForceDarkThemeEnabled(enabled: Boolean) {
-        forceDarkBridge.setEnabled(enabled)
+        if (forceDarkInitialized && configSnapshot.forceDarkEnabled == enabled) return
+        val everInstalled = configSnapshot.forceDarkEverInstalled || forceDarkBridge.hasEverInstalled()
+        forceDarkInitialized = true
+        if (!enabled && !everInstalled) {
+            forceDarkBridge.applyInitialConfig(forceDarkEnabled = false, forceDarkEverInstalled = false)
+        } else {
+            forceDarkBridge.setEnabled(enabled)
+        }
+        synchronized(policyLock) {
+            pushSnapshot(
+                configSnapshot.copy(
+                    forceDarkEnabled = enabled,
+                    forceDarkEverInstalled = everInstalled || enabled,
+                ),
+            )
+        }
     }
 
     suspend fun getSitePermissions(origin: String, isPrivate: Boolean): List<SitePermissionEntry> = siteSecurityController.getSitePermissions(origin, isPrivate)

@@ -29,7 +29,16 @@ internal class GeckoSessionHolder(
     var zoomPort: WebExtension.Port? = null,
     initialLastKnownSessionState: String? = null,
     @Volatile var persistedSessionStateSignature: Long? = null,
+    var skipLazySessionStateFetch: Boolean = false,
+    var preloadedSessionState: GeckoSession.SessionState? = null,
 ) {
+    /**
+     * URL expected for the next synchronously-dispatched load-request callback when the app
+     * already emitted optimistic navigation feedback (open new tab, address commit, reload,
+     * relaunch). Prevents duplicate feedback activation and preserves the original trigger.
+     */
+    var suppressLoadRequestFeedbackUrl: String? = null
+
     @Volatile
     var lastKnownSessionState: String? = initialLastKnownSessionState
         set(value) {

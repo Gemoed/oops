@@ -16,6 +16,7 @@
 package com.common.oops.core.browser.internal.delegates
 
 import android.net.Uri
+import android.os.Trace
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.finder.FindInPageMapper
 import com.common.oops.core.browser.internal.security.SessionPermissionStore
@@ -111,55 +112,62 @@ internal class OopsNavigationDelegate(
         session: GeckoSession,
         request: GeckoSession.NavigationDelegate.LoadRequest,
     ): GeckoResult<AllowOrDeny> {
-        val currentUrl = controller.currentUrlForTab(tabId)
-        if (isExtensionUrl(currentUrl) != isExtensionUrl(request.uri)) {
-            controller.resetInitialLoad(tabId)
-        }
-        if (request.hasUserGesture) {
-            lastLoadRequestUri = ""
-        }
+        Trace.beginSection("Oops:navigation_started")
+        try {
+            val currentUrl = controller.currentUrlForTab(tabId)
+            if (isExtensionUrl(currentUrl) != isExtensionUrl(request.uri)) {
+                controller.resetInitialLoad(tabId)
+            }
+            if (request.hasUserGesture) {
+                lastLoadRequestUri = ""
+            }
 
-        val decision = evaluateLoadRequest(
-            uri = request.uri,
-            isSubframe = false,
-            isPrivate = controller.isTabPrivate(tabId),
-            isRedirect = request.isRedirect,
-            hasUserGesture = request.hasUserGesture,
-        )
-        if (decision == RequestDecision.ALLOW) {
-            appRedirectUrl = ""
-            val targetNewWindow = request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW
-            val trigger = classifyNavigationTrigger(
-                sourceUrl = currentUrl,
-                destinationUrl = request.uri,
-                targetWindowNew = targetNewWindow,
+            val decision = evaluateLoadRequest(
+                uri = request.uri,
+                isSubframe = false,
+                isPrivate = controller.isTabPrivate(tabId),
                 isRedirect = request.isRedirect,
                 hasUserGesture = request.hasUserGesture,
-                opensExternalScheme = false,
             )
-            if (trigger == NavigationTrigger.NonPageAction) {
-                controller.onNonPageAction(tabId)
-            } else if (!request.isRedirect) {
-                controller.onNavigationRequested(tabId, trigger)
+            if (decision == RequestDecision.ALLOW) {
+                appRedirectUrl = ""
+                val targetNewWindow = request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW
+                val trigger = classifyNavigationTrigger(
+                    sourceUrl = currentUrl,
+                    destinationUrl = request.uri,
+                    targetWindowNew = targetNewWindow,
+                    isRedirect = request.isRedirect,
+                    hasUserGesture = request.hasUserGesture,
+                    opensExternalScheme = false,
+                )
+                if (trigger == NavigationTrigger.NonPageAction) {
+                    controller.onNonPageAction(tabId)
+                } else if (!request.isRedirect) {
+                    if (!controller.consumeLoadRequestFeedbackSuppression(tabId, request.uri)) {
+                        controller.onNavigationRequested(tabId, trigger)
+                    }
+                }
+                lastLoadRequestUri = request.uri
+                return GeckoResult.allow()
+            }
+            controller.onNonPageAction(tabId)
+            if (decision == RequestDecision.EXTERNAL_APP) {
+                appRedirectUrl = lastLoadRequestUri
+                externalUriEvents.tryEmit(
+                    BrowserExternalUriEvent(
+                        uri = request.uri,
+                        isPrivate = controller.isTabPrivate(tabId),
+                        hasUserGesture = request.hasUserGesture,
+                    ),
+                )
+            } else {
+                appRedirectUrl = ""
             }
             lastLoadRequestUri = request.uri
-            return GeckoResult.allow()
+            return GeckoResult.deny()
+        } finally {
+            Trace.endSection()
         }
-        controller.onNonPageAction(tabId)
-        if (decision == RequestDecision.EXTERNAL_APP) {
-            appRedirectUrl = lastLoadRequestUri
-            externalUriEvents.tryEmit(
-                BrowserExternalUriEvent(
-                    uri = request.uri,
-                    isPrivate = controller.isTabPrivate(tabId),
-                    hasUserGesture = request.hasUserGesture,
-                ),
-            )
-        } else {
-            appRedirectUrl = ""
-        }
-        lastLoadRequestUri = request.uri
-        return GeckoResult.deny()
     }
 
     override fun onSubframeLoadRequest(

@@ -43,4 +43,18 @@ class OopsAppColdLaunchTest {
             ),
         )
     }
+
+    @Test
+    fun `relaunch with restored page lands directly instead of covering it with search sheet`() {
+        assertEquals(
+            PostSplashEntryMode.DIRECT_LANDING,
+            resolveColdLaunchEntryMode(
+                hasConsumedColdLaunch = false,
+                hasExternalViewIntentOnLaunch = false,
+                isStartupLoaded = true,
+                autoOpenKeyboardOnLaunch = true,
+                hasRestoredPageOnLaunch = true,
+            ),
+        )
+    }
 }

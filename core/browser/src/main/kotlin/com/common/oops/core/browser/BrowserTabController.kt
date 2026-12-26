@@ -16,6 +16,7 @@
 package com.common.oops.core.browser
 
 import com.common.oops.core.model.browser.BrowserTabsSnapshot
+import com.common.oops.core.model.browser.SpeculativeIntent
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -55,6 +56,27 @@ interface BrowserTabController {
     fun purgeExpiredTabs(tabIds: Set<String>)
 
     fun prepareSpeculativeSession(isPrivate: Boolean = false, speculativeUrl: String? = null) = Unit
+
+    /**
+     * Routes a single typed user-intent candidate to the engine speculative policy.
+     */
+    fun prepareSpeculativeIntent(
+        intent: SpeculativeIntent,
+        isPrivate: Boolean = false,
+        isDesktopMode: Boolean = false,
+    ): Boolean = if (intent is SpeculativeIntent.PrewarmSession) {
+        if (intent.isPrivate != isPrivate || intent.isDesktopMode != isDesktopMode) {
+            false
+        } else {
+            prepareSpeculativeSession(isPrivate = intent.isPrivate)
+            true
+        }
+    } else if (!isPrivate && SpeculativeIntent.isHttpOrHttpsUrl(intent.url.orEmpty())) {
+        prepareSpeculativeSession(isPrivate = false, speculativeUrl = intent.url)
+        true
+    } else {
+        false
+    }
 
     fun clearSpeculativeSession() = Unit
 

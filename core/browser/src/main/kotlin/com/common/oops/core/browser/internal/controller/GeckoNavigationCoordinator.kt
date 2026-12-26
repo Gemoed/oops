@@ -16,6 +16,7 @@
 package com.common.oops.core.browser.internal.controller
 
 import android.net.Uri
+import android.os.Trace
 import com.common.oops.core.browser.BrowserNavigationController
 import com.common.oops.core.browser.internal.engine.GeckoSessionBridge
 import com.common.oops.core.browser.internal.engine.GeckoSessionFactory
@@ -60,6 +61,7 @@ internal class GeckoNavigationCoordinator(
     private val onOpenNewTabUrl: (String) -> Unit = {},
 ) : BrowserNavigationController {
     private val activationWatchdogs = ConcurrentHashMap<String, Job>()
+    private val navigationGenerations = ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
 
     override val activeProgressState: StateFlow<ActiveTabProgressState> =
         stateHolder.progressPublisher.activeProgressState
@@ -133,17 +135,38 @@ internal class GeckoNavigationCoordinator(
             emission?.let(stateHolder::publishSnapshotEmission)
             id to trigger
         }
+        val generation = nextNavigationGeneration(targetId)
         onNavigationRequested(targetId, resolvedTrigger)
         val session = sessionFactory.acquireOrCreateSession(targetId, skipFallbackLoad = true) ?: return
-        mainThreadDispatcher.run { session.loadUri(url) }
+        stateHolder.armLoadRequestFeedbackSuppression(targetId, url)
+        mainThreadDispatcher.run {
+            if (isCurrentNavigationGeneration(targetId, generation)) {
+                Trace.beginSection("Oops:nav_load_dispatch")
+                try {
+                    session.loadUri(url)
+                } finally {
+                    Trace.endSection()
+                }
+            }
+        }
     }
 
+    internal fun currentNavigationGeneration(tabId: String): Long = navigationGenerations[tabId]?.get() ?: 0L
+
+    private fun nextNavigationGeneration(tabId: String): Long = navigationGenerations.computeIfAbsent(tabId) { java.util.concurrent.atomic.AtomicLong(0L) }.incrementAndGet()
+
+    private fun isCurrentNavigationGeneration(tabId: String, generation: Long): Boolean = currentNavigationGeneration(tabId) == generation
+
     fun onNavigationRequested(tabId: String, trigger: NavigationTrigger) {
+        stateHolder.clearLoadRequestFeedbackSuppression(tabId)
         val snapshot = stateHolder.progressPublisher.snapshotFor(tabId)
         val hasLiveRenderedSurface = snapshot.hasPaintedFirstFrame && stateHolder.getSession(tabId) != null
         val hasEngineProgress = snapshot.feedback.phase == NavigationPhase.EngineLoading || snapshot.isLoading
         if (hasLiveRenderedSurface && shouldPreservePreviousPageDuring(trigger)) {
-            captureNavigationPreview(tabId)
+            // Defer transient preview capture until after the navigation command has been
+            // dispatched so capturePixels() never delays loadUri() or the link-request allow
+            // response on the critical path.
+            mainThreadDispatcher.post { captureNavigationPreview(tabId) }
         }
         val feedback = stateHolder.progressPublisher.onNavigationActivated(
             tabId = tabId,
@@ -218,6 +241,15 @@ internal class GeckoNavigationCoordinator(
     }
 
     override fun reload() {
+        Trace.beginSection("Oops:action_reload")
+        try {
+            reloadInternal()
+        } finally {
+            Trace.endSection()
+        }
+    }
+
+    private fun reloadInternal() {
         var emission: GeckoTabStateHolder.SnapshotEmission? = null
         val (targetId, failingUrl, wasCrashed, currentUrl) = synchronized(stateHolder.stateLock) {
             val id = stateHolder.stateStore.selectedTabId ?: return
@@ -246,6 +278,19 @@ internal class GeckoNavigationCoordinator(
         if (!failingUrl.isNullOrBlank()) {
             onNavigationRequested(targetId, NavigationTrigger.RetryLoad)
             loadUrl(failingUrl)
+            return
+        }
+        val pendingInitialLoad = synchronized(stateHolder.stateLock) {
+            val holder = stateHolder.sessionHolders[targetId]
+            holder?.isInitialLoad == true &&
+                (
+                    currentUrl.isNotBlank() ||
+                        holder.pageLoadingUrl?.takeIf { it.isNotBlank() && it != "about:blank" } != null
+                    )
+        }
+        if (pendingInitialLoad) {
+            // A load/restore request is already in flight for this generation; never start a
+            // duplicate blank reload that would race and cancel it.
             return
         }
         onNavigationRequested(
@@ -280,26 +325,56 @@ internal class GeckoNavigationCoordinator(
             }
             return
         }
-        mainThreadDispatcher.run { session.reload() }
+        val generation = nextNavigationGeneration(targetId)
+        stateHolder.armLoadRequestFeedbackSuppression(targetId, currentUrl)
+        mainThreadDispatcher.run {
+            if (isCurrentNavigationGeneration(targetId, generation)) {
+                Trace.beginSection("Oops:reload_dispatch")
+                try {
+                    session.reload()
+                } finally {
+                    Trace.endSection()
+                }
+            }
+        }
     }
 
     override fun stopLoading() {
+        val tabId = stateHolder.selectedTabId()
         val session = stateHolder.activeLiveSession() ?: return
+        if (tabId != null) {
+            nextNavigationGeneration(tabId)
+            stateHolder.progressPublisher.clearColdStartCover(tabId) {
+                synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            }
+        }
         mainThreadDispatcher.run { session.stop() }
     }
 
     override fun goBack() {
-        val tabId = stateHolder.selectedTabId() ?: return
-        val session = stateHolder.activeLiveSession() ?: return
-        onNavigationRequested(tabId, NavigationTrigger.BackForward)
-        mainThreadDispatcher.run { session.goBack() }
+        Trace.beginSection("Oops:action_backforward")
+        try {
+            val tabId = stateHolder.selectedTabId() ?: return
+            val session = stateHolder.activeLiveSession() ?: return
+            nextNavigationGeneration(tabId)
+            onNavigationRequested(tabId, NavigationTrigger.BackForward)
+            mainThreadDispatcher.run { session.goBack() }
+        } finally {
+            Trace.endSection()
+        }
     }
 
     override fun goForward() {
-        val tabId = stateHolder.selectedTabId() ?: return
-        val session = stateHolder.activeLiveSession() ?: return
-        onNavigationRequested(tabId, NavigationTrigger.BackForward)
-        mainThreadDispatcher.run { session.goForward() }
+        Trace.beginSection("Oops:action_backforward")
+        try {
+            val tabId = stateHolder.selectedTabId() ?: return
+            val session = stateHolder.activeLiveSession() ?: return
+            nextNavigationGeneration(tabId)
+            onNavigationRequested(tabId, NavigationTrigger.BackForward)
+            mainThreadDispatcher.run { session.goForward() }
+        } finally {
+            Trace.endSection()
+        }
     }
 
     override fun exitFullscreen() {
@@ -399,15 +474,20 @@ internal class GeckoNavigationCoordinator(
     }
 
     fun onPageStarted(tabId: String, progressStart: Int) {
-        cancelActivationWatchdog(tabId)
-        stateHolder.progressPublisher.onPageStart(tabId, progressStart) {
-            synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
-        }
-        val hadError = synchronized(stateHolder.stateLock) {
-            stateHolder.stateStore.getTab(tabId)?.sessionState?.error != null
-        }
-        if (hadError) {
-            stateHolder.updateTabSessionState(tabId) { it.copy(error = null) }
+        Trace.beginSection("Oops:first_response")
+        try {
+            cancelActivationWatchdog(tabId)
+            stateHolder.progressPublisher.onPageStart(tabId, progressStart) {
+                synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            }
+            val hadError = synchronized(stateHolder.stateLock) {
+                stateHolder.stateStore.getTab(tabId)?.sessionState?.error != null
+            }
+            if (hadError) {
+                stateHolder.updateTabSessionState(tabId) { it.copy(error = null) }
+            }
+        } finally {
+            Trace.endSection()
         }
     }
 
@@ -423,16 +503,21 @@ internal class GeckoNavigationCoordinator(
         hasRealPage: Boolean,
         progressStop: Int,
     ) {
-        cancelActivationWatchdog(tabId)
-        stateHolder.progressPublisher.onPageStop(
-            tabId = tabId,
-            success = success,
-            hasRealPage = hasRealPage,
-            progressStop = progressStop,
-        ) {
-            synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+        Trace.beginSection("Oops:load_complete")
+        try {
+            cancelActivationWatchdog(tabId)
+            stateHolder.progressPublisher.onPageStop(
+                tabId = tabId,
+                success = success,
+                hasRealPage = hasRealPage,
+                progressStop = progressStop,
+            ) {
+                synchronized(stateHolder.stateLock) { stateHolder.stateStore.selectedTabId == tabId }
+            }
+            stateHolder.siteSecurityController.flushContentBlockingLog(tabId)
+        } finally {
+            Trace.endSection()
         }
-        stateHolder.siteSecurityController.flushContentBlockingLog(tabId)
     }
 
     fun onLoadError(

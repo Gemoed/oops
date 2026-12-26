@@ -33,7 +33,7 @@ class InventoryValidationTests(unittest.TestCase):
 
     def _first_item_file(self):
         for path in sorted(self.inv_dir.glob("*.json")):
-            if path.name == "surface_manifest.json":
+            if path.name in ("surface_manifest.json", "046_web_page_load_journeys.json"):
                 continue
             return path.name
         raise AssertionError("no area file")

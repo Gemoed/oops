@@ -1,0 +1,89 @@
+{
+  "inventory_version": "1.0.0",
+  "journeys": [
+    {
+      "journey_id": "empty_start_search",
+      "category": "initial_load",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "typed_url_cold",
+      "category": "initial_load",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "link_tap_cross_page",
+      "category": "in_site_nav",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "redirect_chain",
+      "category": "redirect",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "back_forward_restore",
+      "category": "in_site_nav",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "repeat_visit_cacheable",
+      "category": "repeat_cache",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "explicit_reload",
+      "category": "reload",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "relaunch_cache_and_reload",
+      "category": "relaunch_restore",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "heavy_page_primary_content",
+      "category": "initial_load",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "rapid_nav_cancel",
+      "category": "in_site_nav",
+      "environment": "local_fixture",
+      "mode": "normal",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "private_mode_isolation",
+      "category": "private_mode",
+      "environment": "local_fixture",
+      "mode": "private",
+      "repetition_count": 10
+    },
+    {
+      "journey_id": "live_smoke_set",
+      "category": "live_smoke",
+      "environment": "live_web",
+      "mode": "normal",
+      "repetition_count": 10
+    }
+  ]
+}

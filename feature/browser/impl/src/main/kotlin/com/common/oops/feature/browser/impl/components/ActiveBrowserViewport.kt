@@ -130,6 +130,9 @@ internal fun ActiveBrowserViewport(
     val allowColdStartCover by progressFlow.collectSliceWithLifecycle { state ->
         state.feedback.allowColdStartCover && !state.feedback.suppressIndicatorForSubFrame
     }
+    val selectedTabThumbnailPath by tabsStateFlow.collectSliceWithLifecycle(key = activeState.selectedTabId) { snapshot ->
+        snapshot.tabs.firstOrNull { it.id == activeState.selectedTabId }?.thumbnailPath
+    }
     val showInPlaceContinuityRequested by progressFlow.collectSliceWithLifecycle { state ->
         val feedback = state.feedback
         val isActive = feedback.phase == NavigationPhase.Activated ||
@@ -308,10 +311,11 @@ internal fun ActiveBrowserViewport(
                         showInPlaceContinuityCover
                     )
             val thumbnailBitmap = if (needTransitionBitmap) {
-                val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId) {
+                val selectedThumbnailPath = remember(activeState.tabPreviews, selectedTabId, selectedTabThumbnailPath) {
                     activeState.tabPreviews
                         .firstOrNull { it.id == selectedTabId }
                         ?.thumbnailPath
+                        ?: selectedTabThumbnailPath
                 }
                 val thumbnailCache = LocalTabThumbnailCache.current
                 val thumbnailFlow = remember(selectedTabId, thumbnailCache) {

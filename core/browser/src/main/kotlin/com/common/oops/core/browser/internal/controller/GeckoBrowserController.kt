@@ -125,6 +125,8 @@ internal class GeckoBrowserController private constructor(
     internal fun isInitialLoad(tabId: String): Boolean = graph.tabStateHolder.isInitialLoad(tabId)
     internal fun resetInitialLoad(tabId: String) = graph.tabStateHolder.resetInitialLoad(tabId)
     internal fun markNonInitialLoad(tabId: String) = graph.tabStateHolder.markNonInitialLoad(tabId)
+    internal fun armLoadRequestFeedbackSuppression(tabId: String, expectedUrl: String) = graph.tabStateHolder.armLoadRequestFeedbackSuppression(tabId, expectedUrl)
+    internal fun consumeLoadRequestFeedbackSuppression(tabId: String, uri: String): Boolean = graph.tabStateHolder.consumeLoadRequestFeedbackSuppression(tabId, uri)
     internal fun setPageLoadingUrl(tabId: String, url: String) = graph.tabStateHolder.setPageLoadingUrl(tabId, url)
     internal fun pageLoadingUrl(tabId: String): String? = graph.tabStateHolder.pageLoadingUrl(tabId)
 

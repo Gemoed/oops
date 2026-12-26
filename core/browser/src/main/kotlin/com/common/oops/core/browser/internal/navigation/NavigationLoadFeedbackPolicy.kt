@@ -55,6 +55,7 @@ object NavigationLoadFeedbackPolicy {
         hasEngineProgress: Boolean,
         barHiddenMode: BarHiddenMode,
         isPrivate: Boolean,
+        hasCachedPreview: Boolean = true,
     ): FeedbackDecision {
         if (trigger == NavigationTrigger.NonPageAction) {
             return FeedbackDecision(
@@ -64,7 +65,9 @@ object NavigationLoadFeedbackPolicy {
                 suppressIndicatorForSubFrame = false,
             )
         }
-        val allowCover = trigger.allowsColdStartCoverWhenUnrendered() && !hasLiveRenderedSurface
+        val allowCover = trigger.allowsColdStartCoverWhenUnrendered() &&
+            !hasLiveRenderedSurface &&
+            (trigger != NavigationTrigger.TabRestore || hasCachedPreview)
         val showIndicator = when {
             trigger == NavigationTrigger.InPageFragment && hasEngineProgress -> true
             else -> true
@@ -113,6 +116,7 @@ object NavigationLoadFeedbackPolicy {
         hasEngineProgress: Boolean,
         barHiddenMode: BarHiddenMode,
         isPrivate: Boolean,
+        hasCachedPreview: Boolean = true,
     ): NavigationFeedbackState {
         if (trigger == NavigationTrigger.NonPageAction) {
             return NavigationFeedbackState(eventId = eventId)
@@ -123,6 +127,7 @@ object NavigationLoadFeedbackPolicy {
             hasEngineProgress = hasEngineProgress,
             barHiddenMode = barHiddenMode,
             isPrivate = isPrivate,
+            hasCachedPreview = hasCachedPreview,
         )
         return NavigationFeedbackState.of(
             eventId = eventId,
@@ -133,6 +138,7 @@ object NavigationLoadFeedbackPolicy {
             allowColdStartCover = decision.allowColdStartCover,
             revealBottomBar = decision.revealBottomBar,
             suppressIndicatorForSubFrame = decision.suppressIndicatorForSubFrame,
+            hasCachedPreview = hasCachedPreview,
         )
     }
 }

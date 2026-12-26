@@ -15,14 +15,17 @@
  */
 package com.common.oops.core.browser.internal.engine
 
+import android.os.Trace
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.controller.GeckoPrivacyPolicyCoordinator
 import com.common.oops.core.browser.internal.controller.GeckoTabStateHolder
 import com.common.oops.core.browser.internal.extensions.GeckoZoomExtensionBridge
 import com.common.oops.core.browser.internal.state.GeckoSessionHolder
+import com.common.oops.core.browser.internal.state.TabIdGenerator
 import com.common.oops.core.browser.internal.thumbnails.GeckoTabThumbnailHelper
 import com.common.oops.core.domain.port.NoOpTelemetryRecorder
 import com.common.oops.core.domain.port.TelemetryRecorder
+import com.common.oops.core.model.browser.SpeculativeIntent
 import com.common.oops.core.model.telemetry.TelemetryMetric
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,7 +36,6 @@ import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import java.net.URI
-import java.util.UUID
 
 /**
  * Acquires, lazily restores, configures delegates/extensions, and shuts down [GeckoSession]
@@ -76,6 +78,8 @@ internal class GeckoSessionFactory(
         val isDesktopMode: Boolean,
         val serializedState: String?,
         val fallbackUrl: String,
+        val skipLazySessionStateFetch: Boolean = false,
+        val preloadedSessionState: GeckoSession.SessionState? = null,
     )
 
     fun warmUp() {
@@ -88,6 +92,16 @@ internal class GeckoSessionFactory(
     fun prepareSpeculativeSession(isPrivate: Boolean, speculativeUrl: String?) {
         sessionCoordinator.prepareSpeculativeSession(isPrivate = isPrivate, speculativeUrl = speculativeUrl)
     }
+
+    fun prepareSpeculativeIntent(
+        intent: SpeculativeIntent,
+        isPrivate: Boolean,
+        isDesktopMode: Boolean = false,
+    ): Boolean = sessionCoordinator.handleSpeculativeIntent(
+        intent = intent,
+        isPrivate = isPrivate,
+        isDesktopMode = isDesktopMode,
+    )
 
     fun clearSpeculativeSession() {
         sessionCoordinator.clearSpeculativeSession()
@@ -104,6 +118,7 @@ internal class GeckoSessionFactory(
         tabId: String,
         skipFallbackLoad: Boolean = false,
         restoreSavedState: Boolean = true,
+        publishSnapshotOnInstall: Boolean = true,
     ): GeckoSession? {
         val plan = synchronized(stateHolder.stateLock) {
             val record = stateHolder.stateStore.getTab(tabId) ?: return null
@@ -129,6 +144,10 @@ internal class GeckoSessionFactory(
                         stateHolder.stateStore.selectedTabId == tabId
                     }
                 }
+                val skipLazyFetch = holder.skipLazySessionStateFetch
+                holder.skipLazySessionStateFetch = false
+                val preloadedState = if (restoreSavedState) holder.preloadedSessionState else null
+                holder.preloadedSessionState = null
                 SessionPreparationPlan(
                     existingSession = null,
                     awaitingExternalOpen = holder.awaitingExternalOpen,
@@ -141,6 +160,8 @@ internal class GeckoSessionFactory(
                         null
                     },
                     fallbackUrl = if (skipFallbackLoad) "" else record.sessionState.currentUrl,
+                    skipLazySessionStateFetch = skipLazyFetch,
+                    preloadedSessionState = preloadedState,
                 )
             }
         }
@@ -155,12 +176,22 @@ internal class GeckoSessionFactory(
             return existing
         }
 
-        val speculative = if (plan.serializedState.isNullOrBlank()) {
+        val lazyRestoreWillFetchState = restoreSavedState &&
+            appScope != null &&
+            !skipFallbackLoad &&
+            !plan.isPrivate &&
+            !plan.skipLazySessionStateFetch &&
+            plan.serializedState.isNullOrBlank() &&
+            plan.fallbackUrl.isNotBlank() &&
+            sessionStateLoader != null
+        val speculative = if (plan.serializedState.isNullOrBlank() && !lazyRestoreWillFetchState) {
             sessionCoordinator.consumeSpeculativeSession(
                 isPrivate = plan.isPrivate,
                 isDesktopMode = plan.isDesktopMode,
             )
         } else {
+            // Never consume a speculative pre-opened session blindly when a lazy restore may
+            // still contain a saved SessionState in storage.
             null
         }
         val created = if (speculative != null) {
@@ -175,19 +206,21 @@ internal class GeckoSessionFactory(
         val shouldParseSerializedAsync = restoreSavedState &&
             appScope != null &&
             !skipFallbackLoad &&
-            !plan.serializedState.isNullOrBlank()
+            !plan.serializedState.isNullOrBlank() &&
+            plan.preloadedSessionState == null
         val loader = sessionStateLoader
         val shouldFetchSerializedLazily = restoreSavedState &&
             appScope != null &&
             !skipFallbackLoad &&
             !plan.isPrivate &&
+            !plan.skipLazySessionStateFetch &&
             plan.serializedState.isNullOrBlank() &&
             plan.fallbackUrl.isNotBlank() &&
             loader != null
         val parsedState = if (shouldParseSerializedAsync || shouldFetchSerializedLazily) {
             null
         } else {
-            plan.serializedState
+            plan.preloadedSessionState ?: plan.serializedState
                 ?.takeIf(GeckoSessionStatePolicy::hasRestorableContent)
                 ?.let { raw -> runCatching { GeckoSession.SessionState.fromString(raw) }.getOrNull() }
                 ?.takeIf { !it.isEmpty() }
@@ -235,8 +268,12 @@ internal class GeckoSessionFactory(
             }
         }
         // Publish only after the session is open so Compose's first BrowserSurface attachment
-        // can never hand GeckoView a closed session.
-        emission?.let(stateHolder::publishSnapshotEmission)
+        // can never hand GeckoView a closed session. New-tab commits defer this emission to
+        // right after loadUri() dispatch so StateFlow/recomposition work cannot delay the
+        // engine load request.
+        if (publishSnapshotOnInstall) {
+            emission?.let(stateHolder::publishSnapshotEmission)
+        }
         val rawSerialized = plan.serializedState
         if (shouldParseSerializedAsync) {
             val serializedToParse = rawSerialized.orEmpty()
@@ -257,6 +294,7 @@ internal class GeckoSessionFactory(
                     session = created,
                     restoredState = restoredState,
                     fallbackUrl = plan.fallbackUrl,
+                    rawSerializedState = rawSerialized,
                 )
             }
         } else if (shouldFetchSerializedLazily) {
@@ -284,6 +322,7 @@ internal class GeckoSessionFactory(
                     session = created,
                     restoredState = restoredState,
                     fallbackUrl = plan.fallbackUrl,
+                    rawSerializedState = usableFetchedRaw,
                 )
             }
         } else {
@@ -292,72 +331,84 @@ internal class GeckoSessionFactory(
                 session = created,
                 restoredState = parsedState,
                 fallbackUrl = plan.fallbackUrl,
+                rawSerializedState = rawSerialized,
             )
         }
         onSessionBecameLive()
         return created
     }
 
+    private val relaunchGenerationByTab = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
+
+    private fun nextRelaunchGeneration(tabId: String): Long = relaunchGenerationByTab.computeIfAbsent(tabId) { java.util.concurrent.atomic.AtomicLong(0L) }.incrementAndGet()
+
+    private fun isCurrentRelaunchGeneration(tabId: String, generation: Long): Boolean = (relaunchGenerationByTab[tabId]?.get() ?: generation) == generation
+
     private fun openAndApplyRestoredState(
         tabId: String,
         session: GeckoSession,
         restoredState: GeckoSession.SessionState?,
         fallbackUrl: String,
+        rawSerializedState: String? = null,
     ) {
         if (!isSessionStillInstalled(tabId, session)) {
             sessionCoordinator.closeSessionSafely(session)
             return
         }
+        val record = synchronized(stateHolder.stateLock) {
+            stateHolder.stateStore.getTab(tabId)
+        }
+        val isPrivate = record?.isPrivate == true
+        val launchPlan = RelaunchLoadPlan.create(
+            tabId = tabId,
+            targetUrl = fallbackUrl,
+            serializedSessionState = rawSerializedState,
+            thumbnailPath = record?.thumbnailPath,
+            isPrivate = isPrivate,
+        )
+        val generation = nextRelaunchGeneration(tabId)
         mainThreadDispatcher.run {
-            if (!isSessionStillInstalled(tabId, session)) {
-                return@run
-            }
-            if (!session.isOpen) {
-                session.open(runtime.get())
-            }
-            if (restoredState != null) {
-                session.restoreState(restoredState)
-            } else if (fallbackUrl.isNotBlank()) {
-                session.loadUri(fallbackUrl)
-            }
-        }
-        if (restoredState != null && fallbackUrl.isNotBlank()) {
-            scheduleRestoreFallbackCheck(
-                tabId = tabId,
-                session = session,
-                fallbackUrl = fallbackUrl,
-            )
-        }
-    }
-
-    /**
-     * SessionState restoration can silently leave a session on an empty document (for example
-     * after stale/partially flushed state). If neither a real load nor a first paint starts soon
-     * after restoring, reload the tab's persisted URL so recovery never sits on a blank canvas.
-     */
-    private fun scheduleRestoreFallbackCheck(
-        tabId: String,
-        session: GeckoSession,
-        fallbackUrl: String,
-    ) {
-        val scope = appScope ?: return
-        scope.launch(defaultDispatcher) {
-            delay(RESTORE_FALLBACK_TIMEOUT_MS)
-            val needsFallback = synchronized(stateHolder.stateLock) {
-                val record = stateHolder.stateStore.getTab(tabId)
-                val holder = stateHolder.sessionHolders[tabId]
-                if (record == null || record.isCrashed || holder?.session !== session) {
-                    return@launch
-                }
-                val progress = stateHolder.progressPublisher.snapshotFor(tabId)
-                !progress.hasPaintedFirstFrame && !progress.isLoading
-            }
-            if (!needsFallback) return@launch
-            mainThreadDispatcher.run {
-                if (!isSessionStillInstalled(tabId, session) || !session.isOpen) {
+            Trace.beginSection("Oops:restore_apply")
+            try {
+                if (!isSessionStillInstalled(tabId, session)) {
                     return@run
                 }
-                session.loadUri(fallbackUrl)
+                if (!session.isOpen) {
+                    session.open(runtime.get())
+                }
+                if (restoredState != null) {
+                    session.restoreState(restoredState)
+                }
+                val shouldIssueImmediateLiveLoad = launchPlan?.shouldIssueImmediateLiveLoad == true ||
+                    (
+                        restoredState == null &&
+                            fallbackUrl.isNotBlank() &&
+                            SpeculativeIntent.isHttpOrHttpsUrl(fallbackUrl) &&
+                            !isPrivate
+                        )
+                Trace.beginSection("Oops:restore_live_load")
+                try {
+                    if (fallbackUrl.isNotBlank() &&
+                        (restoredState == null || shouldIssueImmediateLiveLoad) &&
+                        isCurrentRelaunchGeneration(tabId, generation)
+                    ) {
+                        // Atomic relaunch: restore history when valid and immediately start exactly one
+                        // full live load with LoadUrlFlags.NONE (never BYPASS_CACHE, never a 1.5s stall).
+                        stateHolder.armLoadRequestFeedbackSuppression(tabId, fallbackUrl)
+                        session.load(
+                            GeckoSession.Loader()
+                                .uri(fallbackUrl)
+                                .flags(launchPlan?.loadFlags ?: RelaunchLoadPlan.LIVE_LOAD_FLAGS),
+                        )
+                    } else if (restoredState == null && fallbackUrl.isNotBlank()) {
+                        stateHolder.armLoadRequestFeedbackSuppression(tabId, fallbackUrl)
+                        session.loadUri(fallbackUrl)
+                    }
+                } finally {
+                    Trace.endSection()
+                }
+            } finally {
+                Trace.endSection()
             }
         }
     }
@@ -365,7 +416,7 @@ internal class GeckoSessionFactory(
     fun openChildTabFromNewSession(parentTabId: String, initialUrl: String): GeckoSession {
         thumbnailHelper.capture(parentTabId)
         val (newTabId, parentIsPrivate) = synchronized(stateHolder.stateLock) {
-            UUID.randomUUID().toString() to (stateHolder.stateStore.getTab(parentTabId)?.isPrivate == true)
+            TabIdGenerator.next() to (stateHolder.stateStore.getTab(parentTabId)?.isPrivate == true)
         }
         val createdSession = configureSessionDelegates(newTabId, isPrivate = parentIsPrivate)
         val (selectedId, emission) = synchronized(stateHolder.stateLock) {
@@ -506,6 +557,3 @@ internal class GeckoSessionFactory(
         }
     }
 }
-
-/** Maximum time to wait for a restored session to start loading or paint before reloading its URL. */
-private const val RESTORE_FALLBACK_TIMEOUT_MS = 1_500L

@@ -138,4 +138,103 @@ class NavigationFeedbackBenchmark {
             pressBackNavigation()
         }
     }
+
+    @Test
+    fun relaunchCacheAndReload() = benchmarkRule.measureRepeated(
+        packageName = TARGET_PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.COLD,
+        compilationMode = CompilationMode.Partial(),
+        setupBlock = {
+            startActivityAndWait()
+            dismissOnboardingIfPresent()
+            openFixturePage("/cacheable")
+            if (!waitForFixtureText("Cacheable Fixture", 15_000L)) {
+                throw AssertionError("Cacheable fixture did not load before relaunch setup")
+            }
+            device.waitForIdle()
+            runCatching { device.executeShellCommand("am force-stop $TARGET_PACKAGE") }
+        },
+    ) {
+        measureStep("relaunch_cache_and_reload", "relaunch_to_live_content") {
+            startActivityAndWait()
+            dismissSearchSheetIfOpen()
+            if (!waitForFixtureText("Cacheable Fixture", 15_000L)) {
+                throw AssertionError("Relaunch did not restore/load the cached fixture page")
+            }
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun redirectChain() = benchmarkRule.measureRepeated(
+        packageName = TARGET_PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(),
+        setupBlock = {
+            startActivityAndWait()
+            dismissOnboardingIfPresent()
+        },
+    ) {
+        measureStep("redirect_chain", "commit_to_redirect_final") {
+            openSearchSheet()
+            typeUrlAndCommit(fixtureUrl("/redirect-chain"))
+            if (!waitForFixtureText("Oops Fixture redirect-chain", 15_000L)) {
+                throw AssertionError("Redirect chain did not reach final fixture destination")
+            }
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun heavyPagePrimaryContent() = benchmarkRule.measureRepeated(
+        packageName = TARGET_PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(),
+        setupBlock = {
+            startActivityAndWait()
+            dismissOnboardingIfPresent()
+        },
+    ) {
+        measureStep("heavy_page_primary_content", "commit_to_primary_content_readable") {
+            openSearchSheet()
+            typeUrlAndCommit(fixtureUrl("/heavy-page"))
+            if (!waitForFixtureText("Primary above-the-fold content is readable immediately.", 10_000L)) {
+                throw AssertionError("Heavy page primary above-the-fold content was not readable")
+            }
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun repeatVisitCacheable() = benchmarkRule.measureRepeated(
+        packageName = TARGET_PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        iterations = 5,
+        startupMode = StartupMode.WARM,
+        compilationMode = CompilationMode.Partial(),
+        setupBlock = {
+            startActivityAndWait()
+            dismissOnboardingIfPresent()
+            openFixturePage("/cacheable")
+            if (!waitForFixtureText("Cacheable Fixture", 15_000L)) {
+                throw AssertionError("Cacheable fixture did not load for repeat-visit setup")
+            }
+            device.waitForIdle()
+        },
+    ) {
+        measureStep("repeat_visit_cacheable", "cached_revisit_to_complete") {
+            openSearchSheet()
+            typeUrlAndCommit(fixtureUrl("/cacheable"))
+            if (!waitForFixtureText("Cacheable Fixture", 10_000L)) {
+                throw AssertionError("Repeat cacheable visit did not complete")
+            }
+            device.waitForIdle()
+        }
+    }
 }

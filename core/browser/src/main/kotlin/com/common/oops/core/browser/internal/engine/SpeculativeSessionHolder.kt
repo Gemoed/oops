@@ -133,6 +133,11 @@ internal class SpeculativeSessionHolder<S : Any>(
         stale?.let(closeSession)
     }
 
+    /** Policy changes and process crash/kill invalidate any pre-opened session immediately. */
+    fun onPolicyChanged() = clear()
+
+    fun onCrashOrKill() = clear()
+
     fun hasSession(
         isPrivate: Boolean? = null,
         isDesktopMode: Boolean? = null,

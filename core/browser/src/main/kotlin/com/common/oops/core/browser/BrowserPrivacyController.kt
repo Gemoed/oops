@@ -23,11 +23,15 @@ import com.common.oops.core.model.data.DohProtectionLevel
 import com.common.oops.core.model.data.HttpsOnlyMode
 import com.common.oops.core.model.data.SitePermissionSettings
 import com.common.oops.core.model.data.TrackingProtectionLevel
+import com.common.oops.core.model.data.UserData
 
 /**
  * Engine-agnostic privacy, tracking protection, HTTPS-Only, DoH, and storage clearing contract.
  */
 interface BrowserPrivacyController {
+    /** Seeds initial runtime security config from already-cached persisted preferences. */
+    fun primeInitialRuntimeConfig(userData: UserData) = Unit
+
     fun setTrackingProtectionLevel(level: TrackingProtectionLevel)
 
     fun setHttpsOnlyMode(mode: HttpsOnlyMode)

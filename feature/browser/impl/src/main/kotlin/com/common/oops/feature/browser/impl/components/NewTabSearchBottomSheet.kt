@@ -96,10 +96,12 @@ internal fun NewTabSearchBottomSheet(
     )
 
     val dispatchCommit: (action: () -> Unit) -> Unit = { action ->
+        // Start the navigation first so IME teardown, focus clearing, and exit choreography
+        // never delay the engine load dispatch on the commit critical path.
+        action()
         keyboardController?.hide()
         focusManager.clearFocus()
         onCommitNavigation?.invoke()
-        action()
     }
 
     LaunchedEffect(focusRequester, exitMode) {

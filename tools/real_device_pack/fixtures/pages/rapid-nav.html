@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="oops-fixture" content="rapid_nav">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oops Fixture Rapid Navigation</title>
+<style>
+  html, body { margin: 0; padding: 0; font-family: sans-serif; font-size: 20px; }
+  body { background: #283593; color: #ffffff; }
+  #oops-marker { position: fixed; inset: 0; z-index: 0; background: #283593; }
+  #oops-content { position: relative; z-index: 1; padding: 24px; }
+  a { display: inline-block; margin: 8px 0; padding: 12px 18px; }
+</style>
+</head>
+<body data-marker="#283593" data-marker-id="rapid_nav">
+<div id="oops-marker" aria-hidden="true"></div>
+<div id="oops-content">
+  <h1 id="page-title">Rapid Navigation Fixture</h1>
+  <p><a id="rapid-start" href="/slow?ms=1200" onclick="burstNavigation(); return false;">Start rapid navigation</a></p>
+</div>
+<script>
+function burstNavigation() {
+  window.location.href = '/slow?ms=1200';
+  setTimeout(function () { window.location.href = '/slow?ms=400'; }, 30);
+  setTimeout(function () { window.location.href = '/page/third'; }, 60);
+}
+</script>
+</body>
+</html>

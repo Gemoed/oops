@@ -66,6 +66,8 @@ interface BrowserChromeBridge {
     val isActiveTabPrivate: Flow<Boolean>
         get() = flowOf(false)
     val hasOpenTabsNow: Boolean
+    val hasRestoredPageNow: Boolean
+        get() = false
     val isSearchCommitActiveNow: Boolean
     val isPrivateSheetOpenNow: Boolean
         get() = false

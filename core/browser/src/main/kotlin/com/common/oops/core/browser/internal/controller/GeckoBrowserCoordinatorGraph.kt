@@ -98,6 +98,7 @@ internal class GeckoBrowserCoordinatorGraph(
         invokeBypassReloadOnActiveTab = { bypassHttpsOnlyAndReload() },
         isRuntimeCreated = runtimeManager::hasRuntime,
         updateInitialSecurityConfig = runtimeManager::updateInitialSecurityConfig,
+        updateInitialRuntimeConfig = runtimeManager::updateInitialRuntimeConfig,
     )
 
     private val sessionBridge: GeckoSessionBridge = GeckoSessionBridge(
@@ -134,8 +135,13 @@ internal class GeckoBrowserCoordinatorGraph(
         ),
         runOnMainThread = mainThreadDispatcher::run,
         getSession = tabStateHolder::getSession,
-        speculativeConnect = runtimeManager::speculativeConnect,
-    )
+        speculativeConnectIntent = runtimeManager::speculativeConnect,
+    ).also { coordinator ->
+        privacyCoordinator.setSpeculativePolicyInvalidationListener {
+            coordinator.clearSpeculativeSession()
+            runtimeManager.onSpeculativePolicyChanged()
+        }
+    }
 
     private val zoomExtensionBridge = GeckoZoomExtensionBridge(sessionBridge)
 

@@ -94,6 +94,7 @@ internal fun OopsAppSystemEffects(
             hasExternalViewIntentOnLaunch = hasExternalViewIntentOnLaunch,
             isStartupLoaded = isStartupLoaded,
             autoOpenKeyboardOnLaunch = autoOpenKeyboardOnLaunch,
+            hasRestoredPageOnLaunch = chromeBridge.hasRestoredPageNow,
         )
         if (resolvedColdLaunchMode != null) {
             onColdLaunchConsumed(resolvedColdLaunchMode)

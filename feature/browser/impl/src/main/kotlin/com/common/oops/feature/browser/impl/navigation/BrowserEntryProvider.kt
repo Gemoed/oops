@@ -88,6 +88,9 @@ private class ViewModelBrowserChromeBridge(
     override val hasOpenTabsNow: Boolean
         get() = viewModel.coreUiState.value.hasOpenTabs
 
+    override val hasRestoredPageNow: Boolean
+        get() = viewModel.coreUiState.value.session.url.isNotBlank()
+
     override val isSearchCommitActiveNow: Boolean
         get() = isSearchCommitActiveSnapshot
 

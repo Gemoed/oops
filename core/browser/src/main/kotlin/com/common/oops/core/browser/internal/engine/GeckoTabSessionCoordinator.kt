@@ -19,6 +19,7 @@ import android.content.Context
 import android.view.View
 import com.common.oops.core.browser.BrowserSurfaceHost
 import com.common.oops.core.browser.internal.view.OopsGeckoView
+import com.common.oops.core.model.browser.SpeculativeIntent
 import dagger.Lazy
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -30,6 +31,7 @@ internal class GeckoTabSessionCoordinator(
     private val runOnMainThread: (() -> Unit) -> Unit,
     private val getSession: (String) -> GeckoSession?,
     private val speculativeConnect: (String) -> Unit = {},
+    private val speculativeConnectIntent: ((SpeculativeIntent, Boolean, Boolean) -> Boolean)? = null,
 ) : BrowserSurfaceHost {
 
     @Volatile
@@ -106,21 +108,54 @@ internal class GeckoTabSessionCoordinator(
         isPrivate: Boolean,
         speculativeUrl: String? = null,
     ) {
-        val token = speculativeSessionHolder.nextPrepareToken()
-        runOnMainThread {
-            speculativeSessionHolder.prepare(
+        handleSpeculativeIntent(
+            intent = SpeculativeIntent.PrewarmSession(isPrivate = isPrivate, isDesktopMode = false),
+            isPrivate = isPrivate,
+        )
+        if (!isPrivate && !speculativeUrl.isNullOrBlank()) {
+            handleSpeculativeIntent(
+                intent = SpeculativeIntent.SearchSuggestion(speculativeUrl),
                 isPrivate = isPrivate,
-                isDesktopMode = false,
-                expectedToken = token,
             )
-            if (!isPrivate && !speculativeUrl.isNullOrBlank()) {
-                speculativeConnect(speculativeUrl)
-            }
         }
     }
 
+    /**
+     * Routes a single typed candidate through hard private-mode rejection before preparing a
+     * session or warming a connection. URL-bearing intents never run in private mode.
+     */
+    fun handleSpeculativeIntent(
+        intent: SpeculativeIntent,
+        isPrivate: Boolean,
+        isDesktopMode: Boolean = false,
+    ): Boolean {
+        if (intent is SpeculativeIntent.PrewarmSession) {
+            if (isPrivate != intent.isPrivate || isDesktopMode != intent.isDesktopMode) return false
+            val token = speculativeSessionHolder.nextPrepareToken()
+            runOnMainThread {
+                speculativeSessionHolder.prepare(
+                    isPrivate = intent.isPrivate,
+                    isDesktopMode = intent.isDesktopMode,
+                    expectedToken = token,
+                )
+            }
+            return true
+        }
+        if (isPrivate) return false
+        val url = intent.url?.trim().orEmpty()
+        if (url.isEmpty() || !SpeculativeIntent.isHttpOrHttpsUrl(url)) return false
+        val intentCallback = speculativeConnectIntent
+        if (intentCallback != null) {
+            return intentCallback.invoke(intent, isPrivate, isDesktopMode)
+        }
+        runOnMainThread {
+            speculativeConnect(url)
+        }
+        return true
+    }
+
     fun clearSpeculativeSession() {
-        speculativeSessionHolder.clear()
+        speculativeSessionHolder.onPolicyChanged()
     }
 
     fun consumeSpeculativeSession(isPrivate: Boolean, isDesktopMode: Boolean): GeckoSession? = speculativeSessionHolder.consumeIfMatches(isPrivate, isDesktopMode)

@@ -14,6 +14,13 @@ from .models import (
 )
 
 DEFAULT_INVENTORY_DIR = Path(__file__).resolve().parent / "inventory"
+JOURNEY_INVENTORY_FILE = "046_web_page_load_journeys.json"
+JOURNEY_CATEGORIES = {
+    "initial_load", "in_site_nav", "relaunch_restore", "repeat_cache",
+    "reload", "redirect", "private_mode", "live_smoke",
+}
+JOURNEY_ENVIRONMENTS = {"local_fixture", "live_web"}
+JOURNEY_MODES = {"normal", "private"}
 
 
 class InventoryValidationError(ValueError):
@@ -177,7 +184,9 @@ def load_inventory(inventory_dir: str | Path | None = None) -> Inventory:
     items: list[CoverageInventoryItem] = []
     if not root.is_dir():
         return Inventory(INVENTORY_VERSION, [], None, [f"inventory directory not found: {root}"])
-    present_files = {p.name for p in root.glob("*.json")}
+    present_files = {
+        p.name for p in root.glob("*.json") if p.name != JOURNEY_INVENTORY_FILE
+    }
     for required in list(AREA_FILES) + ["surface_manifest.json"]:
         if required not in present_files:
             errors.append(f"missing required inventory file '{required}'")
@@ -266,3 +275,72 @@ def require_valid_inventory(inventory_dir: str | Path | None = None) -> Inventor
 
 def validate_fixture_reference(path_prefix: str) -> bool:
     return any(path_prefix.startswith(ep) for ep in FIXTURE_ENDPOINTS)
+
+
+def load_loading_journeys(
+    path: str | Path | None = None,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Load and validate the 046 web-page-loading journey matrix (12 journeys)."""
+    target = Path(path) if path else DEFAULT_INVENTORY_DIR / JOURNEY_INVENTORY_FILE
+    errors: list[str] = []
+    if not target.is_file():
+        return [], [f"missing 046 loading journey inventory: {target.name}"]
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [], [f"{target.name}: JSON parse error: {exc}"]
+    if not isinstance(data, dict):
+        return [], [f"{target.name}: expected object"]
+    allowed_root = {"inventory_version", "journeys"}
+    for key in sorted(set(data) - allowed_root):
+        errors.append(f"{target.name}: unknown field '{key}'")
+    if not str(data.get("inventory_version", "")).strip():
+        errors.append(f"{target.name}: inventory_version must be non-empty")
+    raw_journeys = data.get("journeys")
+    if not isinstance(raw_journeys, list) or not raw_journeys:
+        errors.append(f"{target.name}: journeys must be a non-empty array")
+        return [], errors
+    allowed_fields = {
+        "journey_id", "category", "environment", "mode", "repetition_count",
+    }
+    journeys: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for idx, raw in enumerate(raw_journeys):
+        ctx = f"{target.name}.journeys[{idx}]"
+        if not isinstance(raw, dict):
+            errors.append(f"{ctx}: expected object")
+            continue
+        for key in sorted(set(raw) - allowed_fields):
+            errors.append(f"{ctx}: unknown field '{key}'")
+        missing = sorted(allowed_fields - set(raw))
+        for key in missing:
+            errors.append(f"{ctx}: missing required field '{key}'")
+        journey_id = str(raw.get("journey_id", "")).strip()
+        if journey_id:
+            ctx = f"{target.name}:{journey_id}"
+            if journey_id in seen:
+                errors.append(f"{ctx}: duplicate journey_id")
+            seen.add(journey_id)
+        else:
+            errors.append(f"{ctx}.journey_id: must be non-empty")
+        if raw.get("category") not in JOURNEY_CATEGORIES:
+            errors.append(f"{ctx}.category: invalid value {raw.get('category')!r}")
+        if raw.get("environment") not in JOURNEY_ENVIRONMENTS:
+            errors.append(f"{ctx}.environment: invalid value {raw.get('environment')!r}")
+        if raw.get("mode") not in JOURNEY_MODES:
+            errors.append(f"{ctx}.mode: invalid value {raw.get('mode')!r}")
+        repetitions = raw.get("repetition_count")
+        if not isinstance(repetitions, int) or isinstance(repetitions, bool) or repetitions < 1:
+            errors.append(f"{ctx}.repetition_count: must be a positive integer")
+        if not missing and all(
+            isinstance(raw.get(k), str) and str(raw.get(k)).strip()
+            for k in ("journey_id", "category", "environment", "mode")
+        ):
+            journeys.append({
+                "journey_id": journey_id,
+                "category": raw["category"],
+                "environment": raw["environment"],
+                "mode": raw["mode"],
+                "repetition_count": repetitions,
+            })
+    return journeys, errors

@@ -203,6 +203,8 @@ class OfflineFirstTabRepositoryTest {
 
         override suspend fun getSerializedSessionState(tabId: String): String? = state.value.firstOrNull { it.id == tabId }?.serializedSessionState
 
+        override suspend fun getSelectedTabWithSessionStateOnce(): TabEntity? = state.value.firstOrNull { it.isSelected && !it.isArchived }
+
         override suspend fun upsertTabs(tabs: List<TabEntity>) {
             upsertedBatches += tabs
             val map = state.value.associateBy { it.id }.toMutableMap()

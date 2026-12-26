@@ -125,6 +125,14 @@ internal class OfflineFirstTabRepository internal constructor(
         tabDao.getSerializedSessionState(tabId)
     }
 
+    override suspend fun loadActiveTabSnapshot(): PersistedTab? = withContext(ioDispatcher) {
+        val row = tabDao.getSelectedTabWithSessionStateOnce() ?: return@withContext null
+        if (row.url.startsWith(CONTENT_SCHEME_PREFIX, ignoreCase = true) && !isContentUriReadable(row.url)) {
+            return@withContext null
+        }
+        row.toPersistedTab()
+    }
+
     private companion object {
         const val CONTENT_SCHEME_PREFIX = "content://"
 

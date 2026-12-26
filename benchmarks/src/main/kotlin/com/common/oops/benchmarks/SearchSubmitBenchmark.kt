@@ -55,7 +55,7 @@ class SearchSubmitBenchmark {
         measureGuardedStep(
             "empty_start_first_search",
             "submit_to_feedback",
-            listOf("Search or enter an address"),
+            listOf("Private Browsing off"),
         ) {
             submitSearchQuery("oops browser benchmark")
             device.waitForIdle()

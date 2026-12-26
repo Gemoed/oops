@@ -16,8 +16,9 @@
 package com.common.oops.core.browser.internal.engine
 
 import android.content.Context
+import android.os.Trace
 import com.common.oops.core.browser.internal.security.TrackingProtectionMapper
-import com.common.oops.core.common.url.OopsUrlUtils
+import com.common.oops.core.model.browser.SpeculativeIntent
 import com.common.oops.core.model.data.CookieBannerMode
 import com.common.oops.core.model.data.DarkThemeConfig
 import com.common.oops.core.model.data.HttpsOnlyMode
@@ -46,8 +47,16 @@ internal class GeckoRuntimeManager @Inject constructor(
     private var preferredColorScheme: Int = GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
 
     @Volatile
-    private var initialSecurityConfig = InitialRuntimeSecurityConfig()
+    private var initialConfigSnapshot: InitialRuntimeConfigSnapshot = InitialRuntimeConfigSnapshot.FAIL_CLOSED_DEFAULTS
 
+    @Volatile
+    private var lastAppliedInitialConfig: InitialRuntimeConfigSnapshot? = null
+
+    private val speculativeConnectPolicy = SpeculativeConnectPolicy()
+
+    /**
+     * Backwards-compatible projection of [InitialRuntimeConfigSnapshot] used by older callers.
+     */
     internal data class InitialRuntimeSecurityConfig(
         val trackingProtectionLevel: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
         val httpsOnlyMode: HttpsOnlyMode = HttpsOnlyMode.ALL_TABS,
@@ -57,11 +66,35 @@ internal class GeckoRuntimeManager @Inject constructor(
 
     fun hasRuntime(): Boolean = runtime != null
 
+    internal fun currentInitialRuntimeConfig(): InitialRuntimeConfigSnapshot = synchronized(lock) {
+        initialConfigSnapshot
+    }
+
+    internal fun updateInitialRuntimeConfig(
+        transform: (InitialRuntimeConfigSnapshot) -> InitialRuntimeConfigSnapshot,
+    ): InitialRuntimeConfigSnapshot = synchronized(lock) {
+        initialConfigSnapshot = transform(initialConfigSnapshot)
+        initialConfigSnapshot
+    }
+
     fun updateInitialSecurityConfig(
         transform: (InitialRuntimeSecurityConfig) -> InitialRuntimeSecurityConfig,
     ) {
         synchronized(lock) {
-            initialSecurityConfig = transform(initialSecurityConfig)
+            val current = initialConfigSnapshot
+            val legacy = InitialRuntimeSecurityConfig(
+                trackingProtectionLevel = current.trackingProtectionLevel,
+                httpsOnlyMode = current.httpsOnlyMode,
+                cookieBannerNormal = current.cookieBannerMode,
+                cookieBannerPrivate = current.cookieBannerPrivateMode,
+            )
+            val transformed = transform(legacy)
+            initialConfigSnapshot = current.copy(
+                trackingProtectionLevel = transformed.trackingProtectionLevel,
+                httpsOnlyMode = transformed.httpsOnlyMode,
+                cookieBannerMode = transformed.cookieBannerNormal,
+                cookieBannerPrivateMode = transformed.cookieBannerPrivate,
+            )
         }
     }
 
@@ -83,7 +116,7 @@ internal class GeckoRuntimeManager @Inject constructor(
                     // Fail fast on unsolicited runtime shutdown matching Firefox `GeckoEngine`.
                     throw RuntimeException("GeckoRuntime is shutting down")
                 }
-                applyInitialSecuritySettings(created.settings, initialSecurityConfig)
+                applyInitialSecuritySettings(created.settings, initialConfigSnapshot)
                 runtime = created
             }
         }
@@ -91,29 +124,89 @@ internal class GeckoRuntimeManager @Inject constructor(
 
     internal fun applyInitialSecuritySettings(
         settings: GeckoRuntimeSettings,
-        config: InitialRuntimeSecurityConfig = initialSecurityConfig,
+        config: InitialRuntimeConfigSnapshot = initialConfigSnapshot,
     ) {
-        TrackingProtectionMapper.applyToRuntime(
-            level = config.trackingProtectionLevel,
-            contentBlocking = settings.contentBlocking,
-        )
-        RuntimeSettingsMapper.applyHttpsOnlyMode(
-            mode = config.httpsOnlyMode,
-            settings = settings,
-        )
-        RuntimeSettingsMapper.applyCookieBannerModes(
-            normalMode = config.cookieBannerNormal,
-            privateMode = config.cookieBannerPrivate,
-            contentBlocking = settings.contentBlocking,
+        if (lastAppliedInitialConfig == config) return
+        synchronized(lock) {
+            if (lastAppliedInitialConfig == config) return
+            TrackingProtectionMapper.applyToRuntime(
+                level = config.trackingProtectionLevel,
+                contentBlocking = settings.contentBlocking,
+            )
+            RuntimeSettingsMapper.applyHttpsOnlyMode(
+                mode = config.httpsOnlyMode,
+                settings = settings,
+            )
+            RuntimeSettingsMapper.applyCookieBannerModes(
+                normalMode = config.cookieBannerMode,
+                privateMode = config.cookieBannerPrivateMode,
+                contentBlocking = settings.contentBlocking,
+            )
+            RuntimeSettingsMapper.applyDohSettings(
+                level = config.dohMode,
+                providerUri = config.dohUri,
+                settings = settings,
+            )
+            RuntimeSettingsMapper.applyGlobalPrivacyControl(
+                enabled = config.globalPrivacyControlEnabled,
+                settings = settings,
+            )
+            lastAppliedInitialConfig = config
+        }
+    }
+
+    internal fun applyInitialSecuritySettings(
+        settings: GeckoRuntimeSettings,
+        config: InitialRuntimeSecurityConfig,
+    ) = applyInitialSecuritySettings(
+        settings = settings,
+        config = initialConfigSnapshot.copy(
+            trackingProtectionLevel = config.trackingProtectionLevel,
+            httpsOnlyMode = config.httpsOnlyMode,
+            cookieBannerMode = config.cookieBannerNormal,
+            cookieBannerPrivateMode = config.cookieBannerPrivate,
+        ),
+    )
+
+    /** Normal-mode compatibility entry point for a single speculative URL candidate. */
+    fun speculativeConnect(url: String) {
+        speculativeConnect(
+            intent = SpeculativeIntent.SearchSuggestion(url),
+            isPrivate = false,
+            isDesktopMode = false,
         )
     }
 
-    fun speculativeConnect(url: String) {
-        if (!OopsUrlUtils.isHttpOrHttpsUrl(url)) return
+    /**
+     * Evaluates and dispatches a single typed speculative intent. Returns true only when the
+     * policy accepted it, including normal-mode, scheme, and origin-cooldown checks.
+     */
+    fun speculativeConnect(
+        intent: SpeculativeIntent,
+        isPrivate: Boolean,
+        isDesktopMode: Boolean = false,
+    ): Boolean {
+        val decision = speculativeConnectPolicy.accept(
+            intent = intent,
+            isPrivate = isPrivate,
+            isDesktopMode = isDesktopMode,
+        )
+        if (!decision.allowed) return false
+        val target = decision.targetUrl ?: return true
         val executor = webExecutor ?: synchronized(lock) {
             webExecutor ?: GeckoWebExecutor(getOrCreateRuntimeSync()).also { webExecutor = it }
         }
-        executor.speculativeConnect(url)
+        Trace.beginSection("Oops:speculative_connect")
+        try {
+            executor.speculativeConnect(target)
+        } finally {
+            Trace.endSection()
+        }
+        return true
+    }
+
+    fun onSpeculativePolicyChanged() {
+        speculativeConnectPolicy.onPolicyChanged()
     }
 
     fun applyAccessibilityFontSettings(

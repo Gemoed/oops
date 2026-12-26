@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.delegates
 
+import android.os.Trace
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.downloads.DownloadHandoffHandler
 import com.common.oops.core.browser.internal.downloads.DownloadUtils
@@ -55,11 +56,16 @@ internal class OopsContentDelegate(
     }
 
     override fun onFirstContentfulPaint(session: GeckoSession) {
-        val pageUrl = controller.pageLoadingUrl(tabId)
-            ?.takeIf { it.isNotBlank() }
-            ?: controller.currentUrlForTab(tabId)
-        if (pageUrl.isNotBlank() && pageUrl != ABOUT_BLANK) {
-            controller.markFirstFramePainted(tabId)
+        Trace.beginSection("Oops:first_visible_content")
+        try {
+            val pageUrl = controller.pageLoadingUrl(tabId)
+                ?.takeIf { it.isNotBlank() }
+                ?: controller.currentUrlForTab(tabId)
+            if (pageUrl.isNotBlank() && pageUrl != ABOUT_BLANK) {
+                controller.markFirstFramePainted(tabId)
+            }
+        } finally {
+            Trace.endSection()
         }
     }
 

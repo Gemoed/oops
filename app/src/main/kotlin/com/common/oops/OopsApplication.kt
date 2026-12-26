@@ -138,7 +138,11 @@ class OopsApplication :
         runMainProcessStartup(
             warmUpEngine = {
                 if (!isRobolectricRuntime()) {
-                    entryPoint.browserController().get().warmUp()
+                    val controller = entryPoint.browserController().get()
+                    entryPoint.userDataRepository().get().cachedUserData?.let { cached ->
+                        controller.primeInitialRuntimeConfig(cached)
+                    }
+                    controller.warmUp()
                 }
             },
             startSessionObserving = synchronizer::startObserving,

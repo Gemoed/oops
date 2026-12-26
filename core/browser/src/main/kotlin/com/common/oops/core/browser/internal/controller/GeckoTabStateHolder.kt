@@ -122,6 +122,27 @@ internal class GeckoTabStateHolder(
         sessionHolders[tabId]?.isInitialLoad ?: true
     }
 
+    fun armLoadRequestFeedbackSuppression(tabId: String, expectedUrl: String) {
+        if (expectedUrl.isBlank()) return
+        synchronized(stateLock) {
+            sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }
+                .suppressLoadRequestFeedbackUrl = expectedUrl
+        }
+    }
+
+    fun clearLoadRequestFeedbackSuppression(tabId: String) {
+        synchronized(stateLock) {
+            sessionHolders[tabId]?.suppressLoadRequestFeedbackUrl = null
+        }
+    }
+
+    fun consumeLoadRequestFeedbackSuppression(tabId: String, uri: String): Boolean = synchronized(stateLock) {
+        val holder = sessionHolders[tabId] ?: return@synchronized false
+        val expectedUrl = holder.suppressLoadRequestFeedbackUrl ?: return@synchronized false
+        holder.suppressLoadRequestFeedbackUrl = null
+        expectedUrl == uri
+    }
+
     fun resetInitialLoad(tabId: String) {
         synchronized(stateLock) {
             sessionHolders.getOrPut(tabId) { GeckoSessionHolder() }.isInitialLoad = true

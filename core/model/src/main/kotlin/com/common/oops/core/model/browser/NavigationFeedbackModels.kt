@@ -62,6 +62,7 @@ data class NavigationFeedbackState(
     val allowColdStartCover: Boolean = false,
     val revealBottomBar: Boolean = false,
     val suppressIndicatorForSubFrame: Boolean = false,
+    val hasCachedPreview: Boolean = false,
 ) {
     init {
         require(eventId >= 0L) { "eventId must be non-negative" }
@@ -82,7 +83,8 @@ data class NavigationFeedbackState(
         val clamped = progress.coerceIn(0, 100)
         val effectivePhase = if (trigger == NavigationTrigger.NonPageAction) NavigationPhase.Idle else phase
         val allowCover = allowColdStartCover &&
-            (trigger == null || trigger.allowsColdStartCoverWhenUnrendered())
+            (trigger == null || trigger.allowsColdStartCoverWhenUnrendered()) &&
+            (trigger != NavigationTrigger.TabRestore || hasCachedPreview)
         val showIndicator = trigger != NavigationTrigger.NonPageAction &&
             effectivePhase != NavigationPhase.Idle &&
             showLoadingIndicator
@@ -114,6 +116,7 @@ data class NavigationFeedbackState(
             allowColdStartCover: Boolean = false,
             revealBottomBar: Boolean = false,
             suppressIndicatorForSubFrame: Boolean = false,
+            hasCachedPreview: Boolean = true,
         ): NavigationFeedbackState = NavigationFeedbackState(
             eventId = eventId.coerceAtLeast(0L),
             trigger = trigger,
@@ -121,10 +124,12 @@ data class NavigationFeedbackState(
             showLoadingIndicator = showLoadingIndicator && phase != NavigationPhase.Idle &&
                 trigger != NavigationTrigger.NonPageAction,
             progress = progress.coerceIn(0, 100),
-            allowColdStartCover = allowColdStartCover && trigger.allowsColdStartCoverWhenUnrendered(),
+            allowColdStartCover = allowColdStartCover && trigger.allowsColdStartCoverWhenUnrendered() &&
+                (trigger != NavigationTrigger.TabRestore || hasCachedPreview),
             revealBottomBar = revealBottomBar && phase != NavigationPhase.Idle &&
                 trigger != NavigationTrigger.NonPageAction,
             suppressIndicatorForSubFrame = suppressIndicatorForSubFrame && trigger != NavigationTrigger.NonPageAction,
+            hasCachedPreview = hasCachedPreview,
         )
     }
 }

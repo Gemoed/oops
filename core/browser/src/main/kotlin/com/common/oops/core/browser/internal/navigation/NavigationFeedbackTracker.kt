@@ -46,6 +46,7 @@ internal class NavigationFeedbackTracker {
         hasEngineProgress: Boolean,
         barHiddenMode: BarHiddenMode,
         isPrivate: Boolean,
+        hasCachedPreview: Boolean = true,
     ): NavigationFeedbackState = synchronized(lock) {
         val current = lifecycleByTab[tabId]
         if (trigger == NavigationTrigger.NonPageAction) {
@@ -59,6 +60,7 @@ internal class NavigationFeedbackTracker {
             hasEngineProgress = hasEngineProgress,
             barHiddenMode = barHiddenMode,
             isPrivate = isPrivate,
+            hasCachedPreview = hasCachedPreview,
         )
         lifecycleByTab[tabId] = TabLifecycle(
             state = state,

@@ -81,6 +81,34 @@ class GeckoForceDarkExtensionBridgeTest {
         assertTrue(handle.isEnabled)
     }
 
+    @Test
+    fun `cold start disabled never installed skips extension list lookup`() {
+        val transport = FakeForceDarkTransport(installedHandle = null)
+        val bridge = GeckoForceDarkExtensionBridge(
+            runOnMainThread = { it() },
+            transport = transport,
+        )
+        bridge.applyInitialConfig(forceDarkEnabled = false, forceDarkEverInstalled = false)
+        assertEquals(0, transport.findInstalledCalls)
+        assertEquals(0, transport.ensureBuiltInCalls)
+        assertEquals(0, transport.enableCalls)
+        assertEquals(0, transport.disableCalls)
+    }
+
+    @Test
+    fun `previously installed disabled extension still gets disabled on startup`() {
+        val handle = FakeHandle(isEnabled = true, isAllowedInPrivateBrowsing = true)
+        val transport = FakeForceDarkTransport(installedHandle = handle)
+        val bridge = GeckoForceDarkExtensionBridge(
+            runOnMainThread = { it() },
+            transport = transport,
+        )
+        bridge.applyInitialConfig(forceDarkEnabled = false, forceDarkEverInstalled = true)
+        assertEquals(1, transport.findInstalledCalls)
+        assertEquals(1, transport.disableCalls)
+        assertFalse(handle.isEnabled)
+    }
+
     private class FakeHandle(
         override var isEnabled: Boolean,
         override var isAllowedInPrivateBrowsing: Boolean,

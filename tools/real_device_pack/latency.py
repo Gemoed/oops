@@ -59,6 +59,13 @@ PARITY_CLASSIFICATIONS = {"parity_gap", "intentional_deviation", "floor_bound"}
 PARITY_ACTIONS = {"planned", "implemented", "rejected"}
 TARGET_STATUSES = {"50x_met", "10x_met_with_explanation", "failing"}
 APPROVAL_STATUSES = {"pending", "approved", "rejected"}
+OPTIMIZATION_TARGET_STATUSES = {
+    "target_met_50x_100x_plus",
+    "fallback_10x_clarified",
+    "below_10x_exception_approved",
+    "failing_unresolved",
+}
+HARD_FLOOR_APPROVAL_STATUSES = {"pending", "approved", "denied"}
 
 DEFAULT_COMPONENT_TOLERANCE_NS = 1_000_000  # 1 ms measurement tolerance
 DEFAULT_COMPONENT_TOLERANCE_RATIO = 0.02
@@ -206,6 +213,68 @@ class TimingCheckpoint:
 
 
 @dataclass
+class LoadPhaseBreakdown:
+    """Ordered phase milestones (milliseconds from user action) for one loading repetition."""
+
+    t_action_committed_ms: float | int | None = 0
+    t_nav_initiated_ms: float | int | None = None
+    t_first_response_ms: float | int | None = None
+    t_first_visible_content_ms: float | int | None = None
+    t_interactive_ms: float | int | None = None
+    t_load_complete_ms: float | int | None = None
+    t_cached_preview_visible_ms: float | int | None = None
+
+    _MILE_ORDER = (
+        "t_action_committed_ms",
+        "t_nav_initiated_ms",
+        "t_first_response_ms",
+        "t_first_visible_content_ms",
+        "t_interactive_ms",
+        "t_load_complete_ms",
+    )
+
+    def validate(self, ctx: str = "load_phase_breakdown") -> list[str]:
+        errors: list[str] = []
+        values: dict[str, float | int] = {}
+        for name in self._MILE_ORDER + ("t_cached_preview_visible_ms",):
+            value = getattr(self, name)
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                errors.append(f"{ctx}.{name}: must be a non-negative number")
+                continue
+            values[name] = value
+        ordered_present = [(name, values[name]) for name in self._MILE_ORDER if name in values]
+        for (prev_name, prev_val), (name, val) in zip(ordered_present, ordered_present[1:]):
+            if val < prev_val:
+                errors.append(
+                    f"{ctx}: monotonic timestamps required ({prev_name}={prev_val} > {name}={val})"
+                )
+        if "t_cached_preview_visible_ms" in values:
+            preview = values["t_cached_preview_visible_ms"]
+            if "t_action_committed_ms" in values and preview < values["t_action_committed_ms"]:
+                errors.append(f"{ctx}: cached preview cannot precede action commit")
+            if "t_load_complete_ms" in values and preview > values["t_load_complete_ms"]:
+                errors.append(f"{ctx}: cached preview must precede load completion")
+        return errors
+
+    def to_dict(self) -> dict[str, Any]:
+        return {name: getattr(self, name) for name in self._MILE_ORDER + ("t_cached_preview_visible_ms",)}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "LoadPhaseBreakdown":
+        return cls(
+            t_action_committed_ms=data.get("t_action_committed_ms", 0),
+            t_nav_initiated_ms=data.get("t_nav_initiated_ms"),
+            t_first_response_ms=data.get("t_first_response_ms"),
+            t_first_visible_content_ms=data.get("t_first_visible_content_ms"),
+            t_interactive_ms=data.get("t_interactive_ms"),
+            t_load_complete_ms=data.get("t_load_complete_ms"),
+            t_cached_preview_visible_ms=data.get("t_cached_preview_visible_ms"),
+        )
+
+
+@dataclass
 class LatencySample:
     sample_id: str
     scenario_id: str
@@ -223,6 +292,7 @@ class LatencySample:
     unattributed_ns: int | None = None
     evidence_refs: list[dict[str, str]] = field(default_factory=list)
     run_id: str = ""
+    load_phase_breakdown: LoadPhaseBreakdown | dict[str, Any] | None = None
 
     @property
     def app_controlled_total_ns(self) -> int:
@@ -267,6 +337,11 @@ class LatencySample:
             "app_frame_work_ms": self.app_frame_work_ms,
             "note": self.note,
             "evidence_refs": list(self.evidence_refs),
+            "load_phase_breakdown": (
+                self.load_phase_breakdown.to_dict()
+                if isinstance(self.load_phase_breakdown, LoadPhaseBreakdown)
+                else self.load_phase_breakdown
+            ),
         }
 
     @classmethod
@@ -288,6 +363,11 @@ class LatencySample:
             unattributed_ns=data.get("unattributed_ns"),
             evidence_refs=list(data.get("evidence_refs") or []),
             run_id=str(data.get("run_id", "")),
+            load_phase_breakdown=(
+                LoadPhaseBreakdown.from_dict(data["load_phase_breakdown"])
+                if isinstance(data.get("load_phase_breakdown"), dict)
+                else data.get("load_phase_breakdown")
+            ),
         )
 
     def validate(self, *, require_evidence: bool = True) -> list[str]:
@@ -340,6 +420,13 @@ class LatencySample:
             span = max(0, max(c.timestamp_ns for c in checkpoint_objs) - min(c.timestamp_ns for c in checkpoint_objs))
             if abs(span - self.total_wall_clock_ns) > tolerance and span > 0:
                 errors.append("sample.total_wall_clock_ns: must match checkpoint span within tolerance")
+        if self.load_phase_breakdown is not None:
+            breakdown = (
+                self.load_phase_breakdown
+                if isinstance(self.load_phase_breakdown, LoadPhaseBreakdown)
+                else LoadPhaseBreakdown.from_dict(dict(self.load_phase_breakdown))
+            )
+            errors.extend(breakdown.validate("sample.load_phase_breakdown"))
         return errors
 
 
@@ -616,6 +703,218 @@ class VerificationEvidenceBundle:
             "logs": list(self.logs), "guardrail_results": self.guardrail_results,
             "private_isolation_result": self.private_isolation_result,
             "motion_review_result": self.motion_review_result,
+        }
+
+
+def classify_optimization_status(speedup: float | str) -> str:
+    """Map an app-controlled speedup to the 046 tier status (never average tiers)."""
+    if speedup == "eliminated":
+        return "target_met_50x_100x_plus"
+    if isinstance(speedup, bool) or not isinstance(speedup, (int, float)):
+        raise ValueError("speedup must be a positive number or 'eliminated'")
+    if speedup >= 50.0:
+        return "target_met_50x_100x_plus"
+    if speedup >= 10.0:
+        return "fallback_10x_clarified"
+    return "failing_unresolved"
+
+
+@dataclass
+class OptimizationTargetRecord:
+    """Per-journey matched before/after record with honest app-vs-floor separation."""
+
+    journey_id: str
+    metric_name: str
+    unit: str
+    baseline_median: float | int
+    baseline_p95: float | int
+    after_median: float | int
+    after_p95: float | int
+    app_controlled_speedup: float | str
+    end_to_end_baseline_ms: float
+    end_to_end_after_ms: float
+    end_to_end_speedup: float
+    external_floor_ms: float
+    status: str
+    evidence_refs: list[str] = field(default_factory=list)
+    explanation_ref: str | None = None
+
+    def validate(self) -> list[str]:
+        errors: list[str] = []
+        for name in ("journey_id", "metric_name", "unit", "status"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"target.{name}: must be a non-empty string")
+        for name in ("baseline_median", "baseline_p95", "after_median", "after_p95",
+                     "end_to_end_baseline_ms", "end_to_end_after_ms",
+                     "end_to_end_speedup", "external_floor_ms"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                errors.append(f"target.{name}: must be a non-negative number")
+        if self.status not in OPTIMIZATION_TARGET_STATUSES:
+            errors.append(f"target.status: invalid value '{self.status}'")
+        if self.app_controlled_speedup != "eliminated":
+            sp = self.app_controlled_speedup
+            if isinstance(sp, bool) or not isinstance(sp, (int, float)) or sp < 0:
+                errors.append("target.app_controlled_speedup: must be non-negative number or 'eliminated'")
+            else:
+                expected = classify_optimization_status(sp)
+                if expected == "fallback_10x_clarified":
+                    if self.status not in {"fallback_10x_clarified", "failing_unresolved"}:
+                        errors.append("target.status: 10x-<50x requires fallback_10x_clarified or failing_unresolved")
+                    if not self.explanation_ref:
+                        errors.append("target.explanation_ref: required for fallback below 50x")
+                elif expected == "target_met_50x_100x_plus":
+                    if self.status != "target_met_50x_100x_plus":
+                        errors.append("target.status: >=50x requires target_met_50x_100x_plus")
+                else:
+                    if self.status not in {"below_10x_exception_approved", "failing_unresolved"}:
+                        errors.append("target.status: <10x requires below_10x_exception_approved or failing_unresolved")
+                    if self.status == "below_10x_exception_approved" and not self.explanation_ref:
+                        errors.append("target.explanation_ref: required for below_10x_exception_approved")
+        elif self.status != "target_met_50x_100x_plus":
+            errors.append("target.status: eliminated work must be target_met_50x_100x_plus")
+        if not isinstance(self.evidence_refs, list) or not self.evidence_refs:
+            errors.append("target.evidence_refs: at least one evidence reference is required")
+        elif any(not isinstance(ref, str) or not ref.strip() for ref in self.evidence_refs):
+            errors.append("target.evidence_refs: entries must be non-empty strings")
+        if self.explanation_ref is not None and not str(self.explanation_ref).strip():
+            errors.append("target.explanation_ref: must be null or non-empty")
+        return errors
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "journey_id": self.journey_id, "metric_name": self.metric_name, "unit": self.unit,
+            "baseline_median": self.baseline_median, "baseline_p95": self.baseline_p95,
+            "after_median": self.after_median, "after_p95": self.after_p95,
+            "app_controlled_speedup": self.app_controlled_speedup,
+            "end_to_end_baseline_ms": self.end_to_end_baseline_ms,
+            "end_to_end_after_ms": self.end_to_end_after_ms,
+            "end_to_end_speedup": self.end_to_end_speedup,
+            "external_floor_ms": self.external_floor_ms,
+            "status": self.status, "evidence_refs": list(self.evidence_refs),
+            "explanation_ref": self.explanation_ref,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "OptimizationTargetRecord":
+        return cls(
+            journey_id=str(data.get("journey_id", "")),
+            metric_name=str(data.get("metric_name", "")),
+            unit=str(data.get("unit", "")),
+            baseline_median=data.get("baseline_median", 0),
+            baseline_p95=data.get("baseline_p95", 0),
+            after_median=data.get("after_median", 0),
+            after_p95=data.get("after_p95", 0),
+            app_controlled_speedup=data.get("app_controlled_speedup", 0),
+            end_to_end_baseline_ms=float(data.get("end_to_end_baseline_ms", 0.0)),
+            end_to_end_after_ms=float(data.get("end_to_end_after_ms", 0.0)),
+            end_to_end_speedup=float(data.get("end_to_end_speedup", 0.0)),
+            external_floor_ms=float(data.get("external_floor_ms", 0.0)),
+            status=str(data.get("status", "failing_unresolved")),
+            evidence_refs=list(data.get("evidence_refs") or []),
+            explanation_ref=data.get("explanation_ref"),
+        )
+
+
+@dataclass
+class ClarificationRecord:
+    """Plain-language justification required for 10x-<50x flows."""
+
+    journey_id: str
+    baseline_value: float
+    after_value: float
+    achieved_speedup: float
+    gap_to_50x: float
+    external_floor_breakdown: list[dict[str, Any]]
+    structural_limits_plain_language: list[str] | str
+    reference_comparison: str
+    alternatives_attempted_and_rejected: list[dict[str, Any]]
+    remaining_app_controlled_work: list[str]
+
+    def validate(self) -> list[str]:
+        errors: list[str] = []
+        if not self.journey_id.strip():
+            errors.append("clarification.journey_id: required")
+        if not (10.0 <= self.achieved_speedup < 50.0):
+            errors.append("clarification.achieved_speedup: must be in [10, 50)")
+        if not self.external_floor_breakdown:
+            errors.append("clarification.external_floor_breakdown: required")
+        limits = self.structural_limits_plain_language
+        if (isinstance(limits, str) and not limits.strip()) or (isinstance(limits, list) and not limits):
+            errors.append("clarification.structural_limits_plain_language: required")
+        if not self.reference_comparison.strip():
+            errors.append("clarification.reference_comparison: required")
+        if not self.alternatives_attempted_and_rejected:
+            errors.append("clarification.alternatives_attempted_and_rejected: required")
+        return errors
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "journey_id": self.journey_id, "baseline_value": self.baseline_value,
+            "after_value": self.after_value, "achieved_speedup": self.achieved_speedup,
+            "gap_to_50x": self.gap_to_50x,
+            "external_floor_breakdown": self.external_floor_breakdown,
+            "structural_limits_plain_language": self.structural_limits_plain_language,
+            "reference_comparison": self.reference_comparison,
+            "alternatives_attempted_and_rejected": self.alternatives_attempted_and_rejected,
+            "remaining_app_controlled_work": self.remaining_app_controlled_work,
+        }
+
+
+@dataclass
+class HardFloorProof:
+    """Complete remaining-cost accounting required for sub-10x flows."""
+
+    journey_id: str
+    baseline_value: float
+    after_value: float
+    achieved_speedup: float
+    gap_to_50x: float
+    external_floor_breakdown: list[dict[str, Any]]
+    structural_limits_plain_language: list[str] | str
+    reference_comparison: str
+    alternatives_attempted_and_rejected: list[dict[str, Any]]
+    remaining_app_controlled_work: list[str]
+    remaining_cost_accounting: list[dict[str, Any]]
+    proof_artifacts: list[str]
+    owner_approval_status: str = "pending"
+    approver: str | None = None
+    approval_date: str | None = None
+    retest_condition: str | None = None
+
+    def validate(self) -> list[str]:
+        errors: list[str] = []
+        if not self.journey_id.strip():
+            errors.append("hard_floor.journey_id: required")
+        if self.achieved_speedup >= 10.0:
+            errors.append("hard_floor.achieved_speedup: only applies below 10x")
+        if self.owner_approval_status not in HARD_FLOOR_APPROVAL_STATUSES:
+            errors.append("hard_floor.owner_approval_status: invalid value")
+        if not self.remaining_cost_accounting:
+            errors.append("hard_floor.remaining_cost_accounting: required")
+        if not self.proof_artifacts:
+            errors.append("hard_floor.proof_artifacts: required")
+        if self.owner_approval_status == "approved":
+            if not self.approver or not self.approval_date or not self.retest_condition:
+                errors.append("hard_floor: approved proof requires approver, approval_date, retest_condition")
+        return errors
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "journey_id": self.journey_id, "baseline_value": self.baseline_value,
+            "after_value": self.after_value, "achieved_speedup": self.achieved_speedup,
+            "gap_to_50x": self.gap_to_50x,
+            "external_floor_breakdown": self.external_floor_breakdown,
+            "structural_limits_plain_language": self.structural_limits_plain_language,
+            "reference_comparison": self.reference_comparison,
+            "alternatives_attempted_and_rejected": self.alternatives_attempted_and_rejected,
+            "remaining_app_controlled_work": self.remaining_app_controlled_work,
+            "remaining_cost_accounting": self.remaining_cost_accounting,
+            "proof_artifacts": self.proof_artifacts,
+            "owner_approval_status": self.owner_approval_status,
+            "approver": self.approver, "approval_date": self.approval_date,
+            "retest_condition": self.retest_condition,
         }
 
 

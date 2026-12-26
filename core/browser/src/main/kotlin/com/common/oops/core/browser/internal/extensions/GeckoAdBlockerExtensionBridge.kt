@@ -60,33 +60,52 @@ internal class GeckoAdBlockerExtensionBridge internal constructor(
     @Volatile
     private var latestPolicy: AdBlockerPolicy = AdBlockerPolicy()
 
+    @Volatile
     private var installRequested = false
+
+    @Volatile
+    private var extensionRegistered = false
+
     private var activePort: AdBlockerNativePort? = null
 
     fun setPolicy(policy: AdBlockerPolicy) {
         latestPolicy = policy
         runOnMainThread {
-            if (!installRequested) {
-                installRequested = true
-                transport.ensureInstalled(
-                    onPortConnected = { port ->
-                        activePort = port
-                        port.postMessage(toPolicyPayload(latestPolicy))
-                    },
-                    onPortDisconnected = { port ->
-                        if (activePort === port) {
-                            activePort = null
-                        }
-                    },
-                    onBlockedCount = onBlockedCount,
-                    onInstallFailed = {
-                        installRequested = false
-                    },
-                )
-            }
+            ensureRegisteredLocked()
             activePort?.postMessage(toPolicyPayload(latestPolicy))
         }
     }
+
+    /** Idempotent registration of bundled uBlock Origin; repeated policy updates never re-register. */
+    fun ensureRegistered() {
+        runOnMainThread {
+            ensureRegisteredLocked()
+        }
+    }
+
+    private fun ensureRegisteredLocked() {
+        if (installRequested || extensionRegistered) return
+        installRequested = true
+        transport.ensureInstalled(
+            onPortConnected = { port ->
+                activePort = port
+                extensionRegistered = true
+                port.postMessage(toPolicyPayload(latestPolicy))
+            },
+            onPortDisconnected = { port ->
+                if (activePort === port) {
+                    activePort = null
+                }
+            },
+            onBlockedCount = onBlockedCount,
+            onInstallFailed = {
+                installRequested = false
+                extensionRegistered = false
+            },
+        )
+    }
+
+    internal fun isRegistrationRequested(): Boolean = installRequested || extensionRegistered
 
     internal companion object {
         const val UBLOCK_EXTENSION_LOCATION = "resource://android/assets/ublock_origin/"

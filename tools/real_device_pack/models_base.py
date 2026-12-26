@@ -177,7 +177,7 @@ FIXTURE_ENDPOINTS = [
     "/file-input", "/link-target", "/pill-hit-test", "/beacon", "/error/404",
     "/error/500", "/empty", "/redirect",
     "/long-scroll-anchors", "/anchor-target", "/cross-page-link", "/cacheable",
-    "/non-page-actions",
+    "/non-page-actions", "/dynamic-etag", "/redirect-chain", "/heavy-page",
 ]
 
 SELECTOR_FIELDS = {

@@ -59,6 +59,10 @@ internal class GeckoSessionBridge(
     private val userMessages: MutableSharedFlow<String>,
     private val runOnMainThread: (() -> Unit) -> Unit,
 ) {
+    @Volatile
+    internal var trackingProtectionApplyCountForTests: Int = 0
+        private set
+
     private var zoomExtension: WebExtension? = null
     private var zoomExtensionRequested = false
     private val pendingZoomAttachments = mutableListOf<(WebExtension) -> Unit>()
@@ -114,6 +118,7 @@ internal class GeckoSessionBridge(
             .build(),
     ).apply {
         TrackingProtectionMapper.applyToSession(trackingProtectionLevel, this)
+        trackingProtectionApplyCountForTests += 1
     }
 
     fun attachDelegates(
@@ -125,7 +130,8 @@ internal class GeckoSessionBridge(
         sitePermissionSettings: SitePermissionSettings,
         onSessionCrashed: (tabId: String) -> Unit,
     ): GeckoSession = session.apply {
-        TrackingProtectionMapper.applyToSession(trackingProtectionLevel, this)
+        // Tracking protection was applied exactly once in createSession(); applying again here
+        // duplicated the settings mutation on every newly created session.
         val navDelegate = OopsNavigationDelegate(
             tabId = tabId,
             controller = controller,

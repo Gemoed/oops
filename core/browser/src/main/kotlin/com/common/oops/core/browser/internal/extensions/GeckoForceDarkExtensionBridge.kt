@@ -56,8 +56,33 @@ internal class GeckoForceDarkExtensionBridge internal constructor(
     private var cachedHandle: ForceDarkExtensionHandle? = null
     private var requestInFlight = false
 
+    @Volatile
+    private var everInstalledOnProfile: Boolean = false
+
+    internal fun hasEverInstalled(): Boolean = everInstalledOnProfile
+
     fun setEnabled(enabled: Boolean) {
+        setEnabled(enabled = enabled, everInstalled = true)
+    }
+
+    /**
+     * Applies Force Dark state while avoiding the cold-start `webExtensionController.list()` IPC
+     * when the feature is disabled and has never been installed on this profile.
+     */
+    fun setEnabled(
+        enabled: Boolean,
+        everInstalled: Boolean,
+    ) {
         latestEnabled = enabled
+        if (enabled || everInstalled) {
+            everInstalledOnProfile = true
+        }
+        if (!enabled && !everInstalled) {
+            cachedHandle?.let { handle ->
+                runOnMainThread { applyState(handle, false) }
+            }
+            return
+        }
         runOnMainThread {
             val existing = cachedHandle
             if (existing != null) {
@@ -71,6 +96,7 @@ internal class GeckoForceDarkExtensionBridge internal constructor(
                     requestInFlight = false
                     if (handle != null) {
                         cachedHandle = handle
+                        everInstalledOnProfile = true
                         applyState(handle, latestEnabled)
                     }
                 }
@@ -82,6 +108,7 @@ internal class GeckoForceDarkExtensionBridge internal constructor(
                     requestInFlight = false
                     if (handle != null) {
                         cachedHandle = handle
+                        everInstalledOnProfile = true
                         applyState(handle, latestEnabled)
                     } else if (latestEnabled) {
                         setEnabled(true)
@@ -90,6 +117,11 @@ internal class GeckoForceDarkExtensionBridge internal constructor(
             }
         }
     }
+
+    fun applyInitialConfig(
+        forceDarkEnabled: Boolean,
+        forceDarkEverInstalled: Boolean,
+    ) = setEnabled(enabled = forceDarkEnabled, everInstalled = forceDarkEverInstalled)
 
     private fun applyState(handle: ForceDarkExtensionHandle, enabled: Boolean) {
         if (enabled) {

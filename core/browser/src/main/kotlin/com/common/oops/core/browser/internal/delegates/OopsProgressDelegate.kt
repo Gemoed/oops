@@ -15,6 +15,7 @@
  */
 package com.common.oops.core.browser.internal.delegates
 
+import android.os.Trace
 import com.common.oops.core.browser.internal.controller.GeckoBrowserController
 import com.common.oops.core.browser.internal.engine.GeckoSessionStatePolicy
 import com.common.oops.core.browser.internal.security.SiteSecurityMapper
@@ -36,12 +37,18 @@ internal class OopsProgressDelegate(
     private val pendingSessionState =
         AtomicReference<GeckoSession.SessionState?>(null)
     private val sessionStateDrainScheduled = AtomicBoolean(false)
+    private val lastSerializedSessionState = AtomicReference<String?>(null)
 
     override fun onPageStart(session: GeckoSession, url: String) {
-        controller.setPageLoadingUrl(tabId, url)
-        if (shouldIgnorePageStart(url)) return
-        controller.clearFindInPageForTab(tabId)
-        controller.onPageStarted(tabId, PROGRESS_START)
+        Trace.beginSection("Oops:first_response")
+        try {
+            controller.setPageLoadingUrl(tabId, url)
+            if (shouldIgnorePageStart(url)) return
+            controller.clearFindInPageForTab(tabId)
+            controller.onPageStarted(tabId, PROGRESS_START)
+        } finally {
+            Trace.endSection()
+        }
     }
 
     override fun onProgressChange(session: GeckoSession, progress: Int) {
@@ -50,38 +57,43 @@ internal class OopsProgressDelegate(
     }
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
-        val pageUrl = controller.pageLoadingUrl(tabId)
-        if (shouldIgnorePageStop(isInitialLoad = controller.isInitialLoad(tabId), pageLoadingUrl = pageUrl)) {
-            return
-        }
-        val currentUrl = controller.currentUrlForTab(tabId)
-        val hasRealPage = !shouldIgnorePageStart(pageUrl) || !shouldIgnorePageStart(currentUrl)
+        Trace.beginSection("Oops:page_stop")
+        try {
+            val pageUrl = controller.pageLoadingUrl(tabId)
+            if (shouldIgnorePageStop(isInitialLoad = controller.isInitialLoad(tabId), pageLoadingUrl = pageUrl)) {
+                return
+            }
+            val currentUrl = controller.currentUrlForTab(tabId)
+            val hasRealPage = !shouldIgnorePageStart(pageUrl) || !shouldIgnorePageStart(currentUrl)
 
-        controller.onPageStopped(
-            tabId = tabId,
-            success = success,
-            hasRealPage = hasRealPage,
-            progressStop = PROGRESS_STOP,
-        )
-        val canRecordCompletion = shouldRecordCompletedPage(
-            pageLoadingUrl = pageUrl,
-            currentTabUrl = currentUrl,
-            success = success,
-        )
-        if (!shouldMarkFirstFramePainted(
+            controller.onPageStopped(
+                tabId = tabId,
+                success = success,
+                hasRealPage = hasRealPage,
+                progressStop = PROGRESS_STOP,
+            )
+            val canRecordCompletion = shouldRecordCompletedPage(
                 pageLoadingUrl = pageUrl,
                 currentTabUrl = currentUrl,
                 success = success,
-                isInitialLoad = controller.isInitialLoad(tabId),
             )
-        ) {
-            return
-        }
-        controller.markFirstFramePainted(tabId)
-        if (canRecordCompletion) {
-            val currentTitle = controller.currentTitleForTab(tabId)
-            controller.emitVisitedPageIfNormal(tabId, currentUrl, currentTitle)
-            controller.captureThumbnailIfSelected(tabId)
+            if (!shouldMarkFirstFramePainted(
+                    pageLoadingUrl = pageUrl,
+                    currentTabUrl = currentUrl,
+                    success = success,
+                    isInitialLoad = controller.isInitialLoad(tabId),
+                )
+            ) {
+                return
+            }
+            controller.markFirstFramePainted(tabId)
+            if (canRecordCompletion) {
+                val currentTitle = controller.currentTitleForTab(tabId)
+                controller.emitVisitedPageIfNormal(tabId, currentUrl, currentTitle)
+                controller.captureThumbnailIfSelected(tabId)
+            }
+        } finally {
+            Trace.endSection()
         }
     }
 
@@ -117,6 +129,7 @@ internal class OopsProgressDelegate(
             ) {
                 return
             }
+            if (lastSerializedSessionState.getAndSet(serialized) == serialized) return
             controller.updateSerializedSessionState(tabId, serialized)
         }
     }
@@ -153,6 +166,7 @@ internal class OopsProgressDelegate(
                 ) {
                     continue
                 }
+                if (lastSerializedSessionState.getAndSet(serialized) == serialized) continue
                 controller.updateSerializedSessionState(tabId, serialized)
             }
         }
